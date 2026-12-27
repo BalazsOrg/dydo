@@ -41,6 +41,10 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return askRemotes ? NoLongerHeld(heads, outside) : (null, null);
     }
 
+    /// <summary>Its changes, checkouts and refs now. Two that are equal say that what was found in between still holds; asking the remotes can take minutes.</summary>
+    public string State() => string.Join('\n', [Changes() ?? "", .. Lines("worktree", "list", "--porcelain"),
+        .. Lines("for-each-ref", "--format=%(objectname) %(refname)").Where(line => !line.Contains(' ' + Fetched, StringComparison.Ordinal))]);
+
     /// <summary>The commits only its logs name, without the ones another of them reaches.</summary>
     public IReadOnlyList<string> OnlyLogged()
     {
@@ -49,8 +53,19 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return [.. lost.Select(line => line[0]).Where(commit => !reached.Contains(commit))];
     }
 
+    // A repository's refs are its own, or, for a linked worktree, those of the repository that keeps the worktree's record.
+    private bool ReadsAnothersRefs()
+    {
+        var own = Git("rev-parse", "--absolute-git-dir").Text.TrimEnd('\r', '\n');
+        var common = Git("rev-parse", "--path-format=absolute", "--git-common-dir").Text.TrimEnd('\r', '\n');
+        return own.Length > 0 && common.Length > 0 && !PathContainment.Same(own, common) && !PathContainment.Same(Path.GetDirectoryName(own)!, Path.Combine(common, "worktrees"));
+    }
+
     private string? Changes()
     {
+        const string elsewhere = "is set to read another place (core.worktree, core.bare or commondir), so Git does not tell all that is in it";
+        if (ReadsAnothersRefs())
+            return elsewhere;
         if (stored)
             return !File.Exists(Path.Combine(folder, "index")) ? null : Git("diff", "--cached", "--quiet") switch
             {
@@ -58,11 +73,15 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
                 { ExitCode: 1 } => "has staged changes",
                 var failed => $"could not be checked ({failed.ErrorLine})"
             };
+        var own = Path.Combine(folder, ".git");
         if (Git("rev-parse", "--is-bare-repository").Text.Trim() == "true")
-            return null;
+            // Beside the .git of a bare repository usually stand its worktrees, which are looked at by themselves.
+            return Path.Exists(own) && Directory.EnumerateFileSystemEntries(folder).Any(entry => entry != own && !Path.Exists(Path.Combine(entry, ".git"))) ? elsewhere : null;
         var status = Git("status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=none");
         if (!status.Ok)
             return $"could not be checked ({status.ErrorLine})";
+        if (Git("rev-parse", "--is-inside-work-tree").Text.Trim() != "true" || Git("rev-parse", "--show-cdup").Text.Trim().Length > 0)
+            return elsewhere;
         return status.Text.Length > 0 || HiddenEdits() ? "has uncommitted or untracked changes" : null;
     }
 

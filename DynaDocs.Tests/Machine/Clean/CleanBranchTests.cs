@@ -21,7 +21,7 @@ public sealed class CleanBranchTests : IDisposable
     [InlineData("rebase merged", "")]
     [InlineData("squash merged past an undefined merge driver", "")]
     [InlineData("squash merged", "odd; pa:th with space")]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, through git branch -d or the verified update-ref; trap: an object store path holding a separator broke the squash check")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, whatever the main checkout has merged; trap: an object store path holding a separator broke the squash check")]
     public void ABranchOriginHolds_IsDeleted(string landing, string folder)
     {
         var reason = landing.StartsWith("merged", StringComparison.Ordinal) ? "merged into" : "no changes left to merge into";
@@ -65,10 +65,10 @@ public sealed class CleanBranchTests : IDisposable
         Assert.False(GitRunner.Run(main, "rev-parse", "--verify", "--quiet", "refs/heads/feature").Ok);
     }
 
-    // git branch -d runs first; it takes the branch's config section with it, which update-ref does not.
+    // git update-ref, which deletes the branch, leaves the config section.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, git branch -d runs first, so a deleted branch leaves no branch.<name> config behind")]
-    public void ABranchDeletedByBranchD_TakesItsConfigWithIt()
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a deleted branch's settings go with it, so it leaves no branch.<name> config behind, and the lost description is named")]
+    public void ADeletedBranch_TakesItsConfigWithIt()
     {
         var tree = _case.AddWorktree("feature");
         Git(_case.Main, "config", "branch.feature.description", "old work");

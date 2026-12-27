@@ -14,6 +14,16 @@ internal static class GitRunner
         Finish(() => StartInfo(workingDirectory, new Dictionary<string, string>(), inheritGitVariables: true, arguments), "");
 
     /// <summary>
+    /// Drops the variables that tell git which repository, folder and index to use, for the rest of this process. Git sets them for
+    /// a hook it runs, and a command started there that asks about another folder would get this one's answers (DYD-4873).
+    /// </summary>
+    public static void ForgetTheCallersRepository()
+    {
+        foreach (var name in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX" })
+            Environment.SetEnvironmentVariable(name, null);
+    }
+
+    /// <summary>
     /// Runs git with every inherited <c>GIT_*</c> variable removed (config such as <c>GIT_CONFIG_COUNT</c> or
     /// <c>GIT_CONFIG_PARAMETERS</c>, repository paths, object directories) and <paramref name="environment"/> added.
     /// </summary>
