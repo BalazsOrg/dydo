@@ -42,7 +42,7 @@ NuGet hands out every one of them. When a release stops half way, everyone keeps
   `check-packages.sh`
 - `.github/workflows/release.yml` and `.github/workflows/ci.yml`
 - `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py` and `test_check_packages.py` (new, the second moved out of
-  `test_release_gates.py`)
+  `test_release_gates.py`), and `DynaDocs.Tests/Workflow/ViewerPackTests.cs`
 - `README.md`, `npm/README.md`, `dydo/guides/getting-started.md`, both copies of `about-dynadocs.md` and
   `skills/productivity/update-dydo/resources/cli.md`: what each system gets
 - `dydo/reference/coverage-tools-provisioning.md`: what each distribution runs on
