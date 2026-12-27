@@ -36,7 +36,7 @@ start "the dydo that dotnet tool installs" "$scratch/tool/dydo"
 if [ -n "$archive" ]; then
   mkdir "$scratch/archive"
   case "$archive" in
-    *.zip) unzip -q "$archive" -d "$scratch/archive" ;;
+    *.zip) pwsh -NoProfile -Command "Expand-Archive '$archive' '$(cygpath -w "$scratch/archive")'" ;;
     *) tar -xzf "$archive" -C "$scratch/archive" ;;
   esac
   start "$(basename "$archive")" "$scratch/archive/dydo"
