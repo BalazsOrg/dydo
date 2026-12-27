@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# What a start on the release's machines cannot show. That each package and archive starts, lint/start-tool.sh proves.
 set -euo pipefail
 export LC_ALL=C
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -73,12 +74,11 @@ analyzers/dotnet/cs/Dydo.Analyzers.dll"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi
 }
 
-# A Linux program needs the glibc it was linked against, and .NET 10 supports Linux from 2.27 on.
+# A Linux program needs the glibc it was linked against, and .NET 10 supports Linux from 2.27 on. The release's machines have a
+# later one, so a start there does not show it.
 expect_old_glibc() {
-  local read newest
-  # readelf exits 0 on a file that was cut off, so what it complains about counts too.
-  read="$(readelf --version-info "$2" 2>&1)" && ! grep -q '^readelf: ' <<<"$read" || fail "$1 holds a program readelf cannot read: $(tail -1 <<<"$read")"
-  newest="$(grep -o 'GLIBC_[0-9.]*' <<<"$read" | sort -V | tail -1)" || fail "$1 holds a program that does not say which glibc it needs"
+  local newest
+  newest="$(readelf --version-info "$2" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)" || fail "$1 holds a program that does not say which glibc it needs"
   [ "$(printf '%s\n' GLIBC_2.27 "$newest" | sort -V | tail -1)" = GLIBC_2.27 ] || fail "$1 needs $newest; build it with lint/linux-dotnet.sh"
 }
 
@@ -91,23 +91,18 @@ expect_program() {
   case "$start" in 4d5a*) start="pe$(od -An -v -tx1 -j "$(od -An -tu4 -j 60 -N 4 "$program" | tr -d ' ')" -N 6 "$program" | tr -d ' \n')" ;; esac
   case "$platform $start" in
     'linux-x64 7f454c460201'*3e00 | 'linux-arm64 7f454c460201'*b700) expect_old_glibc "$1" "$program" ;;
-    'osx-x64 cffaedfe07000001'* | 'osx-arm64 cffaedfe0c000001'* | 'win-x64 pe504500006486' | 'any pe50450000'*) ;;
+    'osx-x64 cffaedfe07000001'* | 'osx-arm64 cffaedfe0c000001'* | 'win-x64 pe504500006486') ;;
     *) fail "$1 holds in $2 no program for $platform; it starts with ${start:-nothing}" ;;
   esac
 }
 
-# What `dotnet dydo.dll` loads: its settings, and every assembly that dydo.deps.json names.
-expect_managed_program() {
+# The files that `dotnet dydo.dll` needs, by the names in dydo.deps.json. Whether they work, lint/start-tool.sh finds out.
+expect_managed_files() {
   local package="$1" folder="$2" held="$3" path assemblies
-  for path in dydo.dll dydo.runtimeconfig.json dydo.deps.json; do
-    grep -q -x -F "$folder/$path" <<<"$held" || fail "$package lacks $folder/$path"
-  done
-  manifest "$package" "$folder/dydo.runtimeconfig.json" | grep -q '"name": "Microsoft.NETCore.App"' || fail "$package names no .NET runtime in dydo.runtimeconfig.json"
   assemblies="$(manifest "$package" "$folder/dydo.deps.json" | grep -o '"[^"]*\.dll"' | tr -d '"' | sed -E 's|.*/([^/]+/[^/]+\.resources\.dll)$|\1|; t; s|.*/||' | sort -u)" ||
     fail "$package names no assembly in dydo.deps.json"
-  for path in $assemblies; do
+  for path in dydo.runtimeconfig.json $assemblies; do
     grep -q -x -F "$folder/$path" <<<"$held" || fail "$package lacks $folder/$path"
-    expect_program "$package" "$folder/$path" any
   done
 }
 
@@ -126,7 +121,7 @@ check_tool() {
       ;;
     dydo.any | dydo.linux-musl-*)
       grep -q 'EntryPoint="dydo.dll" Runner="dotnet"' <<<"$settings" || fail "$1 does not run on the installed .NET"
-      expect_managed_program "$1" "tools/net10.0/$platform" "$actual"
+      expect_managed_files "$1" "tools/net10.0/$platform" "$actual"
       ;;
     *)
       grep -q 'EntryPoint="dydo" Runner="executable"' <<<"$settings" || fail "$1 does not start a native program"
@@ -165,7 +160,6 @@ package/plugin.mjs"
 [ "$#" -gt 0 ] || fail "usage: check-packages.sh <package or release archive>..."
 for package in "$@"; do
   [ -f "$package" ] || fail "$package does not exist"
-  case "$package" in *.nupkg | *.zip) unzip -tqq "$package" >/dev/null || fail "$package is damaged" ;; esac
   case "$(basename "$package")" in
     Dydo.Analyzers.*.nupkg) check_analyzers "$package" ;;
     dydo.*.nupkg) check_tool "$package" ;;

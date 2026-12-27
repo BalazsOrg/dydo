@@ -32,7 +32,7 @@ def elf(machine, glibc):
 def programs():
     return {"linux-x64": elf(b"\x3e\0", b"2.17"), "linux-arm64": elf(b"\xb7\0", b"2.17"),
             "osx-x64": bytes.fromhex("cffaedfe07000001") + bytes(24), "osx-arm64": bytes.fromhex("cffaedfe0c000001") + bytes(24),
-            "win-x64": PE + b"\x64\x86", "any": PE + b"\x4c\x01"}
+            "win-x64": PE + b"\x64\x86"}
 
 
 @unittest.skipIf(os.name == "nt", "the check runs in bash on Linux")
@@ -51,9 +51,9 @@ class PackageCheckTests(unittest.TestCase):
         cls.programs = programs()
         native = {platform: {f"tools/net10.0/{platform}/dydo": cls.programs[platform], f"dydo.{platform}.nuspec": b"",
                              SETTINGS.format(platform): b'<Command EntryPoint="dydo" Runner="executable" />'} for platform in PLATFORMS[:4]}
-        managed = {platform: {f"tools/net10.0/{platform}/dydo.dll": PE, f"tools/net10.0/{platform}/Markdig.dll": PE,
-                              f"tools/net10.0/{platform}/cs/Lib.resources.dll": PE, f"dydo.{platform}.nuspec": b"",
-                              f"tools/net10.0/{platform}/dydo.runtimeconfig.json": b'"name": "Microsoft.NETCore.App"',
+        managed = {platform: {f"tools/net10.0/{platform}/dydo.dll": b"", f"tools/net10.0/{platform}/Markdig.dll": b"",
+                              f"tools/net10.0/{platform}/cs/Lib.resources.dll": b"", f"dydo.{platform}.nuspec": b"",
+                              f"tools/net10.0/{platform}/dydo.runtimeconfig.json": b"",
                               f"tools/net10.0/{platform}/dydo.deps.json": json.dumps({"runtime": {
                                   "dydo.dll": {}, "lib/net9.0/Markdig.dll": {}, "lib/net8.0/cs/Lib.resources.dll": {}}}).encode(),
                               SETTINGS.format(platform): b'<Command EntryPoint="dydo.dll" Runner="dotnet" />'} for platform in PLATFORMS[4:]}
@@ -110,9 +110,8 @@ class PackageCheckTests(unittest.TestCase):
             for text in (NOTICES[other], NOTICES[kind].replace(b"MIT", b"")):
                 self.refused(name, {DOTNET: text}, f"not the {kind} text")
 
-    def test_a_program_that_does_not_start_on_its_platform_fails(self):
-        """Job: trap: DYD-4948, the x64 program in the arm64 package, a Mac program in a Linux one, an empty and a cut-off
-        program all passed."""
+    def test_a_native_program_for_another_system_processor_or_glibc_fails(self):
+        """Job: trap: DYD-4948, the x64 program in the arm64 package, a Mac program in a Linux one and an empty one all passed."""
         for name, path, platform in [(f"dydo.{platform}.4.0.0.nupkg", f"tools/net10.0/{platform}/dydo", platform) for platform in PLATFORMS[:4]] + [
                 (f"dydo-{platform}.tar.gz", "dydo", platform) for platform in PLATFORMS[:4]] + [("dydo-win-x64.zip", "dydo.exe", "win-x64")]:
             for other, program in self.programs.items():
@@ -122,19 +121,18 @@ class PackageCheckTests(unittest.TestCase):
             self.refused(name, {path: None}, "holds no dydo program")
         for name, path in (("dydo.linux-arm64.4.0.0.nupkg", "tools/net10.0/linux-arm64/dydo"), ("dydo-linux-x64.tar.gz", "dydo")):
             whole = self.shipped[name][path]
-            self.refused(name, {path: whole[:len(whole) // 2]}, "a program readelf cannot read")
-            self.refused(name, {path: whole.replace(b"GLIBC_", b"OTHER_")}, "does not say which glibc it needs")
+            for unreadable in (whole[:len(whole) // 2], whole.replace(b"GLIBC_", b"OTHER_")):
+                self.refused(name, {path: unreadable}, "does not say which glibc it needs")
             # DYD-4871: a program linked on the runner itself needed glibc 2.34 and did not start on Red Hat 8.
             self.refused(name, {path: whole.replace(b"GLIBC_2.17", b"GLIBC_2.34")}, "needs GLIBC_2.34; build it with lint/linux-dotnet.sh")
 
-    def test_a_package_that_cannot_start_on_the_installed_dotnet_fails(self):
+    def test_a_package_without_a_file_that_the_installed_dotnet_needs_fails(self):
         """Job: trap: DYD-4948, dydo.any without dydo.runtimeconfig.json passed, installed and did not start."""
         for platform in PLATFORMS[4:]:
             name, folder = f"dydo.{platform}.4.0.0.nupkg", f"tools/net10.0/{platform}"
-            for path in ("dydo.dll", "dydo.runtimeconfig.json", "dydo.deps.json", "Markdig.dll", "cs/Lib.resources.dll"):
+            for path in ("dydo.dll", "dydo.runtimeconfig.json", "Markdig.dll", "cs/Lib.resources.dll"):
                 self.refused(name, {f"{folder}/{path}": None}, f"lacks {folder}/{path}")
-            self.refused(name, {f"{folder}/Markdig.dll": b""}, "no program for any; it starts with nothing")
-            self.refused(name, {f"{folder}/dydo.runtimeconfig.json": b""}, "names no .NET runtime")
+            self.refused(name, {f"{folder}/dydo.deps.json": None}, f"has no readable {folder}/dydo.deps.json")
             self.refused(name, {f"{folder}/dydo.deps.json": b""}, "names no assembly")
 
     def test_a_package_that_dotnet_tool_would_misread_fails(self):

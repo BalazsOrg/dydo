@@ -199,16 +199,22 @@ class ReleaseWorkflowTests(unittest.TestCase):
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
 
-    def test_nuget_gets_the_very_packages_that_were_checked_and_started(self):
-        """Job: contract: DYD-4948, each native platform starts its package before NuGet gets that same file."""
+    def test_what_is_published_was_checked_and_started_from_the_very_files(self):
+        """Job: contract: DYD-4948, each archive starts on its own system and the packages on all five, before anything is published."""
         workflow = jobs(ROOT / ".github/workflows/release.yml")
-        checked = next(step for step in workflow["lint-packages"]["steps"] if step.get("name") == "Upload the checked NuGet packages")
-        for name in ("start-packages", "nuget"):
-            downloads = [step["with"]["name"] for step in workflow[name]["steps"] if "download-artifact" in step.get("uses", "")]
-            self.assertEqual([checked["with"]["name"]], downloads)
-            self.assertNotIn("pack", " ".join(step.get("run", "") for step in workflow[name]["steps"]).split())
-        started = workflow["start-packages"]["strategy"]["matrix"]["os"].strip("[]").split(", ")
-        self.assertLessEqual({"ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel"}, set(started))
+        steps = {name: workflow[name]["steps"] for name in ("lint-packages", "start-packages", "nuget")}
+        downloads = {name: [step["with"] for step in taken if "download-artifact" in step.get("uses", "")] for name, taken in steps.items()}
+        checked = next(step["with"]["name"] for step in steps["lint-packages"] if step.get("name") == "Upload the checked NuGet packages")
+        self.assertEqual([checked], [taken["name"] for taken in downloads["nuget"]])
+        self.assertNotIn("pack", " ".join(step.get("run", "") for step in steps["nuget"]).split())
+        self.assertEqual([{"name": checked, "path": "published"}, {"name": "${{ matrix.archive }}", "path": "published"}], downloads["start-packages"])
+        self.assertEqual("bash lint/start-tool.sh published published/${{ matrix.archive }}", steps["start-packages"][-1]["run"])
+        self.assertFalse([step for step in steps["start-packages"] if "if" in step or "continue-on-error" in step])
+        started = {(entry["os"], entry["archive"]) for entry in workflow["start-packages"]["strategy"]["matrix"]["include"]}
+        self.assertEqual({("ubuntu-latest", "dydo-linux-x64.tar.gz"), ("ubuntu-24.04-arm", "dydo-linux-arm64.tar.gz"),
+                          ("macos-15-intel", "dydo-osx-x64.tar.gz"), ("macos-latest", "dydo-osx-arm64.tar.gz"),
+                          ("windows-latest", "dydo-win-x64.zip")}, started)
+        self.assertEqual({archive for _, archive in started}, {entry["artifact"] for entry in workflow["build"]["strategy"]["matrix"]["include"]})
 
     def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
         """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
