@@ -10,7 +10,7 @@ date: 2026-12-26
 
 The guard starts dydo anew for every tool call, and .NET compiled the same code again each time. On Linux and macOS, x64 and arm64,
 `dotnet tool` now installs a native program instead, the same one the release archives hold. On a busy Linux machine a guard call
-for reading a file took 14 ms with it and 260 ms with the earlier package.
+for reading a file took 14 ms with it, and 260 ms with the same code in the earlier kind of package.
 
 `dydo` on NuGet is now a small package that names one package per platform, and `dotnet tool` fetches the right one. The command
 to install or update stays the same. Alpine Linux and every platform not named get the program that runs on the installed .NET, as
@@ -21,23 +21,29 @@ The native program has .NET compiled in, as the release archives do. A .NET secu
 with an update of .NET on the machine.
 
 The Linux programs, in the packages and in the release archives, are now linked in the image .NET 10 itself is built in. They start
-on every Linux .NET 10 supports, from glibc 2.27 on. The archives of 3.6.0 needed glibc 2.34 and did not start on Red Hat 8.
+on Linux with glibc 2.27 or later, on x64 and arm64. The archives of 3.6.0 needed glibc 2.34 and did not start on Red Hat 8.
 
-The release pushes the platform packages first and `dydo` last, once NuGet hands out every one of them. When a release stops half
-way, everyone keeps the version they have.
+Before anything is published, the release checks each program's format, processor and glibc and .NET's licence texts, and starts the
+packages on Linux x64 and arm64, both kinds of Mac, and Windows. It pushes the platform packages first and `dydo` last, once
+NuGet hands out every one of them. When a release stops half way, everyone keeps the version they have.
 
 ## Upgrade steps
 
-None: `dotnet tool update -g dydo`.
+- **On Windows, Alpine Linux, and any processor but x64 and arm64, look first:** `dotnet --list-runtimes` must show
+  Microsoft.NETCore.App 10.0.16 or a later 10.x. 3.6.0 ran on 10.0.14. Without the newer runtime the update reports success, but
+  dydo does not start and the guard is off.
+- `dotnet tool update -g dydo`, then `dydo version` prints the new version. After an update that was cut off, run it again.
+- A NuGet mirror that holds `dydo` now also needs `dydo.any` and the `dydo.<platform>` packages, all in the same version.
 
 ## Files Changed
 
 - `ToolPackages.targets` (new), `DynaDocs.csproj` and `Notices.targets`
-- `lint/linux-dotnet.sh`, `lint/pack-tool.sh` and `lint/push-tool.sh` (new), and `lint/check-packages.sh`
+- `lint/`: `linux-dotnet.sh`, `pack-tool.sh`, `push-tool.sh`, `start-tool.sh` and `dotnet-notices.sha256` (new), and
+  `check-packages.sh`
 - `.github/workflows/release.yml` and `.github/workflows/ci.yml`
 - `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py` and `test_check_packages.py` (new, the second moved out of
   `test_release_gates.py`)
-- `README.md`, `dydo/guides/getting-started.md`, both copies of `about-dynadocs.md` and
+- `README.md`, `npm/README.md`, `dydo/guides/getting-started.md`, both copies of `about-dynadocs.md` and
   `skills/productivity/update-dydo/resources/cli.md`: what each system gets
 - `dydo/reference/coverage-tools-provisioning.md`: what each distribution runs on
 - `third-party-notices/` and `npm/third-party-notices/`: `dotnet.md` and `README.md`
