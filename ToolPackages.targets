@@ -1,12 +1,16 @@
 <Project>
+    <!-- ValidateViewerForPack loads the assembly on the machine that packs, whatever processor the package is for. A pack reuses
+         the assembly of the publish before it, so this holds for every build. -->
+    <PropertyGroup>
+        <PlatformTarget>AnyCPU</PlatformTarget>
+    </PropertyGroup>
+
     <!-- The release packs dydo with -p:PlatformPackages=true: `dotnet pack` then makes a small package that names one
          package per platform, and `dotnet pack -r <platform>` makes that platform's. `any` serves every platform not
          named here. Windows is not named: `dotnet tool` would install dydo.cmd there, which Git Bash, where Claude Code
          runs hooks, does not find as `dydo`, so the guard would not run. Without the property, one package runs everywhere. -->
     <PropertyGroup Condition="'$(PlatformPackages)' == 'true'">
         <ToolPackageRuntimeIdentifiers>linux-x64;linux-arm64;osx-x64;osx-arm64;linux-musl-x64;linux-musl-arm64;any</ToolPackageRuntimeIdentifiers>
-        <!-- ValidateViewerForPack loads the assembly on the machine that packs, whatever platform the package is for. -->
-        <PlatformTarget>AnyCPU</PlatformTarget>
         <!-- Alpine (musl) has packages of its own because .NET would hand it the linux one, which needs glibc. -->
         <RunsOnInstalledDotnet Condition="'$(RuntimeIdentifier)' == 'any' or $(RuntimeIdentifier.StartsWith('linux-musl-'))">true</RunsOnInstalledDotnet>
         <CopyOutputSymbolsToPublishDirectory Condition="'$(RunsOnInstalledDotnet)' != 'true'">false</CopyOutputSymbolsToPublishDirectory>

@@ -130,6 +130,20 @@ public sealed class ViewerPackTests : IDisposable
         Assert.Equal(AppJs, served["/assets/app.js"]);
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-4948, the release builds for a processor and then packs for it; the pack loaded the assembly of that build, which stopped the Intel Mac and Linux arm64 jobs")]
+    public void Pack_AfterABuildForAnotherProcessor_MakesThatPackage()
+    {
+        WriteViewer();
+        var platform = RuntimeInformation.OSArchitecture == Architecture.X64 ? "linux-musl-arm64" : "linux-musl-x64";
+        Succeeds("build", "-r", platform, "-p:SelfContained=false", "-p:UseAppHost=false");
+
+        Succeeds("pack", "-r", platform, "-p:PlatformPackages=true");
+
+        var package = Assert.Single(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
+        Assert.StartsWith($"dydo.{platform}.", Path.GetFileName(package), StringComparison.Ordinal);
+    }
+
     private void AssertRefused(int exitCode, string output)
     {
         Assert.NotEqual(0, exitCode);
