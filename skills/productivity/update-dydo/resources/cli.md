@@ -35,7 +35,11 @@ has not started on this machine, and remove no old copy before this session find
    again. A tool that only a project's `dotnet-tools.json` names is not on `PATH`, so the hook does not find it.
 6. **Remove every other copy.** npm's, when `npm ls -g dydo` lists one: `npm uninstall -g dydo`; npm has no
    dydo after 3.5.1. The dotnet tool, when you took the archive and `dotnet tool list -g` lists it:
-   `dotnet tool uninstall -g dydo`. An older archive's copy: ask the user to delete it.
-7. **Check.** `which -a dydo` lists the new copy alone, and `dydo version` prints new. Then prove it where the
-   hook runs, in a project whose guard hook is wired: make the tool call `python3 -c pass`, which the guard
-   refuses. When it is not refused, or the host reports a failed hook, the guard is off: tell the user at once.
+   `dotnet tool uninstall -g dydo`. A dotnet tool in a folder of its own, when `dotnet tool list --tool-path <its
+   folder>` lists dydo: `dotnet tool uninstall dydo --tool-path <its folder>`. An older archive's copy: ask the user
+   to delete it.
+7. **Check.** `which -a dydo` (Windows: `where.exe dydo`) lists the new copy alone, and `dydo version` prints new.
+   Then prove it where the hook runs, in a project whose guard hook is wired: make the tool call `python3 -c pass`.
+   dydo refuses it with `BLOCKED: Dangerous command pattern detected` and names inline interpreter execution. A
+   refusal in other words is another program's and proves nothing. When dydo does not refuse, or the host reports
+   a failed hook, the guard is off: tell the user at once.

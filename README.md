@@ -148,7 +148,8 @@ The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that 
 `dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
 platform that it names, such as `dydo.linux-x64` or `dydo.any`.
 
-A security fix in .NET reaches the native program with a new dydo release, so update dydo when one says so.
+A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
+dydo when one says so. Where dydo runs on your .NET, update .NET.
 
 Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`

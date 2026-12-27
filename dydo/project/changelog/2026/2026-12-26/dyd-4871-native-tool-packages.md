@@ -17,15 +17,18 @@ to install or update stays the same. Alpine Linux and every platform not named g
 before. So does Windows: for a native tool `dotnet tool` installs `dydo.cmd`, which Git Bash, where Claude Code runs its hooks,
 does not find as `dydo`, and the guard would not run.
 
-The native program has .NET compiled in, as the release archives do. A .NET security fix reaches it with the next dydo release, not
-with an update of .NET on the machine.
+The native packages have .NET compiled in, as the release archives do. A .NET security fix reaches both with the next dydo release, not
+with an update of .NET on the machine. Where dydo runs on the installed .NET, an update of .NET is enough.
 
 The Linux programs, in the packages and in the release archives, are now linked in the image .NET 10 itself is built in. They start
 on Linux with glibc 2.27 or later, on x64 and arm64. The archives of 3.6.0 needed glibc 2.34 and did not start on Red Hat 8.
 
-Before anything is published, the release checks each program's format, processor and glibc and .NET's licence texts, and starts the
-packages on Linux x64 and arm64, both kinds of Mac, and Windows. It pushes the platform packages first and `dydo` last, once
-NuGet hands out every one of them. When a release stops half way, everyone keeps the version they have.
+What the release publishes has been started. From the very files that go out, each release archive and each native package starts on a
+machine of its kind, and the packages that run on the installed .NET start on Linux x64 and arm64 with .NET 10.0.16. In each case dydo
+sets up a project, checks it, and its guard refuses a call. A second check covers what such a start cannot show: the glibc that a
+Linux program needs, that a native program is for the system and processor its package names, the list of files, and the licence
+texts. The release then pushes the platform packages first and `dydo` last, once
+NuGet hands out every one of them with the contents that were checked. When a release stops half way, everyone keeps the version they have.
 
 ## Upgrade steps
 
@@ -41,7 +44,7 @@ NuGet hands out every one of them. When a release stops half way, everyone keeps
 - `lint/`: `linux-dotnet.sh`, `pack-tool.sh`, `push-tool.sh`, `start-tool.sh` and `dotnet-notices.sha256` (new), and
   `check-packages.sh`
 - `.github/workflows/release.yml` and `.github/workflows/ci.yml`
-- `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py` and `test_check_packages.py` (new, the second moved out of
+- `DynaDocs.Tests/coverage/tests/`: `test_push_tool.py`, `test_start_tool.py` and `test_check_packages.py` (new, the last moved out of
   `test_release_gates.py`), and `DynaDocs.Tests/Workflow/ViewerPackTests.cs`
 - `README.md`, `npm/README.md`, `dydo/guides/getting-started.md`, both copies of `about-dynadocs.md` and
   `skills/productivity/update-dydo/resources/cli.md`: what each system gets

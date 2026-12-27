@@ -119,6 +119,7 @@ class PackageCheckTests(unittest.TestCase):
                     self.refused(name, {path: program}, f"no program for {platform}")
             self.refused(name, {path: b""}, f"no program for {platform}; it starts with nothing")
             self.refused(name, {path: None}, "holds no dydo program")
+        self.refused("dydo-win-x64.zip", {"dydo.exe": PE + b"\x64\xaa"}, "no program for win-x64")
         for name, path in (("dydo.linux-arm64.4.0.0.nupkg", "tools/net10.0/linux-arm64/dydo"), ("dydo-linux-x64.tar.gz", "dydo")):
             whole = self.shipped[name][path]
             for unreadable in (whole[:len(whole) // 2], whole.replace(b"GLIBC_", b"OTHER_")):
