@@ -153,6 +153,10 @@ Earlier versions lost work in these cases, and mostly said nothing. 4.0.0 doesn'
 An agent can now open a pull request in another repository by naming its checkout:
 `env -C /full/path gh pr create --repo OWNER/REPO`.
 
+A sub-agent, which an agent starts inside its own session, may now also run `dydo archive`, `code-check`,
+`statechart`, `survey`, `test`, `token-limit` and `usage`. **So a sub-agent can delete a branch, on the
+remote too:** `dydo archive branch` and `dydo archive worktree` do that once they have saved a copy.
+
 ## What happens by itself
 
 - `dydo init <host> --join`, which the updater runs, adds a hook that runs after an agent writes a
