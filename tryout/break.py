@@ -26,7 +26,7 @@ def rewrite(path, name, change):
             files = [(entry, old.extractfile(entry).read() if entry.isfile() else b"") for entry in old.getmembers()]
         with tarfile.open(path, "w:gz") as new:
             for entry, data in files:
-                if entry.name.endswith(name):
+                if entry.name == name:
                     data, done = change(data), done + 1
                 entry.size = len(data)
                 new.addfile(entry, io.BytesIO(data))
@@ -47,4 +47,4 @@ if fault == "alpine":
     rewrite(package, "/dydo.dll", arm64_only)
 else:
     [archive] = [path for path in folder.iterdir() if path.name.startswith("dydo-")]
-    rewrite(archive, "dydo.exe" if archive.suffix == ".zip" else "/dydo", half)
+    rewrite(archive, "dydo.exe" if archive.suffix == ".zip" else "./dydo", half)
