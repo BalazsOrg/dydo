@@ -1,6 +1,7 @@
 """lint/check-packages.sh, the release's check of the archives and of dydo's NuGet packages."""
 import io
 import os
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -91,6 +92,14 @@ class ArchiveNoticesTests(unittest.TestCase):
                 done = self.check(name, lambda files, change=change: files.update(change))
                 self.assertEqual(1, done.returncode, done.stdout)
                 self.assertIn(words, done.stderr)
+
+    def test_a_linux_program_that_needs_a_newer_glibc_than_dotnet_supports_fails(self):
+        """Job: trap: DYD-4871, a program linked on the runner itself needed glibc 2.34 and did not start on Red Hat 8."""
+        # The runner's own shell was linked against the runner's glibc.
+        program = Path(shutil.which("sh")).read_bytes()
+        done = self.check("dydo-linux-x64.tar.gz", lambda files: files.update({"dydo": program}))
+        self.assertEqual(1, done.returncode, done.stdout)
+        self.assertRegex(done.stderr, r"needs GLIBC_2\.\d+; build it with lint/linux-dotnet\.sh")
 
 
 if __name__ == "__main__":

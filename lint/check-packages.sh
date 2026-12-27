@@ -72,6 +72,17 @@ analyzers/dotnet/cs/Dydo.Analyzers.dll"
   if grep -q '<dependency ' <<<"$nuspec"; then fail "$1 declares a package dependency"; fi
 }
 
+# A Linux program asks for the glibc it was linked against, or a later one, and .NET 10 supports Linux from 2.27 on.
+expect_old_glibc() {
+  local program newest
+  command -v readelf >/dev/null || fail "readelf is missing, so nothing can tell which glibc $1 needs"
+  program="$(mktemp)"
+  manifest "$1" "$2" > "$program"
+  newest="$(readelf --version-info "$program" 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1 || true)"
+  rm "$program"
+  [ "$(printf '%s\n' GLIBC_2.27 "$newest" | sort -V | tail -1)" = GLIBC_2.27 ] || fail "$1 needs $newest; build it with lint/linux-dotnet.sh"
+}
+
 # What `dotnet tool` reads in each of dydo's packages, and the program it then starts.
 check_tool() {
   local name nuspec actual settings platform
@@ -93,6 +104,7 @@ check_tool() {
       grep -q 'EntryPoint="dydo" Runner="executable"' <<<"$settings" || fail "$1 does not start a native program"
       grep -q -x "tools/net10.0/$platform/dydo" <<<"$actual" || fail "$1 holds no dydo program"
       if grep -q -E '\.(dbg|pdb|dll)$|\.dSYM/' <<<"$actual"; then fail "$1 holds debug symbols or assemblies"; fi
+      case "$platform" in linux-*) expect_old_glibc "$1" "tools/net10.0/$platform/dydo" ;; esac
       ;;
   esac
   if grep -q -i 'Dydo.Analyzers' <<<"$nuspec"; then fail "$1 names Dydo.Analyzers"; fi
@@ -104,6 +116,7 @@ check_archive() {
   local actual
   actual="$(entries "$1")" || exit 1
   grep -q -x -E 'dydo(\.exe)?' <<<"$actual" || fail "$1 holds no dydo program"
+  case "$(basename "$1")" in dydo-linux-*) expect_old_glibc "$1" dydo ;; esac
   expect_notices "$1" "$actual"
 }
 

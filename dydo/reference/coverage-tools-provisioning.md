@@ -93,7 +93,9 @@ The SDK version alone does not establish this runtime prerequisite.
 The release workflow publishes self-contained NativeAOT archives for win-x64,
 linux-x64, linux-arm64, osx-x64 and osx-arm64. The patched runtime is embedded in
 them, so no separate .NET shared runtime is needed. On any other platform the .NET
-tool is the way, with its runtime minimum. The NativeAOT programs for Linux need glibc 2.34. Local `dotnet run` and ordinary build outputs are framework-dependent;
+tool is the way, with its runtime minimum. The release and CI build the NativeAOT
+programs for Linux with `lint/linux-dotnet.sh`, in the image .NET 10 itself is built in, so they need
+no glibc after 2.27, .NET 10's own minimum; the package check refuses one that does. Local `dotnet run` and ordinary build outputs are framework-dependent;
 local NativeAOT `dotnet publish` outputs follow the self-contained route. The
 viewer bundle is embedded in the CLI, not another .NET distribution.
 

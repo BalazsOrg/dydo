@@ -29,7 +29,8 @@
         <!-- Keep the AOT compiler and runtime at .NET 10's newest security release: the release archives and the
              native packages have this runtime compiled in. 10.0.16 is the first with the fix for CVE-2026-133284, by which TLS
              certificate checks could be bypassed on Linux; dydo's calls to Linear rely on them.
-             Framework-dependent tools also require this runtime minimum. -->
+             Framework-dependent tools also require this runtime minimum. The image digests in
+             lint/linux-dotnet.sh go up with it. -->
         <RollForward>LatestMinor</RollForward>
         <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
 
