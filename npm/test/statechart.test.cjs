@@ -7,8 +7,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { packageFixture } = require('./launcher.test.cjs');
 
-// Job: contract: DR 062 §2 (request and exit 3) and DYD-415 (hidden console and private lifetime pipe).
-test('statechart returns the native first-use plan and request unchanged', t => {
+test('contract: DR 062 §2 (request and exit 3) and DYD-415 (hidden console and private lifetime pipe). | statechart returns the native first-use plan and request unchanged', t => {
   const app = packageFixture(t);
   fs.writeFileSync(path.join(app.root, 'desktop.cjs'), `
     const cp = require('node:child_process');
@@ -36,9 +35,7 @@ test('statechart returns the native first-use plan and request unchanged', t => 
   assert.equal(result.stderr.trim(), 'approval required');
 });
 
-// Job: contract: DR 062 §5–6 and DYD-415, losing the npm shim ends the native owner: through private stdin, and
-// on Windows also through Node, which ties a child to its parent with a job object the system closes at its death.
-test('statechart resume observes shim death even while caller stdin stays open', async t => {
+test('contract: DR 062 §5–6 and DYD-415, losing the npm shim ends the native owner: through private stdin, and on Windows also through Node, which ties a child to its parent with a job object the system closes at its death. | statechart resume observes shim death even while caller stdin stays open', async t => {
   const app = packageFixture(t);
   app.command('statechart', `
     const deadline = setTimeout(() => {

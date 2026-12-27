@@ -8,9 +8,8 @@ const browser = { TEST_BROWSER: "chromium-123" };
 const lock = "models/.kokoro-repair.lock";
 const link = (file, target, alias) => fs.symlinkSync(file(target), file(alias), "junction");
 
-// Job: trap: DYD-2573, an unchanged alias redirected an approved acquisition.
 for (const cache of ["models", "browsers"]) {
-  test("setup binds the resolved " + cache + " destination including new directories", t => {
+  test("trap: DYD-2573, an unchanged alias redirected an approved acquisition. | setup binds the resolved " + cache + " destination including new directories", t => {
     const { file, run, read, hide, actions } = fixture(t);
     const isModel = cache === "models";
     if (isModel) hide(cache);
@@ -39,8 +38,7 @@ for (const cache of ["models", "browsers"]) {
   });
 }
 
-// Job: trap: DYD-2573, supporting binaries can escape a stable browser root.
-test("browser setup rejects an ambiguous supporting binary destination", t => {
+test("trap: DYD-2573, supporting binaries can escape a stable browser root. | browser setup rejects an ambiguous supporting binary destination", t => {
   const { run, file, actions } = fixture(t);
   const step = approval(run, /Chromium/, browser);
   fs.mkdirSync(file("browsers"));
@@ -50,8 +48,7 @@ test("browser setup rejects an ambiguous supporting binary destination", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2573, the same browser executable can have a different supporting revision.
-test("browser approval expires on a changed supporting binary revision", t => {
+test("trap: DYD-2573, the same browser executable can have a different supporting revision. | browser approval expires on a changed supporting binary revision", t => {
   const { run, put, actions } = fixture(t);
   const step = approval(run, /Chromium/, browser);
   put("node_modules/playwright-core/browsers.json", '{"browsers":[{"name":"chromium","revision":"123"},{"name":"ffmpeg","revision":"789"}]}');
@@ -59,9 +56,8 @@ test("browser approval expires on a changed supporting binary revision", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2573, libx264 alone cannot create a playable narrated MP4.
 for (const missing of ["aac", "mp4", "audio stream"]) {
-  test("full readiness rejects missing " + missing + " without blocking standalone stages", t => {
+  test("trap: DYD-2573, libx264 alone cannot create a playable narrated MP4. | full readiness rejects missing " + missing + " without blocking standalone stages", t => {
     const { run, actions } = fixture(t);
     const env = missing === "audio stream" ? { EMPTY_AUDIO: "1" } : { MISSING_CODEC: missing };
     succeeds(run("check"), /Ready/);
@@ -82,9 +78,8 @@ function interrupt(t, point) {
   return { ...f, approved };
 }
 
-// Job: trap: DYD-2573, interruption strands a lock and sometimes the old bundle.
 for (const point of ["before", "moved", "published"]) {
-  test("model recovery is local and separately approved after interruption at " + point, t => {
+  test("trap: DYD-2573, interruption strands a lock and sometimes the old bundle. | model recovery is local and separately approved after interruption at " + point, t => {
     const { run, file, read, approved, actions } = interrupt(t, point);
     const recover = approval(run, /recover/i);
     assert.notDeepEqual(recover, approved);
@@ -106,8 +101,7 @@ for (const point of ["before", "moved", "published"]) {
   });
 }
 
-// Job: trap: DYD-2573, a failed writer may have been superseded.
-test("model recovery keeps a newer bundle and retains the previous one", t => {
+test("trap: DYD-2573, a failed writer may have been superseded. | model recovery keeps a newer bundle and retains the previous one", t => {
   const { run, file, read, put, actions } = interrupt(t, "moved");
   const recovery = approval(run, /recover/i);
   put(weights, "newer");
@@ -124,8 +118,7 @@ test("model recovery keeps a newer bundle and retains the previous one", t => {
   assert.equal(actions(), "download ");
 });
 
-// Job: trap: DYD-2573, missing or unverifiable owner data must not be treated as stale.
-test("model recovery leaves an uncertain owner and its contents alone", t => {
+test("trap: DYD-2573, missing or unverifiable owner data must not be treated as stale. | model recovery leaves an uncertain owner and its contents alone", t => {
   const { run, put, read, actions } = fixture(t);
   put(weights, "corrupt");
   const step = approval(run, /invalid ONNX/);
@@ -139,9 +132,8 @@ test("model recovery leaves an uncertain owner and its contents alone", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2573, the pipeline gate hid an unrelated standalone recovery step.
 for (const stage of ["speech", "render"]) {
-  test("standalone " + stage + " recovery works without the video encoder", t => {
+  test("trap: DYD-2573, the pipeline gate hid an unrelated standalone recovery step. | standalone " + stage + " recovery works without the video encoder", t => {
     const { run, hide, actions } = fixture(t);
     const speech = stage === "speech";
     const flags = ["--stage", stage];
@@ -163,8 +155,7 @@ for (const stage of ["speech", "render"]) {
   });
 }
 
-// Job: trap: DYD-2573, a local npm prefix can contain a redirected install tree.
-test("npm stops before writing through a redirected node_modules", t => {
+test("trap: DYD-2573, a local npm prefix can contain a redirected install tree. | npm stops before writing through a redirected node_modules", t => {
   const { file, hide, run, actions } = fixture(t);
   hide("node_modules");
   const approved = approval(run, /playwright/);
@@ -175,9 +166,8 @@ test("npm stops before writing through a redirected node_modules", t => {
   assert.ok(!fs.existsSync(file("package.json")));
 });
 
-// Job: trap: DYD-2582, npm inherited cache and log paths outside the disclosed project.
 for (const source of ["environment", "configuration"]) {
-  test("npm cache and logs stay local despite changed " + source, t => {
+  test("trap: DYD-2582, npm inherited cache and log paths outside the disclosed project. | npm cache and logs stay local despite changed " + source, t => {
     const { run, hide, file, read, actions } = fixture(t);
     hide("node_modules/shiki");
     const approved = approval(run, /shiki/);
@@ -201,9 +191,8 @@ for (const source of ["environment", "configuration"]) {
   });
 }
 
-// Job: trap: DYD-2582, the approved directory itself or a nested npm path can redirect writes.
 for (const redirect of [".npm-cache", ".npm-cache/_logs", ".npm-cache/_cacache/content-v2"]) {
-  test("npm cache rejects a redirect at " + redirect + " before writes", t => {
+  test("trap: DYD-2582, the approved directory itself or a nested npm path can redirect writes. | npm cache rejects a redirect at " + redirect + " before writes", t => {
     const { run, hide, file, actions } = fixture(t);
     hide("node_modules/shiki");
     const approved = approval(run, /shiki/);
@@ -216,8 +205,7 @@ for (const redirect of [".npm-cache", ".npm-cache/_logs", ".npm-cache/_cacache/c
   });
 }
 
-// Job: trap: DYD-2582, the previous bundle survived but its empty parent had disappeared.
-test("model parent is recreated only during approved local recovery", t => {
+test("trap: DYD-2582, the previous bundle survived but its empty parent had disappeared. | model parent is recreated only during approved local recovery", t => {
   const { run, hide, file, read, approved, actions } = interrupt(t, "moved");
   const parent = path.dirname(model);
   hide(parent);
@@ -232,8 +220,7 @@ test("model parent is recreated only during approved local recovery", t => {
   assert.equal(actions(), "download ");
 });
 
-// Job: trap: DYD-2582, accepting a new symlink while restoring redirects the saved bundle.
-test("model parent recovery refuses a new redirect and keeps its backup", t => {
+test("trap: DYD-2582, accepting a new symlink while restoring redirects the saved bundle. | model parent recovery refuses a new redirect and keeps its backup", t => {
   const { run, hide, file, read, actions } = interrupt(t, "moved");
   const parent = path.dirname(model);
   hide(parent);
@@ -246,16 +233,14 @@ test("model parent recovery refuses a new redirect and keeps its backup", t => {
   assert.equal(actions(), "download ");
 });
 
-// Job: trap: DYD-2582, a build-capable ffmpeg may omit the lavfi input device.
-test("full readiness does not require the lavfi input device", t => {
+test("trap: DYD-2582, a build-capable ffmpeg may omit the lavfi input device. | full readiness does not require the lavfi input device", t => {
   const { run, actions } = fixture(t);
   succeeds(run("check", [], { MISSING_CODEC: "lavfi" }), /Ready/);
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2588, a CPU package approval could trigger a CUDA download.
 for (const inherited of ["missing", "overridden"]) {
-  test("CPU setup skips CUDA when the original setting is " + inherited, t => {
+  test("trap: DYD-2588, a CPU package approval could trigger a CUDA download. | CPU setup skips CUDA when the original setting is " + inherited, t => {
     const { run, hide, actions, read } = fixture(t);
     hide("node_modules/shiki");
     const approved = approval(run, /shiki/, { npm_config_onnxruntime_node_install_cuda: "skip" });
@@ -274,8 +259,7 @@ for (const inherited of ["missing", "overridden"]) {
   });
 }
 
-// Job: trap: DYD-2588, optional source generators prevented a working renderer from building.
-test("production media tools build without source generators", t => {
+test("trap: DYD-2588, optional source generators prevented a working renderer from building. | production media tools build without source generators", t => {
   const { run, file, actions } = fixture(t);
   const env = { MISSING_MEDIA: "generators" };
   const flags = ["--engine", "espeak", "--target", "0"];
@@ -286,9 +270,8 @@ test("production media tools build without source generators", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2588, a synthetic MP4 alone missed the actual input and verification paths.
 for (const missing of ["concat", "png", "wav", "setsar", "format=yuv420p", "fps=30", "ssim", "volumedetect"]) {
-  test("production media readiness rejects missing " + missing, t => {
+  test("trap: DYD-2588, a synthetic MP4 alone missed the actual input and verification paths. | production media readiness rejects missing " + missing, t => {
     const { run, actions } = fixture(t);
     const env = { MISSING_MEDIA: missing };
     for (const verb of ["check", "build"]) stopped(run(verb, [], env), /ffmpeg/i);
@@ -301,8 +284,7 @@ for (const missing of ["concat", "png", "wav", "setsar", "format=yuv420p", "fps=
   });
 }
 
-// Job: trap: DYD-2593, npm can run unrelated install scripts from an existing manifest.
-test("package repair disables lifecycle downloads despite changed npm settings", t => {
+test("trap: DYD-2593, npm can run unrelated install scripts from an existing manifest. | package repair disables lifecycle downloads despite changed npm settings", t => {
   const { run, hide, put, actions, read, file } = fixture(t);
   const manifest = JSON.stringify({
     dependencies: { puppeteer: "24.0.0" },
@@ -330,9 +312,8 @@ test("package repair disables lifecycle downloads despite changed npm settings",
   assert.equal(actions(), "npm ");
 });
 
-// Job: trap: DYD-2593, seekable faststart works without pipe or fragmented MP4 support.
 for (const missing of ["pipe:", "frag_keyframe", "empty_moov", "+faststart"]) {
-  test("seekable media readiness with no " + missing, t => {
+  test("trap: DYD-2593, seekable faststart works without pipe or fragmented MP4 support. | seekable media readiness with no " + missing, t => {
     const { run, file, actions, read } = fixture(t);
     const scratch = file("scratch");
     fs.mkdirSync(scratch);
@@ -362,8 +343,7 @@ for (const missing of ["pipe:", "frag_keyframe", "empty_moov", "+faststart"]) {
   });
 }
 
-// Job: edge: a failed encoder can leave a partial MP4, or verification can fail after encoding.
-test("seekable probe cleans up partial and rejected media without touching other files", t => {
+test("edge: a failed encoder can leave a partial MP4, or verification can fail after encoding. | seekable probe cleans up partial and rejected media without touching other files", t => {
   const { run, put, file, read, actions } = fixture(t);
   const scratch = file("scratch");
   put("scratch/sample.mp4", "unrelated");
@@ -376,8 +356,7 @@ test("seekable probe cleans up partial and rejected media without touching other
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-3710, Playwright skips a marked revision, so an approved install restored nothing.
-test("approved setup restores a lost Chromium executable that Playwright still marks installed", t => {
+test("trap: DYD-3710, Playwright skips a marked revision, so an approved install restored nothing. | approved setup restores a lost Chromium executable that Playwright still marks installed", t => {
   const { run, put, file } = fixture(t);
   const marker = "browsers/chromium-123/INSTALLATION_COMPLETE";
   const shell = "browsers/chromium_headless_shell-123/INSTALLATION_COMPLETE";

@@ -21,8 +21,7 @@ function clean(f) {
   assert.equal(f.actions(), "");
 }
 
-// Job: trap: DYD-3714 and DYD-3724, builds that finished together lost a video or the other voice's rate.
-test("builds with different voices that save together keep both videos and both rates", t => {
+test("trap: DYD-3714 and DYD-3724, builds that finished together lost a video or the other voice's rate. | builds with different voices that save together keep both videos and both rates", t => {
   const f = scene(t, `
     const link = fs.linkSync;
     fs.linkSync = (src, dest) => {
@@ -42,9 +41,8 @@ test("builds with different voices that save together keep both videos and both 
   clean(f);
 });
 
-// Job: trap: DYD-3714, an estimate that cannot be saved must not cost the video or the exit code.
 for (const step of ["mkdtempSync", "copyFileSync", "rmSync"]) {
-  test("a build delivers although saving its speaking rate fails at " + step, t => {
+  test("trap: DYD-3714, an estimate that cannot be saved must not cost the video or the exit code. | a build delivers although saving its speaking rate fails at " + step, t => {
     const f = scene(t, `
       fs.linkSync = () => { throw Object.assign(Error("no hard links"), { code: "EPERM" }); };
       const call = fs.${step};
@@ -67,9 +65,8 @@ function occupied(t, extra = "") {
   return { f, take };
 }
 
-// Job: trap: DYD-3728, a new take replaced a file a page was using, on a full build and on an over-long plan.
 for (const [target, status] of [["0", 0], ["10", 2]]) {
-  test("a new take goes beside a file at its path with target " + target, t => {
+  test("trap: DYD-3728, a new take replaced a file a page was using, on a full build and on an over-long plan. | a new take goes beside a file at its path with target " + target, t => {
     const { f, take } = occupied(t);
     const result = f.run("build", ["--target", target], long);
     assert.equal(result.status, status, result.output);
@@ -79,17 +76,15 @@ for (const [target, status] of [["0", 0], ["10", 2]]) {
   });
 }
 
-// Job: trap: DYD-3715, voicing a damaged take again was lost, and paid for again, when the build failed later.
-test("a line voiced again survives a later failure", t => {
+test("trap: DYD-3715, voicing a damaged take again was lost, and paid for again, when the build failed later. | a line voiced again survives a later failure", t => {
   const { f } = occupied(t);
   stopped(f.run("build", ["--target", "0"], { ...long, SHEET_FAIL: "capture" }), /sheet failed capture/);
   succeeds(f.run("speak", [], long), /voiced 0 lines \(1 cached\)/);
   clean(f);
 });
 
-// Job: trap: DYD-3728, a file that arrived between the check and the write was replaced.
 for (const links of [true, false]) {
-  test("a take never replaces a file that has just arrived, " + (links ? "with" : "without") + " hard links", t => {
+  test("trap: DYD-3728, a file that arrived between the check and the write was replaced. | a take never replaces a file that has just arrived, " + (links ? "with" : "without") + " hard links", t => {
     const f = scene(t, `
       const link = fs.linkSync, copy = fs.copyFileSync;
       const arrive = file => { if (!fs.existsSync("arrived")) { fs.writeFileSync("arrived", file); fs.writeFileSync(file, "original recording"); } };
@@ -110,8 +105,7 @@ for (const links of [true, false]) {
   });
 }
 
-// Job: trap: DYD-3715, a full disk must not send a finished paid line to the voice again.
-test("a take that cannot be saved stops the run without another call", t => {
+test("trap: DYD-3715, a full disk must not send a finished paid line to the voice again. | a take that cannot be saved stops the run without another call", t => {
   const f = scene(t, `
     const start = child.spawn;
     child.spawn = (cmd, args, options) => {
@@ -124,8 +118,7 @@ test("a take that cannot be saved stops the run without another call", t => {
   clean(f);
 });
 
-// Job: trap: DYD-3734, optional rate storage stopped a ready build.
-test("a build delivers and leaves an unusable rate folder alone", t => {
+test("trap: DYD-3734, optional rate storage stopped a ready build. | a build delivers and leaves an unusable rate folder alone", t => {
   const f = scene(t);
   f.put("rates", "existing");
   succeeds(f.run("build", ["--target", "0"], long), /speaking rate not saved cleanly/);
@@ -136,9 +129,8 @@ test("a build delivers and leaves an unusable rate folder alone", t => {
 
 const rateName = "rates/949a6ca50b144c0d";
 
-// Job: trap: DYD-3744, saving a rate replaced a file the storyboard shows, or one that had just arrived.
 for (const arrival of ["before", "during"]) {
-  test("a rate never replaces a file that arrived " + arrival + " the build", t => {
+  test("trap: DYD-3744, saving a rate replaced a file the storyboard shows, or one that had just arrived. | a rate never replaces a file that arrived " + arrival + " the build", t => {
     const f = scene(t, `
       const link = fs.linkSync;
       fs.linkSync = (from, to) => {
@@ -157,8 +149,7 @@ for (const arrival of ["before", "during"]) {
   });
 }
 
-// Job: contract: animatic/SKILL.md, the rate is the average of up to eight measurements, none of them replaced.
-test("the estimate averages the measurements and a ninth is not kept", t => {
+test("contract: animatic/SKILL.md, the rate is the average of up to eight measurements, none of them replaced. | the estimate averages the measurements and a ninth is not kept", t => {
   const f = scene(t);
   const file = n => rateName + (n > 1 ? "-" + n : "") + ".json";
   f.put(file(1), JSON.stringify({ [rateKey]: 2 }));
@@ -173,8 +164,7 @@ test("the estimate averages the measurements and a ninth is not kept", t => {
   assert.equal(fs.readdirSync(f.file("rates")).length, 8);
 });
 
-// Job: trap: DYD-3747, removing the damaged original hid the line voiced again, and it was voiced a third time.
-test("a line voiced again is reused after the damaged one is removed", t => {
+test("trap: DYD-3747, removing the damaged original hid the line voiced again, and it was voiced a third time. | a line voiced again is reused after the damaged one is removed", t => {
   const { f, take } = occupied(t);
   succeeds(f.run("speak", [], long), /voiced 1 line \(0 cached\)/);
   fs.unlinkSync(f.file(take));
@@ -184,8 +174,7 @@ test("a line voiced again is reused after the damaged one is removed", t => {
   clean(f);
 });
 
-// Job: trap: DYD-3715, a stopped run threw away paid narration and left a hidden folder.
-test("a stopped run keeps finished narration and leaves no scratch folder", { skip: process.platform === "win32" }, t => {
+test("trap: DYD-3715, a stopped run threw away paid narration and left a hidden folder. | a stopped run keeps finished narration and leaves no scratch folder", { skip: process.platform === "win32" }, t => {
   const f = scene(t, `
     const start = child.spawn;
     child.spawn = (cmd, args, options) => {
@@ -211,9 +200,8 @@ test("a stopped run keeps finished narration and leaves no scratch folder", { sk
   succeeds(f.run("speak", command), /voiced 1 line \(1 cached\)/);
 });
 
-// Job: trap: DYD-3717, the documented screenshot recipe failed on a fresh work folder.
 for (const [verb, args] of [["screenshot", ["http://localhost:3000/orders", "-o", "new/frames/05.png"]], ["say", ["-o", "new/frames/line.wav"]]]) {
-  test(verb + " creates its missing output folder only for a finished file", t => {
+  test(`trap: DYD-3717, the documented screenshot recipe failed on a fresh work folder. | ${verb + " creates its missing output folder only for a finished file"}`, t => {
     const f = scene(t);
     const pw = "node_modules/playwright/index.js";
     f.put(pw, f.read(pw).replace('fail("capture");', 'if (process.env.NO_CAPTURE) throw Error("no capture");'));
@@ -226,16 +214,14 @@ for (const [verb, args] of [["screenshot", ["http://localhost:3000/orders", "-o"
   });
 }
 
-// Job: trap: DYD-3726, an outer folder was checked before the one inside it was removed.
-test("a failed build removes every nested folder it created", t => {
+test("trap: DYD-3726, an outer folder was checked before the one inside it was removed. | a failed build removes every nested folder it created", t => {
   const f = scene(t, 'child.execFileSync = () => { throw Error("verification failed"); };');
   stopped(f.run("build", ["--target", "0", "--sheet", "new/sheet.png", "-o", "new/sub/movie.mp4"], long), /verification failed/);
   assert.ok(!fs.existsSync(f.file("new")));
   clean(f);
 });
 
-// Job: trap: DYD-3716, voice commands the shell runs were reported as unavailable.
-test("voice checks read a command's program as the shell does", t => {
+test("trap: DYD-3716, voice commands the shell runs were reported as unavailable. | voice checks read a command's program as the shell does", t => {
   const f = scene(t, `
     const invoke = child.spawnSync;
     child.spawnSync = (command, args, options) => {

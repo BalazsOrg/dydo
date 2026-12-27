@@ -4,8 +4,7 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { approval, fixture, model, stopped, succeeds, weights } from "./animatic-fixture.mjs";
 
-// Job: trap: DYD-2463, a cached speech rate outlives the model.
-test("only approved setup can recover missing weights despite a saved rate", (t) => {
+test("trap: DYD-2463, a cached speech rate outlives the model. | only approved setup can recover missing weights despite a saved rate", (t) => {
   const { run, hide, actions } = fixture(t);
   hide(weights);
   for (const verb of ["setup", "check", "say", "speak", "build"]) {
@@ -23,8 +22,7 @@ test("only approved setup can recover missing weights despite a saved rate", (t)
   assert.equal(actions(), "download ");
 });
 
-// Job: trap: DYD-2524, build ran setup when a package disappeared.
-test("missing Shiki stops a full build without npm, even with force", (t) => {
+test("trap: DYD-2524, build ran setup when a package disappeared. | missing Shiki stops a full build without npm, even with force", (t) => {
   const { run, hide, put, actions } = fixture(t);
   put("story.json", '[{"say":"Hello","frame":{"type":"code","path":"example.js"}}]');
   hide("node_modules/shiki");
@@ -39,8 +37,7 @@ test("missing Shiki stops a full build without npm, even with force", (t) => {
   assert.equal(actions(), "npm ");
 });
 
-// Job: trap: DYD-2524, session consent and voice rates hid the actual selected voice.
-test("fresh checks reuse either installed voice and detect loss of its local data", (t) => {
+test("trap: DYD-2524, session consent and voice rates hid the actual selected voice. | fresh checks reuse either installed voice and detect loss of its local data", (t) => {
   const { run, hide, actions } = fixture(t);
   const bella = ["--voice", "af_bella"];
   for (const flags of [[], bella]) {
@@ -55,16 +52,14 @@ test("fresh checks reuse either installed voice and detect loss of its local dat
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2524, a recipe can trigger an implicit tool or voice download.
-test("custom voice checks reject on-demand installers and absent Piper models", (t) => {
+test("trap: DYD-2524, a recipe can trigger an implicit tool or voice download. | custom voice checks reject on-demand installers and absent Piper models", (t) => {
   const { run, actions } = fixture(t);
   stopped(run("check", ["--tts-command", "npx some-voice {text} {out}"]), /installer/);
   stopped(run("check", ["--tts-command", "piper --model missing.onnx --output_file {out}.wav"]), /missing.onnx/);
   assert.equal(actions(), "");
 });
 
-// Job: edge: lose weights inside the model loader after all local checks.
-test("speech and build cannot download even when the cache vanishes during loading", (t) => {
+test("edge: lose weights inside the model loader after all local checks. | speech and build cannot download even when the cache vanishes during loading", (t) => {
   for (const verb of ["say", "speak", "build"]) {
     const { run, actions } = fixture(t);
     const result = run(verb, [], { LOSE_WEIGHTS: "1" });
@@ -73,8 +68,7 @@ test("speech and build cannot download even when the cache vanishes during loadi
   }
 });
 
-// Job: trap: DYD-2532, a package approval also downloaded undisclosed weights and Chromium.
-test("one approval covers only the reported step, even when dependencies change", t => {
+test("trap: DYD-2532, a package approval also downloaded undisclosed weights and Chromium. | one approval covers only the reported step, even when dependencies change", t => {
   const { run, hide, actions } = fixture(t);
   hide("node_modules/shiki");
   hide(weights);
@@ -94,8 +88,7 @@ test("one approval covers only the reported step, even when dependencies change"
   assert.equal(actions(), "npm browser ");
 });
 
-// Job: trap: DYD-2532, npm can reconcile a changed manifest after the user approved its old contents.
-test("package approval expires when the install manifest changes", t => {
+test("trap: DYD-2532, npm can reconcile a changed manifest after the user approved its old contents. | package approval expires when the install manifest changes", t => {
   const { run, hide, put, actions } = fixture(t);
   hide("node_modules/shiki");
   const approved = approval(run, /shiki/i);
@@ -104,15 +97,13 @@ test("package approval expires when the install manifest changes", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2532, executable Chromium exits at launch.
-test("check reports Chromium startup failure even when its executable exists", t => {
+test("trap: DYD-2532, executable Chromium exits at launch. | check reports Chromium startup failure even when its executable exists", t => {
   const { run, actions } = fixture(t);
   stopped(run("check", [], { BROKEN_BROWSER: "1" }), /Chromium.*shared library missing/);
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2532, unrelated renderer dependencies stopped native speech.
-test("say and speak work with only native speech and ffmpeg", t => {
+test("trap: DYD-2532, unrelated renderer dependencies stopped native speech. | say and speak work with only native speech and ffmpeg", t => {
   const { run, hide, read, actions } = fixture(t);
   hide("node_modules");
   const flags = ["--engine", "espeak", "--voice", "en", "--css", "absent.css"];
@@ -123,8 +114,7 @@ test("say and speak work with only native speech and ffmpeg", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2532, rendering a title required a voice and the stitcher.
-test("render works without speech, code highlighting or ffmpeg", t => {
+test("trap: DYD-2532, rendering a title required a voice and the stitcher. | render works without speech, code highlighting or ffmpeg", t => {
   const { run, hide, read, actions } = fixture(t);
   hide("node_modules/kokoro-js");
   hide("node_modules/shiki");
@@ -134,8 +124,7 @@ test("render works without speech, code highlighting or ffmpeg", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2532, an invalid nonempty model survived every setup.
-test("model approval stages and verifies a replacement before repairing rejected weights", t => {
+test("trap: DYD-2532, an invalid nonempty model survived every setup. | model approval stages and verifies a replacement before repairing rejected weights", t => {
   const { run, put, read, actions } = fixture(t);
   put(weights, "corrupt");
   stopped(run("build"), /invalid ONNX/);
@@ -150,8 +139,7 @@ test("model approval stages and verifies a replacement before repairing rejected
   assert.equal(actions(), "download download ");
 });
 
-// Job: trap: DYD-2539, inherited npm settings redirect an approved local install.
-test("npm uses the disclosed local destination despite a changed global prefix", t => {
+test("trap: DYD-2539, inherited npm settings redirect an approved local install. | npm uses the disclosed local destination despite a changed global prefix", t => {
   const { run, hide, file, read } = fixture(t);
   hide("node_modules/shiki");
   const approved = approval(run, /shiki/i);
@@ -162,9 +150,8 @@ test("npm uses the disclosed local destination despite a changed global prefix",
   assert.equal(read("npm-target"), file(".animatic-packages-1/node_modules"));
 });
 
-// Job: trap: DYD-2539, the last blocked file used to leave three new files installed.
 for (const failure of ["directory", "FAIL_PUBLISH", "FAIL_VERIFY"]) {
-  test("model repair preserves the old bundle on " + failure, t => {
+  test("trap: DYD-2539, the last blocked file used to leave three new files installed. | model repair preserves the old bundle on " + failure, t => {
     const { run, put, read, hide, file } = fixture(t);
     const configs = ["config", "tokenizer", "tokenizer_config"].map(name => model + "/" + name + ".json");
     put(model + "/notes", "unrelated");
@@ -196,9 +183,8 @@ for (const failure of ["directory", "FAIL_PUBLISH", "FAIL_VERIFY"]) {
   });
 }
 
-// Job: trap: DYD-2539, the fallback rate rejected a fitting 100-word plan.
 for (const speed of [3.5, 2.5]) {
-  test("uncalibrated speech respects the target at " + speed + " words per second", t => {
+  test("trap: DYD-2539, the fallback rate rejected a fitting 100-word plan. | uncalibrated speech respects the target at " + speed + " words per second", t => {
     const { put, run, read, rates, actions, file } = fixture(t);
     const flags = ["--engine", "espeak", "--voice", "en", "--target", "30"];
     put("story.json", JSON.stringify([1, 2, 3, 4, 5].map(i => ({
@@ -223,8 +209,7 @@ for (const speed of [3.5, 2.5]) {
   });
 }
 
-// Job: trap: DYD-2539, standalone render lost the escaped plain-code fallback.
-test("render escapes plain code when Shiki is absent", t => {
+test("trap: DYD-2539, standalone render lost the escaped plain-code fallback. | render escapes plain code when Shiki is absent", t => {
   const { hide, put, run, read, actions } = fixture(t);
   hide("node_modules/shiki");
   put("sample.js", "<tag> & value");
@@ -236,8 +221,7 @@ test("render escapes plain code when Shiki is absent", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2566, canonical package paths were compared with an alias.
-test("a symlinked home reuses the installed packages and voice", t => {
+test("trap: DYD-2566, canonical package paths were compared with an alias. | a symlinked home reuses the installed packages and voice", t => {
   const { file, run, read, hide, actions } = fixture(t);
   const target = fs.realpathSync.native(file("."));
   fs.symlinkSync(target, file("alias"), "junction");
@@ -251,8 +235,7 @@ test("a symlinked home reuses the installed packages and voice", t => {
   assert.equal(read("npm-target"), file(".animatic-packages-1/node_modules"));
 });
 
-// Job: trap: DYD-2566, the same lexical path and manifest authorized a different npm destination.
-test("package approval cannot follow a retargeted home with identical manifests", t => {
+test("trap: DYD-2566, the same lexical path and manifest authorized a different npm destination. | package approval cannot follow a retargeted home with identical manifests", t => {
   const { file, run, put, hide, actions } = fixture(t);
   for (const dir of ["first", "second"]) put(dir + "/package.json", '{"private":true}');
   const env = { ANIMATIC_HOME: file("alias") };
@@ -266,8 +249,7 @@ test("package approval cannot follow a retargeted home with identical manifests"
   assert.ok(result.output.includes(fs.realpathSync.native(file("second"))), result.output);
 });
 
-// Job: edge: a fresh cache may have an existing symlinked ancestor.
-test("package check discloses an absent home without creating it", t => {
+test("edge: a fresh cache may have an existing symlinked ancestor. | package check discloses an absent home without creating it", t => {
   const { file, run, actions } = fixture(t);
   fs.symlinkSync(file("."), file("alias"), "junction");
   const result = run("check", [], { ANIMATIC_HOME: file("alias/absent/cache") });
@@ -277,9 +259,8 @@ test("package check discloses an absent home without creating it", t => {
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2566, PowerShell on PATH alone was enough to accept default SAPI.
 for (const missing of ["NO_SYNTH", "NO_VOICE"]) {
-  test("default SAPI voice checks fail without " + missing, t => {
+  test("trap: DYD-2566, PowerShell on PATH alone was enough to accept default SAPI. | default SAPI voice checks fail without " + missing, t => {
     const { run, actions } = fixture(t);
     const flags = ["--engine", "sapi"];
     succeeds(run("check", flags), /Ready/);
@@ -288,8 +269,7 @@ for (const missing of ["NO_SYNTH", "NO_VOICE"]) {
   });
 }
 
-// Job: trap: DYD-2566, ffmpeg reported a version but lacked the video encoder.
-test("libx264 is required for the pipeline and optional for standalone speech and rendering", t => {
+test("trap: DYD-2566, ffmpeg reported a version but lacked the video encoder. | libx264 is required for the pipeline and optional for standalone speech and rendering", t => {
   const { run, actions } = fixture(t);
   const env = { NO_X264: "1" };
   succeeds(run("check"), /Ready/);
@@ -299,15 +279,13 @@ test("libx264 is required for the pipeline and optional for standalone speech an
   assert.equal(actions(), "");
 });
 
-// Job: trap: DYD-2566, an intentionally empty override was rejected as corrupt.
-test("render accepts a readable empty stylesheet", t => {
+test("trap: DYD-2566, an intentionally empty override was rejected as corrupt. | render accepts a readable empty stylesheet", t => {
   const { run, put } = fixture(t);
   put("empty.css", "");
   succeeds(run("render", ["--css", "empty.css"]), /rendered/);
 });
 
-// Job: trap: DYD-2566, a failed verifier rolled back another process's successful publication.
-test("overlapping model repair cannot publish during final verification", async t => {
+test("trap: DYD-2566, a failed verifier rolled back another process's successful publication. | overlapping model repair cannot publish during final verification", async t => {
   const { run, put, read, actions, repairUntilVerification } = fixture(t);
   put(weights, "corrupt");
   put(model + "/config.json", "old");
