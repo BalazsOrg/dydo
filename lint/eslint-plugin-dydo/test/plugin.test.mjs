@@ -4,8 +4,7 @@ import { test } from 'node:test';
 import { Linter } from '../../../DynaDocs.Tests/coverage/ordering-tools.mjs';
 import dydo from 'eslint-plugin-dydo';
 
-// Job: contract: DR 075 §3 and typescript.md, recommended enforces stepdown at error without a sorter
-test('a JS consumer gets caller-first diagnostics and a fix from recommended alone', () => {
+test('contract: DR 075 §3 and typescript.md, recommended enforces stepdown at error without a sorter | a JS consumer gets caller-first diagnostics and a fix from recommended alone', () => {
   const { name, version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   assert.deepEqual(dydo.meta, { name, version, namespace: 'dydo' });
   for (const rule of Object.keys(dydo.rules))

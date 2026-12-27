@@ -48,7 +48,6 @@ function check(source, expected, { filename = 'Cart.ts', settings = options, sor
   return diagnostics;
 }
 
-// Job: contract: typescript.md sort-classes and DYD-2998, stable groups preserve each initializer and key sequence
 for (const [name, before, after] of [
   ['non-alphabetic peers', 'z() {} a() {} count = 0;', 'count = 0; z() {} a() {}'],
   ['independent constructor and prototype keys', 'read() {} static open() {}', 'static open() {} read() {}'],
@@ -62,12 +61,11 @@ for (const [name, before, after] of [
   ['two initializer sequences', 'one = 1; static two = 2; three = 3; static four = 4;',
     'static two = 2; static four = 4; one = 1; three = 3;'],
 ]) {
-  test(`apply a stable class fix for ${name}`, () => {
+  test(`contract: typescript.md sort-classes and DYD-2998, stable groups preserve each initializer and key sequence | apply a stable class fix for ${name}`, () => {
     check(`class Cart { ${before} }`, `class Cart { ${after} }`);
   });
 }
 
-// Job: contract: typescript.md sort-classes and DYD-2998, withhold the whole edit when an observable order is at risk
 for (const [risk, members] of [
   ['prototype keys', 'read() {} get value() { return 1; } count = 1;'],
   ['constructor keys', 'static open() {} static accessor value = 1;'],
@@ -78,24 +76,21 @@ for (const [risk, members] of [
   ['instance accessor key', 'read() {} accessor value = 1;'],
   ['static getter', 'static get x() { return 1 } static make() {} id = 1;'],
 ]) {
-  test(`keep the diagnostic and withhold the fix for ${risk}`, () => check(`class Cart { ${members} }`));
+  test(`contract: typescript.md sort-classes and DYD-2998, withhold the whole edit when an observable order is at risk | keep the diagnostic and withhold the fix for ${risk}`, () => check(`class Cart { ${members} }`));
 }
 
-// Job: trap: DYD-2989, a moved arrow without a terminator can absorb the following member
-test('a deferred callback can cross methods without a source semicolon', () => {
+test('trap: DYD-2989, a moved arrow without a terminator can absorb the following member | a deferred callback can cross methods without a source semicolon', () => {
   check('export class View { render() {} reset() {} onClick = () => this.render() }',
     'export class View { onClick = () => this.render(); render() {} reset() {} }');
 });
 
-// Job: trap: DYD-3230, a class edit can detach a comment from its callback
-test('keep the commented field in place and identify the misplaced member', () => {
+test('trap: DYD-3230, a class edit can detach a comment from its callback | keep the commented field in place and identify the misplaced member', () => {
   const messages = check('export class View { render() {} reset() {}\n  /** Redraws the view on click. */\n  onClick = () => this.render(); }');
   assert.equal(messages.length, 1);
   assert.match(messages[0].message, /"onClick".*before "reset"/);
 });
 
-// Job: trap: DYD-3007, losing TSX syntax suppressed safe fixes and a getter must still not cross render
-test('the TSX parser accepts the stable callback move and rejects the key inversion', () => {
+test('trap: DYD-3007, losing TSX syntax suppressed safe fixes and a getter must still not cross render | the TSX parser accepts the stable callback move and rejects the key inversion', () => {
   const tsx = { filename: 'View.tsx' };
   check('export class View { render() { return <div /> } reset() {} onClick = () => this.render(); }',
     'export class View { onClick = () => this.render(); render() { return <div /> } reset() {} }', tsx);
@@ -103,7 +98,6 @@ test('the TSX parser accepts the stable callback move and rejects the key invers
     undefined, tsx);
 });
 
-// Job: trap: DYD-2975, initialization can expose method order through a setter, callback or getter
 for (const [observer, source] of [
   ['inherited array setter', `const events = [];
 class View { render() {} id = events.push(1); get state() { return 1 } }
@@ -139,10 +133,9 @@ first = View.create();
 View.create()`],
   ['external helper', 'function inspect() { return Reflect.ownKeys(C.prototype) }\nclass C { make() {} names = inspect(); get read() { return 1 } }'],
 ]) {
-  test(`keep prototype order during initialization (${observer})`, () => check(source));
+  test(`trap: DYD-2975, initialization can expose method order through a setter, callback or getter | keep prototype order during initialization (${observer})`, () => check(source));
 }
 
-// Job: trap: DYD-2975, exporting or aliasing a collection lets consumers replace a field initializer's push
 for (const declaration of [
   'const events = []; configure(events);', 'const events = []; events.push = observe;',
   'export const events = [];', 'const events = []; export { events };',
@@ -150,12 +143,11 @@ for (const declaration of [
   'const events = []; export const history = events;', 'const events = []; export function history() { return events }',
   'const events = []; export function history() { return eval("events") }',
 ]) {
-  test(`retain order with ${declaration}`, () => {
+  test(`trap: DYD-2975, exporting or aliasing a collection lets consumers replace a field initializer's push | retain order with ${declaration}`, () => {
     check(declaration + '\nclass View { render() {} id = events.push(1); get state() { return 1 } }\nregister(View);');
   });
 }
 
-// Job: trap: DYD-2998, one uncertain member must stop every edit in the class
 for (const source of [
   'class C { [key()]() {} static [key()] = 2; }',
   '@decorate class C { run() {} x = 1; }',
@@ -167,11 +159,10 @@ for (const source of [
   '// @ts-ignore reason\nclass C { run() {} x = 1; }',
   '// eslint-disable-next-line no-console\nclass C { run() {} x = console.log(1); }',
 ]) {
-  test(`withhold all fixes for ${source}`, () => check(source));
+  test(`trap: DYD-2998, one uncertain member must stop every edit in the class | withhold all fixes for ${source}`, () => check(source));
 }
 
-// Job: trap: default alphabetical sorting can reverse field initialization
-test('unconfigured sort-classes can report but cannot fix', () => {
+test('trap: default alphabetical sorting can reverse field initialization | unconfigured sort-classes can report but cannot fix', () => {
   check('class C { z = record(1); a = record(2); }', undefined, { settings: null });
 });
 
@@ -191,28 +182,25 @@ function proposed(...edits) {
   };
 }
 
-// Job: trap: treating any external sorter's proposal as uncertain would also suppress a valid complete edit
-test('a consistent proposed permutation still moves the field across a method', () => {
+test('trap: treating any external sorter\'s proposal as uncertain would also suppress a valid complete edit | a consistent proposed permutation still moves the field across a method', () => {
   const sorter = proposed(' x = 1; run() {} ', ' x = 1; run() {} ');
   check('class C { run() {} x = 1; }', 'class C { x = 1; run() {} }', { sorter });
 });
 
-// Job: trap: a third-party proposal can violate the initializer order even with stable groups
 for (const [first, second] of [
   ['static x = 1;', 'static { log() }'], ['static { log() }', 'static accessor y = 2;'],
   ['#x = 1;', 'accessor y = 2;'], ['accessor #x = 1;', 'y = 2;'],
 ]) {
-  test(`reject a sorter proposal moving ${second} ahead of ${first}`, () => {
+  test(`trap: a third-party proposal can violate the initializer order even with stable groups | reject a sorter proposal moving ${second} ahead of ${first}`, () => {
     check(`class C { ${first} ${second} }`, undefined, { sorter: proposed(second + ' ' + first) });
   });
 }
 
-// Job: trap: changed, lost, duplicate or conflicting edits cannot be accepted as permutations
 for (const edits of [
   ['x = 2; run() {}'], ['x = 1;'], ['x = 1; x = 1;'], ['x = 1; run('],
   ['x = 1; run() {}', 'x = 2; run() {}'],
 ]) {
-  test(`withhold the entire proposal ${edits.join(' versus ')}`, () => {
+  test(`trap: changed, lost, duplicate or conflicting edits cannot be accepted as permutations | withhold the entire proposal ${edits.join(' versus ')}`, () => {
     const messages = check('class C { run() {} x = 1; }', undefined, { sorter: proposed(...edits) });
     assert.equal(messages.length, edits.length);
   });

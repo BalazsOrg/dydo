@@ -33,10 +33,8 @@ function clean(f) {
   assert.equal(f.actions(), "");
 }
 
-// Job: trap: DYD-3862, Kokoro's phonemizer rethrows every uncaught error, which printed its code and skipped the cleanup.
-// DYD-3898, a thrown value that is no ordinary Error printed no cause.
 for (const [origin, cause] of [["command", "ffprobe refused the video"], ["page event", "page crashed"], ["string", "plain words"], ["library", "odd error"]]) {
-  test("a Kokoro build that fails in a " + origin + " prints its cause and leaves nothing behind", t => {
+  test("trap: DYD-3862, Kokoro's phonemizer rethrows every uncaught error, which printed its code and skipped the cleanup. DYD-3898, a thrown value that is no ordinary Error printed no cause. | a Kokoro build that fails in a " + origin + " prints its cause and leaves nothing behind", t => {
     const f = scene(t, `
       if (process.env.ORIGIN === "command") child.execFileSync = () => { throw Error("ffprobe refused the video"); };
       if (process.env.ORIGIN === "string") child.execFileSync = () => { throw "plain words"; };
@@ -54,8 +52,7 @@ for (const [origin, cause] of [["command", "ffprobe refused the video"], ["page 
   });
 }
 
-// Job: trap: DYD-3862, a rollback that fails names the folder to inspect and every cause.
-test("a failed rollback prints its causes", t => {
+test("trap: DYD-3862, a rollback that fails names the folder to inspect and every cause. | a failed rollback prints its causes", t => {
   const f = scene(t, `
     const move = fs.renameSync;
     fs.renameSync = (src, dest) => {
@@ -72,8 +69,7 @@ test("a failed rollback prints its causes", t => {
   assert.match(result.output, /folder locked/);
 });
 
-// Job: trap: DYD-3927, a folder that could not be removed replaced the reason a stage failed.
-test("a stage that fails names its own cause when its folder is locked", t => {
+test("trap: DYD-3927, a folder that could not be removed replaced the reason a stage failed. | a stage that fails names its own cause when its folder is locked", t => {
   const f = scene(t, `
     const remove = fs.rmSync;
     fs.rmSync = (dir, options) => {
@@ -88,10 +84,8 @@ test("a stage that fails names its own cause when its folder is locked", t => {
   clean(f);
 });
 
-// Job: trap: DYD-3862 and DYD-3897, a voice that failed while the sheet was drawn left the sheet's folder in the
-// temporary directory, and a folder that could not be removed kept every other one from being removed.
 for (const locked of ["", "sheet", "voice"]) {
-  test("a failed voice leaves no " + (locked ? "other folder when the " + locked + " folder is locked" : "temporary folder of another stage"), t => {
+  test("trap: DYD-3862 and DYD-3897, a voice that failed while the sheet was drawn left the sheet's folder in the temporary directory, and a folder that could not be removed kept every other one from being removed. | a failed voice leaves no " + (locked ? "other folder when the " + locked + " folder is locked" : "temporary folder of another stage"), t => {
     const f = scene(t, `
       globalThis.setTimeout = cb => setImmediate(cb);
       const start = child.spawn;
@@ -118,8 +112,7 @@ for (const locked of ["", "sheet", "voice"]) {
   });
 }
 
-// Job: trap: DYD-3900, a page that loaded an address naming no local file failed the whole build.
-test("a page may load addresses that name no local file", t => {
+test("trap: DYD-3900, a page that loaded an address naming no local file failed the whole build. | a page may load addresses that name no local file", t => {
   const { f, build, page } = loading(t);
   const folder = page.slice(0, page.lastIndexOf("/") + 1);
   const urls = ["file://cdn.example/x.js", folder + "a%2Fb.png", folder + "%zz.png", folder + "%ff.png", page + "/", page + "/logo.png", folder,

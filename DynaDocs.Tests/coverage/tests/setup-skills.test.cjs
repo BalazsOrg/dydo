@@ -92,9 +92,7 @@ function succeeds(root) {
   assert.equal(result.status, 0, result.stdout + result.stderr);
 }
 
-// Job: contract: README "Adopting the skills" step 3 and about-dynadocs §2, every skill linked flat into both host
-// roots, found by the walk rule (a folder holding SKILL.md is a skill, any other folder a category, at any depth)
-test('every skill is linked flat into both host roots, however deep its category', (t) => {
+test('contract: README "Adopting the skills" step 3 and about-dynadocs §2, every skill linked flat into both host roots, found by the walk rule (a folder holding SKILL.md is a skill, any other folder a category, at any depth) | every skill is linked flat into both host roots, however deep its category', (t) => {
   const root = project(t);
   const skills = {
     alpha: skill(root, 'engineering/alpha'),
@@ -111,8 +109,7 @@ test('every skill is linked flat into both host roots, however deep its category
   }
 });
 
-// Job: contract: README "Adopting the skills", the script always creates both host roots
-test('a project wired for one host gets the other host root too', (t) => {
+test('contract: README "Adopting the skills", the script always creates both host roots | a project wired for one host gets the other host root too', (t) => {
   const root = project(t);
   const source = skill(root, 'engineering/alpha');
   succeeds(root);
@@ -123,8 +120,7 @@ test('a project wired for one host gets the other host root too', (t) => {
   for (const host of HOSTS) assert.equal(linked(root, host, 'alpha'), source);
 });
 
-// Job: contract: README "Adopting the skills", the script is safe to rerun
-test('a rerun exits zero and changes nothing', (t) => {
+test('contract: README "Adopting the skills", the script is safe to rerun | a rerun exits zero and changes nothing', (t) => {
   const root = project(t);
   skill(root, 'engineering/alpha');
   skill(root, 'roles/officers/beta');
@@ -160,10 +156,8 @@ const collisions = [
   }],
 ];
 
-// Job: contract: README "Adopting the skills", the script checks its whole plan before creating anything, stops at
-// the first collision it names, and never replaces host configuration or unrelated skills
 for (const [kind, occupy] of collisions) {
-  test(`a skill's place held by ${kind} stops the run before anything is created`, (t) => {
+  test(`contract: README "Adopting the skills", the script checks its whole plan before creating anything, stops at the first collision it names, and never replaces host configuration or unrelated skills | a skill's place held by ${kind} stops the run before anything is created`, (t) => {
     const root = project(t);
     skill(root, 'engineering/alpha');
     skill(root, 'engineering/beta');
@@ -179,8 +173,7 @@ for (const [kind, occupy] of collisions) {
   });
 }
 
-// Job: contract: README "Adopting the skills", the script never replaces host configuration
-test('a host root that is not a folder stops the run before anything is created', (t) => {
+test('contract: README "Adopting the skills", the script never replaces host configuration | a host root that is not a folder stops the run before anything is created', (t) => {
   const root = project(t);
   skill(root, 'engineering/alpha');
   fs.mkdirSync(path.join(root, '.agents'));
@@ -194,9 +187,7 @@ test('a host root that is not a folder stops the run before anything is created'
   assert.deepEqual(snapshot(root), before);
 });
 
-// Job: contract: README "Adopting the skills" and update-dydo's Prove step, the script leaves every entry it did not
-// make alone: a project's own skill folder, a link out of skills/ and a file beside the links
-test('entries the script did not make survive a run byte for byte', (t) => {
+test('contract: README "Adopting the skills" and update-dydo\'s Prove step, the script leaves every entry it did not make alone: a project\'s own skill folder, a link out of skills/ and a file beside the links | entries the script did not make survive a run byte for byte', (t) => {
   const root = project(t);
   skill(root, 'engineering/alpha');
   fs.mkdirSync(path.join(root, '.claude', 'skills', 'own-skill'), { recursive: true });
@@ -214,9 +205,7 @@ test('entries the script did not make survive a run byte for byte', (t) => {
   for (const host of HOSTS) linked(root, host, 'alpha');
 });
 
-// Job: contract: update-dydo's Prove step, after a skill sync every link the script made resolves to a current
-// skill's folder: a skill moved to another category is relinked there
-test('a skill moved to another category is relinked to its new folder', (t) => {
+test('contract: update-dydo\'s Prove step, after a skill sync every link the script made resolves to a current skill\'s folder: a skill moved to another category is relinked there | a skill moved to another category is relinked to its new folder', (t) => {
   const root = project(t);
   const old = skill(root, 'engineering/alpha');
   skill(root, 'engineering/beta');
@@ -229,8 +218,7 @@ test('a skill moved to another category is relinked to its new folder', (t) => {
   for (const host of HOSTS) assert.equal(linked(root, host, 'alpha'), moved);
 });
 
-// Job: contract: skill-mechanics Distribution, after a skill sync links to deleted skills are gone
-test('the link of a deleted skill is removed and every other link stays', (t) => {
+test('contract: skill-mechanics Distribution, after a skill sync links to deleted skills are gone | the link of a deleted skill is removed and every other link stays', (t) => {
   const root = project(t);
   const kept = skill(root, 'engineering/alpha');
   skill(root, 'retired/beta');

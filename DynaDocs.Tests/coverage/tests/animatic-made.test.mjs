@@ -19,8 +19,7 @@ function project(t, extra = "") {
   return f;
 }
 
-// Job: contract: DYD-3992 points 1 and 2, a refusal names every file in the way before any voice or frame work, and no flag forces it.
-test("files no build made stop the build at once, all in one message", t => {
+test("contract: DYD-3992 points 1 and 2, a refusal names every file in the way before any voice or frame work, and no flag forces it. | files no build made stop the build at once, all in one message", t => {
   const f = project(t);
   for (const name of outputs) f.put(name, "mine " + name);
   const before = fs.readdirSync(f.file("."), { recursive: true }).sort();
@@ -36,13 +35,12 @@ test("files no build made stop the build at once, all in one message", t => {
   }
 });
 
-// Job: trap: DYD-4018, a folder or a link at one output's path hid the other files in the way.
 for (const [label, make] of [
   ["folder", file => fs.mkdirSync(file)],
   ["link to a folder", file => fs.symlinkSync(path.dirname(file), file, "junction")],
   ["link to nothing", file => fs.symlinkSync(file + ".gone", file, "junction")],
 ]) {
-  test("a " + label + " at an output's path is listed with the other files in the way", t => {
+  test("trap: DYD-4018, a folder or a link at one output's path hid the other files in the way. | a " + label + " at an output's path is listed with the other files in the way", t => {
     const f = project(t);
     make(f.file("animatic.mp4"));
     f.put("sheet.png", "mine");
@@ -53,8 +51,7 @@ for (const [label, make] of [
   });
 }
 
-// Job: trap: DYD-3992, a storyboard of the same file name replaced another one's animatic in a shared --to folder.
-test("another folder's storyboard of the same name does not replace files, and the first still does", t => {
+test("trap: DYD-3992, a storyboard of the same file name replaced another one's animatic in a shared --to folder. | another folder's storyboard of the same name does not replace files, and the first still does", t => {
   const f = project(t);
   for (const name of ["one", "two"]) f.put(name + "/story.json", JSON.stringify([{ image: "../art.png", say: "Hello from " + name }]));
   succeeds(buildOf(f, "one/story.json", "--to", "shared"), /no warnings/);
@@ -68,8 +65,7 @@ test("another folder's storyboard of the same name does not replace files, and t
   succeeds(buildOf(f, "alias/story.json", "--to", "shared"), /no warnings/);
 });
 
-// Job: contract: animatic/SKILL.md, one new folder is the way out for every output, on this build and the next.
-test("--to builds beside files that are in the way, and rebuilds there", t => {
+test("contract: animatic/SKILL.md, one new folder is the way out for every output, on this build and the next. | --to builds beside files that are in the way, and rebuilds there", t => {
   const f = project(t);
   for (const name of outputs) f.put(name, "mine " + name);
   succeeds(build(f, "--to", "next"), /no warnings/);
@@ -80,8 +76,7 @@ test("--to builds beside files that are in the way, and rebuilds there", t => {
   }
 });
 
-// Job: contract: animatic/SKILL.md, a build replaces what an earlier one made, unless it changed since.
-test("a rebuild replaces its own files until one of them is edited", t => {
+test("contract: animatic/SKILL.md, a build replaces what an earlier one made, unless it changed since. | a rebuild replaces its own files until one of them is edited", t => {
   const f = project(t);
   for (const say of ["Hello", "Hello again", "And again"]) {
     f.put("story.json", JSON.stringify([{ image: "art.png", say }]));
@@ -97,14 +92,13 @@ test("a rebuild replaces its own files until one of them is edited", t => {
   assert.equal(f.read("kept.png"), "drawn over");
 });
 
-// Job: contract: DYD-3992 point 3, only a readable record of this storyboard counts.
 for (const [label, change] of [
   ["missing", (f, name) => fs.rmSync(f.file(name))],
   ["damaged", (f, name) => f.put(name, f.read(name).slice(0, -20))],
   ["empty", (f, name) => f.put(name, "null")],
   ["another storyboard's", (f, name) => f.put(name, f.read(name).replace("story.json", "other.json"))],
 ]) {
-  test("a record that is " + label + " counts as none", t => {
+  test("contract: DYD-3992 point 3, only a readable record of this storyboard counts. | a record that is " + label + " counts as none", t => {
     const f = project(t);
     succeeds(build(f), /no warnings/);
     const movie = f.read("animatic.mp4");
@@ -116,9 +110,8 @@ for (const [label, change] of [
   });
 }
 
-// Job: contract: DYD-3992 point 1, the outputs are checked once more right before publishing.
 for (const [label, name] of [["arrives at", "animatic.mp4"], ["changes at", "sheet.png"]]) {
-  test("a file that " + label + " an output's path during the build is kept", t => {
+  test("contract: DYD-3992 point 1, the outputs are checked once more right before publishing. | a file that " + label + " an output's path during the build is kept", t => {
     const f = project(t, `
       const start = child.spawn;
       child.spawn = (cmd, args, options) => {
@@ -134,8 +127,7 @@ for (const [label, name] of [["arrives at", "animatic.mp4"], ["changes at", "she
   });
 }
 
-// Job: contract: DYD-3992 point 3, two builds at once leave records a later build can use.
-test("two builds of one storyboard at once leave usable records", t => {
+test("contract: DYD-3992 point 3, two builds at once leave records a later build can use. | two builds of one storyboard at once leave usable records", t => {
   const f = project(t, `
     const write = fs.writeFileSync;
     fs.writeFileSync = (file, ...rest) => {
@@ -156,8 +148,7 @@ test("two builds of one storyboard at once leave usable records", t => {
   assert.equal(records(f).length, 1);
 });
 
-// Job: contract: DYD-3992 point 3, records that disagree after two builds at once still let a later build replace its own frame.
-test("a rebuild carries on the record that matches the file", t => {
+test("contract: DYD-3992 point 3, records that disagree after two builds at once still let a later build replace its own frame. | a rebuild carries on the record that matches the file", t => {
   const f = project(t);
   succeeds(build(f), /no warnings/);
   const right = f.read("build/made/" + fs.readdirSync(f.file("build/made"))[0]);
@@ -171,8 +162,7 @@ test("a rebuild carries on the record that matches the file", t => {
   assert.equal(records(f).length, 1);
 });
 
-// Job: trap: DYD-3977, an output on a drive that does not exist failed with a full call stack.
-test("an output on a missing drive names the drive", t => {
+test("trap: DYD-3977, an output on a drive that does not exist failed with a full call stack. | an output on a missing drive names the drive", t => {
   const f = project(t, `
     const look = fs.lstatSync;
     const root = path.parse(process.cwd()).root;

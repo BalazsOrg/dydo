@@ -80,8 +80,7 @@ function installFixture(t, system = 'linux', cpu = 'x64') {
 module.exports = { installFixture };
 
 if (require.main === module) {
-  // Job: trap: a matching version without its executable must not suppress a repair download.
-  test('postinstall retries a missing binary and reports the exact failed release', t => {
+  test('trap: a matching version without its executable must not suppress a repair download. | postinstall retries a missing binary and reports the exact failed release', t => {
     const app = installFixture(t);
     fs.mkdirSync(app.native);
     fs.writeFileSync(app.marker, pkg.version);
@@ -93,8 +92,7 @@ if (require.main === module) {
     assert.deepEqual(fs.readdirSync(app.native), ['.version']);
   });
 
-  // Job: trap: binaries from an older package must not satisfy an upgrade or acquire a new marker on failure.
-  test('a broken archive leaves an upgrade eligible for retry', t => {
+  test('trap: binaries from an older package must not satisfy an upgrade or acquire a new marker on failure. | a broken archive leaves an upgrade eligible for retry', t => {
     const app = installFixture(t);
     fs.mkdirSync(app.native);
     fs.writeFileSync(app.marker, '2.0.0');
@@ -106,8 +104,7 @@ if (require.main === module) {
     assert.equal(fs.readFileSync(app.marker, 'utf8'), '2.0.0');
   });
 
-  // Job: trap: an unsupported architecture should warn at install and give a usable alternative at launch.
-  test('unsupported hosts can finish npm install but cannot launch a mismatched binary', t => {
+  test('trap: an unsupported architecture should warn at install and give a usable alternative at launch. | unsupported hosts can finish npm install but cannot launch a mismatched binary', t => {
     const app = installFixture(t, 'linux', 'riscv64');
     const warning = app.install();
     assert.equal(warning.status, 0, warning.stderr);

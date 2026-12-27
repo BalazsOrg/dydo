@@ -128,7 +128,7 @@ Had the severity bug shipped, the same row is the reproduction: red as in run 2 
 | C# | `[Trait("Job", "<trap\|contract\|edge>: <cite>")]` on the test or its class |
 | Python | a `Job: <kind>: <cite>` line in the test's docstring |
 | Gherkin | a `# Job:` comment heading the feature file |
-| Node | a `// Job:` comment above the `test()` call, or above the loop that registers it |
+| Node | the start of the test's name: `test('<kind>: <cite> \| <what it shows>', …)`. A loop puts it in the name of each test it registers |
 
 ## dydo's boundaries
 
