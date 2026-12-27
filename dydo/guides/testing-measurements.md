@@ -170,8 +170,8 @@ member whose emitted body owns it, so a lambda or field initializer goes with it
 A branch belongs to its origin line. Linux runs the full suite and measures every other point,
 including the neutral remainder of mixed files.
 
-Windows runs only the listed tests. Some reach those native members. Others exercise
-Windows-specific .NET behavior through shared dydo code. Windows checks each test's result.
+Windows runs only the listed tests. They exercise Windows-specific .NET behavior through shared
+dydo code; none reaches those native members. Windows checks each test's result.
 A declared test without an executed result, a result that is not Passed, or a result outside the
 selection fails the Windows run; theory rows count under their method. No threshold applies to
 either portion. The manual `Coverage` workflow's `dotnet-coverage` job runs
