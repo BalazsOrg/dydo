@@ -63,10 +63,9 @@ function converter(t) {
   return f;
 }
 
-// Job: trap: DYD-2618, a nonzero converter exit can leave a perfectly readable short WAV.
 for (const verb of ["say", "speak", "build"]) {
   for (const mode of ["retry", "failure", "short"]) {
-    test("conversion outcome " + verb + " " + mode, t => {
+    test("trap: DYD-2618, a nonzero converter exit can leave a perfectly readable short WAV. | conversion outcome " + verb + " " + mode, t => {
       const f = converter(t);
       const previous = ["sample.wav", "sheet.png", "animatic.mp4", "build/timeline.json"];
       for (const output of previous) f.put(output, "previous");
@@ -90,8 +89,7 @@ for (const verb of ["say", "speak", "build"]) {
   }
 }
 
-// Job: trap: DYD-3715, only the failed member of a mixed batch may be voiced again, in this run or the next.
-test("conversion outcome keeps good peers while a line fails repeatedly", t => {
+test("trap: DYD-3715, only the failed member of a mixed batch may be voiced again, in this run or the next. | conversion outcome keeps good peers while a line fails repeatedly", t => {
   const f = converter(t);
   const result = f.run("speak", command, { CONVERSION: "peers", WPS: "20" });
   stopped(result, /failed 4 times/);
@@ -102,9 +100,8 @@ test("conversion outcome keeps good peers while a line fails repeatedly", t => {
   clean(f);
 });
 
-// Job: trap: DYD-2618, a probeable duration cannot validate an incomplete take.
 for (const mode of ["half sample", "short container"]) {
-  test("conversion outcome rejects " + mode + " despite a reported duration", t => {
+  test("trap: DYD-2618, a probeable duration cannot validate an incomplete take. | conversion outcome rejects " + mode + " despite a reported duration", t => {
     const f = converter(t);
     f.put("sample.wav", "previous");
     stopped(f.run("say", command, { WPS: "20", CONVERSION: mode }), /failed 4 times/);
@@ -114,8 +111,7 @@ for (const mode of ["half sample", "short container"]) {
   });
 }
 
-// Job: trap: DYD-2618, a truncated cache entry must not be stitched as a recording.
-test("conversion outcome rejects a damaged cached take and regenerates just that line", t => {
+test("trap: DYD-2618, a truncated cache entry must not be stitched as a recording. | conversion outcome rejects a damaged cached take and regenerates just that line", t => {
   const f = fixture(t);
   story(f, [{ say: "First" }, { say: "Second" }]);
   const env = { WPS: "20" };
@@ -141,9 +137,8 @@ test("conversion outcome rejects a damaged cached take and regenerates just that
 const rate = f => f.rates()["kokoro:af_heart"];
 const timed = (seconds, frames) => ({ SYNTH_OK: "1", WPS: String(20 / seconds), EXPECT_FRAMES: String(frames) });
 
-// Job: trap: DYD-2618, five short phrases held for five seconds poisoned the next process's estimate.
 for (const verb of ["build", "stitch"]) {
-  test("measured narration ignores holds before the next " + verb + " session", t => {
+  test("trap: DYD-2618, five short phrases held for five seconds poisoned the next process's estimate. | measured narration ignores holds before the next " + verb + " session", t => {
     const f = fixture(t);
     story(f, [0, 1, 2, 3, 4].map(i => ({ say: "Hello " + i, seconds: 5 })));
     const env = timed(1, 750);
@@ -159,11 +154,10 @@ for (const verb of ["build", "stitch"]) {
   });
 }
 
-// Job: contract: calibration uses the generated PCM before frame rounding, holds and cuts.
 for (const [label, duration, hold, frames] of [
   ["ordinary", 4.217, undefined, 680], ["trimmed", 5, 2, 300], ["extended", 5, 10, 1500],
 ]) {
-  test("measured narration " + label, t => {
+  test("contract: calibration uses the generated PCM before frame rounding, holds and cuts. | measured narration " + label, t => {
     const f = fixture(t);
     story(f, [0, 1, 2, 3, 4].map(i => ({ say: "word ".repeat(9) + i, seconds: hold })));
     succeeds(f.run("build", noTarget, timed(duration, frames)), /moments/);
@@ -172,8 +166,7 @@ for (const [label, duration, hold, frames] of [
   });
 }
 
-// Job: contract: a caller recording is never a measurement of the configured voice.
-test("measured narration excludes recordings", t => {
+test("contract: a caller recording is never a measurement of the configured voice. | measured narration excludes recordings", t => {
   const f = fixture(t);
   succeeds(f.run("say", [], timed(22, 0)), /sample.wav/);
   story(f, [{ say: "A recording", audio: "sample.wav", seconds: 24 }]);
@@ -210,10 +203,9 @@ function lazy(t, failure) {
   return f;
 }
 
-// Job: trap: DYD-2618, available exports can mask a missing selected branch or language subpath.
 for (const noSync of ["", "1"]) {
   for (const missing of ["colors/theme.mjs", "syntax/js.mjs", "syntax/python.mjs"]) {
-    test("lazy highlighting rejects " + missing + (noSync ? " with legacy hooks" : ""), t => {
+    test("trap: DYD-2618, available exports can mask a missing selected branch or language subpath. | lazy highlighting rejects " + missing + (noSync ? " with legacy hooks" : ""), t => {
       const f = lazy(t, missing);
       const env = { NO_SYNC: noSync, EXPECT_FRAMES: "30" };
       stopped(f.run("check", [], env), /shiki/i);
@@ -232,9 +224,8 @@ for (const noSync of ["", "1"]) {
   }
 }
 
-// Job: trap: lazy code loading can fail even with every declared file present.
 for (const point of ["theme", "js", "python", "tokens"]) {
-  test("lazy highlighting exercises " + point, t => {
+  test("trap: lazy code loading can fail even with every declared file present. | lazy highlighting exercises " + point, t => {
     const f = lazy(t);
     const file = "node_modules/shiki/dist/index.mjs";
     const source = f.read(file);
@@ -253,8 +244,7 @@ for (const point of ["theme", "js", "python", "tokens"]) {
   });
 }
 
-// Job: trap: don't activate a new project if a lazy import fails after npm success.
-test("lazy highlighting prevents activation of an incomplete project", t => {
+test("trap: don't activate a new project if a lazy import fails after npm success. | lazy highlighting prevents activation of an incomplete project", t => {
   const f = lazy(t, "colors/theme.mjs");
   f.hide("node_modules/shiki");
   const args = approval(f.run, /shiki/i);
@@ -263,8 +253,7 @@ test("lazy highlighting prevents activation of an incomplete project", t => {
   assert.equal(f.actions(), "npm ");
 });
 
-// Job: trap: a failed native batch can leave readable files for every line.
-test("conversion outcome retries the entire failed native batch", t => {
+test("trap: a failed native batch can leave readable files for every line. | conversion outcome retries the entire failed native batch", t => {
   const f = fixture(t);
   story(f, [{ say: "First" }, { say: "Second" }]);
   f.put("tools.mjs", f.read("tools.mjs") + `
@@ -290,9 +279,8 @@ test("conversion outcome retries the entire failed native batch", t => {
   clean(f);
 });
 
-// Job: trap: a surviving require branch cannot satisfy a selected import in a lazy dependency.
 for (const subpath of [".", "./runtime"]) {
-  test("lazy highlighting checks the selected export " + subpath, t => {
+  test("trap: a surviving require branch cannot satisfy a selected import in a lazy dependency. | lazy highlighting checks the selected export " + subpath, t => {
     const f = fixture(t);
     const root = "node_modules/shiki/";
     f.put(root + "package.json", JSON.stringify({ dependencies: { lazy: "*" } }));
@@ -308,8 +296,7 @@ for (const subpath of [".", "./runtime"]) {
   });
 }
 
-// Job: contract: a mixed storyboard must count only generated audio and generated words.
-test("measured narration ignores mixed recorded lines", t => {
+test("contract: a mixed storyboard must count only generated audio and generated words. | measured narration ignores mixed recorded lines", t => {
   const f = fixture(t);
   succeeds(f.run("say", [], timed(10, 0)), /sample.wav/);
   const five = [0, 1, 2, 3, 4].map(i => ({ say: "word ".repeat(9) + i }));
@@ -319,8 +306,7 @@ test("measured narration ignores mixed recorded lines", t => {
   clean(f);
 });
 
-// Job: contract: render can still produce plain code and report a damaged optional highlighter.
-test("lazy highlighting warns during the standalone render check", t => {
+test("contract: render can still produce plain code and report a damaged optional highlighter. | lazy highlighting warns during the standalone render check", t => {
   const f = lazy(t, "colors/theme.mjs");
   const result = f.run("check", ["--stage", "render"]);
   succeeds(result, /Ready for render/);

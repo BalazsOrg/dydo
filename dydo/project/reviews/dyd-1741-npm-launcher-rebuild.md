@@ -24,7 +24,7 @@ git rm -- npm/test/download.test.cjs npm/test/install.test.cjs npm/test/launcher
 
 I wrote 14 cases from the package contract before the full trap pass. The tests now run
 the postinstall command and the public `dydo` target declared by `npm/package.json` in
-disposable package copies. Each test or registration loop has a `// Job:` tag.
+disposable package copies. Each test's name starts with its job tag.
 
 - Installation in `npm/README.md` and the five assets in `.github/workflows/release.yml`
   determine the supported release requests. Each simulated platform receives the real archive

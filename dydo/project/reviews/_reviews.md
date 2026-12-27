@@ -33,6 +33,8 @@ Durable implementation and review evidence; live approval and delivery status be
 - [DYD-3379 platform tooling rebuild plants](./dyd-1741-test-tooling-platforms-plants.md) - Every plant of that rebuild, its rows and its result
 - [DYD-3402 OpenCover join rebuild](./dyd-1741-test-tooling-csharp-join.md) - The OpenCover report reader and point-ownership join tests rebuilt from the spec: behaviours, traps, findings, hermeticity and counts
 - [DYD-3402 OpenCover join rebuild plants](./dyd-1741-test-tooling-csharp-join-plants.md) - Every plant of that rebuild, its rows and its result
+- [DYD-3330 stack-record rebuild](./dyd-1741-stack-records-rebuild.md) - The tests of the .NET member-order fix, the ESLint plugin and the two shipped checkers rebuilt from the spec: behaviours, traps, cuts, red checks and counts
+- [DYD-3330 stack-record rebuild plants](./dyd-1741-stack-records-rebuild-plants.md) - Every plant of that rebuild and what it turned red
 - [DYD-3376 facade and runner rebuild](./dyd-1741-test-tooling-facade.md) - The testing facade, isolated runner, adapter summary, verify-dydo driver and gap-check tests rebuilt from the spec: behaviours, traps, cuts, hermeticity and counts
 - [DYD-3376 review rounds](./dyd-1741-test-tooling-facade-rounds.md) - What each failed review of that rebuild found and how it was closed
 - [DYD-3376 plants: method and index](./dyd-1741-test-tooling-facade-plants.md) - The plant method, every test with the plants that redden it, and the C# plants

@@ -45,7 +45,6 @@ function preserved(f, names = outputs) {
   assert.deepEqual(tree.filter(name => path.basename(name).startsWith(".animatic-")), []);
 }
 
-// Job: trap: DYD-2608, outputs can also be the only copy of a storyboard input.
 for (const [label, verb, args, entry] of [
   ["recording", "stitch", [], { audio: "animatic.mp4", image: "art.png" }],
   ["default sheet", "build", [], { image: "sheet.png" }],
@@ -59,7 +58,7 @@ for (const [label, verb, args, entry] of [
   ["cache and sheet", "render", ["--sheet", "build/frames.json"]],
   ["frame and movie", "stitch", ["-o", "build/01.png"]],
 ]) {
-  test("preserve inputs before " + label + " collision", t => {
+  test("trap: DYD-2608, outputs can also be the only copy of a storyboard input. | preserve inputs before " + label + " collision", t => {
     const f = scene(t);
     const story = JSON.stringify([{ seconds: 1, ...(entry ?? { image: "art.png" }) }]);
     f.put("story.json", story);
@@ -75,9 +74,8 @@ for (const [label, verb, args, entry] of [
   });
 }
 
-// Job: trap: different spellings and inode aliases defeat string comparisons.
 for (const alias of ["symlink", "hardlink", "parent"]) {
-  test("preserve inputs through " + alias, t => {
+  test("trap: different spellings and inode aliases defeat string comparisons. | preserve inputs through " + alias, t => {
     const f = scene(t);
     if (alias === "parent") fs.symlinkSync(f.file("."), f.file("alias"), "junction");
     else if (alias === "symlink") fs.symlinkSync(f.file("art.png"), f.file("alias"));
@@ -91,9 +89,8 @@ for (const alias of ["symlink", "hardlink", "parent"]) {
   });
 }
 
-// Job: trap: DYD-2608, encoding alone cannot authorize publication.
 for (const failure of ["timeline", "verify", "compare", "publish", "sheet"]) {
-  test("preserve previous build after " + failure + " failure", t => {
+  test("trap: DYD-2608, encoding alone cannot authorize publication. | preserve previous build after " + failure + " failure", t => {
     const f = scene(t);
     const blocked = "build/timeline.json";
     if (failure === "timeline") {
@@ -109,8 +106,7 @@ for (const failure of ["timeline", "verify", "compare", "publish", "sheet"]) {
   });
 }
 
-// Job: contract: a warning still delivers the movie, and a cached render still resolves the final frame.
-test("preserve warnings and reusable published paths", t => {
+test("contract: a warning still delivers the movie, and a cached render still resolves the final frame. | preserve warnings and reusable published paths", t => {
   const f = scene(t);
   succeeds(f.run("build", [], { EXPECT_FRAMES: "60" }), /WARN the video has 60 frames/);
   assert.equal(f.read("animatic.mp4"), "video");
@@ -120,8 +116,7 @@ test("preserve warnings and reusable published paths", t => {
   preserved(f, []);
 });
 
-// Job: trap: a failed speech conversion used to unlink the caller's sample.
-test("preserve sample on failed synthesis and replace on success", t => {
+test("trap: a failed speech conversion used to unlink the caller's sample. | preserve sample on failed synthesis and replace on success", t => {
   const f = scene(t);
   f.put("sample.wav", "old sample.wav");
   const flags = ["--engine", "espeak"];
@@ -132,9 +127,8 @@ test("preserve sample on failed synthesis and replace on success", t => {
   assert.match(f.read("sample.wav"), /^RIFF/);
 });
 
-// Job: trap: screenshot errors may follow a partial file write, and a page may use the file at the output path.
 for (const target of ["art.png", "sheet.png", "new.png"]) {
-  test("preserve files around a screenshot to " + target, t => {
+  test("trap: screenshot errors may follow a partial file write, and a page may use the file at the output path. | preserve files around a screenshot to " + target, t => {
     const f = scene(t);
     const module = "node_modules/playwright/index.js";
     f.put(module, f.read(module).replace('fs.writeFileSync(path, "frame");', 'fs.writeFileSync(path, "partial"); throw Error("capture failed");'));
@@ -147,10 +141,9 @@ for (const target of ["art.png", "sheet.png", "new.png"]) {
   });
 }
 
-// Job: trap: DYD-2608, actual nested imports can succeed by borrowing a legacy dependency.
 for (const [name, entry] of [["shiki", "dist/index.mjs"], ["playwright", "index.js"], ["kokoro-js", "dist/kokoro.cjs"]]) {
   for (const phase of ["setup", "reuse"]) {
-    test("local closure for " + name + " during " + phase, t => {
+    test("trap: DYD-2608, actual nested imports can succeed by borrowing a legacy dependency. | local closure for " + name + " during " + phase, t => {
       const f = fixture(t);
       const root = "node_modules/" + name;
       const bridge = root + "/node_modules/bridge";
@@ -182,8 +175,7 @@ for (const [name, entry] of [["shiki", "dist/index.mjs"], ["playwright", "index.
   }
 }
 
-// Job: trap: a required lazy import need not run during the initial import.
-test("local closure checks required lazy imports without scanning unrelated projects", t => {
+test("trap: a required lazy import need not run during the initial import. | local closure checks required lazy imports without scanning unrelated projects", t => {
   const f = fixture(t);
   const root = "node_modules/shiki";
   f.put(root + "/package.json", JSON.stringify({ dependencies: { bridge: "*" }, optionalDependencies: { skipped: "*" } }));
@@ -202,16 +194,14 @@ test("local closure checks required lazy imports without scanning unrelated proj
   assert.equal(f.actions(), "npm ");
 });
 
-// Job: trap: a destination that stays unwritable must never need a second rename to restore it.
-test("preserve previous movie when every rename to it fails", t => {
+test("trap: a destination that stays unwritable must never need a second rename to restore it. | preserve previous movie when every rename to it fails", t => {
   const f = scene(t);
   const result = f.run("build", [], { ...env, BLOCK_MOVE: "animatic.mp4", ALWAYS_BLOCK: "1" });
   preserved(f);
   stopped(result, /blocked publication/);
 });
 
-// Job: trap: another moment may use the generated take as an external recording.
-test("preserve generated voice used as input or movie", t => {
+test("trap: another moment may use the generated take as an external recording. | preserve generated voice used as input or movie", t => {
   const f = scene(t);
   const line = { say: "Hello", image: "art.png" };
   const story = entries => f.put("story.json", JSON.stringify(entries));
@@ -227,8 +217,7 @@ test("preserve generated voice used as input or movie", t => {
   preserved(f);
 });
 
-// Job: trap: DYD-3715, a failed build leaves no first frame or movie behind, but keeps the narration it finished.
-test("preserve empty destinations and finished narration on late failure", t => {
+test("trap: DYD-3715, a failed build leaves no first frame or movie behind, but keeps the narration it finished. | preserve empty destinations and finished narration on late failure", t => {
   const f = scene(t);
   for (const name of outputs) f.hide(name);
   f.put("story.json", JSON.stringify([{ image: "art.png", say: "Hello" }]));
@@ -238,9 +227,8 @@ test("preserve empty destinations and finished narration on late failure", t => 
   preserved(f, []);
 });
 
-// Job: trap: the native tools need path translation on WSL and an AIFF decoder for macOS say.
 for (const engine of ["sapi", "say"]) {
-  test("native readiness for " + engine, t => {
+  test("trap: the native tools need path translation on WSL and an AIFF decoder for macOS say. | native readiness for " + engine, t => {
     const f = scene(t);
     f.put("tools.mjs", f.read("tools.mjs") + `
       const invoke = child.spawnSync;
@@ -283,8 +271,7 @@ for (const engine of ["sapi", "say"]) {
   });
 }
 
-// Job: trap: a previously cached frame may have become the next storyboard's source.
-test("preserve retired cached frame serving as a source", t => {
+test("trap: a previously cached frame may have become the next storyboard's source. | preserve retired cached frame serving as a source", t => {
   const f = scene(t);
   const old = "build/02.png";
   f.put(old, "caller");
@@ -296,8 +283,7 @@ test("preserve retired cached frame serving as a source", t => {
   succeeds(result, /no warnings/);
 });
 
-// Job: trap: output rollback includes a proposed timing calibration.
-test("preserve calibrated rate after a late publication failure", t => {
+test("trap: output rollback includes a proposed timing calibration. | preserve calibrated rate after a late publication failure", t => {
   const f = scene(t);
   f.put("story.json", JSON.stringify([{ say: "Hello", image: "art.png", seconds: 22 }]));
   stopped(f.run("build", ["--target", "0"], { SYNTH_OK: "1", WPS: String(20 / 22), BLOCK_MOVE: "build/timeline.json" }), /blocked publication/);

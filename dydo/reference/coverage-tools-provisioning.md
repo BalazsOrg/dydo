@@ -95,7 +95,8 @@ linux-x64, linux-arm64, osx-x64 and osx-arm64. The patched runtime is embedded i
 them, so no separate .NET shared runtime is needed. On any other platform the .NET
 tool is the way, with its runtime minimum. The release and CI build the NativeAOT
 programs for Linux with `lint/linux-dotnet.sh`, in the image .NET 10 itself is built in, so they need
-no glibc after 2.27, .NET 10's own minimum; the package check refuses one that does. Local `dotnet run` and ordinary build outputs are framework-dependent;
+no glibc after 2.27, .NET 10's own minimum. The package check refuses one that does, and one for
+another system or processor; `lint/start-tool.sh` then starts each on its own system before it is published. Local `dotnet run` and ordinary build outputs are framework-dependent;
 local NativeAOT `dotnet publish` outputs follow the self-contained route. The
 viewer bundle is embedded in the CLI, not another .NET distribution.
 

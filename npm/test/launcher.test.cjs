@@ -76,9 +76,8 @@ function packageFixture(t) {
 module.exports = { packageFixture };
 
 if (require.main === module) {
-  // Job: contract: DYD-105 preserves dydo arguments, standard streams and native exit status.
   for (const status of [0, 23]) {
-    test(`dydo forwards a hook request and native exit ${status}`, t => {
+    test(`contract: DYD-105 preserves dydo arguments, standard streams and native exit status. | dydo forwards a hook request and native exit ${status}`, t => {
       const app = packageFixture(t);
       fs.writeFileSync(path.join(app.root, 'console.cjs'), `
         const cp = require('node:child_process');
@@ -103,8 +102,7 @@ if (require.main === module) {
     });
   }
 
-  // Job: trap: a skipped postinstall leaves a command on PATH with no binary to run.
-  test('dydo gives reinstall and .NET recovery when the binary is absent', t => {
+  test('trap: a skipped postinstall leaves a command on PATH with no binary to run. | dydo gives reinstall and .NET recovery when the binary is absent', t => {
     const app = packageFixture(t);
     const result = app.run([app.launcher, 'check']);
     assert.equal(result.status, 2, result.stderr);
@@ -113,8 +111,7 @@ if (require.main === module) {
     assert.match(result.stderr, /dotnet tool install -g dydo/);
   });
 
-  // Job: contract: DYD-105 distinguishes a synchronous Windows spawn exception from a handled launch error.
-  test('an invalid Windows executable surfaces the synchronous spawn failure', t => {
+  test('contract: DYD-105 distinguishes a synchronous Windows spawn exception from a handled launch error. | an invalid Windows executable surfaces the synchronous spawn failure', t => {
     const app = packageFixture(t);
     fs.mkdirSync(app.native);
     fs.writeFileSync(app.binary, 'invalid executable');
@@ -130,8 +127,7 @@ if (require.main === module) {
     assert.doesNotMatch(result.stderr, /Error launching dydo/);
   });
 
-  // Job: trap: a native file can exist but fail to start, losing the reason for the launch failure.
-  test('a rejected spawn reports the OS error and exits 2', t => {
+  test('trap: a native file can exist but fail to start, losing the reason for the launch failure. | a rejected spawn reports the OS error and exits 2', t => {
     const app = packageFixture(t);
     fs.mkdirSync(app.native);
     fs.writeFileSync(app.binary, 'non-executable', { mode: 0o600 });
@@ -151,8 +147,7 @@ if (require.main === module) {
     assert.match(result.stderr, /Error launching dydo: .*EACCES/);
   });
 
-  // Job: trap: a signal leaves no native exit code and can accidentally become success.
-  test('a terminated command fails the caller with exit 1', t => {
+  test('trap: a signal leaves no native exit code and can accidentally become success. | a terminated command fails the caller with exit 1', t => {
     const app = packageFixture(t);
     app.command('check', "process.stdout.write('started', () => process.kill(process.pid, 'SIGTERM'));");
     const result = app.run([app.launcher, 'check']);
