@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Usage: linux-dotnet.sh <linux-x64|linux-arm64> <dotnet argument>..., with that platform's -r among them
 # Builds a native Linux program in the image that .NET 10 itself is built in. It links against glibc 2.27 there, so the
-# program starts on every Linux .NET 10 supports; on the runner it would need the runner's own, newer glibc.
+# program starts on every glibc Linux .NET 10 supports on x64 and arm64; on the runner it would need the runner's own, newer glibc.
 # The digests are those in dotnet/runtime, release/10.0, eng/pipelines/common/templates/pipeline-with-resources.yml.
-# Take its current ones whenever RuntimeFrameworkVersion in DynaDocs.csproj goes up.
+# Take its current ones whenever RuntimeFrameworkVersion in DynaDocs.csproj goes up, and check dotnet-notices.sha256.
 set -euo pipefail
 platform="$1"
 shift

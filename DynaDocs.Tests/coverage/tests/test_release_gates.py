@@ -190,7 +190,7 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for name in publishing:
             with self.subTest(job=name):
                 needs = {item.strip() for item in workflow[name]["needs"].strip("[]").split(",")}
-                self.assertLessEqual({"pins", "ci", "build", "validation", "lint-packages"}, needs)
+                self.assertLessEqual({"pins", "ci", "build", "validation", "lint-packages", "start-packages"}, needs)
                 # No status function: GitHub then skips the job unless everything it needs succeeded.
                 self.assertEqual("${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}",
                                  workflow[name]["if"])
@@ -198,6 +198,17 @@ class ReleaseWorkflowTests(unittest.TestCase):
             self.assertNotIn("continue-on-error", workflow[name])
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
+
+    def test_nuget_gets_the_very_packages_that_were_checked_and_started(self):
+        """Job: contract: DYD-4948, each native platform starts its package before NuGet gets that same file."""
+        workflow = jobs(ROOT / ".github/workflows/release.yml")
+        checked = next(step for step in workflow["lint-packages"]["steps"] if step.get("name") == "Upload the checked NuGet packages")
+        for name in ("start-packages", "nuget"):
+            downloads = [step["with"]["name"] for step in workflow[name]["steps"] if "download-artifact" in step.get("uses", "")]
+            self.assertEqual([checked["with"]["name"]], downloads)
+            self.assertNotIn("pack", " ".join(step.get("run", "") for step in workflow[name]["steps"]).split())
+        started = workflow["start-packages"]["strategy"]["matrix"]["os"].strip("[]").split(", ")
+        self.assertLessEqual({"ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel"}, set(started))
 
     def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
         """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a

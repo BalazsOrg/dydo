@@ -24,7 +24,7 @@
 #      BalazsOrg, Repository dydo, Workflow File release.yml, Environment nuget, and its
 #      scope allows pushing new packages, with a glob that matches Dydo.Analyzers.
 #      Otherwise widen it or add a policy for Dydo.Analyzers. The first tag that carries
-#      dydo's platform packages needs the same for dydo.*, seven new names.
+#      dydo's platform packages needs dydo.* too, for seven new names; the one for dydo stays.
 #   6. After the maintainer's go, push the tag and watch the release through NuGet.
 #      A failed nuget job can be rerun: each push skips a version already there. dydo's
 #      platform packages publish first, then dydo, then Dydo.Analyzers. Until dydo is
@@ -182,12 +182,6 @@ jobs:
       - name: Pack the NuGet package for this platform
         if: matrix.os != 'windows-latest'
         run: ${{ matrix.dotnet || 'dotnet' }} pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -o nupkg
-
-      - name: Install that package and run it (macOS)
-        if: matrix.rid == 'osx-arm64'
-        run: |
-          dotnet tool install dydo.osx-arm64 --tool-path tool --source "$PWD/nupkg"
-          tool/dydo version
 
       - name: Upload the NuGet package
         if: matrix.os != 'windows-latest'
@@ -386,11 +380,12 @@ jobs:
           '${{ runner.temp }}'/lint-packages/Dydo.Analyzers.*.nupkg
           '${{ runner.temp }}'/lint-packages/eslint-plugin-dydo-*.tgz
 
-      - name: Install dydo from these packages and run its native program
-        run: |
-          dotnet tool install dydo --tool-path '${{ runner.temp }}/tool' --source '${{ runner.temp }}/lint-packages'
-          readlink '${{ runner.temp }}/tool/dydo'
-          '${{ runner.temp }}/tool/dydo' version
+      - name: Upload the checked NuGet packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: ${{ runner.temp }}/lint-packages/*.nupkg
+          if-no-files-found: error
 
       # Each archive is named, so a missing one fails the check too.
       - name: Download the release archives
@@ -414,9 +409,38 @@ jobs:
           path: ${{ runner.temp }}/lint-packages/eslint-plugin-dydo-*.tgz
           if-no-files-found: error
 
+  # A package can look right and not start. Each system takes the one `dotnet tool` picks for it, and its guard must refuse.
+  start-packages:
+    needs: lint-packages
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the checked NuGet packages
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-packages
+          path: nupkg
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install dydo and let its guard refuse a call
+        shell: bash
+        run: bash lint/start-tool.sh '${{ github.workspace }}/nupkg'
+
   release:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [pins, ci, build, validation, lint-packages]
+    needs: [pins, ci, build, validation, lint-packages, start-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -445,7 +469,7 @@ jobs:
 
   nuget:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [pins, ci, build, validation, lint-packages]
+    needs: [pins, ci, build, validation, lint-packages, start-packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -455,12 +479,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download viewer bundle
-        uses: actions/download-artifact@v4
-        with:
-          name: viewer-dist
-          path: viewer/dist
-
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         env:
@@ -468,29 +486,16 @@ jobs:
         with:
           dotnet-version: '10.0.303'
 
-      - name: Provision patched .NET runtime
-        shell: pwsh
-        run: ./.github/workflows/provision-dotnet-runtime.ps1
-
       - name: Extract version from tag
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      - name: Pack
-        run: bash lint/pack-tool.sh nupkg -p:Version=${{ steps.version.outputs.VERSION }}
-
-      - name: Download the native packages
+      # The very files lint-packages checked and start-packages started; the pins job made their version the tag's.
+      - name: Download the checked NuGet packages
         uses: actions/download-artifact@v4
         with:
+          name: nuget-packages
           path: nupkg
-          pattern: tool-*
-          merge-multiple: true
-
-      - name: Pack Dydo.Analyzers
-        run: dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} -o nupkg
-
-      - name: Check package contents
-        run: bash lint/check-packages.sh nupkg/dydo.*.nupkg nupkg/Dydo.Analyzers.${{ steps.version.outputs.VERSION }}.nupkg
 
       - name: NuGet login (OIDC)
         uses: nuget/login@v1

@@ -19,7 +19,7 @@ push() {
 handed_out() {
   local scratch found=0
   scratch="$(mktemp -d)"
-  NUGET_HTTP_CACHE_PATH="$scratch/http" dotnet package download "$1@$version" --source "$source" --output "$scratch/package" >"$scratch/log" 2>&1 || found=1
+  answer="$(NUGET_HTTP_CACHE_PATH="$scratch/http" dotnet package download "$1@$version" --source "$source" --output "$scratch/package" 2>&1)" || found=1
   rm -rf "$scratch"
   return "$found"
 }
@@ -34,7 +34,7 @@ for name in $names; do
   looks=0
   until handed_out "$name"; do
     looks=$((looks + 1))
-    [ "$looks" -lt 60 ] || fail "$source does not hand out $name $version after 30 minutes; dydo was not pushed. Run this job again."
+    [ "$looks" -lt 60 ] || fail "$source does not hand out $name $version after 30 minutes; dydo was not pushed. Run this job again. Its last answer: $answer"
     sleep 30
   done
 done
