@@ -36,18 +36,22 @@ Adopting it includes making the project pass it, in the same change.
       `Dockerfile` or `Makefile`;
     - three or more parts that each start with a letter, such as `src/app/main`.
 
-    A `file:line` is such a file name with a number after it. A commit hash is 7 to 40 hex
-    characters, digits and letters mixed, that touch no `-` or `#`.
+    A `file:line` is such a file name with a number after it. A commit hash is 40 hex characters, or
+    7 to 39 with digits and letters mixed, no `#` before them and no `-` on either side, which is how
+    colours and UUIDs are written.
 
     Not caught, so review catches it: a pair such as `src/app`, which looks like `TCP/IP` or
     `image/png`; an absolute path such as `/etc` or `/var/cache`, which looks like a route; a folder
     at the end of a text, such as `cache\`; a path that starts with a variable, such as
-    `%TEMP%\cache`; a capitalised `.js` file such as `App.js`, which looks like `Node.js`; and a
-    second path straight after a URL's comma. DR 074 bans these paths too.
+    `%TEMP%\cache`; a capitalised `.js` file such as `App.js`, which looks like `Node.js`; a
+    second path straight after a URL's comma; a one-letter Windows name such as `..\a` or `lib\a`; a
+    line number after any other name, such as `Widget.vue:42` or `LICENSE:10`; and a short hash
+    after a `#` or beside a `-`, such as `abc1234-dirty`. DR 074 bans these too.
 
     Reported though it is no path: a host with two parts after it (`golang.org/x/net`), three words
     joined by slashes (`red/green/blue`), a Windows account (`DOMAIN\user`), an escape between
-    letters (`foo\nbar`), and `new` where it names the operator. Reword these.
+    letters (`foo\nbar`), a property that reads like a file (`result.json`, `component.props`), `./g`
+    at the end of a regular expression, and `new` where it names the operator. Reword these.
 
     `owner/repo#N`, URLs with balanced parentheses and `mailto:` addresses are read as what they
     are. A `QUIRK`'s upstream may name a bare file name. A URL ends at white space, a quote, an

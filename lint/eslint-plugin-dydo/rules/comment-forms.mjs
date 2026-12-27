@@ -68,7 +68,7 @@ export default {
           emitter: jsxEmitter,
           ...(jsxEmitter === 'typescript' ? fileJsx(sourceCode.getAllComments(), firstToken, jsxRuntime) : {}),
         };
-        const { isDeclaration, isPublished } = surface(program, sourceCode.scopeManager?.acquire(program, true));
+        const { isDeclaration, isPublished } = surface(program);
         let publishedFile;
         const onSurface = (comment) => {
           const declaration = ledBy(sourceCode, comment, decorators, isDeclaration);

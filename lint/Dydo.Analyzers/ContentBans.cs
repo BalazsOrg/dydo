@@ -47,7 +47,7 @@ internal static class ContentBans
         """,
         Options | RegexOptions.IgnorePatternWhitespace);
 
-    private static readonly Regex Hash = new(@"\b(?<![#-])(?=[a-f0-9]*[0-9])(?=[a-f0-9]*[a-f])[a-f0-9]{7,40}\b(?!-)", Options);
+    private static readonly Regex Hash = new(@"\b(?<![#-])(?=[a-f0-9]*[0-9])(?=[a-f0-9]*[a-f])[a-f0-9]{7,40}\b(?!-)|\b[a-f0-9]{40}\b", Options);
 
     private static readonly Regex TimeWord = new(@"\b(?:new|old|now|currently)\b|\bin\s+a\s+real\s+implementation\b", Options);
 

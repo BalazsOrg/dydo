@@ -44,5 +44,11 @@
   { "from": "dyd-4881", "comment": "// QUIRK(Windows): The installer writes to cache/ first.", "expect": "pass", "regraded": "ruling of 27 December: the lint reports only clear paths, review catches the rest" },
   { "from": "dyd-4881", "comment": "// QUIRK(Windows): The installer writes to cache/*", "expect": "pass", "regraded": "ruling of 27 December: the lint reports only clear paths, review catches the rest" },
   { "from": "dyd-4881", "comment": "// QUIRK(Windows): The installer runs in ../ first.", "expect": "pass", "regraded": "ruling of 27 December: the lint reports only clear paths, review catches the rest" },
-  { "from": "dyd-4881", "comment": "// QUIRK(Windows): The installer runs in ..\\ first.", "expect": "pass", "regraded": "ruling of 27 December: the lint reports only clear paths, review catches the rest" }
+  { "from": "dyd-4881", "comment": "// QUIRK(Windows): The installer runs in ..\\ first.", "expect": "pass", "regraded": "ruling of 27 December: the lint reports only clear paths, review catches the rest" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): Fixed by #abc1234.", "expect": "pass" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): Fails on abc1234-dirty.", "expect": "pass" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): The loader reads ..\\a first.", "expect": "pass" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): The loader reads lib\\a first.", "expect": "pass" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): See Widget.vue:42 for it.", "expect": "pass" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): See LICENSE:10 for it.", "expect": "pass" }
 ]

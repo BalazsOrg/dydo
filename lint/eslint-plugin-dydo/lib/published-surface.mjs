@@ -85,40 +85,9 @@ export const isPublishedFile = (filename) => {
 
 const identifierName = (node) => (node?.type === 'Identifier' ? [node.name] : []);
 
-const isNamed = (node, name) => node.type === 'Identifier' && node.name === name;
+const moduleStatements = new Set(['ImportDeclaration', 'ExportAllDeclaration', ...exportStatements]);
 
-const propertyIs = (node, name) => (node.computed ? node.property.type === 'Literal' && node.property.value === name : isNamed(node.property, name));
-
-const isModuleExports = (node) => node.type === 'MemberExpression' && isNamed(node.object, 'module') && propertyIs(node, 'exports');
-
-const isAssignment = (node) => node.type === 'AssignmentExpression' && node.operator === '=';
-
-const isExports = (node) => isNamed(node, 'exports') || isModuleExports(node);
-
-const isExported = (left) => isExports(left) || (left.type === 'MemberExpression' && isExports(left.object));
-
-const namesIn = (value) => (value.type === 'ObjectExpression'
-  ? value.properties.flatMap((property) => (property.type === 'Property' ? identifierName(property.value) : []))
-  : identifierName(value));
-
-const commonJsNames = (program) => {
-  const names = [];
-  const valueOf = (node) => {
-    if (!node || !isAssignment(node)) {
-      return node;
-    }
-    const value = valueOf(node.right);
-    if (isExported(node.left)) {
-      names.push(...namesIn(value));
-    }
-    return value;
-  };
-  for (const statement of program.body) {
-    valueOf(statement.type === 'ExpressionStatement' ? statement.expression : null);
-    (statement.type === 'VariableDeclaration' ? statement.declarations : []).forEach(({ init }) => valueOf(init));
-  }
-  return names;
-};
+const isCommonJs = (program) => !program.body.some((statement) => moduleStatements.has(statement.type));
 
 const namesExportedBy = (statement) => {
   switch (statement.type) {
@@ -132,11 +101,6 @@ const namesExportedBy = (statement) => {
       return [];
   }
 };
-
-const exportedNames = (program, declared) => new Set([
-  ...program.body.flatMap(namesExportedBy),
-  ...(declared('module') || declared('exports') ? [] : commonJsNames(program)),
-]);
 
 const bindingNames = (pattern) => {
   switch (pattern?.type) {
@@ -170,13 +134,11 @@ const isAmbient = (namespace) => {
   return false;
 };
 
-export const surface = (program, scope) => {
-  const declared = (name) => (scope?.set.get(name)?.defs.length ?? 0) > 0;
-  let names;
-  const exported = (declaredBy) => {
-    names ??= exportedNames(program, declared);
-    return declaredBy.some((name) => names.has(name));
-  };
+export const surface = (program) => {
+  const commonJs = isCommonJs(program);
+  const names = new Set(program.body.flatMap(namesExportedBy));
+  const isAssignment = (node) => commonJs && node.type === 'ExpressionStatement'
+    && node.parent.type === 'Program' && node.expression.type === 'AssignmentExpression';
 
   const owner = (node) => {
     for (let current = node.parent; current; current = current.parent) {
@@ -198,7 +160,7 @@ export const surface = (program, scope) => {
     if (parent.type === 'TSModuleBlock') {
       return isAmbient(parent.parent) && isPublished(parent.parent);
     }
-    return parent.type === 'Program' && exported(declaredBy);
+    return parent.type === 'Program' && (commonJs || declaredBy.some((name) => names.has(name)));
   };
 
   const isPublished = (node) => {
@@ -215,5 +177,8 @@ export const surface = (program, scope) => {
     return inScope(node, declaredNames(node));
   };
 
-  return { isDeclaration, isPublished };
+  return {
+    isDeclaration: (node) => isDeclaration(node) || isAssignment(node),
+    isPublished: (node) => isAssignment(node) || isPublished(node),
+  };
 };

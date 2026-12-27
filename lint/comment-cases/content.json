@@ -83,5 +83,9 @@
   { "from": "dyd-4882", "comment": "// QUIRK(Vendor): See https://example.org/a,../bin first.", "expect": "path" },
   { "from": "dyd-4882", "comment": "// QUIRK(Vendor): See https://example.org/a,.\\bin first.", "expect": "path" },
   { "from": "dyd-4882", "comment": "// QUIRK(Vendor): See http://[::1]/a and src/theme.css first.", "expect": "path" },
-  { "from": "dyd-4882", "comment": "// QUIRK(Vendor): See https://example.org/a, new since then.", "expect": "time-word" }
+  { "from": "dyd-4882", "comment": "// QUIRK(Vendor): See https://example.org/a, new since then.", "expect": "time-word" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): Fixed by commit #3be9d7ebdc7dd5ea8076dce98b49205640e65aed.", "expect": "hash" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): Applies patch-3be9d7ebdc7dd5ea8076dce98b49205640e65aed first.", "expect": "hash" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): Fixed by 3be9d7ebdc7dd5ea8076dce98b49205640e65aed-dirty.", "expect": "hash" },
+  { "from": "dyd-4928", "comment": "// QUIRK(Vendor): Fixed by abc1234#L42.", "expect": "hash" }
 ]

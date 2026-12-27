@@ -35,7 +35,7 @@ const path = new RegExp([
 
 const bareFileName = new RegExp(`(?<![/\\\\])(?:${fileName})(?![/\\\\])`, 'gu');
 
-const hash = new RegExp(`${b}(?<![#-])(?=[a-fA-F0-9]*[0-9])(?=[a-fA-F0-9]*[a-fA-F])[a-fA-F0-9]{7,40}${b}(?!-)`, 'u');
+const hash = new RegExp(`${b}(?<![#-])(?=[a-fA-F0-9]*[0-9])(?=[a-fA-F0-9]*[a-fA-F])[a-fA-F0-9]{7,40}${b}(?!-)|${b}[a-fA-F0-9]{40}${b}`, 'u');
 
 const caseless = (word) => word.replace(/[a-z]/gu, (letter) => `[${letter}${letter.toUpperCase()}]`);
 

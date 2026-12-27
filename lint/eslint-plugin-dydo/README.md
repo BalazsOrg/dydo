@@ -89,16 +89,15 @@ Adopting it includes making the project pass it, in the same change.
     lift.
   - **Published surface:** an exported declaration, or a member of one that is not private, in a
     file that the nearest `package.json`'s `exports` map names as a concrete target. A declaration
-    is exported by an `export` statement, by name (destructured bindings included), or by CommonJS:
-    at the top level of a file that declares no `exports` or `module` of its own, its name is
-    assigned to `module.exports`, to a key of `exports` or `module.exports`, or stands in an object
-    assigned to one of them. Every leaf of a conditional export counts; a target with `*`, a folder
+    is exported by an `export` statement or by name, destructured bindings included. In a CommonJS
+    file, one with no `import` and no `export` statement, every top-level declaration and assignment
+    counts as exported. Every leaf of a conditional export counts; a target with `*`, a folder
     target and a target without `./` publish nothing. The JSDoc comment holds at most 2 summary
     lines, plus one line per `@param`, `@returns` and `@throws`; no other block tag is allowed,
     `@return` and `@exception` included.
 
-    Limit: a name counts once it is assigned, also when a later assignment replaces it. Review
-    catches a doc comment on such a function.
+    Limit: a doc comment on a private helper in a published CommonJS file passes, and review
+    catches it.
   - **Content:** paths, `file:line` references, commit hashes and the time words new, old, now,
     currently and "in a real implementation" fail inside every form. In a tool directive every
     argument is read, after the names the tool's own grammar types are masked: ESLint rule IDs, bare
@@ -117,18 +116,22 @@ Adopting it includes making the project pass it, in the same change.
       `Dockerfile` or `Makefile`;
     - three or more parts that each start with a letter, such as `src/app/main`.
 
-    A `file:line` is such a file name with a number after it. A commit hash is 7 to 40 hex
-    characters, digits and letters mixed, that touch no `-` or `#`.
+    A `file:line` is such a file name with a number after it. A commit hash is 40 hex characters, or
+    7 to 39 with digits and letters mixed, no `#` before them and no `-` on either side, which is how
+    colours and UUIDs are written.
 
     Not caught, so review catches it: a pair such as `src/app`, which looks like `TCP/IP` or
     `image/png`; an absolute path such as `/etc` or `/var/cache`, which looks like a route; a folder
     at the end of a text, such as `cache\`; a path that starts with a variable, such as
-    `%TEMP%\cache`; a capitalised `.js` file such as `App.js`, which looks like `Node.js`; and a
-    second path straight after a URL's comma. DR 074 bans these paths too.
+    `%TEMP%\cache`; a capitalised `.js` file such as `App.js`, which looks like `Node.js`; a
+    second path straight after a URL's comma; a one-letter Windows name such as `..\a` or `lib\a`; a
+    line number after any other name, such as `Widget.vue:42` or `LICENSE:10`; and a short hash
+    after a `#` or beside a `-`, such as `abc1234-dirty`. DR 074 bans these too.
 
     Reported though it is no path: a host with two parts after it (`golang.org/x/net`), three words
     joined by slashes (`red/green/blue`), a Windows account (`DOMAIN\user`), an escape between
-    letters (`foo\nbar`), and `new` where it names the operator. Reword these.
+    letters (`foo\nbar`), a property that reads like a file (`result.json`, `component.props`), `./g`
+    at the end of a regular expression, and `new` where it names the operator. Reword these.
 
     `owner/repo#N`, URLs with balanced parentheses and `mailto:` addresses are read as what they
     are. A `QUIRK`'s upstream may name a bare file name. A URL ends at white space, a quote, an
