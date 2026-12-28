@@ -143,11 +143,9 @@ public sealed partial class NetworkGateTests
             public static object Open(string address) => System.Xml.XmlReader.Create(address);
         }
 
-        private static class OlderRequest
+        private static class WebSocket
         {
-#pragma warning disable SYSLIB0014 // The older way is still a way.
-            public static object Open(string address) => WebRequest.Create(address);
-#pragma warning restore SYSLIB0014
+            public static object Open() => new System.Net.WebSockets.ClientWebSocket();
         }
 
         private static class Mail
