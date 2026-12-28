@@ -55,7 +55,8 @@ What is different once you run 4.0.0. The steps to get there are in the
   - Those two also need free space: 10% of the disk, and at least 5 GiB, has to stay free. Change that
     with `archive.reservePercent` and `archive.reserveBytes` in `dydo.json`.
   - `dydo archive` refuses more than `dydo clean` did, for example a worktree in the middle of a
-    merge, or a submodule with work its remote lacks. It never deletes the default branch.
+    merge, one that was locked after the command started, or a submodule with work its remote lacks.
+    It never deletes the default branch.
   - `archive clean` doesn't save a folder that Git ignores as a whole. The warning names each one as
     `NOT KEPT`. `dydo archive worktree <path>` keeps everything.
   - **On Windows, look at `dydo archive clean --dry-run <worktree>` first.** dydo's own tests of this
@@ -136,6 +137,11 @@ Earlier versions lost work in these cases, and mostly said nothing. 4.0.0 doesn'
 - **`dydo clean` and a default branch you no longer fetch.** If Git was set to fetch only other branches, and
   origin's default branch was rewritten, it could take a branch for merged and lose its commits.
   `dydo archive clean` keeps every branch under such a setting, really merged ones too, and says why.
+- **`dydo clean` and another repository in a worktree's old place.** If you moved a worktree by hand and put a
+  separate clone where it had been, `dydo clean` could delete that clone, with commits that existed nowhere
+  else. `dydo archive clean` looks again before it removes a folder, and skips one that isn't that worktree.
+  Still, don't run it while something else writes into the same worktree: work saved in the last moments can
+  be lost.
 - **`dydo clean` and files Git ignores.** It dropped them without a word, such as a `.env` or a local
   config beside your own source. Only those under `dydo/agents/` were kept. `dydo archive clean` saves
   them all, except a folder that Git ignores as a whole, which it names.
