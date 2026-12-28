@@ -15,7 +15,7 @@ belongs to a function or to the whole file, and the next lint run was clean:
   the file.
 - `@overload` comments with a blank line between them stayed behind and then described the next function, which changed its public type.
 - A comment with `@param`, `@type` or a similar tag stayed behind when a blank line or a file directive stood below it, or when it
-  held a license or a directive itself. The function lost its types.
+  held a license, a directive or a type definition itself. The function lost its types.
 - `@jest-environment`, `@vitest-environment` and `@flow` at the head of a file moved down with the first function.
 - A pair of `node:coverage disable` and `node:coverage enable` changed places.
 

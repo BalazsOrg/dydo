@@ -54,10 +54,13 @@ test('contract: typescript.md dydo/stepdown, an unsafe move is reported and not 
 for (const [name, above] of [
   ['the environment of Jest', ['/** @jest-environment jsdom', ' * @param {number} v */']],
   ['a license', ['/** @license MIT', ' * @type {(v: number) => number} */']],
+  ['the environment of Jest and a type definition', ['/** @jest-environment jsdom', ' * @typedef {{ sum: number }} Cart', ' * @param {number} v */']],
+  ['a finished callback, above a blank line', ['/** @callback Rate', ' * @returns {number}', ' * @param {number} v */', '']],
+  ['a type definition, above a blank line', ['/** @typedef {{ sum: number }} Cart', ' * @param {number} v */', '']],
   ['nothing else, above a blank line', ['/** @param {number} v */', '']],
   ['nothing else, above a file directive', ['/** @returns {number} */', '/* @flow */']],
 ]) {
-  test(`trap: DYD-5103, a comment that stayed behind had typed the function | nothing moves when it holds types and ${name}`, () => {
+  test(`trap: DYD-5103 and DYD-5101, a comment that stayed behind had typed the function | nothing moves when it holds types and ${name}`, () => {
     refused([...above, 'function pick(v) { return v }', run], 'cart.js', /types its function could change its target/i);
   });
 }
@@ -66,7 +69,7 @@ for (const [tag, definition] of [
   ['@typedef', '/** @typedef {{ sum: number }} Cart */'],
   ['@callback', '/**\n * @callback Rate\n * @param {number} sum\n * @returns {number}\n */'],
 ]) {
-  test(`edge: DYD-5103, a type definition belongs to the file | a ${tag} stays and the functions are ordered`, () => {
+  test(`edge: DYD-5103, a type definition alone belongs to the file | a ${tag} stays and the functions are ordered`, () => {
     const total = 'export function total() { return use(helper(1)) }';
     assert.equal(fixed([definition, '', helper, total], 'cart.js'), [definition, '', total, helper].join('\n'));
   });

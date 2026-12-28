@@ -1,6 +1,8 @@
 import { stepdownOrder } from './stepdown-order.mjs';
 import { hasScopedDirectives } from './order-safety.mjs';
 
+const TYPE_DEFINITIONS = /^(?:(?:template )*(?:typedef (?:(?:property|prop) )*|callback (?:(?:param|arg|argument) )*(?:returns? )?))+$/u;
+
 export default {
   meta: {
     type: 'suggestion',
@@ -143,12 +145,13 @@ function unsafeReason(source, statements, moves, opaque) {
   }
 }
 
-/** TypeScript gives these tags to the function below the comment, whatever else the comment says and whatever lines stand between. */
+/** TypeScript can give these tags to the function below the comment, whatever else it says and whatever lines stand between. */
 function typesFunction(comment) {
   if (comment.type !== 'Block' || !comment.value.startsWith('*')) return false;
-  // What follows a type definition describes that type.
-  const [own] = comment.value.split(/@(?:typedef|callback)\b/u);
-  return /@(?:param|arg|argument|returns?|type|template|this|overload|class|constructor|extends|augments|implements|satisfies|internal)\b/u.test(own);
+  const tags = Array.from(comment.value.matchAll(/@(\w+)/gu), ([, tag]) => `${tag} `).join('');
+  if (TYPE_DEFINITIONS.test(tags)) return false;
+  return /@(?:param|arg|argument|returns?|type|template|this|overload|class|constructor|extends|augments|implements|satisfies|internal|callback|enum)\b/u
+    .test(comment.value) || (isFileDirective(comment) && /@(?:typedef|property|prop|import)\b/u.test(comment.value));
 }
 
 function passive(statement) {
@@ -187,11 +190,15 @@ function range(source, fn) {
   for (const [index, comment] of [...comments.entries()].reverse()) {
     const apart = comment.loc.end.line + 1 < first.loc.start.line && (overloads < 0 || index < overloads);
     if (apart || previous?.loc.end.line === comment.loc.start.line) break;
-    if (comment.type === 'Shebang' || /^\s*(?:!|\/\s*<|eslint\b)/u.test(comment.value) ||
-      /@(?:license|preserve|jsx\w*|ts-(?:no)?check|jest-[\w-]+|vitest-environment|flow)\b/u.test(comment.value)) break;
+    if (isFileDirective(comment)) break;
     first = comment;
   }
   return [first.range[0], fn.statement.range[1]];
+}
+
+function isFileDirective({ type, value }) {
+  return type === 'Shebang' || /^\s*(?:!|\/\s*<|eslint\b)/u.test(value) ||
+    /@(?:license|preserve|jsx\w*|ts-(?:no)?check|jest-[\w-]+|vitest-environment|flow)\b/u.test(value);
 }
 
 function isOverload(comment) {
