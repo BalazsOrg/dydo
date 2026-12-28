@@ -28,19 +28,19 @@ test('contract: DR 074 §7, a path in a bare block disable reason fails, read wi
   assert.deepEqual(reports(above('/* eslint-disable -- see src/a.ts */')), [['path', 2]]);
 });
 
-test('dyd-2481: a path as a nested option key of an inline config fails, read with inline config off', () => {
+test('trap: DYD-2481, a path as a nested option key of an inline config fails, read with inline config off', () => {
   assert.deepEqual(reports(above('/* eslint no-restricted-imports: [2, {src/app/main: true}] */')), [['path', 2]]);
 });
 
-test('dyd-2487: a path in an option of a braced inline config fails, read with inline config off', () => {
+test('trap: DYD-2487, a path in an option of a braced inline config fails, read with inline config off', () => {
   assert.deepEqual(reports(above('/* eslint {no-restricted-imports: [2, "src/app/main"]} -- the vendor shim needs it */')), [['path', 2]]);
 });
 
-test('a global setting ESLint does not read, holding a path, fails, read with inline config off', () => {
+test('contract: DR 074 §7, a global setting ESLint does not read, holding a path, fails, read with inline config off', () => {
   assert.deepEqual(reports(above('/* global now:src/app/main */')), [['path', 2]]);
 });
 
-test('dyd-2481: an element named __proto__ is no triple-slash directive and does not crash the rule', () => {
+test('trap: DYD-2481, an element named __proto__ is no triple-slash directive and does not crash the rule', () => {
   assert.deepEqual(reports(leading('/// <__proto__ />')), [['form', 1]]);
   assert.deepEqual(reports(leading('/// <constructor path="x" />')), [['form', 1]]);
 });
