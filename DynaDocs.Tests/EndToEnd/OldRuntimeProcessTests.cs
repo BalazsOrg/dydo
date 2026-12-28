@@ -93,7 +93,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     }
 
     [SkippableFact]
-    [Trait("Job", "contract: dydo-commands-linear.md dydo usage --json, a run that reads nothing still prints one JSON object")]
+    [Trait("Job", "contract: dydo-commands-utilities.md On an Older .NET, dydo usage --json says it in its error")]
     public void UsageAsJson_RefusesInItsJson()
     {
         UseOldRuntime();
