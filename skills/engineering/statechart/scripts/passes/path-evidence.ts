@@ -38,9 +38,9 @@ function passedStates({ spec, states }: CheckResult, { index, from }: Walk, foun
   }
   const moves = new Set(from);
   const printsTheJudged = !hasSection(spec, "VIEW", "SYMMETRY");
-  const searchedWhole = states.distinct < RERUN_STATES;
+  const searchedWhole = !hasSection(spec, "CONSTRAINT", "ACTION_CONSTRAINT") && states.distinct < RERUN_STATES;
   return (i, rule) => {
-    if (rule.kind === "deadlock" && moves.has(i)) return true;
+    if (rule.kind === "deadlock") return moves.has(i);
     const k = ruleKey(rule);
     const nearer = searchedWhole && (soonest.get(i) ?? Infinity) < (end.get(k) ?? 0);
     return printsTheJudged && (nearer || before.get(k)?.has(i) === true);

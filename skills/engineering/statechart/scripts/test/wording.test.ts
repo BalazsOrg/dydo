@@ -147,6 +147,26 @@ test("edge: a state with a step is no deadlock, however far it lies. | a deadloc
   assert.equal(routed(routes, grouped({ Far: [3, 9] })).mixed, "Breaks NoDeadlock in some cases");
 });
 
+test("trap: DYD-5140, a state on another rule's shorter path counted as judged for deadlock, though TLC never explored it there. | only a step seen out of a state shows that it is no deadlock", () => {
+  const deadlock: Rule = { kind: "deadlock", name: "NoDeadlock" };
+  const routes: Route[] = [[deadlock, [0, 2, 3]]];
+  for (const key of ["ACTION_CONSTRAINT", "CONSTRAINT", undefined]) {
+    const more = { loop: [0, 1], written: key ? [{ key, line: 1, tokens: ["Allowed"] }] : [] };
+    assert.equal(routed(routes, grouped({ End: [1, 3] }), more).mixed, "Breaks NoDeadlock in at least one case", key);
+    assert.equal(routed(routes, byCount, more).doubt, true, key);
+    assert.equal(routed(routes, grouped({ End: [2, 3] }), more).mixed, "Breaks NoDeadlock in some cases", key);
+  }
+});
+
+test("edge: a constraint can cut a shorter way that another rule's path took. | under a constraint only an invariant's own path shows what passed", () => {
+  const routes: Route[] = [[invariant("Left"), [0, 1, 2]], [invariant("Right"), [0, 3, 4]]];
+  for (const key of ["ACTION_CONSTRAINT", "CONSTRAINT"]) {
+    const written = [{ key, line: 1, tokens: ["Allowed"] }];
+    assert.equal(routed(routes, grouped({ Sides: [2, 3] }), { written }).mixed, "Breaks Left in at least one case", key);
+    assert.equal(routed(routes, grouped({ Own: [1, 2] }), { written }).mixed, "Breaks Left in some cases", key);
+  }
+});
+
 test("edge: under VIEW and SYMMETRY TLC prints a state that stands for the one it judged. | no printed state is told as passed", () => {
   for (const key of ["VIEW", "SYMMETRY"])
     assert.equal(
