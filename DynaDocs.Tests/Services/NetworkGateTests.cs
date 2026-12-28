@@ -129,6 +129,11 @@ public sealed partial class NetworkGateTests
             public static extern int Open(int domain, int type, int protocol);
         }
 
+        private static class NativeByHand
+        {
+            public static object Open() => NativeLibrary.GetExport(NativeLibrary.Load("libc"), "socket");
+        }
+
         private sealed class Derived : HttpClient;
     }
 }

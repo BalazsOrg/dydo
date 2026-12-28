@@ -26,11 +26,20 @@ internal static class NetworkUse
         "System.Net.HttpListenerResponse", "System.Net.HttpListenerException", "System.Net.HttpListenerPrefixCollection",
         "System.Net.Http.HttpRequestMessage", "System.Net.Http.HttpResponseMessage", "System.Net.Http.HttpMethod", "System.Net.Http.HttpContent",
         "System.Net.Http.ByteArrayContent", "System.Net.Http.HttpCompletionOption", "System.Net.Http.HttpRequestException",
-        "System.Net.Http.SocketsHttpHandler",
+        "System.Net.Http.SocketsHttpHandler", "System.Net.Sockets.SocketException",
     ];
 
     // Other code may use one it was handed, and only the gate can make one.
     private static readonly HashSet<string> Handed = ["System.Net.Http.HttpClient", "System.Net.Http.HttpMessageInvoker", "System.Net.HttpListener"];
+
+    // What stays on this machine although its type could leave it.
+    private static readonly (Type User, string Use)[] Local =
+    [
+        // The statechart run's pipe to its own child. It always names this machine, ".".
+        (typeof(PosixStatechartChannel), "System.IO.Pipes."),
+        // Asks libc for a symbol of glibc's own, to tell glibc from musl.
+        (typeof(StatechartRuntime), "System.Runtime.InteropServices.NativeLibrary.Try"),
+    ];
 
     private static readonly HashSet<string> NativeLibraries = ["libc", "kernel32.dll", "advapi32.dll"];
 
@@ -51,10 +60,9 @@ internal static class NetworkUse
 
     private static IEnumerable<string> Findings(Type type)
     {
-        // DYD-4953: the statechart run talks to its own child over a pipe on this machine; it always names the machine ".".
-        var local = Outermost(type) == typeof(PosixStatechartChannel) ? "System.IO.Pipes" : null;
+        var user = Outermost(type);
         var parents = type.GetInterfaces().Append(type.BaseType).OfType<Type>().SelectMany(Parts).Where(Opens).Select(parent => $"{type}: is a {parent}");
-        var uses = Methods(type).SelectMany(method => Uses(method).Where(use => local == null || !use.StartsWith(local, StringComparison.Ordinal))
+        var uses = Methods(type).SelectMany(method => Uses(method).Where(use => !Local.Any(local => local.User == user && use.StartsWith(local.Use, StringComparison.Ordinal)))
             .Select(use => $"{type}.{method.Name}: {use}"));
         return parents.Concat(uses);
     }

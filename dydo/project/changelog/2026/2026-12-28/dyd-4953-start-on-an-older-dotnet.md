@@ -33,7 +33,7 @@ The native programs for Linux and macOS, and the release archives, hold .NET 10.
 ## Proof
 
 - One test reads the compiled code of dydo and of every library it ships, and fails when anything outside the gate could open a
-  connection. It knows eleven ways around the gate, such as a socket, a client made by its type or name, and a call into libc.
+  connection. It knows twelve ways around the gate, such as a socket, a client made by its type or name, and a call into libc.
 - One test starts dydo on an older .NET and tries each of the gate's three doors. All three refuse.
 - On a real .NET 10.0.14, alone in a folder of its own, dydo starts, five commands refuse, and the guard's answers to nine kinds of
   call are byte for byte those on 10.0.16. CI does the same on 10.0.11, which SDK 10.0.303 brings.
