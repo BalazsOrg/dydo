@@ -34,7 +34,7 @@ public static class FixCommand
             var scope = ResolveScope(path, out var scopeError);
             if (scope == null)
             {
-                ConsoleOutput.WriteError(scopeError ?? "Could not find docs folder.");
+                ConsoleOutput.WriteError(scopeError ?? DocsFolder.Problem(Environment.CurrentDirectory, "nothing was fixed") ?? "Could not find docs folder.");
                 return ExitCodes.ToolError;
             }
 

@@ -34,7 +34,7 @@ public static class IndexCommand
             var basePath = ResolvePath(path);
             if (basePath == null)
             {
-                ConsoleOutput.WriteError("Could not find docs folder.");
+                ConsoleOutput.WriteError(DocsFolder.Problem(Environment.CurrentDirectory, "no index was written") ?? "Could not find docs folder.");
                 return ExitCodes.ToolError;
             }
 
@@ -87,6 +87,6 @@ public static class IndexCommand
                 return Path.GetFullPath(path);
             return null;
         }
-        return DocsFolder.Find(Environment.CurrentDirectory);
+        return DocsFolder.Find(Environment.CurrentDirectory) ?? DocsFolder.WithoutIndex(Environment.CurrentDirectory);
     }
 }
