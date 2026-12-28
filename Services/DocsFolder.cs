@@ -10,8 +10,8 @@ internal static class DocsFolder
         Path.Combine(projectRoot, ConfigFileLocator.RootFolder(Structure(Path.Combine(projectRoot, ConfigFileLocator.FileName)).Root));
 
     /// <summary>
-    /// The folder of the project's docs: the one dydo.json sets, or docs/ when it names none. Null when there is none, also when
-    /// the one it sets cannot be used (<see cref="Problem"/>), so no command works on a folder nobody named.
+    /// The folder of the project's docs: the one dydo.json sets, or docs/ when it names none and the default cannot be used. Null
+    /// when there is none, also when the one it names cannot be used (<see cref="Problem"/>), so no command turns to another.
     /// </summary>
     public static string? Find(string startPath)
     {
@@ -22,11 +22,11 @@ internal static class DocsFolder
         return Missing(config) == null ? FindLegacy(startPath) : null;
     }
 
-    /// <summary>The docs folder dydo.json sets, when it is there and has no index.md yet.</summary>
+    /// <summary>The docs folder dydo.json names, when it is there and has no index.md yet.</summary>
     public static string? WithoutIndex(string startPath) =>
-        ConfigFile(startPath) is { } config && Directory.Exists(Root(config)) && !File.Exists(IndexOf(Root(config))) ? Root(config) : null;
+        ConfigFile(startPath) is { } config && Missing(config) == IndexOf(Root(config)) ? Root(config) : null;
 
-    /// <summary>Why the docs folder dydo.json sets cannot be used, what follows (<paramref name="consequence"/>) and the cure, or null.</summary>
+    /// <summary>Why the docs folder dydo.json names cannot be used, what follows (<paramref name="consequence"/>) and the cure, or null.</summary>
     public static string? Problem(string startPath, string consequence)
     {
         if (ConfigFile(startPath) is not { } config || Missing(config) is not { } missing)
@@ -39,11 +39,14 @@ internal static class DocsFolder
                 + "Add the file, for example with 'dydo index', and run this again.";
     }
 
-    // What is not there: the folder dydo.json names, or the index.md of the folder. A default folder that is not there is no fault.
+    // What is not there: the folder dydo.json names, or its index.md. Only a folder it names can be missing: a project that names
+    // none may keep its docs in docs/ and have a dydo/ for dydo's own state.
     private static string? Missing(string config)
     {
+        if (!Structure(config).NamesRoot)
+            return null;
         if (!Directory.Exists(Root(config)))
-            return Structure(config).NamesRoot ? Root(config) : null;
+            return Root(config);
         return File.Exists(IndexOf(Root(config))) ? null : IndexOf(Root(config));
     }
 

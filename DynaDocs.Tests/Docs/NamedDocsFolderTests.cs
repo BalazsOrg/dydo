@@ -72,4 +72,44 @@ public sealed class NamedDocsFolderTests : IDisposable
         Assert.DoesNotContain("knowledge", output);
         if (command[0] == "fix") Assert.DoesNotContain("[[b]]", File.ReadAllText(_docs.At("docs/guides/a.md")));
     }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5120 a project that names no root and keeps its docs in docs/ was sent to a dydo/ that was empty or held only local state")]
+    [InlineData("", false)]
+    [InlineData("", true)]
+    [InlineData("\"structure\":{},", false)]
+    [InlineData("\"structure\":{\"root\":\"\"},", true)]
+    public void WithoutANamedRoot_AnUnindexedDefaultFolder_ChangesNothing(string structure, bool localState)
+    {
+        _docs.WriteFile("dydo.json", $$"""{"version":1,{{structure}}"scanExclude":["_system/.local/","agents/"]}""");
+        Directory.CreateDirectory(_docs.Docs);
+        if (localState) _docs.Write("_system/.local/state.json", "{}");
+
+        Assert.Contains("[[b]]", _docs.Expect(1, "check").Output);
+        _docs.Expect(0, "fix");
+        _docs.Expect(0, "check");
+        _docs.Expect(0, "graph", "docs/guides/b.md", "--incoming");
+        _docs.Expect(0, "graph", "stats");
+        var before = File.ReadAllText(_docs.At("docs/index.md"));
+        _docs.Expect(0, "index");
+
+        Assert.NotEqual(before, File.ReadAllText(_docs.At("docs/index.md")));
+        Assert.False(_docs.Exists("index.md"));
+    }
+
+    [Fact]
+    [Trait("Job", "edge: DYD-5120 a project that names no root and has no docs/ gets the answers it had before")]
+    public void WithoutANamedRoot_AndWithoutDocs_NothingIsWritten()
+    {
+        _docs.WriteFile("dydo.json", Unnamed);
+        Directory.Delete(_docs.At("docs"), recursive: true);
+        Directory.CreateDirectory(_docs.Docs);
+        var before = _docs.Snapshot();
+
+        Assert.Contains("No docs folder found.", _docs.Expect(0, "check").Output);
+        foreach (var command in new[] { new[] { "fix" }, ["index"], ["graph", "stats"] })
+            Assert.Contains("Could not find docs folder.", _docs.Expect(2, command).Output);
+
+        Assert.Equal(before, _docs.Snapshot());
+    }
 }
