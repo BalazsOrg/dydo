@@ -51,12 +51,14 @@ function collectFunctions(statements) {
     const node = declaration(statement);
     if (!node) continue;
     const unit = { statement, index, first: statement, exported: statement !== node, movable: true };
+    // The signatures of a default export and its implementation need not agree on a name.
+    const overloaded = statement.type === 'ExportDefaultDeclaration' ? 'default' : node.id?.name;
     if (node.type === 'TSDeclareFunction' && !node.declare) {
-      const positions = signatures.get(node.id?.name) ?? [];
+      const positions = signatures.get(overloaded) ?? [];
       positions.push(index);
-      signatures.set(node.id?.name, positions);
+      signatures.set(overloaded, positions);
     } else if (node.type === 'FunctionDeclaration' && node.body) {
-      const positions = signatures.get(node.id?.name) ?? [];
+      const positions = signatures.get(overloaded) ?? [];
       const start = index - positions.length;
       unit.movable = positions.every((position, offset) => position === start + offset);
       functions.push({ ...unit, first: statements[start], node, id: node.id });
@@ -132,13 +134,21 @@ function unsafeReason(source, statements, moves, opaque) {
     const trailing = source.getCommentsAfter(fn.statement)[0];
     if (trailing?.loc.start.line === fn.statement.loc.end.line) return 'A trailing comment could change its target.';
     const [start] = range(source, fn);
-    if (source.getCommentsBefore(fn.first).some(comment => isOverload(comment) && comment.range[0] < start)) {
-      return 'An overload comment could change its target.';
+    if (source.getCommentsBefore(fn.first).some(comment => comment.range[0] < start && typesFunction(comment))) {
+      return 'A comment that types its function could change its target.';
     }
     if (!isFunctionExpression(fn.node)) continue;
     if (opaque) return 'Implicit or hoisted references may read this binding early.';
     if (regions[fn.index] !== regions[slot.index]) return 'Moving an initializer across executable code could change evaluation.';
   }
+}
+
+/** TypeScript gives these tags to the function below the comment, whatever else the comment says and whatever lines stand between. */
+function typesFunction(comment) {
+  if (comment.type !== 'Block' || !comment.value.startsWith('*')) return false;
+  // What follows a type definition describes that type.
+  const [own] = comment.value.split(/@(?:typedef|callback)\b/u);
+  return /@(?:param|arg|argument|returns?|type|template|this|overload|class|constructor|extends|augments|implements|satisfies|internal)\b/u.test(own);
 }
 
 function passive(statement) {
