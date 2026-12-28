@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from workflow_fixtures import ROOT
@@ -52,26 +53,42 @@ def dydo(harmless="", harmful=DENY, code=0, refusal=0, version="4.0.1"):
     return DYDO.format(harmless=harmless, harmful=harmful, code=code, refusal=refusal, version=version)
 
 
+@dataclass(frozen=True)
+class Release:
+    """What the stand-ins give the script, with every part in order: the packages, the two programs, the update and nuget.org."""
+
+    main: tuple = ("4.0.1",)
+    old: str = dydo(version="4.0.0")
+    new: str = dydo()
+    hooks: dict = field(default_factory=lambda: HOOKS)
+    update: str = REPLACED
+    updated: str = "4.0.1"
+    published: tuple = PUBLISHED
+    index: str | None = None
+    curl: int = 0
+
+
 @unittest.skipUnless(platform.system() == "Linux", "the stand-ins are shell scripts")
 class UpdateToolTests(unittest.TestCase):
-    def update(self, new=None, updated="4.0.1", published=PUBLISHED, hooks=None, update=REPLACED, curl=0, index=None, old=None, main=("4.0.1",)):
-        """The script on a 4.0.1 package folder: what the update installs and how, the version it leaves, what nuget.org lists, the hooks and program of the old release."""
+    def update(self, **case):
+        """The script on a folder with the packages of a release that is as `Release` says, but for the parts in `case`."""
+        release = Release(**case)
         stand = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, stand)
         self.calls = stand / "calls"
         self.profile = stand / "home/.bashrc"
         for name in ("bin", "home", "packages", "hooks/.claude", "hooks/.codex"):
             (stand / name).mkdir(parents=True)
-        for name in (*(f"dydo.{version}.nupkg" for version in main), "dydo.any.4.0.1.nupkg", "dydo.linux-x64.4.0.1.nupkg"):
+        for name in (*(f"dydo.{version}.nupkg" for version in release.main), "dydo.any.4.0.1.nupkg", "dydo.linux-x64.4.0.1.nupkg"):
             (stand / "packages" / name).touch()
-        for path, command in (HOOKS if hooks is None else hooks).items():
+        for path, command in release.hooks.items():
             entries = [{"matcher": "Edit|Bash", "hooks": [{"type": "command", "command": command}]}] if command else []
             (stand / "hooks" / path).write_text(json.dumps({"hooks": {"PreToolUse": entries}}), encoding="utf-8")
         self.profile.write_text("mine\n", encoding="utf-8")
-        (stand / "index.json").write_text(json.dumps({"versions": published}) if index is None else index, encoding="utf-8")
-        (stand / "updated").write_text(updated, encoding="utf-8")
-        for path, text in (("bin/dotnet", DOTNET.replace("{update}", update)), ("bin/curl", CURL.format(code=curl)),
-                           ("old", old or dydo(version="4.0.0")), ("new", new or dydo())):
+        (stand / "index.json").write_text(json.dumps({"versions": release.published}) if release.index is None else release.index, encoding="utf-8")
+        (stand / "updated").write_text(release.updated, encoding="utf-8")
+        for path, text in (("bin/dotnet", DOTNET.replace("{update}", release.update)), ("bin/curl", CURL.format(code=release.curl)),
+                           ("old", release.old), ("new", release.new)):
             (stand / path).write_text(text, encoding="utf-8")
             (stand / path).chmod(0o755)
         return subprocess.run(["bash", str(ROOT / "lint/update-tool.sh"), str(stand / "packages")], capture_output=True, text=True, check=False,
