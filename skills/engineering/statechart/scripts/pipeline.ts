@@ -4,7 +4,6 @@ import { report } from "./backends/report.ts";
 import {
   type Answers,
   type Bug,
-  type Chart,
   type CheckedView,
   type CheckResult,
   type Graph,
@@ -20,6 +19,7 @@ import { loopCheck } from "./passes/loop-check.ts";
 import { bugs, drawOrder, walk } from "./passes/reach.ts";
 import { regionsLie } from "./passes/region-check.ts";
 import { drawRegions } from "./passes/regions.ts";
+import { atLeastOneCase, judgesOnlyTheEnds, stepNotes, UNMARKED_NOTE } from "./passes/wording.ts";
 
 function* inParts(lines: string[]) {
   let start = 0;
@@ -48,8 +48,9 @@ export function project(graph: Graph, walked: Walk, view: View, found: Bug[]) {
   const lie = regionsLie(first.chart.regions, first.labels, walked, order);
   const { labels, chart } = lie ? draw(asParents(walked, answers)) : first;
   loopCheck(chart, labels, walked, found);
+  const told = { ...chart, notes: stepNotes(labels, walked) };
   return {
-    chart: lift(lie ? { ...chart, lie } : chart),
+    chart: lift(lie ? { ...told, lie } : told),
     stories: storiesOf(graph, found, walked, first.labels),
   };
 }
@@ -62,9 +63,14 @@ export function compile(result: CheckResult, view: CheckedView) {
     found.length || !result.paths
       ? project(result.graph, walked, view, found)
       : { chart: undefined, stories: new Map<Bug, Story>() };
+  const onlyEnds = judgesOnlyTheEnds(result.paths, found);
+  if (onlyEnds) chart?.notes.push(UNMARKED_NOTE);
   const text = report(result, found, chart, stories);
   const files = new Map<string, Iterable<string | Uint8Array>>();
-  if (chart) files.set("chart.mmd", inParts(mermaidLines(chart)));
+  if (chart) {
+    const lines = mermaidLines(chart);
+    files.set("chart.mmd", inParts(onlyEnds ? atLeastOneCase(lines) : lines));
+  }
   files.set("report.md", [text]);
   files.set("tlc.out", plainText(result.messages));
   const drawn = new Set<string>();
