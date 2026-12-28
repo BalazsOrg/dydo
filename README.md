@@ -137,11 +137,13 @@ This needs a .NET SDK, 10 or later. What you get depends on the machine:
 | Machine | Program | Also needs |
 |---|---|---|
 | macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
-| Windows, Alpine Linux, and every other | runs on your .NET | .NET runtime 10.0.16 or a later 10.x |
+| Windows, Alpine Linux, and every other | runs on your .NET | a .NET 10 runtime; for the network commands, 10.0.16 or a later 10.x |
 
-**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` must show that
-runtime; SDK 10.0.405 and 10.0.116 are the first to bring it. Without it `dotnet tool` reports success, but dydo
-does not start and the guard is off, until you install the runtime. Afterwards, `dydo version` must print the new
+**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` should show
+Microsoft.NETCore.App 10.0.16 or a later 10.x; SDK 10.0.405 and 10.0.116 are the first to bring it. An older .NET 10 has a
+hole in its certificate checks. dydo starts on it and the guard works, but dydo warns, and the commands that use the network
+refuse to run: `dydo map`, `survey`, `usage`, `merge` and `statechart resume`. With no .NET 10 runtime at all,
+`dotnet tool` reports success, but dydo does not start and the guard is off. Afterwards, `dydo version` must print the new
 version. When an update was cut off, there may be no `dydo` at all: run `dotnet tool update -g dydo` again.
 
 The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's

@@ -2,6 +2,7 @@ namespace DynaDocs.Services.Statechart;
 
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using DynaDocs.Utils;
 
 // The run replaces this process with the checking runtime on POSIX, so tests that drive the flow in-process substitute it.
 internal sealed class StatechartFlow(StatechartHome home, StatechartAssets assets, string rid,
@@ -31,6 +32,7 @@ internal sealed class StatechartFlow(StatechartHome home, StatechartAssets asset
 
     public async Task<int> ResumeAsync(string path, TextWriter output, CancellationToken token)
     {
+        if (NetworkGate.Refuses("statechart resume")) return ExitCodes.ToolError;
         RequirePlatform();
         token.ThrowIfCancellationRequested();
         var store = new StatechartRequests(home, assets, rid);

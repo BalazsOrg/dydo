@@ -24,7 +24,7 @@ The Linux programs, in the packages and in the release archives, are now linked 
 on Linux with glibc 2.27 or later, on x64 and arm64. The archives of 3.6.0 needed glibc 2.34 and did not start on Red Hat 8.
 
 What the release publishes has been started. From the very files that go out, each release archive and each native package starts on a
-machine of its kind, and the packages that run on the installed .NET start on Linux x64 and arm64 with .NET 10.0.16. In each case dydo
+machine of its kind, and the packages that run on the installed .NET start on Linux x64 and arm64, with .NET 10.0.16 and with an older .NET 10. In each case dydo
 sets up a project, checks it, and its guard refuses a call. A second check covers what such a start cannot show: the glibc that a
 Linux program needs, that a native program is for the system and processor its package names, the list of files, and the licence
 texts. The release then pushes the platform packages first and `dydo` last, once
@@ -32,9 +32,9 @@ NuGet hands out every one of them with the contents that were checked. When a re
 
 ## Upgrade steps
 
-- **On Windows, Alpine Linux, and any processor but x64 and arm64, look first:** `dotnet --list-runtimes` must show
-  Microsoft.NETCore.App 10.0.16 or a later 10.x. 3.6.0 ran on 10.0.14. Without the newer runtime the update reports success, but
-  dydo does not start and the guard is off.
+- **On Windows, Alpine Linux, and any processor but x64 and arm64, look first:** `dotnet --list-runtimes` should show
+  Microsoft.NETCore.App 10.0.16 or a later 10.x. What dydo does on an older one is in
+  [DYD-4953](../2026-12-28/dyd-4953-start-on-an-older-dotnet.md).
 - `dotnet tool update -g dydo`, then `dydo version` prints the new version. After an update that was cut off, run it again.
 - A NuGet mirror that holds `dydo` now also needs `dydo.any` and the `dydo.<platform>` packages, all in the same version.
 
