@@ -60,12 +60,6 @@ jobs:
             rid: linux-arm64
             artifact: dydo-linux-arm64.tar.gz
             dotnet: bash lint/linux-dotnet.sh linux-arm64
-          - os: macos-15
-            rid: osx-x64
-            artifact: dydo-osx-x64.tar.gz
-          - os: macos-latest
-            rid: osx-arm64
-            artifact: dydo-osx-arm64.tar.gz
 
     runs-on: ${{ matrix.os }}
 
@@ -197,7 +191,7 @@ jobs:
       - name: Check the release archives carry the licence and notices
         run: >-
           bash lint/check-packages.sh
-          '${{ runner.temp }}'/archives/dydo-{linux-x64,linux-arm64,osx-x64,osx-arm64}.tar.gz
+          '${{ runner.temp }}'/archives/dydo-{linux-x64,linux-arm64}.tar.gz
           '${{ runner.temp }}'/archives/dydo-win-x64.zip
 
       # Projects install the plugin from the GitHub release; the stack records give its address.
@@ -218,10 +212,6 @@ jobs:
             archive: dydo-linux-x64.tar.gz
           - os: ubuntu-24.04-arm
             archive: dydo-linux-arm64.tar.gz
-          - os: macos-15-intel
-            archive: dydo-osx-x64.tar.gz
-          - os: macos-latest
-            archive: dydo-osx-arm64.tar.gz
           - os: windows-latest
             archive: dydo-win-x64.zip
     runs-on: ${{ matrix.os }}
