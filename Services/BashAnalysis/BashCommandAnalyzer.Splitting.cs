@@ -5,7 +5,7 @@ using System.Text;
 /// <summary>A command split into its commands and words.</summary>
 public partial class BashCommandAnalyzer
 {
-    // To pwsh 7.6.9 a bare carriage return separates commands as a line feed does; bash reads it as word text (DYD-641).
+    // QUIRK(PowerShell 7.6.9): a bare carriage return separates commands, where bash reads it as word text.
     private static int CheckCommandSeparator(string command, int i, bool posix)
     {
         var c = command[i];

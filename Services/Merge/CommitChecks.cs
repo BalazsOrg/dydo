@@ -108,8 +108,7 @@ internal static class CommitChecks
         var level => YesNo(branch, "protection", "enabled") == false ? level != null : throw Unread(sha, "GitHub's answer does not say whether branch protection requires checks")
     };
 
-    // GitHub names each check in "contexts", and in "checks" too with its app, where -1 is any app. A GitHub that sends
-    // no "checks" ties none to an app; one it sends has to be a whole list, or a tie could go unseen.
+    // QUIRK(GitHub): it names each check in contexts, and in checks with its app, where -1 is any app.
     private static IEnumerable<Check> FromProtection(JsonNode? protection, string sha)
     {
         var contexts = List(protection, "contexts") ?? throw NoList(sha, RequiredChecks);
@@ -134,8 +133,7 @@ internal static class CommitChecks
         Pages(github, $"{repo}/rules/branches/{target}", sha, PlanHasNoRulesets)
             .Select(rule => Text(rule, "type") is { Length: > 0 } ? rule : throw Unread(sha, "a rule in GitHub's answer has no type"));
 
-    // A private repository on GitHub's free plan cannot have rulesets, and GitHub answers 403 asking for
-    // an upgrade; any other refusal to show them stays an error.
+    // QUIRK(GitHub): on its free plan a private repository answers 403 for rulesets, which means there are none.
     private static bool PlanHasNoRulesets(GitHubReply reply) =>
         reply.Status == 403 && reply.Message.Contains("Upgrade to GitHub", StringComparison.OrdinalIgnoreCase);
 

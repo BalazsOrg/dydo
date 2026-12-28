@@ -26,8 +26,9 @@ public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisp
     [Trait("Job", "trap: DYD-1843 init checked the profile for its marker and then appended with no lock, so processes running at once each added a completion block; it holds for a profile that exists and one that does not, and with .NET's own file locks switched off")]
     public async Task ManyInitsAtOnce_AddOneCompletionBlock(bool dotnetLocks, bool profileExists)
     {
+        // QUIRK(Windows): the profile lies in a known folder that no HOME moves, so here it is the user's own.
         if (OperatingSystem.IsWindows())
-            return; // there the profile is under the real UserProfile known folder, which no HOME moves
+            return;
         var profile = Path.Combine(_host.Home, ".bashrc");
         var original = profileExists ? new string('#', 20_000_000) + "\n" : "";
         if (profileExists)

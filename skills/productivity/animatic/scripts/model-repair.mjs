@@ -6,8 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 const entry = file => fs.lstatSync(file, { throwIfNoEntry: false });
 const archivePrefix = ".kokoro-recovered-";
 
-// A PID has meaning only on the originating host and in its PID namespace.
-// A live or reused PID, inaccessible process, or unrecognized record blocks repair.
+// QUIRK(Linux): a pid names a process only on its own host and in its own pid namespace.
 function ownerScope(root) {
   const namespace = process.platform === "linux" ? fs.readlinkSync("/proc/self/ns/pid") : "";
   return createHash("sha256").update(JSON.stringify([root, os.hostname(), process.platform, namespace])).digest("hex");

@@ -20,7 +20,7 @@ internal sealed class LinearGraphQL(HttpClient http, Uri endpoint, string apiKey
         {
             Content = JsonContent(new GraphQLRequest(query, variables))
         };
-        // A Linear personal key is sent bare, without the Bearer scheme.
+        // QUIRK(Linear): a personal key is sent bare, without the Bearer scheme.
         request.Headers.TryAddWithoutValidation("Authorization", apiKey);
 
         using var response = await SendAsync(request, ct);

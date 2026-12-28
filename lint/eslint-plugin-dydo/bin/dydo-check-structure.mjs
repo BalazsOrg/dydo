@@ -19,8 +19,7 @@ const stacks = new Map([
   }],
 ]);
 
-// Windows starts a bare name from the current folder first, here the repository being checked, which may
-// hold a git.exe of its own. So git is started there by the full path of the first one on PATH.
+// QUIRK(Windows): a bare program name starts one from the current folder before PATH, and that folder may be anybody's.
 function installedGit() {
   if (process.platform !== 'win32') return 'git';
   const git = (process.env.PATH ?? '').split(';').map(folder => folder.replaceAll('"', ''))
@@ -38,8 +37,7 @@ function directoryListing(directory, sourceRoot) {
     }
     args = ['--literal-pathspecs', 'ls-files', '-z', '--', subtree ? `${subtree}/` : '.'];
   }
-  // The checked repository's own config may name a program for git to run: as its file monitor, or to fetch an
-  // object that is missing. An older git does not know GIT_NO_LAZY_FETCH, but fetches by no protocol either.
+  // QUIRK(Git): a repository's own config may name a program for git to run.
   const { error, status, stdout, stderr } = spawnSync(installedGit(), ['-c', 'core.fsmonitor=false', ...args], {
     env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: 'none', LC_ALL: 'C' },
     cwd: sourceRoot || directory, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'],

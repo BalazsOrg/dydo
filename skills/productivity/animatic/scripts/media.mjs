@@ -54,9 +54,7 @@ export async function launchForThisRun(launch) {
     note();
     [...sockets, dir].forEach(discard);
   };
-  // Playwright adds an exit listener as it starts Chromium: it kills Chromium and takes the profile away. The
-  // removal registered before it still finds the profile's link. It must run again after it, since Chromium can
-  // write on until it is killed.
+  // QUIRK(Playwright): it adds its exit listener as it starts Chromium, so the removal has to run again after it.
   process.on("exit", remove);
   const listeners = process.listenerCount("exit");
   const watch = setInterval(() => {

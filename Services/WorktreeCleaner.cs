@@ -248,7 +248,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             + BranchFate(tree, verdict), Removed: true, Failed: false);
     }
 
-    // Not git branch -d: that asks whether the branch is merged here, and takes one that moved since origin was asked about it.
+    // QUIRK(Git): branch -d takes no expected tip, so it can take a branch that has moved since origin was asked.
     private string BranchFate(WorktreeEntry tree, (bool Delete, string Reason) verdict)
     {
         if (!verdict.Delete)

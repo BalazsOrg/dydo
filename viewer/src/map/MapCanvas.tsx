@@ -108,7 +108,7 @@ function Viewport({ nodes, focus, fitKey, centreKey, onReady }: ViewportProps) {
     let frame = 0;
     const target = nodes.some((node) => node.id === focus) ? focus : null;
     if (nodes.length === 0) {
-      // React Flow defers an empty fit indefinitely; only populated layouts need fitting.
+      // QUIRK(React Flow): a fit of no nodes waits until there are some, so on an empty map it never ends.
       fitted.current = null;
     } else if (fitted.current?.key !== fitKey) {
       centred.current = { id: target, key: centreKey };

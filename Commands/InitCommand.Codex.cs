@@ -12,8 +12,7 @@ public static partial class InitCommand
 {
     private const string CodexHooks = ".codex/hooks.json";
 
-    // Written as an edit of the committed text: Codex trusts its hooks by hash, so a rewrite that
-    // reflowed or re-escaped the project's own hooks would ask every machine to trust them again.
+    // QUIRK(Codex): it trusts a hook by the hash of its definition, and skips a changed one until somebody trusts it again.
     private static string? EditCodexHooks(JsonObject settings)
     {
         ConfigureGuardHook(settings, CodexGuardMatcher);
@@ -58,10 +57,7 @@ public static partial class InitCommand
         return Path.GetFileName(copy);
     }
 
-    // Codex emits shell execution under several tool names depending on mode (shell_command
-    // interactive/exec, plus the code-mode aliases exec, local_shell, unified_exec). All must be in
-    // the matcher or the hook never binds on Codex's shell lane, silently (issue 0295). Keep them in
-    // lockstep with GuardCommand.ShellTools, which routes them to the shell analyzer.
+    // QUIRK(Codex): shell calls have come as Bash and as shell_command, and a name missing here or in the guard's list is never guarded.
     internal const string CodexShellTools = "shell_command|exec|local_shell|unified_exec";
 
     // The documented Codex names come first (shell and unified exec arrive as Bash, apply_patch

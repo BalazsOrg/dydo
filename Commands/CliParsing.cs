@@ -3,16 +3,7 @@ namespace DynaDocs.Commands;
 using System.CommandLine;
 using DynaDocs.Utils;
 
-/// <summary>
-/// The one way dydo parses its command line. System.CommandLine reads an argument that starts
-/// with '@' as a response-file reference, so a guard <c>--command</c> text such as a PowerShell
-/// here-string (<c>@'...'@</c>) exited 1 with "Response file not found" instead of getting a
-/// verdict, and a hook host may treat exit 1 as a non-blocking error. No dydo command documents
-/// response files, so a leading '@' is text everywhere (DYD-675).
-/// <para>System.CommandLine also drops a first word that is the root command's own name, or a path ending in it,
-/// and runs what follows. The guard's hook judges the words as written, so <c>dydo dydo guard lift 5</c> passed it
-/// and ran. Such a call runs nothing here (DYD-4705).</para>
-/// </summary>
+// QUIRK(System.CommandLine): it opens a word that starts with @ as a file, and drops a first word that is the program's own name.
 public static class CliParsing
 {
     public static ParseResult Parse(Command command, string[] args) =>

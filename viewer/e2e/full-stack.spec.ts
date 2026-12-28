@@ -37,12 +37,7 @@ function servingUrl(map: ChildProcessWithoutNullStreams): Promise<string> {
 }
 
 const test = base.extend<{ linear: FakeLinear; map: string }>({
-  // Playwright requires the first fixture argument to be an object destructuring
-  // pattern (a rest-only pattern is rejected too), but `linear` has no fixture
-  // dependencies of its own. `browserName` is a plain string read from worker
-  // config, not something that launches a browser or page, so naming it here
-  // costs nothing and keeps the pattern non-empty for `no-empty-pattern`; `void`
-  // marks it deliberately unused for `no-unused-vars`.
+  // QUIRK(Playwright): the first fixture argument has to be an object pattern, and ESLint's no-empty-pattern refuses an empty one.
   linear: async ({ browserName }, provide) => {
     void browserName;
     const linear = await startFakeLinear(API_KEY);

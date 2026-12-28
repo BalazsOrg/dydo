@@ -1,6 +1,4 @@
-// Windows starts a bare name from the current folder before it looks on PATH, so a repository that
-// holds an ffmpeg.exe would have that file run. Programs are started there by the full path of the
-// first one on PATH. Elsewhere only PATH is searched, and the name stays as it is.
+// QUIRK(Windows): a bare program name starts one from the current folder before PATH, and that folder may be anybody's.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

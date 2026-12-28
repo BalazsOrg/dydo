@@ -223,8 +223,7 @@ const windows: Host = {
   temp: (tmp: string) => ({ TMPDIR: tmp, TEMP: tmp, TMP: tmp }),
   supervise: superviseOnWindows,
   cleanup: cleanupOnWindows,
-  // Windows cannot replace even an empty directory with rename. rmdir is
-  // deliberately non-recursive: a file arriving during the run is kept.
+  // QUIRK(Windows): a rename replaces no folder, not even an empty one, and rmdir without recursion keeps a file that arrived.
   replaceEmpty: (dest: string) => { if (fs.existsSync(dest)) fs.rmdirSync(dest); },
   published: showReport,
   cleaned: () => {},

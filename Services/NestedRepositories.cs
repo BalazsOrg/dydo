@@ -83,8 +83,7 @@ internal static class NestedRepositories
                 .Select(entry => $"{path}/{entry}");
         });
 
-    // Git lists an untracked repository as one folder and an ignored folder without looking inside. It says nothing of what is
-    // in a submodule's folder, or of a repository in a folder that holds tracked files.
+    // QUIRK(Git): it lists an ignored folder without looking inside, and says nothing of what is in a submodule's.
     private static IEnumerable<Inner> In(string repository, string prefix)
     {
         foreach (var path in Submodules(repository))

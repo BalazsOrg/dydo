@@ -129,7 +129,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         var remoteUrl = remote == null ? null : SafeDeleteGit.Require(directory, "remote", "get-url", "--push", remote);
         if (remote != null)
         {
-            // Fetch and deletion must address the identical server, not a different pushurl.
+            // QUIRK(Git): a remote may push to another server than it fetches from, or to several, and what one holds says nothing of the others.
             var fetchUrl = SafeDeleteGit.Require(directory, "remote", "get-url", remote);
             var pushUrls = SafeDeleteGit.Require(directory, "remote", "get-url", "--push", "--all", remote).Split('\n');
             if (fetchUrl != remoteUrl || pushUrls.Length != 1) throw new InvalidDataException("Different/multiple remote push URLs are unsupported");
