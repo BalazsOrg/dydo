@@ -12,9 +12,15 @@ import {
 type Move = { from: string[]; text: string; to: string[] };
 type Enabled = { i: number; a: Arrow };
 
-function* product<T>(choices: T[][], chosen: T[] = []): Generator<T[]> {
-  if (chosen.length === choices.length) yield chosen;
-  else for (const c of choices[chosen.length]) yield* product(choices, [...chosen, c]);
+function* product<T>(choices: T[][]) {
+  if (choices.some((own) => !own.length)) return;
+  const at = choices.map(() => 0);
+  let r = 0;
+  while (r >= 0) {
+    yield choices.map((own, i) => own[at[i]]);
+    r = choices.length - 1;
+    while (r >= 0 && ++at[r] === choices[r].length) at[r--] = 0;
+  }
 }
 
 function enabledAt(regions: Region[], c: string[]) {

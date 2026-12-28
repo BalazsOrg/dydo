@@ -146,7 +146,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/reach.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/passes/region-check.ts">
-      <ExpectedHash>369e8a06f52f425b5d5765b538196a915d9c3d93275a8e3afb470981c3b1ca13</ExpectedHash>
+      <ExpectedHash>486de047b26f5ad6e8d19fdbda610c2a94fbdb62933e29dade4f768d4dd6130a</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/region-check.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/passes/regions.ts">

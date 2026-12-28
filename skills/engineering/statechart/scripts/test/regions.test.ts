@@ -81,6 +81,18 @@ test("regions are refused when only their last start combination is not a start 
   assert.doesNotMatch(chart, /At the same time/);
 });
 
+// Job: trap: DYD-5090. One state has one combination, however many regions the view returns.
+test("a one-state model keeps its regions chart when the view returns 4,096 regions", () => {
+  const graph: Graph = { states: new Map(), steps: [{ from: "0", to: "0", action: "Done" }] };
+  graph.states.set("0", { vars: { v: 0 }, start: true, breaks: [] });
+  const regions: { [name: string]: string } = {};
+  for (let r = 0; r < 4096; r++) regions[`R${r}`] = "v0";
+  const { report, chart } = compiled(checkedModel(graph, ["v"]), { state: () => regions });
+  assert.doesNotMatch(report, /in place of regions/);
+  assert.match(chart, /At the same time/);
+  assert.equal(chart.match(/: v0$/gm)?.length, 4096);
+});
+
 // x and l both show a0 b0, only x holds the key, and only x can finish. The loop is m, b, c, l.
 function settles(...extra: Step[]) {
   const graph: Graph = { states: new Map(), steps: [] };

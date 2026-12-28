@@ -226,8 +226,8 @@
     {
       "path": "skills/engineering/statechart/scripts/passes/region-check.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/region-check.ts",
-      "bytes": 3902,
-      "sha256": "369e8a06f52f425b5d5765b538196a915d9c3d93275a8e3afb470981c3b1ca13"
+      "bytes": 3987,
+      "sha256": "486de047b26f5ad6e8d19fdbda610c2a94fbdb62933e29dade4f768d4dd6130a"
     },
     {
       "path": "skills/engineering/statechart/scripts/passes/regions.ts",
