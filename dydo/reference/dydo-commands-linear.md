@@ -167,10 +167,16 @@ form one group, the oldest first. A row reads:
 - `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
   last verdict up.
 
-**Which ticket a Review judged.** The keys that open its title decide: `Review DYD-1 …`,
-`Review r2: DYD-1 …`, `Review DYD-1 and DYD-2 …`. Without one it is the Review's parent, or, with no
-parent, its only linked ticket. So a Review that sits beside its ticket names it in its title. A Review
-under another Review is a seat of it and gives no verdict.
+**Which ticket a Review judged.** Its title decides when it opens with a ticket: `Review DYD-1 …`,
+`Review r2: DYD-1 …`. Every ticket from there to the explanation counts, whatever joins them:
+`Review DYD-1 with DYD-3: …`, `Review DYD-1–DYD-3`, `Review DYD-1, 2 and 3`. The explanation begins at a
+colon, a semicolon, a `·` or a spaced dash, at a word such as `after`, `against` or `without`, or at a word
+such as `on` or `for` that points at a ticket (`on DYD-3's branch`). Text in brackets does not count.
+Best put a colon after the tickets.
+
+When the title does not open with a ticket, it is the Review's parent, or, with no parent, its only linked
+ticket. So a Review that sits beside its ticket names it in its title. A Review under another Review is a
+seat of it and gives no verdict.
 
 **What the verdict is.** A line of a top-level comment on the Review that opens with `PASS` or `FAIL`,
 such as `PASS - rubric/type: …`, `## FAIL — 1 blocker` or `## Round 1 · PASS with one should`. It

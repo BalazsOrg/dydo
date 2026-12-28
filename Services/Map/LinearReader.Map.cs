@@ -9,7 +9,7 @@ internal sealed partial class LinearReader
     // clock. Linear stamps a duplicate as canceled.
     private const string MapWindow = $$"""{{OpenTickets}} { completedAt: { gte: "-P3D" } } { canceledAt: { gte: "-P3D" } }""";
 
-    // How many tickets one read of older Reviews asks about. Each adds its key to the filter.
+    // How many tickets one read of older Reviews asks about. Each adds its number to the filter.
     private const int ReviewedAtOnce = 100;
 
     private const string MapIssuesQuery = $$"""
@@ -71,13 +71,12 @@ internal sealed partial class LinearReader
     }
 
     // The Reviews closed before the window that judge a drawn ticket, found from that ticket the three ways ReviewRounds
-    // places one: its key in their title, it above them, or a link. A key is also found inside a longer one and where a
-    // title only mentions it, so titles are read first, and in full only the Reviews that pass the same rule.
+    // places one: their title names it, it is above them, or a link. Linear also finds its number inside a longer one and
+    // where a title only mentions it, so titles are read first, and in full only the Reviews that pass the same rule.
     private async Task<List<JsonElement>> OlderReviewsAsync(
         string projectId, List<JsonElement> drawn, List<MapRelation> relations, CancellationToken ct)
     {
         var issues = drawn.ConvertAll(ToIssue);
-        var keys = issues.Select(issue => issue.Identifier).ToHashSet();
         var judging = new HashSet<string>();
         foreach (var asked in issues.Chunk(ReviewedAtOnce))
         {
@@ -85,7 +84,8 @@ internal sealed partial class LinearReader
             var work = asked.Where(issue => !issue.HasLabel("Review")).Select(issue => issue.Id).ToHashSet();
             var linked = relations.Where(relation => work.Contains(relation.From) || work.Contains(relation.To))
                 .SelectMany(relation => new[] { relation.From, relation.To }).ToHashSet();
-            var places = asked.Select(issue => $$"""{ title: { contains: "{{issue.Identifier}}" } }""").ToList();
+            var places = ReviewTitle.SearchesFor([.. asked.Select(issue => issue.Identifier)])
+                .Select(piece => $$"""{ title: { contains: "{{piece}}" } }""").ToList();
             if (work.Count > 0)
                 places.Add($$"""{ parent: { id: { in: [{{Quoted(work)}}] } } }""");
             if (linked.Count > 0)
@@ -96,9 +96,9 @@ internal sealed partial class LinearReader
                 """, "id identifier title parent { id }", ct);
             judging.UnionWith(found.Where(review =>
             {
-                var named = ReviewRounds.KeysNamed(Text(review, "identifier"), Text(review, "title"));
-                if (named.Count > 0)
-                    return named.Overlaps(keys);
+                var title = new ReviewTitle(Text(review, "identifier"), Text(review, "title"));
+                if (title.NamesAny)
+                    return issues.Exists(issue => title.Names(issue.Identifier));
                 return Optional(review, "parent") is { } parent ? work.Contains(Text(parent, "id")) : linked.Contains(Text(review, "id"));
             }).Select(review => Text(review, "id")));
         }

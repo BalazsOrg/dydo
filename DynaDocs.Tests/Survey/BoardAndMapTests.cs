@@ -13,14 +13,19 @@ public sealed class BoardAndMapTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-linear.md, the keys opening a Review title decide which tickets it judges; trap: DYD-5075 a list ending with ', and' lost its last ticket")]
-    [InlineData("DYD-1, DYD-2, and DYD-3", "completed")]
-    [InlineData("DYD-1, DYD-2 and DYD-3", "completed")]
-    [InlineData("DYD-1, DYD-2, and DYD-3", "started")]
-    public async Task EveryOpeningKey_GetsTheRound_ButALaterKeyDoesNot(string subjects, string state)
+    [Trait("Job", "contract: dydo-commands-linear.md, the part of a Review title before its explanation names the tickets it judges; trap: DYD-5075 and DYD-5106, a list with ', and', 'with' or a range kept an old PASS on its last ticket")]
+    [InlineData("DYD-1, DYD-2, and DYD-3 after DYD-6", "completed")]
+    [InlineData("DYD-1, DYD-2 and DYD-3 after DYD-6", "completed")]
+    [InlineData("DYD-1, DYD-2, and DYD-3 after DYD-6", "started")]
+    [InlineData("DYD-1, DYD-2 with DYD-3: the fixes of DYD-6", "completed")]
+    [InlineData("DYD-1–DYD-3: three fixes", "completed")]
+    [InlineData("DYD-1 through DYD-3", "completed")]
+    [InlineData("DYD-1, DYD-2, and DYD-30 with DYD-3: four fixes", "completed")]
+    [InlineData("of DYD-1, 2 and 3: DYD-6 stays out", "started")]
+    public async Task EveryTicketInTheNamedPart_GetsTheRound_AndNoneInTheExplanation(string subjects, string state)
     {
-        var title = $"Review {subjects} after DYD-6";
-        _board.Add(1).Add(2).Add(3).Add(6)
+        var title = $"Review {subjects}";
+        _board.Add(1).Add(2).Add(3).Add(6).Add(30)
             .Review(4, "Review DYD-3").Comment(4, "PASS")
             .Review(5, title, state).Related(5, 3);
         if (state == "completed")

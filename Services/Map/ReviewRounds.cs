@@ -38,25 +38,17 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
                 .ToDictionary(group => group.Key, Latest));
     }
 
-    // The keys that open the title, else the parent, else the one linked ticket. A link never outranks the
+    // The tickets the title names, else the parent, else the one linked ticket. A link never outranks the
     // parent: the tickets linked beside a Review are the blockers and shoulds it filed, or the fixes it checked.
     private static (IEnumerable<string> Ids, bool Certain) Judged(MapIssue review, IEnumerable<MapIssue> issues, List<string> linked)
     {
-        var named = KeysNamed(review.Identifier, review.Title);
-        if (named.Count > 0)
-            return (issues.Where(issue => named.Contains(issue.Identifier)).Select(issue => issue.Id), true);
+        var title = new ReviewTitle(review.Identifier, review.Title);
+        if (title.NamesAny)
+            return (issues.Where(issue => title.Names(issue.Identifier)).Select(issue => issue.Id), true);
 
         return review.ParentId is { } parent
             ? ([parent], true)
             : (linked, linked.Count == 1);
-    }
-
-    /// <summary>The tickets of its own team that a Review's title opens with.</summary>
-    public static HashSet<string> KeysNamed(string identifier, string title)
-    {
-        var team = identifier[..(identifier.LastIndexOf('-') + 1)];
-        return Subject().Match(title).Groups["key"].Captures.Select(key => key.Value)
-            .Where(key => key.StartsWith(team, StringComparison.Ordinal)).ToHashSet();
     }
 
     private static string Latest(IEnumerable<Round> rounds)
@@ -78,10 +70,6 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
     private static bool IsReview(MapIssue issue) => issue.Labels.Any(IsReviewLabel);
 
     private static bool IsReviewLabel(MapLabel label) => label.Name.Equals("Review", StringComparison.OrdinalIgnoreCase);
-
-    // "Review DYD-1 …", "Review r6: DYD-1 …", "Review DYD-1 and DYD-2 …"; a key later in the title is context.
-    [GeneratedRegex(@"^\s*(?i:review)\b\s*(?:(?:r|(?i:round)\s+)\d+\s*)?(?:[:·–—-]|(?:of|for)\b)?\s*(?<key>[A-Z][A-Z0-9]*-\d+)\b(?:\s*(?:,(?:\s*and\b)?|&|and\b)\s*(?<key>[A-Z][A-Z0-9]*-\d+)\b)*")]
-    private static partial Regex Subject();
 
     // A line that opens with the verdict: "PASS - rubric/type: …", "## FAIL — 1 blocker", "**PASS** · …",
     // "## Round 1 · PASS with one should". "PASS would need …" is discussion.

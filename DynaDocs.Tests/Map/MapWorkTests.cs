@@ -108,6 +108,9 @@ public sealed class MapWorkTests : IDisposable
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S19, dydo-commands-linear.md Board, Which ticket a Review judged (a card's verdict is that of its newest completed Review however old, whether its title, its parent or its one link names the ticket)")]
     [InlineData("named beside another", "FAIL DYD-9")]
+    [InlineData("named by its number alone", "FAIL DYD-9")]
+    [InlineData("inside a range", "FAIL DYD-9")]
+    [InlineData("inside a range in words", "FAIL DYD-9")]
     [InlineData("under it", "FAIL DYD-9")]
     [InlineData("under it, naming another", "PASS DYD-8")]
     [InlineData("linked to it", "FAIL DYD-9")]
@@ -118,7 +121,12 @@ public sealed class MapWorkTests : IDisposable
     {
         _board.Add(1).Add(2, "completed").Closed(2, hours: 900)
             .Review(8, "Review DYD-1").Closed(8, hours: 800).Comment(8, "PASS")
-            .Review(9, placed switch { "named beside another" => "Review r2: DYD-2 and DYD-1", "under it, naming another" => "Review DYD-2", _ => "Second look" })
+            .Review(9, placed switch
+            {
+                "named beside another" => "Review r2: DYD-2 and DYD-1", "under it, naming another" => "Review DYD-2",
+                "named by its number alone" => "Review DYD-2, 1: both", "inside a range" => "Review DYD-0–DYD-2", "inside a range in words" => "Review DYD-0 to DYD-2",
+                _ => "Second look",
+            })
             .Closed(9, hours: 700).Comment(9, "FAIL");
         switch (placed)
         {
