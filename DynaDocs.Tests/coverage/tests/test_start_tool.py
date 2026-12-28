@@ -13,32 +13,37 @@ from pathlib import Path
 from workflow_fixtures import ROOT
 
 DYDO = """#!/bin/sh
+{first}
 [ "$1" != guard ] || cat > /dev/null
 [ "$1" != "{fails}" ] || exit 1
 [ "$1" != guard ] || echo '{{"permissionDecision":"{answer}"}}'
 """
-# Installs the dydo it finds in the folder, as a link; `dotnet --roll-forward Disable <dll> ...` runs the dll.
+# Installs the dydo it finds in the folder, as a link; `dotnet <dll> ...` runs the dll, which warns on the old .NET.
 DOTNET = """#!/bin/sh
-if [ "$1" = tool ]; then mkdir -p "$5" && ln -s "$7/native" "$5/dydo"; else shift 2; dll="$1"; shift; sh "$dll" "$@"; fi
+if [ "$1" = tool ]; then mkdir -p "$5" && ln -s "$7/native" "$5/dydo"; exit; fi
+dll="$1"; shift
+case "$0" in *10.0.11*) {old} ;; esac
+sh "$dll" "$@"
 """
+WARNS = "echo 'WARNING: old' >&2"
 MANAGED = ("any", "linux-musl-x64", "linux-musl-arm64")
 
 
-def dydo(answer="deny", fails=""):
-    return DYDO.format(answer=answer, fails=fails).encode()
+def dydo(answer="deny", fails="", first=""):
+    return DYDO.format(answer=answer, fails=fails, first=first).encode()
 
 
 @unittest.skipUnless(platform.system() == "Linux", "the stand-ins are for the script's Linux part")
 class StartToolTests(unittest.TestCase):
-    def start(self, changed=None, program=None):
+    def start(self, changed=None, program=None, old=WARNS, runtimes=("10.0.16", "10.0.11")):
         """The script on a folder whose parts all work, but for `changed`, which holds `program` instead."""
         parts = {part: program if part == changed else dydo() for part in ("installed", "archive", *MANAGED)}
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         packages, root = folder / "packages", folder / "dotnet"
-        for path in (packages, root / "host", root / "shared/Microsoft.NETCore.App"):
+        for path in (packages, root / "host", *(root / "shared/Microsoft.NETCore.App" / version for version in runtimes)):
             path.mkdir(parents=True)
-        for path, text in ((root / "dotnet", DOTNET.encode()), (packages / "native", parts["installed"])):
+        for path, text in ((root / "dotnet", DOTNET.format(old=old).encode()), (packages / "native", parts["installed"])):
             path.write_bytes(text)
             path.chmod(0o755)
         for part in MANAGED:
@@ -55,7 +60,7 @@ class StartToolTests(unittest.TestCase):
         """Job: contract: DYD-4948, what is published has been started; `init all` and `check` load what a guard call does not."""
         done = self.start()
         self.assertEqual(0, done.returncode, done.stderr)
-        self.assertEqual(5, done.stdout.count(" starts, and its guard refuses"), done.stdout)
+        self.assertEqual(8, done.stdout.count(" starts, and its guard refuses"), done.stdout)
         for part, named in (("installed", "the dydo that dotnet tool installs"), ("archive", "dydo-linux-x64.tar.gz"),
                             *((part, f"dydo.{part} on .NET") for part in MANAGED)):
             for case, program in (("it is empty", b""), ("its guard allows the call", dydo(answer="allow")),
@@ -65,6 +70,21 @@ class StartToolTests(unittest.TestCase):
                     self.assertEqual(1, done.returncode, done.stdout)
                     self.assertIn(f"start-tool: {named}", done.stderr)
                     self.assertIn("does not work", done.stderr)
+
+    def test_dydo_warns_on_the_old_runtime_and_on_no_other(self):
+        """Job: contract: DYD-4953, on a runtime dydo takes for an old one its network commands refuse."""
+        for named, done in (("the dydo that dotnet tool installs", self.start("installed", dydo(first=WARNS))),
+                            ("dydo.any on .NET 10.0.16", self.start("any", dydo(first=WARNS))),
+                            ("dydo.any on .NET 10.0.11", self.start(old=":"))):
+            with self.subTest(named=named):
+                self.assertEqual(1, done.returncode, done.stdout)
+                self.assertIn(f"start-tool: {named} does not work", done.stderr)
+
+    def test_a_machine_without_an_old_runtime_proves_nothing(self):
+        """Job: trap: the start on an old .NET must not drop out unseen when the SDK stops bringing one."""
+        done = self.start(runtimes=("10.0.16",))
+        self.assertEqual(1, done.returncode, done.stdout)
+        self.assertIn("no .NET 10 older than", done.stderr)
 
 
 if __name__ == "__main__":
