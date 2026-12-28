@@ -32,6 +32,14 @@ failed worktree always keeps its branch, and its line says so.
   with a submodule or clone that holds work (next item), one in the middle of a Git operation (a merge, also of notes, rebase or bisect, or a Git
   command holding a lock) and one with unresolved conflicts. Each is skipped with its reason. So is a worktree whose
   `dydo.json`, at HEAD or in the tree, cannot be parsed, dry run included: which evidence it holds is unknown.
+- **No longer this repository's worktree:** when a worktree was moved by hand, something else can have taken its path: a clone, a plain folder, a link, another
+  repository's worktree or another one of this repository. It is skipped, dry run included, and the folder, the branch and the registration stay. If you moved the worktree, tell Git where it is with
+  `git worktree repair <its new path>`, then clean it there.
+  So is a worktree where Git is set to read another folder or repository (`core.worktree`, `commondir`), since Git then lists none of what is there.
+- **While it runs:** what happened during the fetch or during another worktree's turn counts. Whether it is still the same, unlocked worktree with no other worktree inside is read again before its work is archived, after
+  that, and right before it is removed. Git operations, conflicts and the repositories inside are looked at when its turn begins and again once its work is archived. So a skipped worktree can leave an
+  entry behind, and its line names it. Whether a process uses the worktree is checked once, when its turn begins. One that was put in its place since the run began stays, even under the same name.
+  These checks don't make it safe beside a writer: do not clean a worktree while something else is writing into it or into a repository inside it, since what is written in the last moments can go with it.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
   [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
 - **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
@@ -41,6 +49,7 @@ failed worktree always keeps its branch, and its line says so.
   It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
   So is a linked worktree that such a repository has outside this one, which would lose its repository.
   Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
+  The same goes for a repository inside that is set to read its files from another place (`core.worktree`, `core.bare`, `commondir`).
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
   one that does not answer keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
@@ -85,13 +94,14 @@ failed worktree always keeps its branch, and its line says so.
   to the repository. Otherwise the branch is kept and the line says why (not merged,
   no origin, fetch failed, or the squash check failed, as with a git older than 2.38). The default is the branch origin advertises now (`git ls-remote --symref origin HEAD`),
   so a stale local `origin/HEAD` never decides what counts as merged; only when origin cannot answer do the local
-  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. `git branch -d` runs first; when it refuses, `git update-ref -d refs/heads/<branch> <verified tip>` follows, which deletes the branch only while it
-  still points at the tip found on origin. Remote branches are never
+  `origin/HEAD`, then `origin/main` or `origin/master`, stand in. The branch goes last, once the worktree and its registration are gone, by `git update-ref -d refs/heads/<branch> <verified tip>`, which deletes it only while it
+  still points at the tip found on origin, and only when no other worktree has it checked out; its settings in Git's config go with it. Remote branches are never
   touched.
-- **Removal:** every junction and symlink inside the tree is unlinked first, so nothing recursive can
-  follow one out of the tree. Then `git worktree remove --force` (the archive already holds the
-  work); when that fails, as with paths past 260 characters on Windows, dydo deletes the folder
-  itself through the extended-length path and removes its registration. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
+- **Removal:** `git worktree remove --force` (the archive already holds the work). When Git refuses, as for a lock that came in
+  that very moment, the line is `failed` with Git's reason, and folder, branch and registration stay. When Git dropped the registration but could not delete the whole
+  folder, the line is `failed` too, and the rest and the branch stay. Only on Windows dydo then deletes the rest itself, since Git stops there at paths past 260 characters: through the extended-length path, and
+  only while it is the same folder by its file ID. Nothing follows a link out of the
+  tree; on Windows its junctions and symlinks are unlinked first, so there a late refusal can leave the folder without them. `--all` skips a worktree whose folder is missing. Naming it archives what Git's own record of it still
   has, its commits and its staged version, and drops its registration.
 - **Busy worktrees:** on Windows a worktree counts as in use when its folder cannot be renamed (a
   process has its working directory or an open file inside); on Linux when a process's working
