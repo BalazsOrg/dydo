@@ -471,9 +471,9 @@ jobs:
       # A version above every release, so that there is an update to it.
       - name: Pack dydo and Dydo.Analyzers
         run: |
-          bash lint/linux-dotnet.sh linux-x64 pack DynaDocs.csproj -c Release -r linux-x64 -p:PlatformPackages=true -p:Version=99.0.0 -o nupkg
+          bash lint/linux-dotnet.sh linux-x64 pack DynaDocs.csproj -c Release -r linux-x64 -p:PlatformPackages=true -p:Version=99.0.0 -p:InformationalVersion=99.0.0 -o nupkg
           mkdir '${{ runner.temp }}/lint-packages' && mv nupkg/* '${{ runner.temp }}/lint-packages/'
-          bash lint/pack-tool.sh '${{ runner.temp }}/lint-packages' -p:Version=99.0.0
+          bash lint/pack-tool.sh '${{ runner.temp }}/lint-packages' -p:Version=99.0.0 -p:InformationalVersion=99.0.0
           dotnet pack lint/Dydo.Analyzers/Dydo.Analyzers.csproj -c Release -o '${{ runner.temp }}/lint-packages'
 
       - name: Pack eslint-plugin-dydo
