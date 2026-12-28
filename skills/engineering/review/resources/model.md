@@ -5,6 +5,7 @@ You check the candidate's states against a model of each rule the spec promises.
 **Done when**
 
 - Each rule the spec promises for the subject has a result from a check of the candidate's code: it holds within the bounds you give, it breaks with a counterexample replayed against the code, or it is still unchecked, with the reason.
+
 **Tools**
 
 - **The project's own formal verification**, for the rules it covers. First confirm it still describes the code: a check that passes on code that no longer exists proves nothing. Verification that has drifted is a finding, fixed by `/maintain-formal-verification-skill`.

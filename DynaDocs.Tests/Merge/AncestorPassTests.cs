@@ -30,7 +30,8 @@ public sealed class AncestorPassTests : IDisposable
         _m.MergeInto("ticket", Target, hand);
     }
 
-    private void AssertRefused(string why)
+    /// <summary>Refused with this reason, or null when the refusal and the PASS it found are all there is to say.</summary>
+    private void AssertRefused(string? why)
     {
         var dry = _m.Merge(dryRun: true);
         var real = _m.Merge();
@@ -39,7 +40,10 @@ public sealed class AncestorPassTests : IDisposable
         Assert.Equal(dry.Stderr, real.Stderr);
         Assert.StartsWith($"refused: PR #7's Independent review holds no PASS for candidate {Short(_m.Head)}", real.Stderr, StringComparison.Ordinal);
         Assert.Contains($"found PASS for {Short(_m.Reviewed!)}", real.Stderr);
-        Assert.Contains(why, real.Stderr);
+        if (why != null)
+            Assert.Contains(why, real.Stderr);
+        else
+            Assert.Equal(2, Lines(real.Stderr).Length);
         Assert.Empty(_m.GitHub.Writes);
     }
 
@@ -80,7 +84,7 @@ public sealed class AncestorPassTests : IDisposable
         if (where == "before a sync")
             Sync();
 
-        AssertRefused(where == "before a sync" ? $"{Short(commit)} is not a sync" : "");
+        AssertRefused(where == "before a sync" ? $"{Short(commit)} is not a sync" : null);
     }
 
     [Theory]
@@ -123,17 +127,42 @@ public sealed class AncestorPassTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a FAIL for the head refuses, though an ancestor has a PASS")]
-    [Trait("Job", "contract: 4.0.0 spec R24 (a FAIL for the head refuses, though an ancestor has a PASS)")]
-    public void AFailForTheHead_RefusesThePassOnItsAncestor()
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a merge of two branches at once is not a sync, though the target holds both")]
+    [Trait("Job", "contract: 4.0.0 spec R24 (a merge of two branches at once is not a sync, though the target holds both)")]
+    public void AnOctopusMerge_IsRefused()
+    {
+        _m.Run("switch", "-c", "side", _m.Base);
+        _m.Commit("side work", ("side.txt", "side\n"));
+        _m.MergeInto(Target, "side");
+        _m.Run("switch", "ticket");
+        _m.Run("merge", "--no-ff", "-m", "two at once", Target + "^1", "side");
+
+        AssertRefused($"{Short(_m.Head)} is not a sync");
+    }
+
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a FAIL for the head or a sync below it refuses, in the PR and on the Review, though an ancestor has a PASS"), Trap("a FAIL on the Review for a later sync was not read")]
+    [Trait("Job", "contract: 4.0.0 spec R24 (a FAIL for the head or a sync below it refuses, in the PR and on the Review, though an ancestor has a PASS); trap: DYD-3840")]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AFailForALaterSync_RefusesThePassOnItsAncestor(bool onTheReview, bool belowTheHead)
     {
         Sync();
-        _m.Verdicts = $"FAIL - rubric/type: code; candidate {_m.Head}; base {_m.Base}; review DYD-9";
+        var failed = _m.Head;
+        if (belowTheHead)
+            Sync();
+        var line = $"FAIL - rubric/type: code; candidate {failed}; base {_m.Base}; review DYD-9";
+        if (onTheReview)
+            _m.Scenario.Reviews.Pages = [[PassLine(_m.Reviewed!, reviewBase: _m.Base), line]];
+        else
+            _m.Verdicts = line;
 
         var (exit, _, stderr) = _m.Merge();
 
-        Assert.Equal(1, exit);
-        Assert.StartsWith($"refused: the review section also holds a FAIL for {Short(_m.Head)}", stderr, StringComparison.Ordinal);
+        Assert.True(exit == 1, $"exit {exit}, expected 1: {stderr}");
+        Assert.StartsWith($"refused: {(onTheReview ? "Review DYD-9" : "the review section")} also holds a FAIL for {Short(failed)}", stderr, StringComparison.Ordinal);
         Assert.Empty(_m.GitHub.Writes);
     }
 }

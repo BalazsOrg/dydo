@@ -75,7 +75,8 @@ export interface ViewOptions {
 }
 
 /** Turns a contract Graph into the visible map: plates, re-anchored edges and the order of every level. */
-export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
+export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
+  const graph = inOneOrder(answered);
   const tree = new IssueTree(graph.issues);
   const pickable = pickableIds(graph);
   const edges = visibleEdges(graph, view, tree);
@@ -117,6 +118,24 @@ export function platesAbove(graph: Graph, id: string): string[] {
   return new IssueTree(graph.issues).ancestors(id);
 }
 
+/**
+ * The graph with its tickets oldest first, and its relations by the tickets they join, so nothing drawn depends on the
+ * order it came in. Tickets opened at one moment go by id, and one whose time cannot be read comes last.
+ */
+function inOneOrder(graph: Graph): Graph {
+  const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+  const opened = (issue: Issue) => {
+    const time = Date.parse(issue.createdAt);
+    return Number.isNaN(time) ? Number.MAX_VALUE : time;
+  };
+  const oldestFirst = (issues: Issue[]) => [...issues].sort((a, b) => opened(a) - opened(b) || byId(a, b));
+  const [issues, external] = [oldestFirst(graph.issues), oldestFirst(graph.external)];
+  const places = new Map([...issues, ...external].map((issue, place) => [issue.id, place]));
+  const placeOf = (id: string) => places.get(id) ?? places.size;
+  const relations = [...graph.relations].sort((a, b) => placeOf(a.from) - placeOf(b.from) || placeOf(a.to) - placeOf(b.to) || byId(a, b));
+  return { ...graph, issues, external, relations };
+}
+
 function visibleEdges(graph: Graph, view: ViewOptions, tree: IssueTree): MapEdge[] {
   const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
   const edges = new Map<string, MapEdge>();
@@ -154,7 +173,6 @@ function blockersElsewhere(graph: Graph, view: ViewOptions, tree: IssueTree): Ma
 
 /** The top level and each expanded plate's, all ordered by the same rule. */
 function levelsOf(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): Pick<MapModel, 'levels' | 'inside'> {
-  const openedAt = new Map(nodes.map((node) => [node.id, node.kind === 'external' ? Infinity : Date.parse(node.issue.createdAt)]));
   const links = new Map<string | null, LevelLink[]>();
   const inside: EdgeEnd[] = [];
   for (const edge of edges) {
@@ -179,7 +197,6 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): Pick<Map
     order: mapOrder(
       nodes.filter((node) => node.parentId === plate).map((node) => node.id),
       links.get(plate) ?? [],
-      (id) => openedAt.get(id) ?? Infinity,
     ),
   }));
   return { levels, inside };

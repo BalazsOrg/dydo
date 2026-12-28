@@ -206,7 +206,7 @@ public sealed class MergeTargetTests : IDisposable
     {
         _s.GitHub.On("GET", Repo, json == null ? Reply(status) : Reply(status, json));
 
-        AssertRefused("refused: could not read acme/widgets's default branch from GitHub; nothing merged", _s.Merge(dryRun: true));
+        AssertRefused("refused: could not read acme/widgets's default branch from GitHub; this run merged nothing", _s.Merge(dryRun: true));
     }
 
     #endregion
@@ -220,7 +220,8 @@ public sealed class MergeTargetTests : IDisposable
     {
         _s.PullJson["head"]!["sha"] = "5555555555555555555555555555555555555555";
 
-        AssertRefused("refused: PR #7 head is 555555555555, not the reviewed 0123456789ab", _s.Merge(dryRun: true));
+        AssertRefused("refused: PR #7 head is 555555555555, not the pinned 0123456789ab; if only clean syncs follow the reviewed commit, "
+            + "rerun with --match-head-commit 5555555555555555555555555555555555555555; any other commit needs a Review of the head", _s.Merge(dryRun: true));
     }
 
     [Theory]
@@ -270,4 +271,22 @@ public sealed class MergeTargetTests : IDisposable
     }
 
     #endregion
+
+    // The tip goes to git as an argument, where a value of another shape could read as an option.
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Edge("a branch tip that is no full SHA is a tool error, and goes no further")]
+    [Trait("Job", "edge: DYD-3858 (a branch tip that is no full SHA is a tool error, and goes no further)")]
+    [InlineData("--upload-pack=other")]
+    [InlineData("1111111")]
+    public void ATipThatIsNoFullSha_IsAToolError(string tip)
+    {
+        _s.GitHub.On("GET", Branch, Reply(200, BranchAt(tip)));
+        _s.GitHub.On("GET", Compare(Sha, tip), Reply(200, """{ "status": "ahead" }"""));
+
+        var (exit, stdout, stderr) = _s.Merge();
+
+        Assert.True(exit == 2, $"exit {exit}, expected 2: {stdout}{stderr}");
+        Assert.Equal(["error: GitHub named no tip for feature/x"], Lines(stderr));
+        Assert.Empty(_s.GitHub.Writes);
+    }
 }

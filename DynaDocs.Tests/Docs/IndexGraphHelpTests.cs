@@ -158,7 +158,7 @@ public sealed partial class IndexGraphHelpTests
     {
         string[] documented =
         [
-            "init", "adopt", "check", "fix", "index", "graph", "guard", "map", "survey", "mode", "archive",
+            "init", "adopt", "check", "fix", "index", "graph", "guard", "guard lift", "map", "survey", "mode", "archive",
             "clean", "pr-ready", "token-limit", "merge", "validate", "code-check", "test", "statechart", "usage", "completions", "version", "help",
         ];
 
@@ -166,9 +166,9 @@ public sealed partial class IndexGraphHelpTests
 
         Assert.Equal(0, code);
         var listed = stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => line.TrimStart().Split(' ')[0])
-            .ToHashSet();
-        Assert.All(documented, name => Assert.Contains(name, listed));
+            .Select(line => line.TrimStart() + " ")
+            .ToArray();
+        Assert.All(documented, name => Assert.Contains(listed, line => line.StartsWith(name + " ", StringComparison.Ordinal)));
     }
 
     private static DocsCase Linked()

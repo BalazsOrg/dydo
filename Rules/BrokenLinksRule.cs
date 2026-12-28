@@ -18,6 +18,9 @@ public class BrokenLinksRule : RuleBase
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
+        if (doc.ParseError != null)
+            yield return CreateError(doc, doc.ParseError);
+
         foreach (var link in doc.Links.Where(l => l.Type != LinkType.External))
         {
             if (link.Type == LinkType.Wikilink)

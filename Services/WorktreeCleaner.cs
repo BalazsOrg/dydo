@@ -187,7 +187,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             return (false, "it is or may be the default branch");
         if (run.Repository.Trees.Any(other => !PathContainment.Same(other.Path, tree.Path) && Same(other.Branch)))
             return (false, "another worktree has it checked out");
-        // Origin has answered for itself, unless it failed right after the fetch.
+        // Origin has answered for itself, unless it did not say which branch is its default.
         var asked = run.Judge.OriginAnswered ? "origin" : null;
         return run.Repository.DefaultElsewhere(tree.Branch, asked) is var (why, _) ? (false, $"{why}; delete it yourself once that is settled") : verdict;
     }
@@ -202,7 +202,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         using var work = Read();
         var plan = work.Plan;
         var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
-        if (entry != null && run.Archive.NoRoomFor(tree.Path, plan, run.Planned, run.Now) is { } full)
+        if (entry != null && (run.Archive.NoRoomFor(tree.Path, plan, run.Planned, run.Now) ?? NoSpaceFor(tree.Path, plan, run.Repository.Common)) is { } full)
             return Skipped(tree, full);
         new CleanWarning(warnings).Print(work, entry, run.DryRun);
         run.Planned += run.DryRun ? UncommittedArchive.SizeOf(tree.Path, plan) : 0;
@@ -261,6 +261,23 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
 
     private static Outcome Skipped(WorktreeEntry tree, string reason) =>
         new($"skipped {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(reason)}{Kept(tree)}", Removed: false, Failed: false);
+
+    // Said before the copy starts, and in a dry run too.
+    private string? NoSpaceFor(string path, ArchivePlan plan, string volume)
+    {
+        var size = UncommittedArchive.SizeOf(path, plan);
+        try
+        {
+            var free = dependencies.Space(volume).Available;
+            return size <= free ? null
+                : $"its uncommitted work takes {UncommittedArchive.Megabytes(size)}, and the disk that holds the archive has {UncommittedArchive.Megabytes(free)} free; free some, or commit or move large files, and run this again";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not every volume can be told, such as a network path. A copy that does not fit there fails, and nothing is removed.
+            return null;
+        }
+    }
 
     private static Outcome Failure(WorktreeEntry tree, string reason) =>
         new($"failed {WorktreeEntry.OneLine(tree.Path)}: {WorktreeEntry.OneLine(reason)}{Kept(tree)}", Removed: false, Failed: true);

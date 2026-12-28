@@ -94,7 +94,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-delivery.md dydo pr-ready --base (a base that cannot be compared warns of explains and does not block it; pr-ready's token-limit gate refuses it, DYD-342)")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-pr-ready.md dydo pr-ready --base (a base that cannot be compared warns of explains and does not block it; pr-ready's token-limit gate refuses it, DYD-342)")]
     [InlineData("check", 0)]
     [InlineData("pr-ready", 1)]
     public void AMissingBase_WarnsWithoutBlocking(string command, int code)
@@ -108,7 +108,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-delivery.md dydo pr-ready (with no --base the comparison is against local origin/HEAD; a stale doc is named with its paths and readiness is unchanged)")]
+    [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready (with no --base the comparison is against local origin/HEAD; a stale doc is named with its paths and readiness is unchanged)")]
     public void PrReady_ByDefault_WarnsAgainstOriginHead()
     {
         _docs.WriteFile("Services/Auth/Login.cs", "changed");
@@ -122,7 +122,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-delivery.md dydo pr-ready --base (an explicit base replaces origin/HEAD)")]
+    [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready --base (an explicit base replaces origin/HEAD)")]
     public void AnExplicitBase_ReplacesTheDefault()
     {
         _docs.WriteFile("Services/Auth/Login.cs", "changed");
@@ -137,7 +137,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-delivery.md dydo pr-ready --base (changes since the merge base with the ref, not the ref's own later commits)")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-pr-ready.md dydo pr-ready --base (changes since the merge base with the ref, not the ref's own later commits)")]
     [InlineData("check")]
     [InlineData("pr-ready")]
     public void TheComparison_StartsAtTheMergeBase(string command)
@@ -156,7 +156,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-delivery.md dydo pr-ready --base (warns for every changed explained path, deleted and renamed ones too, naming the doc; readiness is unchanged)")]
+    [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready --base (warns for every changed explained path, deleted and renamed ones too, naming the doc; readiness is unchanged)")]
     public void PrReady_WarnsForEveryTouchedPath_WithoutBlocking()
     {
         _docs.Git("mv", "Services/Auth/Login.cs", "Services/Moved.cs");
@@ -171,7 +171,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "contract: dydo-commands-delivery.md dydo pr-ready (no warning when the doc changed with its code, or when the code it explains is untouched)")]
+    [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready (no warning when the doc changed with its code, or when the code it explains is untouched)")]
     [InlineData(true)]
     [InlineData(false)]
     public void PrReady_IsQuietWhenNothingExplainedIsStale(bool explained)

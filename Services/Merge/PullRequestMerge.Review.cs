@@ -14,13 +14,14 @@ internal sealed partial class PullRequestMerge
     private Approval ApprovedReview(PullRequest pull)
     {
         var verdicts = IndependentReview.Parse(pull.Body);
-        var commit = PassedCommit(verdicts, pull.Base);
+        var judged = CommitsDownToThePass(verdicts, pull.Base);
+        var commit = judged[^1];
         var named = verdicts.Where(verdict => verdict.Pass && Names(verdict.Candidate, commit)).ToList();
         var passes = named.Where(verdict => MergeRubrics.Contains(verdict.Rubric)).ToList();
         if (passes.Count == 0)
             throw MergeStop.Refused($"the PASS for {Short(commit)} is a {named[0].Rubric} review; a merge needs a code, docs or merge PASS");
         // Every PASS the PR claims for the commit has to hold; one good line does not carry a false one.
-        var approval = new Approval(commit, [.. passes.Select(pass => TicketVerdict(pass, commit)).Distinct()]);
+        var approval = new Approval(commit, [.. passes.Select(pass => TicketVerdict(pass, judged)).Distinct()]);
         foreach (var pass in passes)
             CheckReviewedBase(pass, commit, pull.Base);
         if (commit != _sha)
@@ -30,14 +31,16 @@ internal sealed partial class PullRequestMerge
 
     // A PASS on an ancestor stands while every later commit is a clean sync (4.0.0 spec R24): from the head, first
     // parent by first parent, to the commit a PASS names. A FAIL for any commit on the way refuses.
-    private string PassedCommit(List<ReviewVerdict> verdicts, string target)
+    private List<string> CommitsDownToThePass(List<ReviewVerdict> verdicts, string target)
     {
+        List<string> judged = [];
         for (var commit = _sha; ;)
         {
+            judged.Add(commit);
             if (verdicts.Any(verdict => !verdict.Pass && Names(verdict.Candidate, commit)))
                 throw MergeStop.Refused($"the review section also holds a FAIL for {Short(commit)}");
             if (verdicts.Any(verdict => verdict.Pass && Names(verdict.Candidate, commit)))
-                return commit;
+                return judged;
             commit = SyncedCommit(verdicts, commit, target);
         }
     }
@@ -67,9 +70,11 @@ internal sealed partial class PullRequestMerge
         MergeStop.Refused($"PR #{_number}'s Independent review holds no PASS for candidate {Short(_sha)}", details);
 
     // The verdict lives on the Review ticket (4.0.0 spec R17); the PR's line only points at it. The ticket cannot
-    // show who wrote it, since agents share one Linear user, so independence stays its officer's to keep.
-    private string TicketVerdict(ReviewVerdict pass, string commit)
+    // show who wrote it, since agents share one Linear user, so independence stays its officer's to keep. A FAIL there for a
+    // sync after the passed commit, the last of these, refuses like one in the PR's section.
+    private string TicketVerdict(ReviewVerdict pass, List<string> judged)
     {
+        var commit = judged[^1];
         var key = pass.Reviews is [var named] ? named : throw MergeStop.Refused($"the PASS for {Short(commit)} does not name one Review ticket; "
             + "its line ends with '; review <Review ticket link>', the finished Review that holds the verdict");
         var ticket = _reviews.Read(key);
@@ -80,17 +85,17 @@ internal sealed partial class PullRequestMerge
         if (!ticket.Done)
             throw MergeStop.Refused($"Review {key} is {ticket.State}, not Done");
 
-        var verdicts = ticket.Comments.SelectMany(comment => IndependentReview.Verdicts(comment.Body).Select(verdict => (Verdict: verdict, comment.Url))).ToList();
-        var judged = verdicts.Where(entry => Names(entry.Verdict.Candidate, commit)).ToList();
-        if (judged.Any(entry => !entry.Verdict.Pass))
-            throw MergeStop.Refused($"Review {key} also holds a FAIL for {Short(commit)}");
-        if (judged.Count == 0)
+        var verdicts = ticket.Comments.SelectMany(comment => IndependentReview.OfComment(comment.Body).Select(verdict => (Verdict: verdict, comment.Url))).ToList();
+        if (judged.Find(one => verdicts.Any(entry => !entry.Verdict.Pass && Names(entry.Verdict.Candidate, one))) is { } failed)
+            throw MergeStop.Refused($"Review {key} also holds a FAIL for {Short(failed)}");
+        var passes = verdicts.Where(entry => entry.Verdict.Pass && Names(entry.Verdict.Candidate, commit)).ToList();
+        if (passes.Count == 0)
             throw MergeStop.Refused($"Review {key} holds no PASS for {Short(commit)}", verdicts.Where(entry => entry.Verdict is { Pass: true, Candidate: not null })
                 .Select(entry => $"found PASS for {Short(entry.Verdict.Candidate!)}").Distinct());
-        var match = judged.FirstOrDefault(entry => entry.Verdict.Rubric == pass.Rubric && SameBase(entry.Verdict.Base, pass.Base)
+        var match = passes.FirstOrDefault(entry => entry.Verdict.Rubric == pass.Rubric && SameBase(entry.Verdict.Base, pass.Base)
             && (entry.Verdict.Reviews == null || entry.Verdict.Reviews is [var own] && (own == key || own == ticket.Key)));
         return match.Verdict == null
-            ? throw MergeStop.Refused($"Review {key}'s PASS for {Short(commit)} differs from the PR's: the Review says {Terms(judged[0].Verdict)}, "
+            ? throw MergeStop.Refused($"Review {key}'s PASS for {Short(commit)} differs from the PR's: the Review says {Terms(passes[0].Verdict)}, "
                 + $"the PR says {Terms(pass)}; the PR's line repeats the Review's own, ending with '; review <Review ticket link>'")
             : $"{key} {match.Url}";
     }

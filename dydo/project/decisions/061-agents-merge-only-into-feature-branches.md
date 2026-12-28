@@ -98,7 +98,8 @@ server-side. Balazs ruled it unnecessary.
    PowerShell; Balazs moved it to Linux, both hosts in bash
    ([DYD-572](https://linear.app/bodnar-balazs/issue/DYD-572)), and Windows PowerShell stays covered
    by the DYD-425 guard tests and the Windows CI job. Run r1 on 2026-11-05 matched on every row: the
-   harness and the verbatim rows are in `DynaDocs.Tests/HostCanaries/merge-parity/`. Neither the
+   harness and the verbatim rows were in `DynaDocs.Tests/HostCanaries/merge-parity/`, which commit
+   `6225915e4` deleted; its parent commit holds them. Neither the
    allow-rule delivery nor the shipped blocks of decision 7 establish this parity on their own.
    Merging on one host only is not an outcome.
 

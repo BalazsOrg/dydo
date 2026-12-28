@@ -39,6 +39,9 @@ internal sealed partial class FakeLinear : IDisposable
     public Func<LinearCall, Task<(int Status, string Body)>> Answer { get; set; } =
         call => throw new InvalidOperationException($"the fake has no answer for {call.Operation}");
 
+    /// <summary>The answer when dydo looks up its tickets' older Reviews or their last changes; there are none by default.</summary>
+    public Func<LinearCall, string> Lookup { get; set; } = _ => LinearJson.LinkedPage();
+
     /// <summary>Answers each call with HTTP 200 and the body for it.</summary>
     public void Serve(Func<LinearCall, string> body) => Answer = call => Task.FromResult((200, body(call)));
 
@@ -66,12 +69,12 @@ internal sealed partial class FakeLinear : IDisposable
             try
             {
                 (status, body) = LinearQueries.Refusal(call) is { } refusal
-                    ? (200, $$"""{"errors":[{"message":{{JsonSerializer.Serialize("fake Linear refused the query: " + refusal)}}}]}""")
-                    : await Answer(call);
+                    ? (200, Error("fake Linear refused the query: " + refusal))
+                    : await Answered(call);
             }
             catch (InvalidOperationException ex)
             {
-                (status, body) = (500, ex.Message);
+                (status, body) = (200, Error(ex.Message));
             }
 
             var bytes = Encoding.UTF8.GetBytes(body);
@@ -90,6 +93,11 @@ internal sealed partial class FakeLinear : IDisposable
             Interlocked.Decrement(ref _inFlight);
         }
     }
+
+    private static string Error(string message) => $$"""{"errors":[{"message":{{JsonSerializer.Serialize(message)}}}]}""";
+
+    private Task<(int Status, string Body)> Answered(LinearCall call) =>
+        call.Operation is "MapReviewsOf" or "LastChanges" ? Task.FromResult((200, Lookup(call))) : Answer(call);
 
     private static LinearCall Parse(string text, HttpListenerRequest request)
     {

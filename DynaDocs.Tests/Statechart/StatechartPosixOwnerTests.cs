@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Statechart;
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.Versioning;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
@@ -254,6 +255,54 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.True(Directory.Exists(session.Stage));
         Assert.True(Directory.Exists(session.Temp));
         Assert.Equal(2, Journals().Count(journal => journal.Contains("retained: unregistered: no deletion authority")));
+    }
+
+    [SkippableTheory]
+    [InlineData("denied", "Permission denied")]
+    [InlineData("missing", "No such file or directory")]
+    [InlineData("a file", "Not a directory")]
+    [InlineData("a link", "there is a link in its path")]
+    [Trait("Job", "trap: a temp folder the owner cannot use failed without a true cause or a remedy, and left its stage behind (DYD-897, DYD-4633, DYD-4634)")]
+    [UnsupportedOSPlatform("windows")]
+    public async Task ATempFolderTheOwnerCannotUse_IsNamedWithItsCauseAndRemedy_AndLeavesNoStage(string kind, string cause)
+    {
+        Skip.If(kind == "denied" && Environment.IsPrivilegedProcess, "Root writes past a directory's mode.");
+        var target = Directory.CreateDirectory(Path.Combine(_sandbox.Root, "target")).FullName;
+        var temp = StatechartBadFolder.Make(kind, _sandbox.Root, target);
+        await using var session = await StatechartOwnerSession.StartAsync(_sandbox, Private, Scratch, temp: temp);
+
+        Assert.Null(await session.SendAsync("reserve:" + session.Nonce));
+
+        Assert.Equal(2, await session.ExitAsync());
+        Assert.Contains($"Cannot use the temporary directory {temp}: {cause}. {StatechartBadFolder.Remedy}", await session.ErrorsAsync());
+        Assert.Empty(Directory.GetDirectories(target));
+        Assert.Empty(StatechartLeftovers.Left(Scratch));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4633 a run whose owner could not make the working folders ended without saying so")]
+    public async Task ALifetimeWhoseOwnerCannotMakeTheFolders_SaysWhereTheCauseIs()
+    {
+        await using var lifetime = await PosixStatechartLifetime.StartAsync(new ProcessStartInfo(_dydo), Scratch, Scratch, Path.Combine(_sandbox.Root, "missing"));
+
+        var stopped = await Assert.ThrowsAsync<InvalidDataException>(lifetime.RegisterAsync);
+
+        Assert.Equal("Could not create the working folders. Any cause is in the lines above.", stopped.Message);
+    }
+
+    [SkippableFact]
+    [Trait("Job", "trap: a denied stage folder must not be blamed on TMPDIR (DYD-897)")]
+    [UnsupportedOSPlatform("windows")]
+    public async Task ADeniedStageFolder_IsNamedWithoutTheTempDirRemedy()
+    {
+        Skip.If(Environment.IsPrivilegedProcess, "Root writes past a directory's mode.");
+        var denied = StatechartBadFolder.Make("denied", _sandbox.Root, _sandbox.Root);
+        await using var session = await StatechartOwnerSession.StartAsync(_sandbox, Private, Scratch, stage: denied);
+
+        Assert.Null(await session.SendAsync("reserve:" + session.Nonce));
+
+        Assert.Equal(2, await session.ExitAsync());
+        Assert.Equal($"Cannot write to {denied}: Permission denied. Make that directory writable.\n", await session.ErrorsAsync());
     }
 
     private string[] Journals() => Directory.GetFiles(Scratch, "scratch-*.journal").Select(File.ReadAllText).ToArray();

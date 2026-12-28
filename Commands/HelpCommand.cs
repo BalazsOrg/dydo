@@ -38,6 +38,8 @@ public static class HelpCommand
         Console.WriteLine();
         Console.WriteLine("Workspace Commands:");
         Console.WriteLine("  guard                  Check if action is allowed (for hooks)");
+        Console.WriteLine("  guard lift <minutes> [path]");
+        Console.WriteLine("                         Open one protected path, or the protected tier, for writing until it expires (user only)");
         Console.WriteLine("  mode show              List this machine's mode flags (overnight)");
         Console.WriteLine("  mode set <flag> <val>  Set a mode flag, e.g. mode set overnight on");
         Console.WriteLine("  archive clean <w>...  Remove linked worktrees; archives uncommitted work, keeps unmerged branches");
@@ -50,7 +52,7 @@ public static class HelpCommand
         Console.WriteLine("  pr-ready [path]        Check a PR can be opened: clean tree, HEAD pushed (--body checks the body; --opening before review)");
         Console.WriteLine("  token-limit [path]     Gate files changed against --base at 5k tokens; without it, report the whole tree");
         Console.WriteLine("  merge <pr> --match-head-commit <sha> --match-base-commit <sha>");
-        Console.WriteLine("                         Merge a reviewed PR into its feature/* branch, or a two-way one into master (--dry-run checks only)");
+        Console.WriteLine("                         Merge a reviewed PR into its feature/* branch, or a two-way one into the default branch (--dry-run checks only)");
         Console.WriteLine();
         Console.WriteLine("Validation Commands:");
         Console.WriteLine("  validate               Validate local configuration and nudges");

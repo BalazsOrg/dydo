@@ -23,7 +23,21 @@ name a folder (a character no path or file name can hold, a part longer than a f
 guard refuses every call until it is fixed, with
 `BLOCKED: dydo guard could not initialize (dydo.json …)`; `dydo check`, `fix`, `index` and `graph`
 stop with an error naming `dydo.json`, and `dydo validate` reports it as an error; and `dydo pr-ready`, like the guard's check on a PR call,
-reports the tree not ready.
+reports the tree not ready. A `dydo.json` that cannot be opened reads the same way.
+
+`dydo check`, `fix`, `graph`, `index` without a path and `dydo pr-ready`'s `explains:` warnings do not
+take the `dydo.json` of an enclosing project into a nested repository: without its own, that
+repository has its own `docs/`, or no docs folder. These are not nested repositories and belong to the
+project above them: an ordinary folder, a submodule, a linked worktree of the enclosing repository,
+a folder whose `.git` git cannot read, and the project's docs folder kept as a repository. Where the
+`dydo.json` above cannot be read, a repository with an `index.md` at its top counts as that docs
+folder. `--root` names the project at or above the directory given, across repositories.
+
+`dydo token-limit` and the token-limit gate of `dydo pr-ready` read the nearest `dydo.json` above,
+across repositories, for the limit and the ignore file. One that cannot be read and lies outside the
+repository they work in, as a superproject's does for a submodule, does not stop either command: it is
+named in a warning, the limit is taken as if it were not there, and `pr-ready`'s `explains:` warnings
+are skipped if they needed it. Inside the repository, it is an error. The guard and the other commands also read the nearest `dydo.json` above.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
 a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`
@@ -74,7 +88,7 @@ gives no project off-limits patterns.
 | `guardPaths` | string[] | Files, folders and globs, from the project root, that guard the default branch. A PR that changes one, or any `dydo.json`, is one-way, and `dydo merge` leaves it to the user. Without the field, `dydo merge` merges nothing into the default branch. See [Merging into the Default Branch](./dydo-merge-into-master.md#the-list). |
 | `testing.runner` | nonempty string[] | Executable followed by fixed arguments for `dydo code-check`. The executable is the first item; later empty arguments are preserved. |
 | `tokenLimit.tokens` | positive integer | Most tokens (bytes ÷ 4) a file a change adds or changes may hold, for the `dydo pr-ready` gate and the guard's edit-time nudge ([DR 069](../project/decisions/069-file-token-limit.md)). Defaults to 5000. |
-| `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready). |
+| `tokenLimit.ignoreFile` | string | Path, from the project root, of the limit's ignore file. Defaults to `token-limit.ignore`. See [dydo pr-ready](./dydo-commands-pr-ready.md#dydo-pr-ready). |
 | `clean.archiveSizeCapMb` | positive integer | Size cap, in megabytes, of the archive's uncommitted-work entries: a worktree whose work would pass it is not cleaned. No entry is removed for its size. Defaults to 1024. |
 | `survey.shouldDays` | positive integer | Days an open should may stand under a Done parent before `dydo survey board` lists it as `old-should`. Defaults to 7. |
 | `archive.reserveBytes` | nonnegative integer | Minimum remaining bytes after the safe-delete archive and independent proof scratch; defaults to 5368709120 (5 GiB). |
@@ -122,9 +136,9 @@ Both also get narrow allow rules for `dydo clean` and `dydo merge`:
 `.claude/settings.local.json`, and one `prefix_rule` each in `.codex/rules/dydo.rules` for Codex,
 the merge rule matching `[["dydo", "dydo.exe"], "merge"]` because a Windows session may write
 either. Each command refuses in code what it must not do, so the narrow rule is safe, and both hosts
-must reach the same allow or block outcome. The Claude bash/Codex PowerShell parity gate is planned,
-pending in DYD-426; writing allow rules or shipping guard blocks does not establish parity. The
-merge-route hard blocks shipped in DYD-425; see [Guard System](./../understand/guard-system-enforcement.md#also-enforced)
+must reach the same allow or block outcome. The parity gate, both hosts in bash on Linux, passed in the
+dydo repository on 2026-11-05 (DYD-426); writing allow rules or shipping guard blocks does not establish
+parity. The merge-route hard blocks shipped in DYD-425; see [Guard System](./../understand/guard-system-enforcement.md#also-enforced)
 for the blocked routes and accepted residuals
 ([DR 061](../project/decisions/061-agents-merge-only-into-feature-branches.md)).
 
@@ -238,7 +252,7 @@ adding one. `dydo validate` reports any other `match` value.
   but that is untested and there is no OpenCode init mode.
 - `dydo/files-off-limits.md` - the two universal path tiers: **off-limits** patterns, which no tool may
   read or write, and `## Protected Patterns`, which every tool may read and none may write or delete
-  until the user opens them for a limited time with [dydo guard lift](./dydo-commands-core.md#dydo-guard-lift).
+  until the user opens them for a limited time with [dydo guard lift](./dydo-commands-guard.md#dydo-guard-lift).
   Whitelist entries lift off-limits patterns only; [Guard System](../understand/guard-system.md) owns
   how each tier binds.
 

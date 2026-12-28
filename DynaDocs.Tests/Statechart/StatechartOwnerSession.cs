@@ -38,13 +38,15 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
     /// <param name="sandbox">The row the owner's scratch must lie in.</param>
     /// <param name="start">Builds the private-mode launch from its arguments, under the row's variables.</param>
     /// <param name="scratch">The parent, state and temp folder the owner reserves scratch and journals in.</param>
+    /// <param name="stage">The parent folder instead of <paramref name="scratch"/>, for a row that gives one it cannot use.</param>
+    /// <param name="temp">The temp folder instead of <paramref name="scratch"/>, for the same.</param>
     public static async Task<StatechartOwnerSession> StartAsync(StatechartSandbox sandbox, Func<string[], ProcessStartInfo> start, string scratch,
-        bool npmLifetime = false)
+        bool npmLifetime = false, string? stage = null, string? temp = null)
     {
         var name = "statechart-" + Guid.NewGuid().ToString("N");
         var nonce = Guid.NewGuid().ToString("N");
         var channel = PosixStatechartChannel.Listen(name);
-        var launch = start(["__statechart-posix-owner", name, nonce, scratch, scratch, scratch]);
+        var launch = start(["__statechart-posix-owner", name, nonce, stage ?? scratch, scratch, temp ?? scratch]);
         if (npmLifetime) launch.Environment["DYDO_STATECHART_NPM_LIFETIME"] = "1";
         var owner = Process.Start(launch)!;
         await channel.AcceptAsync();
@@ -86,6 +88,9 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
         await _errors;
         return Owner.ExitCode;
     }
+
+    /// <summary>What the owner printed to stderr, once it has ended.</summary>
+    public async Task<string> ErrorsAsync() => await _errors.WaitAsync(Bound);
 
     // Control EOF settles an owner a failed assertion left running.
     public async ValueTask DisposeAsync()

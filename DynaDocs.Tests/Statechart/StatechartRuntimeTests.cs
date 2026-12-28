@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Statechart;
 
 using System.Runtime.InteropServices;
+using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
@@ -26,8 +27,12 @@ public sealed class StatechartRuntimeTests : IDisposable
     [InlineData("ubuntu.24.04")]
     [InlineData("ubuntu.26.04")]
     [InlineData("ubuntu.30.10")]
-    [Trait("Job", "trap: DYD-2237 dydo statechart refused the .NET that Ubuntu packages, which names its own release")]
-    public void ADotnetBuiltByUbuntu_PlansThePortableLinuxComponents(string release)
+    [InlineData("fedora.43")]
+    [InlineData("rhel.9")]
+    [InlineData("arch")]
+    [InlineData("opensuse-leap.15.6")]
+    [Trait("Job", "trap: dydo statechart refused the .NET a glibc distribution builds itself, which names its own release (DYD-2237, DYD-3874)")]
+    public void ADotnetBuiltByAGlibcDistribution_PlansThePortableLinuxComponents(string release)
     {
         var architecture = RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
 
@@ -52,6 +57,14 @@ public sealed class StatechartRuntimeTests : IDisposable
         Assert.Equal("", result.Stdout);
         Assert.Empty(SavedRequests(_sandbox));
     }
+
+    // No musl host runs this suite, so the libc's answer is given: a distribution name alone is no evidence of glibc.
+    [Theory]
+    [InlineData("chimera-x64")]
+    [InlineData("postmarketos.25.12-arm64")]
+    [Trait("Job", "edge: a musl distribution dydo does not know by name (DYD-3874)")]
+    public void AnUnknownDistributionOnMusl_KeepsItsOwnName(string runtime) =>
+        Assert.Equal(runtime, StatechartRuntime.Portable(runtime, glibc: false));
 
     private (int ExitCode, string Stdout, string Stderr) RunOn(string runtime) =>
         _sandbox.Run([Spec], extra: new Dictionary<string, string> { ["DOTNET_RUNTIME_ID"] = runtime });

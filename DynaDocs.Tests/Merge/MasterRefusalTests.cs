@@ -92,6 +92,32 @@ public sealed class MasterRefusalTests : MasterMerge
         Assert.EndsWith($": '{line}'", AssertRefused(refusal).TrimEnd());
     }
 
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("the quote hid the word the refusal is about")]
+    [Trait("Job", "trap: DYD-4090 the quote hid the word the refusal is about")]
+    [InlineData("a word past the cut", "...theme theme theme theme theme theme theme theme door theme theme theme theme theme theme theme theme...")]
+    [InlineData("a match over a line end", "It is one  way.")]
+    [InlineData("a word above the door line", "This one is two-way.")]
+    [InlineData("marks that move the text", "A  door , here.")]
+    [InlineData("tag characters", "A   door here.")]
+    [InlineData("faces at both cuts", "...{faces}doors {faces}...")]
+    public void TheQuote_ShowsTheWordThatRefused(string what, string quote)
+    {
+        var theme = string.Concat(Enumerable.Repeat("theme ", 40));
+        var faces = string.Concat(Enumerable.Repeat("\U0001F600", 60));
+        _m.Lead = what switch
+        {
+            "a word past the cut" => $"{TwoWay}\n\n{theme}door {theme}\n\n",
+            "a match over a line end" => $"{TwoWay}\n\nIt is one\n\nway.\n\n",
+            "a word above the door line" => $"This one is two-way.\n\n{TwoWay}\n\n",
+            "tag characters" => $"{TwoWay}\n\nA\U000E0069\U000E0070\uFE0Fdoor here.\n\n",
+            "faces at both cuts" => $"{TwoWay}\n\n{faces}doors {faces}\n\n",
+            _ => $"{TwoWay}\n\nA\u2028\u202Edoor\u202C, here.\n\n"
+        };
+
+        Assert.EndsWith($": '{quote.Replace("{faces}", faces[..48])}'", AssertRefused("refused: PR #7").TrimEnd());
+    }
+
     #endregion
 
     #region What guards master
@@ -175,6 +201,28 @@ public sealed class MasterRefusalTests : MasterMerge
         CommitNamed(path, mode);
 
         AssertRefused("refused: PR #7 changes what guards master (");
+    }
+
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a name that some file systems read as dydo.json landed")]
+    [Trait("Job", "trap: DYD-4089 a name that some file systems read as dydo.json landed")]
+    [InlineData("docs/dydo.j\u017Fon")]
+    [InlineData("docs/DYDO\u200C.json")]
+    public void ANameAFileSystemReadsAsDydoJson_IsRefused(string path)
+    {
+        CommitNamed(path);
+
+        AssertRefused($"refused: PR #7 changes what guards master ({path})");
+    }
+
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a name that only ends like dydo.json is no config, so it lands")]
+    [Trait("Job", "contract: dydo-merge-into-master (only a dydo.json is a config, so a name that only ends like it lands)")]
+    public void ANameThatOnlyEndsLikeDydoJson_StillLands()
+    {
+        CommitNamed("docs/mydydo.json");
+
+        AssertLands();
     }
 
     [Fact]

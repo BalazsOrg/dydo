@@ -41,7 +41,7 @@ public static class FixCommand
             Console.WriteLine($"Fixing {scope.FilePath ?? scope.DirectoryPath ?? scope.CorpusRoot}...");
             Console.WriteLine();
 
-            var configService = new ConfigService();
+            var configService = ConfigService.WithinRepositoryOf(scope.FoundFrom);
             var scanner = new DocScanner(new MarkdownParser(), configService);
             var resolutionCorpus = scanner.ScanDirectory(scope.CorpusRoot);
             var docs = SelectDocs(scope, resolutionCorpus);
@@ -125,39 +125,41 @@ public static class FixCommand
 
                 corpusRoot = Path.GetFullPath(corpusRoot);
                 if (PathContainment.ScopeWithin(corpusRoot, directoryPath))
-                    return new FixScope(corpusRoot, null, null);
+                    return new FixScope(corpusRoot, null, null, Environment.CurrentDirectory);
                 if (!PathContainment.ScopeWithin(directoryPath, corpusRoot))
                 {
                     error = $"Path is outside the docs tree: {path}";
                     return null;
                 }
-                return new FixScope(corpusRoot, null, directoryPath);
+                return new FixScope(corpusRoot, null, directoryPath, Environment.CurrentDirectory);
             }
             if (File.Exists(path))
             {
                 var filePath = Path.GetFullPath(path);
-                return new FixScope(FindContainingCorpusRoot(filePath), filePath, null);
+                var (corpusRoot, foundFrom) = FindContainingCorpusRoot(filePath);
+                return new FixScope(corpusRoot, filePath, null, foundFrom);
             }
             return null;
         }
 
         var docsPath = DocsFolder.Find(Environment.CurrentDirectory);
-        return docsPath == null ? null : new FixScope(Path.GetFullPath(docsPath), null, null);
+        return docsPath == null ? null : new FixScope(Path.GetFullPath(docsPath), null, null, Environment.CurrentDirectory);
     }
 
-    private static string FindContainingCorpusRoot(string filePath)
+    private static (string CorpusRoot, string FoundFrom) FindContainingCorpusRoot(string filePath)
     {
         var parent = new FileInfo(filePath).Directory!;
-        var fallback = parent.FullName;
 
         for (var cursor = parent; cursor != null; cursor = cursor.Parent)
         {
             var candidate = DocsFolder.Find(cursor.FullName);
             if (candidate != null && PathContainment.ScopeWithin(filePath, candidate))
-                return candidate;
+                return (candidate, cursor.FullName);
+            if (ConfigService.IsIndependentRepository(cursor.FullName))
+                break;
         }
 
-        return fallback;
+        return (parent.FullName, parent.FullName);
     }
 
     private static List<DocFile>? SelectDocs(FixScope scope, List<DocFile> resolutionCorpus)
@@ -209,5 +211,5 @@ public static class FixCommand
         return (config, configPath, added);
     }
 
-    private sealed record FixScope(string CorpusRoot, string? FilePath, string? DirectoryPath);
+    private sealed record FixScope(string CorpusRoot, string? FilePath, string? DirectoryPath, string FoundFrom);
 }

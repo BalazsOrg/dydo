@@ -42,15 +42,21 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
     // parent: the tickets linked beside a Review are the blockers and shoulds it filed, or the fixes it checked.
     private static (IEnumerable<string> Ids, bool Certain) Judged(MapIssue review, IEnumerable<MapIssue> issues, List<string> linked)
     {
-        var team = review.Identifier[..(review.Identifier.LastIndexOf('-') + 1)];
-        var named = Subject().Match(review.Title).Groups["key"].Captures.Select(key => key.Value)
-            .Where(key => key.StartsWith(team, StringComparison.Ordinal)).ToHashSet();
+        var named = KeysNamed(review.Identifier, review.Title);
         if (named.Count > 0)
             return (issues.Where(issue => named.Contains(issue.Identifier)).Select(issue => issue.Id), true);
 
         return review.ParentId is { } parent
             ? ([parent], true)
             : (linked, linked.Count == 1);
+    }
+
+    /// <summary>The tickets of its own team that a Review's title opens with.</summary>
+    public static HashSet<string> KeysNamed(string identifier, string title)
+    {
+        var team = identifier[..(identifier.LastIndexOf('-') + 1)];
+        return Subject().Match(title).Groups["key"].Captures.Select(key => key.Value)
+            .Where(key => key.StartsWith(team, StringComparison.Ordinal)).ToHashSet();
     }
 
     private static string Latest(IEnumerable<Round> rounds)

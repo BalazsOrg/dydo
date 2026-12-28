@@ -29,7 +29,7 @@ public sealed class BoardFindingsTests : IDisposable
         [.. Board().SkipWhile(line => line != "Findings").Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
 
     [Theory]
-    [Trait("Job", "contract: dydo 4.0.0 S24, linear-workspace-standard.md Statuses (a sub-ticket in progress and quiet for two hours, or a ticket in progress with no open sub-ticket for two hours, counted from its last change or a later comment)")]
+    [Trait("Job", "contract: dydo 4.0.0 S24, linear-workspace-standard.md Statuses (a sub-ticket in progress and quiet for two hours, or a ticket in progress with no open sub-ticket for two hours, counted from the later of its last change and its latest liveness comment; no other comment counts)")]
     [InlineData("a ticket quiet 121 minutes", true)]
     [InlineData("a ticket quiet 119 minutes", false)]
     [InlineData("a quiet ticket not started", false)]
@@ -38,7 +38,11 @@ public sealed class BoardFindingsTests : IDisposable
     [InlineData("a quiet ticket with only a should and a nit under it", true)]
     [InlineData("a quiet sub-ticket with an open part of its own", true)]
     [InlineData("a quiet ticket with a liveness comment ten minutes ago", false)]
-    [InlineData("a quiet ticket whose last comment is older than its last change", true)]
+    [InlineData("a quiet ticket with a liveness comment as officers write it", false)]
+    [InlineData("a quiet ticket whose liveness comment is older than its last change", true)]
+    [InlineData("a quiet ticket with a plain comment ten minutes ago", true)]
+    [InlineData("a quiet ticket with a comment about liveness ten minutes ago", true)]
+    [InlineData("a quiet ticket with a liveness reply ten minutes ago", true)]
     public void QuietWork_RaisesLiveness_AfterTwoHours(string of, bool raised)
     {
         _board.Add(1, "started").Quiet(1, of.Contains("119", StringComparison.Ordinal) ? 119 : 121);
@@ -54,7 +58,13 @@ public sealed class BoardFindingsTests : IDisposable
             case "a quiet ticket with a liveness comment ten minutes ago":
                 _board.Comment(1, "liveness 2026-12-23T12:00:00Z: alive", minute: 110);
                 break;
-            case "a quiet ticket whose last comment is older than its last change": _board.Comment(1, "Started.", minute: -60); break;
+            case "a quiet ticket with a liveness comment as officers write it":
+                _board.Comment(1, "liveness 2026-12-17 07:10 UTC: record behind. A captain is working on it.", minute: 110);
+                break;
+            case "a quiet ticket whose liveness comment is older than its last change": _board.Comment(1, "liveness 2026-12-23T12:00:00Z: alive", minute: -60); break;
+            case "a quiet ticket with a plain comment ten minutes ago": _board.Comment(1, "Where are you?", minute: 110); break;
+            case "a quiet ticket with a comment about liveness ten minutes ago": _board.Comment(1, "liveness fired here, is anyone on it?", minute: 110); break;
+            case "a quiet ticket with a liveness reply ten minutes ago": _board.Comment(1, "liveness 2026-12-23T12:00:00Z: alive", minute: 110, reply: true); break;
         }
 
         Assert.Equal(raised ? ["liveness 1 in progress and quiet for 2 hours or more: DYD-1 2h. Each is marked \"quiet\" on its row."] : ["none"], Findings());

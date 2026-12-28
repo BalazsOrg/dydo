@@ -73,6 +73,8 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [InlineData("it was never fetched", "it is the default branch of upstream")]
     [InlineData("it does not answer", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it does not answer, and a fetch takes only its master", "it may be the default branch of upstream, which did not answer")]
+    [InlineData("it does not answer, and a fetch leaves trunk out", "it may be the default branch of upstream, which did not answer")]
+    [InlineData("it does not answer, and only its master was fetched", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it lost its address", "it may be the default branch of upstream, which did not answer")]
     [InlineData("it does not answer and never had the branch", null)]
     [Trait("Job", "trap: DYD-4013 and DYD-4044, dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
@@ -88,9 +90,13 @@ public sealed class CleanDefaultBranchTests : IDisposable
             Git(tree, "push", "-q", upstream, "trunk");
         if (state.EndsWith("only its master", StringComparison.Ordinal))
             Git(_case.Main, "config", "remote.upstream.fetch", "+refs/heads/master:refs/remotes/upstream/master");
-        if (!state.EndsWith("never fetched", StringComparison.Ordinal))
+        if (state.EndsWith("leaves trunk out", StringComparison.Ordinal))
+            Git(_case.Main, "config", "--add", "remote.upstream.fetch", "^refs/heads/trunk");
+        if (state.EndsWith("master was fetched", StringComparison.Ordinal))
+            Git(_case.Main, "fetch", "-q", "upstream", "master");
+        else if (!state.EndsWith("never fetched", StringComparison.Ordinal))
             Git(_case.Main, "fetch", "-q", "upstream");
-        if (state.EndsWith("out of date", StringComparison.Ordinal))
+        if (state.EndsWith("out of date", StringComparison.Ordinal) || state.EndsWith("leaves trunk out", StringComparison.Ordinal) || state.EndsWith("never had the branch", StringComparison.Ordinal))
             Git(_case.Main, "symbolic-ref", "refs/remotes/upstream/HEAD", "refs/remotes/upstream/master");
         Git(upstream, "symbolic-ref", "HEAD", "refs/heads/trunk");
         if (state.EndsWith("lost its address", StringComparison.Ordinal))
@@ -108,18 +114,18 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Assert.DoesNotContain('\u202e', dry.Stdout + real.Stdout);
     }
 
-    // The fetch that proves the merge succeeds, and the next question fails, with origin/HEAD here out of date.
+    // The fetch that proves the merge succeeds, and every question fails, with origin/HEAD here out of date.
     [Fact]
-    [Trait("Job", "trap: DYD-4044, dydo archive clean deleted origin's default when origin failed right after the fetch, because an old origin/HEAD stood in for its answer")]
+    [Trait("Job", "trap: DYD-4044, dydo archive clean deleted origin's default when origin answered the fetch only, because an old origin/HEAD stood in for its answer")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    public void OriginFailingAfterTheFetch_KeepsItsDefault()
+    public void OriginAnsweringOnlyTheFetch_KeepsItsDefault()
     {
         var tree = _case.AddWorktree("trunk");
         Git(tree, "push", "-q", "origin", "trunk");
         Git(_case.Origin, "symbolic-ref", "HEAD", "refs/heads/trunk");
         Git(_case.Main, "config", "remote.origin.followRemoteHEAD", "never");
         var once = Path.Combine(_case.Root, "once.sh");
-        File.WriteAllText(once, $"#!/bin/sh\nmkdir '{once}.used' 2>/dev/null || exit 1\nexec git-upload-pack \"$@\"\n");
+        File.WriteAllText(once, $"#!/bin/sh\nmkdir '{once}.asked' 2>/dev/null && exit 1\nmkdir '{once}.fetched' 2>/dev/null || exit 1\nexec git-upload-pack \"$@\"\n");
         File.SetUnixFileMode(once, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         Git(_case.Main, "config", "remote.origin.uploadpack", once);
 

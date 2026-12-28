@@ -147,6 +147,23 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4698 a dydo.json committed as marked UTF-16 was refused at HEAD though the working tree's copy of it was read")]
+    public void AUtf16ConfigAtHead_NamesItsEvidenceRoot()
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", ".claude/worktrees/\n.claude/skills/\ndocs/agents/\n");
+        WriteBytes(tree, "dydo.json", [.. System.Text.Encoding.Unicode.GetPreamble(), .. System.Text.Encoding.Unicode.GetBytes("""{"structure":{"root":"docs"}}""")]);
+        Commit(tree, "config as UTF-16");
+        File.Delete(Path.Combine(tree, "dydo.json"));
+        Write(tree, "docs/agents/Ada/state.md", "evidence\n");
+
+        var (code, stdout, _) = _case.Clean("feature");
+
+        Assert.True(code == 0, stdout);
+        Assert.True(File.Exists(Path.Combine(Assert.Single(_case.ArchiveEntries()), "evidence", "docs", "agents", "Ada", "state.md")), stdout);
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-362 a failed archive must remove nothing: no unlinking, no removal, no prune, the branch kept, and the line says failed")]
     public void AnArchiveThatCannotBeWritten_RemovesNothing()
     {

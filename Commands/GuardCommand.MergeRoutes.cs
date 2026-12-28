@@ -28,7 +28,7 @@ public static partial class GuardCommand
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.Merge) is { } merge)
             return RefusePr("BLOCKED: Agents merge PRs only through dydo merge, never with gh or the GitHub API (DR 061).",
                 $"  Detected: {merge.Form}",
-                "  Run dydo merge <pr> --match-head-commit <reviewed sha40> --match-base-commit <base-tip sha40>,",
+                "  Run dydo merge <pr> --match-head-commit <PR head sha40> --match-base-commit <base-tip sha40>,",
                 "  which merges a reviewed PR into its feature/* branch. Read the base's tip from the branch ref",
                 "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid.",
                 "  Into the default branch it lands only a two-way PR. A one-way PR, or one it cannot judge, waits for",

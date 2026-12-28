@@ -39,7 +39,7 @@ internal sealed partial class PullRequestMerge
                 + $"merge origin/{pull.Base} into the branch, wait for its CI and rerun - a clean sync keeps the PASS");
         var guarded = GuardPaths(pull.Base);
         var touched = _commits.ChangedPaths(_pin, _sha)
-            .Where(path => IsConfig(path) || guarded.Any(entry => Covers(entry, path))).ToList();
+            .Where(path => IsConfig(path) || guarded.Any(entry => Covers(entry, path) || Covers(Plain(entry), Plain(path)))).ToList();
         if (touched.Count > 0)
             throw MergeStop.Refused($"PR #{_number} changes what guards {pull.Base} ({string.Join(", ", touched.Take(5))}"
                 + $"{(touched.Count > 5 ? $" and {touched.Count - 5} more" : "")}), so it is one-way and {Click}");
@@ -67,8 +67,10 @@ internal sealed partial class PullRequestMerge
             : listed;
     }
 
-    // dydo reads the nearest dydo.json above the folder it runs in, so one in any folder is a config.
-    private static bool IsConfig(string path) => path[(path.LastIndexOf('/') + 1)..].Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase);
+    // dydo reads the nearest dydo.json above the folder it runs in, so one in any folder is a config. A file system that
+    // folds case reads a long s (U+017F) as s, and some skip invisible characters, none of which is ASCII.
+    private static bool IsConfig(string path) => string.Concat(path[(path.LastIndexOf('/') + 1)..].Replace('\u017F', 's').Where(char.IsAscii))
+        .Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase);
 
     // The entry itself, or anything below it. In a path from git a backslash is part of a name, and so is a line end.
     private static bool Covers(string entry, string path)
@@ -77,6 +79,9 @@ internal sealed partial class PullRequestMerge
         var plain = path.Replace('\\', '_').Replace('\n', '_');
         return GlobMatcher.IsMatch(plain, glob) || GlobMatcher.IsMatch(plain, glob + "/**");
     }
+
+    // The name without its disguises, an accented letter in one form. U+FFFE is no character, and .NET refuses to compose it.
+    private static string Plain(string name) => Disguise.Undone(name).Replace('\uFFFE', '\uFFFD').Normalize();
 
     // What lands is the head against the target's tip; what was reviewed is the commit against the base its PASS names. The
     // two show the same only while that base holds all the commit holds of the target. With two merge bases, a diff from the

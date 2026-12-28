@@ -85,9 +85,9 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   DYD-1082 1bc04dce change 9). It behaves the same day and night (DYD-1195 33520d6c).
 - **Envoy** - a ticket captain on a HITL Question, Grilling, Walkthrough, Wayfinding or Enablement
   ticket, loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
-- **Map holder** - who holds a map and charts it: for a Project, its coordinator together with a
-  captain on a Wayfinding ticket, the coordinator keeping things on track and the Wayfinding
-  captain doing the deciding (S14, S15; DYD-1195 b46e8343); for a ticket, its captain.
+- **Map holder** - who holds a map and charts it: for a Project, the captain on its governing
+  Wayfinding ticket, who does the deciding while the coordinator keeps things on track
+  (`wayfinder`; DYD-1621 f3449013, DYD-1663); for a ticket, its captain.
 - **Native helper** - a native sub-agent a captain starts for a lookup or side work. It shares its
   captain's checkout, holds no ticket and loads no role; its captain commits and answers for its work.
 - **Agent** - a native-platform instance of a spawned role: a Ticket Captain that the coordinator, a

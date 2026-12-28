@@ -133,7 +133,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         {
             if (tips.Count == 0)
                 break;
-            var refs = Git("ls-remote", "--", remote);
+            var refs = RemoteGit.Ask(folder, isolated: false, [.. _at, "ls-remote", "--", remote]);
             if (!refs.Ok)
                 return Unanswered(remote, refs);
             tips.ExceptWith(refs.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split('\t'))
@@ -147,8 +147,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         try
         {
             for (var i = 0; i < remotes.Length; i++)
-                if (Git("-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--refmap=", "--no-tags", "--no-write-fetch-head",
-                        "--no-recurse-submodules", "--", remotes[i], $"+refs/heads/*:{Fetched}{i}/heads/*", $"+refs/tags/*:{Fetched}{i}/tags/*") is { Ok: false } failed)
+                if (RemoteGit.Fetch(folder, isolated: false, [.. _at, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--quiet", "--refmap=", "--no-tags", "--no-write-fetch-head",
+                        "--no-recurse-submodules", "--", remotes[i], $"+refs/heads/*:{Fetched}{i}/heads/*", $"+refs/tags/*:{Fetched}{i}/tags/*"]) is { Ok: false } failed)
                     return Unanswered(remotes[i], failed);
             return (Lines(["rev-list", "-n", "1", .. tips, "--not", $"--glob={Fetched}*"]).Length > 0 ? "has commits its remotes no longer hold" : null, null);
         }
@@ -174,7 +174,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
             Git("update-ref", "--no-deref", "-d", name);
     }
 
-    private GitResult Git(params string[] args) => GitRunner.Run(folder, [.. _at, .. args]);
+    // Its remotes hold its commits as they were written, whatever its own replace refs and grafts say.
+    private GitResult Git(params string[] args) => GitRunner.RunAsWritten(folder, [.. _at, .. args]);
 
     private string[] Lines(params string[] args) =>
         Git(args) is { Ok: true } result ? result.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)

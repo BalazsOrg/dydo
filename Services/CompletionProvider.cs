@@ -20,7 +20,8 @@ public static class CompletionProvider
         ["completions"] = ["bash", "zsh", "powershell"],
         ["graph"] = ["stats"],
         ["test"] = ["gate", "dashboard"],
-        ["archive"] = ["branch", "worktree", "list", "restore"],
+        ["archive"] = ["branch", "worktree", "clean", "list", "restore"],
+        ["survey"] = ["board"],
     };
 
     private static readonly Dictionary<string, Func<IEnumerable<string>>> OptionValueHandlers = new()
