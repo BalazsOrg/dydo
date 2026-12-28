@@ -22,8 +22,8 @@
     {
       "path": "skills/engineering/statechart/PROVENANCE.md",
       "resource": "Statechart/payload/skills/engineering/statechart/PROVENANCE.md",
-      "bytes": 10333,
-      "sha256": "c8991623fbae7937aeb29afb0b11a163ac0aaf8be177c8db00884ee1870d50b7"
+      "bytes": 10676,
+      "sha256": "5409b6e565cdd66aa1007a355c5b65e1e291326af3e895a970b2d7c18e8566cb"
     },
     {
       "path": "skills/engineering/statechart/SKILL.md",
@@ -208,8 +208,8 @@
     {
       "path": "skills/engineering/statechart/scripts/passes/loop-check.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/loop-check.ts",
-      "bytes": 2149,
-      "sha256": "07d459385849aa35834040bf34e279c39baba68244ec9da17c57703a6ee8e2d4"
+      "bytes": 1818,
+      "sha256": "e744fa1adfa437fe5d81ed894487b6ea7620b1d002f1d8ba98fe18762e7219d3"
     },
     {
       "path": "skills/engineering/statechart/scripts/passes/paths.ts",
@@ -226,8 +226,8 @@
     {
       "path": "skills/engineering/statechart/scripts/passes/region-check.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/region-check.ts",
-      "bytes": 3525,
-      "sha256": "8a6e0618740a14bb7048f6563b4324958177f4685d4d6d90364cc6245b1498b4"
+      "bytes": 3902,
+      "sha256": "369e8a06f52f425b5d5765b538196a915d9c3d93275a8e3afb470981c3b1ca13"
     },
     {
       "path": "skills/engineering/statechart/scripts/passes/regions.ts",
