@@ -1,5 +1,6 @@
 import type { Graph, Issue, Relation } from '../api/types';
-import { mapOrder, type MapOrder, type SiblingLink } from './mapOrder';
+import type { SiblingLink } from './columns';
+import { mapOrder, type MapOrder } from './mapOrder';
 import { isClosed, isShould, pickableIds } from './rules';
 
 export type MapNodeKind = 'issue' | 'plate' | 'external';
@@ -45,7 +46,7 @@ export interface MapLevel {
   links: LevelLink[];
 }
 
-/** An edge as seen on the innermost level that holds both its ends. */
+/** An edge as seen on the innermost level that holds both its ends. A related one runs from its left card to its right one. */
 export interface LevelLink extends SiblingLink {
   edge: MapEdge;
   source: EdgeEnd;
@@ -123,12 +124,6 @@ export function platesAbove(graph: Graph, id: string): string[] {
  * order it came in. Tickets opened at one moment go by id, and one whose time cannot be read comes last.
  */
 function inOneOrder(graph: Graph): Graph {
-  const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
-  const opened = (issue: Issue) => {
-    const time = Date.parse(issue.createdAt);
-    return Number.isNaN(time) ? Number.MAX_VALUE : time;
-  };
-  const oldestFirst = (issues: Issue[]) => [...issues].sort((a, b) => opened(a) - opened(b) || byId(a, b));
   const [issues, external] = [oldestFirst(graph.issues), oldestFirst(graph.external)];
   const places = new Map([...issues, ...external].map((issue, place) => [issue.id, place]));
   const placeOf = (id: string) => places.get(id) ?? places.size;
@@ -173,6 +168,8 @@ function blockersElsewhere(graph: Graph, view: ViewOptions, tree: IssueTree): Ma
 
 /** The top level and each expanded plate's, all ordered by the same rule. */
 function levelsOf(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): Pick<MapModel, 'levels' | 'inside'> {
+  const ages = new Map(oldestFirst(nodes.map((node) => node.issue)).map(({ id }, age) => [id, age]));
+  const ageOf = (id: string) => ages.get(id) ?? ages.size;
   const links = new Map<string | null, LevelLink[]>();
   const inside: EdgeEnd[] = [];
   for (const edge of edges) {
@@ -188,18 +185,32 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): Pick<Map
     }
     const plate = source[shared - 1] ?? null;
     const link = { from, to, blocks: edge.type === 'blocks', edge, source: end('source', source, shared), target: end('target', target, shared) };
-    links.set(plate, [...(links.get(plate) ?? []), link]);
+    links.set(plate, [...(links.get(plate) ?? []), link.blocks || ageOf(from) < ageOf(to) ? link : turned(link)]);
   }
   const plates = nodes.filter((node) => node.kind === 'plate' && !node.collapsed).map((node) => node.id);
-  const levels = [null, ...plates].reverse().map((plate) => ({
-    plate,
-    links: links.get(plate) ?? [],
-    order: mapOrder(
-      nodes.filter((node) => node.parentId === plate).map((node) => node.id),
-      links.get(plate) ?? [],
-    ),
-  }));
+  const levels = [null, ...plates].reverse().map((plate) => {
+    const own = links.get(plate) ?? [];
+    const order = mapOrder(nodes.filter((node) => node.parentId === plate).map((node) => node.id), own);
+    const columns = new Map([...(order.mainline === null ? [] : [order.mainline]), ...order.rest].flatMap((group) => [...group.columns]));
+    const goesLeft = ({ from, to }: LevelLink) => (columns.get(from) ?? 0) > (columns.get(to) ?? 0);
+    return { plate, order, links: own.map((link) => (!link.blocks && goesLeft(link) ? turned(link) : link)) };
+  });
   return { levels, inside };
+}
+
+function oldestFirst(issues: Issue[]): Issue[] {
+  const opened = (issue: Issue) => {
+    const time = Date.parse(issue.createdAt);
+    return Number.isNaN(time) ? Number.MAX_VALUE : time;
+  };
+  return [...issues].sort((a, b) => opened(a) - opened(b) || byId(a, b));
+}
+
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+
+/** The same link the other way round. */
+function turned({ from, to, source, target, ...link }: LevelLink): LevelLink {
+  return { ...link, from: to, to: from, source: { ...target, side: 'source' }, target: { ...source, side: 'target' } };
 }
 
 class IssueTree {
