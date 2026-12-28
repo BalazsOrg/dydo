@@ -162,8 +162,8 @@ Validate documentation naming, frontmatter, titles, links, and project-specific 
 the off-limits file, legacy FutureFeature shape under `project/future-features/`, uncustomized
 foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`. A doc dydo
 cannot parse, such as one nested too deep, is an error, and every other doc is still checked. The folder
-that `structure.root` in `dydo.json` names needs an `index.md`: when the folder is there without one, `check` reads no doc,
-says which file is missing and exits `1`.
+that `structure.root` in `dydo.json` names must be there and have an `index.md`: otherwise `check` reads no doc, whatever path
+it was given, says which folder or file is missing and exits `1`.
 
 ```bash
 dydo check

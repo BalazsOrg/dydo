@@ -84,8 +84,13 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
     {
-        var unindexed = DocsFolder.WithoutIndex(projectRoot);
-        var basePath = unindexed ?? DocsFolder.Find(projectRoot);
+        if (DocsFolder.Missing(projectRoot) is { } missing)
+        {
+            ConsoleOutput.WriteError(MissingDocs(PathUtils.NormalizePath(Path.GetRelativePath(projectRoot, missing))));
+            return new DocsOutcome(false, true, false);
+        }
+
+        var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -109,19 +114,17 @@ public static class CheckCommand
             return new DocsOutcome(false, false, false);
         }
 
-        if (unindexed != null)
-        {
-            var index = PathUtils.NormalizePath(Path.GetRelativePath(projectRoot, Path.Combine(unindexed, "index.md")));
-            ConsoleOutput.WriteError($"{index} is missing, so no document was checked: dydo.json names that folder for the docs. Add the file and check again.");
-            return new DocsOutcome(false, true, false);
-        }
-
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
         var result = CheckDocValidator.Validate(basePath, config, reportScope, baseRef);
         ConsoleOutput.WriteViolations(result);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }
+
+    private static string MissingDocs(string path) => path.EndsWith("index.md", StringComparison.Ordinal)
+        ? $"{path} is missing, so no document was checked: dydo.json names that folder for the docs. Add the file and check again."
+        : $"There is no folder {path}/, so no document was checked: dydo.json names it for the docs. "
+            + "Create it with an index.md, or correct structure.root in dydo.json, and check again.";
 
     private static int WriteSummary(bool hasErrors, bool hasWarnings)
     {

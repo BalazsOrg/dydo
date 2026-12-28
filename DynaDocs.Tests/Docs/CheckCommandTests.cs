@@ -141,6 +141,43 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Trait("Job", "trap: DYD-5108 a configured root that did not exist was forgotten, so check passed on nothing or on an unrelated docs/")]
+    [InlineData(false, false, null)]
+    [InlineData(true, false, null)]
+    [InlineData(true, false, "docs")]
+    [InlineData(true, false, "knowledge/guides")]
+    [InlineData(false, true, null)]
+    [InlineData(true, true, null)]
+    public void AConfiguredRootThatIsNotThere_IsNamed_AndNothingElseIsChecked(bool legacy, bool inGit, string? path)
+    {
+        using var docs = new DocsCase(KnowledgeConfig);
+        Directory.Delete(docs.Docs, recursive: true);
+        if (legacy) docs.WriteFile("docs/index.md", UnknownType);
+        if (inGit) docs.Git("init", "-q");
+
+        var (_, output) = docs.Expect(1, Check(path));
+
+        Assert.Contains("There is no folder knowledge/, so no document was checked", output);
+        Assert.DoesNotContain("runbok", output);
+        Assert.DoesNotContain("All checks passed", output);
+    }
+
+    [Theory]
+    [Trait("Job", "edge: DYD-5108 a dydo.json that names no root, in a project without dydo/, keeps the legacy discovery and gets no new error")]
+    [InlineData("")]
+    [InlineData("\"structure\":{},")]
+    [InlineData("\"structure\":{\"root\":\"\"},")]
+    public void WithoutANamedRoot_TheLegacyDocsFolderIsChecked(string structure)
+    {
+        using var docs = new DocsCase($$"""{"version":1,{{structure}}"scanExclude":["_system/.local/","agents/"]}""");
+        Directory.Delete(docs.Docs, recursive: true);
+        docs.Expect(0, "check");
+
+        docs.WriteFile("docs/index.md", UnknownType);
+        Assert.Contains("runbok", docs.Expect(1, "check").Output);
+    }
+
+    [Theory]
     [Trait("Job", "contract: configuration.md structure.root (an indexed root is the docs tree, with or without a legacy docs/ beside it)")]
     [InlineData(false, null)]
     [InlineData(false, "knowledge/guides")]
