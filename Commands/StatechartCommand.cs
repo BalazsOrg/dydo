@@ -2,7 +2,9 @@ namespace DynaDocs.Commands;
 
 using System.CommandLine;
 using System.Text.Json;
+using DynaDocs.Services;
 using DynaDocs.Services.Statechart;
+using DynaDocs.Utils;
 
 public static class StatechartCommand
 {
@@ -42,6 +44,7 @@ public static class StatechartCommand
             var flow = new StatechartFlow(StatechartHome.Current(), new StatechartAssets(), StatechartRuntime.Identifier);
             if (arguments.Length > 0 && arguments[0] == "resume")
             {
+                if (NetworkGate.Refuses("statechart resume")) return ExitCodes.ToolError;
                 var request = new Option<string>("--request") { Required = true };
                 var command = new Command("resume");
                 command.Options.Add(request);

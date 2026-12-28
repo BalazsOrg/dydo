@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
@@ -9,6 +10,7 @@ using DynaDocs.Services;
 // - DYDO_TEST_RULE_TIMEOUT=first or last makes the first or the last dangerous rule time out, as a
 //   rule past its budget does: its match throws RegexMatchTimeoutException, the exception a timed-out
 //   Regex throws, and prints a marker when it fires. The faulted rule needs no text, so it always runs.
+// - DYDO_TEST_NETWORK_DOORS tries every door of NetworkGate instead of running dydo, and prints what each did.
 internal static class StartupHook
 {
     public const string CultureVariable = "DYDO_TEST_STARTUP_CULTURE";
@@ -16,15 +18,40 @@ internal static class StartupHook
     public const string TimeoutVariable = "DYDO_TEST_RULE_TIMEOUT";
     public const string FiredMarker = "dydo test rule timeout fired: rule ";
     public const string FiredLogVariable = "DYDO_TEST_RULE_FIRED_LOG";
+    public const string DoorsVariable = "DYDO_TEST_NETWORK_DOORS";
 
     public static void Initialize()
     {
+        if (Environment.GetEnvironmentVariable(DoorsVariable) != null)
+            TryDoors();
         var culture = Environment.GetEnvironmentVariable(CultureVariable);
         var timeout = Environment.GetEnvironmentVariable(TimeoutVariable);
         if (culture == null && timeout == null)
             throw new InvalidOperationException("startup hook loaded with nothing to arm");
         if (culture != null) SetCulture(culture);
         if (timeout != null) ArmRules(timeout);
+    }
+
+    // NetworkGateTests holds that every use of a network type in the gate is in a public method, so these are all the doors.
+    private static void TryDoors()
+    {
+        foreach (var door in typeof(NetworkGate).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                     .Where(method => !method.IsSpecialName && method.Name is not (nameof(NetworkGate.Refuses) or nameof(NetworkGate.WarnOnOldRuntime))))
+            Console.WriteLine($"{door.Name} {Try(door)}");
+        Environment.Exit(0);
+    }
+
+    private static string Try(MethodInfo door)
+    {
+        try
+        {
+            door.Invoke(null, [.. door.GetParameters().Select(parameter => parameter.HasDefaultValue ? parameter.DefaultValue : null)]);
+            return "opened";
+        }
+        catch (TargetInvocationException error) when (error.InnerException is PlatformNotSupportedException refusal)
+        {
+            return $"refused: {refusal.Message}";
+        }
     }
 
     private static void SetCulture(string name)
