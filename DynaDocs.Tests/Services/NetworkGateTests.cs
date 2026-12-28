@@ -20,7 +20,8 @@ public sealed partial class NetworkGateTests
     {
         var found = NetworkUse.Outside(Shipped().SelectMany(assembly => assembly.GetTypes()));
 
-        Assert.True(found.Count == 0, "Open it through Services/NetworkGate.cs, which refuses on an old .NET:\n" + string.Join("\n", found));
+        Assert.True(found.Count == 0, "Open a network through Services/NetworkGate.cs, which refuses on an old .NET. An assembly that is new to dydo "
+            + "goes on the list in NetworkUse.cs once nothing in it opens an address:\n" + string.Join("\n", found));
     }
 
     [Fact]
@@ -39,7 +40,8 @@ public sealed partial class NetworkGateTests
     {
         var ways = typeof(Around).GetNestedTypes(BindingFlags.NonPublic);
 
-        Assert.All(ways, way => Assert.True(NetworkUse.Outside([way, .. way.GetNestedTypes(BindingFlags.NonPublic)]).Count > 0, way.Name));
+        Assert.All(ways, way => Assert.True(Found(way).Count > 0, way.Name));
+        Assert.Empty(Found(typeof(OrdinaryCode)));
     }
 
     [Theory]
@@ -62,6 +64,8 @@ public sealed partial class NetworkGateTests
     [InlineData(".NET Framework 4.8.1", false)]
     [InlineData("", false)]
     public void OnlyAReleaseKnownToHaveTheFixIsCurrent(string runtime, bool current) => Assert.Equal(current, NetworkGate.IsCurrent(runtime));
+
+    private static List<string> Found(Type type) => NetworkUse.Outside([type, .. type.GetNestedTypes(BindingFlags.NonPublic)]);
 
     // dydo and the libraries that ship with it, by the names in dydo.deps.json.
     private static IEnumerable<Assembly> Shipped()
@@ -123,6 +127,44 @@ public sealed partial class NetworkGateTests
             public static object Open() => System.Xml.Linq.XDocument.Load("https://example.invalid");
         }
 
+        // DYD-5096: .NET's data and XML readers fetch what they are told to read.
+        private static class ImportedData
+        {
+            public static string Open(string address)
+            {
+                using var data = new System.Data.DataSet();
+                data.ReadXml(address);
+                return data.GetXml();
+            }
+        }
+
+        private static class XmlReading
+        {
+            public static object Open(string address) => System.Xml.XmlReader.Create(address);
+        }
+
+        private static class OlderRequest
+        {
+#pragma warning disable SYSLIB0014 // The older way is still a way.
+            public static object Open(string address) => WebRequest.Create(address);
+#pragma warning restore SYSLIB0014
+        }
+
+        private static class Mail
+        {
+            public static object Open() => new System.Net.Mail.SmtpClient("example.invalid");
+        }
+
+        private static class AnotherMachine
+        {
+            public static object Open() => System.Diagnostics.Process.GetProcesses("example.invalid");
+        }
+
+        private static class CertificateCheck
+        {
+            public static object Open() => new System.Security.Cryptography.X509Certificates.X509Chain();
+        }
+
         private static class Native
         {
             [DllImport("libc", EntryPoint = "socket")]
@@ -135,5 +177,17 @@ public sealed partial class NetworkGateTests
         }
 
         private sealed class Derived : HttpClient;
+    }
+
+    private static class OrdinaryCode
+    {
+        public static async Task<List<string>> Read(string path)
+        {
+            var text = await File.ReadAllTextAsync(path);
+            using var json = System.Text.Json.JsonDocument.Parse(text);
+            var site = new UriBuilder(new Uri("https://example.invalid/a")) { Path = json.RootElement.ToString() };
+            Console.Error.WriteLine($"reading for {site.Uri}");
+            return [.. text.Split('\n').Where(line => Regex.IsMatch(line, site.Uri.Host)).Select(line => line.Trim())];
+        }
     }
 }

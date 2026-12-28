@@ -43,6 +43,18 @@ command they ask a sub-agent to run, check that the guard allows it and the work
 covers its command word. The journey uses the `SKILL_COMMANDS` tuple in
 `skills/engineering/verify-dydo/scripts/control_dydo.py`. See [Guard System](../understand/guard-system.md).
 
+## A command that uses the network
+
+dydo also starts on a .NET with a known hole in its certificate checks, and there it must
+[keep off the network](../reference/dydo-commands-utilities.md#on-an-older-net). So open every connection, one within the
+machine too, through `Services/NetworkGate.cs`, and let the command first stop on `NetworkGate.Refuses("<command>")`. Add the
+command to `OldRuntimeProcessTests` and to that section of the reference.
+
+`NetworkGateTests` reads the compiled code. It fails on a network call elsewhere, and on any .NET assembly that dydo did not
+use before. When the new one opens no address by itself, add it to the list in `DynaDocs.Tests/Services/NetworkUse.cs`; .NET's XML
+and data readers do open one. The test does not see a call by reflection, a file on a network share, or what a started
+program or a native library does, so keep those off the network yourself.
+
 ## Product-boundary check
 
 Before adding a command, confirm the capability belongs inside dydo. Local documentation, validation,

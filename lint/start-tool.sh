@@ -59,6 +59,10 @@ if [ "$(uname -s)" = Linux ]; then
   for platform in any linux-musl-x64 linux-musl-arm64; do
     unzip -q "$packages/dydo.$platform".[0-9]*.nupkg 'tools/*' -d "$scratch/$platform"
     program="$scratch/$platform/tools/net10.0/$platform/dydo.dll"
+    # dydo promises to start on every .NET 10. The starts below cannot show that for one older than the oldest here.
+    tr -d ' \r\n' < "${program%.dll}.runtimeconfig.json" |
+      grep -F '"rollForward":"LatestMinor","framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}' >/dev/null ||
+      { echo "start-tool: dydo.$platform does not ask .NET for 10.0.0 or any later 10.x, so it would not start on every .NET 10" >&2; exit 1; }
     start "dydo.$platform on .NET $minimum" 0 "$scratch/dotnet-$minimum/dotnet" "$program"
     start "dydo.$platform on .NET $oldest" 1 "$scratch/dotnet-$oldest/dotnet" "$program"
   done

@@ -33,11 +33,11 @@ internal static partial class NetworkGate
 
     /// <summary>
     /// Warns on stderr. The guard is left out because a host may hand its stderr to the model as the answer, and so are
-    /// the calls that a shell's completion and dydo itself make.
+    /// the calls that a shell's completion and dydo itself make, whose names start with an underscore.
     /// </summary>
     public static void WarnOnOldRuntime(string[] args)
     {
-        if (args is ["guard" or "complete", ..] or [['_', '_', ..], ..] || Refusal == null)
+        if (args is ["guard", ..] or [['_', ..], ..] || Refusal == null)
             return;
         Console.Error.WriteLine($"WARNING: {Hole}. dydo's guard works as always, but every dydo command that uses the network refuses to run. {Cure}");
     }

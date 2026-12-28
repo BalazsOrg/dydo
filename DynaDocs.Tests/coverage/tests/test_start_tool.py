@@ -26,6 +26,16 @@ case "$0" in *10.0.11*) {old} ;; esac
 sh "$dll" "$@"
 """
 WARNS = "echo 'WARNING: old' >&2"
+SETTINGS = """{
+  "runtimeOptions": {
+    "tfm": "net10.0",
+    "rollForward": "LatestMinor",
+    "framework": {
+      "name": "Microsoft.NETCore.App",
+      "version": "10.0.0"
+    }
+  }
+}"""
 MANAGED = ("any", "linux-musl-x64", "linux-musl-arm64")
 
 
@@ -35,7 +45,7 @@ def dydo(answer="deny", fails="", first=""):
 
 @unittest.skipUnless(platform.system() == "Linux", "the stand-ins are for the script's Linux part")
 class StartToolTests(unittest.TestCase):
-    def start(self, changed=None, program=None, old=WARNS, runtimes=("10.0.16", "10.0.11")):
+    def start(self, changed=None, program=None, old=WARNS, runtimes=("10.0.16", "10.0.11"), settings=SETTINGS):
         """The script on a folder whose parts all work, but for `changed`, which holds `program` instead."""
         parts = {part: program if part == changed else dydo() for part in ("installed", "archive", *MANAGED)}
         folder = Path(tempfile.mkdtemp())
@@ -49,6 +59,7 @@ class StartToolTests(unittest.TestCase):
         for part in MANAGED:
             with zipfile.ZipFile(packages / f"dydo.{part}.1.0.0.nupkg", "w") as package:
                 package.writestr(f"tools/net10.0/{part}/dydo.dll", parts[part])
+                package.writestr(f"tools/net10.0/{part}/dydo.runtimeconfig.json", settings if part == "linux-musl-x64" else SETTINGS)
         with tarfile.open(packages / "dydo-linux-x64.tar.gz", "w:gz") as archive:
             entry = tarfile.TarInfo("./dydo")
             entry.size, entry.mode = len(parts["archive"]), 0o755
@@ -79,6 +90,15 @@ class StartToolTests(unittest.TestCase):
             with self.subTest(named=named):
                 self.assertEqual(1, done.returncode, done.stdout)
                 self.assertIn(f"start-tool: {named} does not work", done.stderr)
+
+    def test_a_package_must_ask_for_every_dotnet_10(self):
+        """Job: trap: DYD-5097, a package that asks for 10.0.11 started here, and its guard did not start on 10.0.0."""
+        for case, old, new in (("a later runtime", '"10.0.0"', '"10.0.11"'), ("no later one", "LatestMinor", "Disable"),
+                               ("the web runtime", "Microsoft.NETCore.App", "Microsoft.AspNetCore.App")):
+            with self.subTest(case=case):
+                done = self.start(settings=SETTINGS.replace(old, new))
+                self.assertEqual(1, done.returncode, done.stdout)
+                self.assertIn("start-tool: dydo.linux-musl-x64 does not ask .NET for 10.0.0", done.stderr)
 
     def test_a_machine_without_an_old_runtime_proves_nothing(self):
         """Job: trap: the start on an old .NET must not drop out unseen when the SDK stops bringing one."""

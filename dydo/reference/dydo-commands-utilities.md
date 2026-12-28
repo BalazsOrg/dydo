@@ -226,7 +226,7 @@ Where dydo runs on the installed .NET, it starts on any .NET 10. One older than 
 (CVE-2026-133284). There, and on a .NET whose version dydo cannot read or does not know to have the fix, two things change:
 
 - Every command prints one `WARNING:` line on stderr. Stdout stays as it is. `dydo guard` prints none, because a host may
-  give the guard's stderr to the model as its answer. `dydo complete`, which the shell calls for completions, prints none either.
+  give the guard's stderr to the model as its answer. `dydo _complete`, which the shell calls for completions, prints none either.
 - The commands that use the network do nothing, say so by name with the cure, and exit `2`: `dydo map`, `dydo survey`,
   `dydo usage`, `dydo merge` and `dydo statechart resume`. `dydo usage --json` says it in its `error`.
 

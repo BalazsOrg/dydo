@@ -8,18 +8,31 @@ using DynaDocs.Services.Statechart;
 
 /// <summary>
 /// Reads a built assembly's code and names each place that could reach a network without <see cref="NetworkGate"/>. It reads
-/// the instructions, not the source, so an alias, a target-typed `new` or generated code hides nothing. A network type it
-/// does not know is a finding.
+/// the instructions, not the source, so an alias, a target-typed `new` or generated code hides nothing. Code may use the
+/// assemblies named here; any other, such as .NET's XML and data readers, which fetch an address themselves, is a finding.
+/// It does not see a call by reflection, a file on a network share, or what a started program or a native library does.
 /// </summary>
 internal static class NetworkUse
 {
     private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
-    // Namespaces whose types can open a connection: .NET reads XML and checks certificates over the network too, and a pipe can name another machine.
-    private static readonly string[] Networks =
-        ["System.Net", "System.Security.Cryptography.X509Certificates", "System.Xml", "System.IO.Pipes", "Microsoft.VisualBasic"];
+    // What dydo and its libraries are built from, by the names .NET 10 runs them under. To add one, first look for members that
+    // open an address themselves: a parameter that is a Uri or names a machine is found below, a plain string or path is not.
+    private static readonly HashSet<string> Assemblies =
+    [
+        "dydo", "CsToml", "Markdig", "System.CommandLine", "System.IO.Hashing", typeof(NetworkUse).Assembly.GetName().Name!,
+        "System.Private.CoreLib", "System.Private.Uri", "System.Collections", "System.Collections.Concurrent", "System.Collections.Immutable",
+        "System.Collections.Specialized", "System.ComponentModel.Primitives", "System.Console", "System.Diagnostics.Process",
+        "System.Formats.Tar", "System.IO.Compression", "System.IO.Compression.ZipFile", "System.IO.FileSystem.AccessControl",
+        "System.IO.FileSystem.DriveInfo", "System.Linq", "System.Memory", "System.Runtime.Numerics", "System.Runtime.Serialization.Primitives",
+        "System.Security.AccessControl", "System.Security.Cryptography", "System.Security.Principal.Windows", "System.Text.Encodings.Web",
+        "System.Text.Json", "System.Text.RegularExpressions",
+    ];
 
-    // Messages, headers, errors and settings. None of them sends anything without a client or a listener.
+    // Refused although an assembly above holds them: .NET asks the network whether a certificate is valid.
+    private static readonly string[] Refused = ["System.Net", "System.Security.Cryptography.X509Certificates"];
+
+    // Messages, headers, errors and settings of the network assemblies. None of them sends anything without a client or a listener.
     private static readonly HashSet<string> Inert =
     [
         "System.Net.HttpStatusCode", "System.Net.WebUtility", "System.Net.HttpListenerContext", "System.Net.HttpListenerRequest",
@@ -83,6 +96,7 @@ internal static class NetworkUse
         string text => text.Contains("System.Net.", StringComparison.Ordinal) ? $"the name \"{text}\"" : null,
         MethodBase called when called.DeclaringType == typeof(NativeLibrary) => $"{called.DeclaringType}.{called.Name}",
         MethodBase called when IsHanded(called) => null,
+        MethodBase called when TakesAnAddress(called) => $"{called.DeclaringType}.{called.Name} with an address",
         MethodBase called => Opening([called.DeclaringType, .. called.IsGenericMethod ? called.GetGenericArguments() : []], "." + called.Name),
         FieldInfo field => Opening([field.DeclaringType], "." + field.Name),
         Type type when instruction.Code != OpCodes.Ldtoken && Handed.Contains(type.FullName ?? "") => null,
@@ -93,12 +107,22 @@ internal static class NetworkUse
     private static bool IsHanded(MethodBase called) =>
         called is { IsStatic: false, IsConstructor: false, IsGenericMethod: false } && Handed.Contains(called.DeclaringType?.FullName ?? "");
 
+    // Of .NET's own members in the assemblies above. Uri's own members only read it.
+    private static bool TakesAnAddress(MethodBase called) =>
+        called.DeclaringType is { IsConstructedGenericType: false } type && type != typeof(UriBuilder) && type != typeof(Uri) && !Inert.Contains(type.FullName ?? "")
+        && type.Assembly.GetName().Name!.StartsWith("System.", StringComparison.Ordinal)
+        && Declaration(called).GetParameters().Any(parameter => parameter.ParameterType == typeof(Uri) || parameter.Name == "machineName");
+
+    // A value of any type is no address, though the value here is a Uri.
+    private static MethodBase Declaration(MethodBase called) =>
+        called is MethodInfo { IsGenericMethod: true } method ? method.GetGenericMethodDefinition() : called;
+
     private static string? Opening(IEnumerable<Type?> types, string member) =>
-        types.OfType<Type>().SelectMany(Parts).FirstOrDefault(Opens) is { } type ? type + member : null;
+        types.OfType<Type>().SelectMany(Parts).FirstOrDefault(Opens) is { } type ? $"{type}{member}, of {type.Assembly.GetName().Name}" : null;
 
     private static bool Opens(Type type) =>
-        type.FullName is { } name && !Inert.Contains(name) && type.Namespace is { } space && space != "System.Net.Http.Headers"
-        && Networks.Any(network => space == network || space.StartsWith(network + ".", StringComparison.Ordinal));
+        type.FullName is { } name && !Inert.Contains(name) && type.Namespace != "System.Net.Http.Headers"
+        && (!Assemblies.Contains(type.Assembly.GetName().Name!) || Refused.Any(space => type.Namespace == space || type.Namespace?.StartsWith(space + ".", StringComparison.Ordinal) == true));
 
     // Lazy<HttpClient> and HttpClient[] make a client as well as HttpClient does.
     private static IEnumerable<Type> Parts(Type type)

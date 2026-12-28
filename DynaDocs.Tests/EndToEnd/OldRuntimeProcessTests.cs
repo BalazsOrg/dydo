@@ -55,6 +55,18 @@ public sealed class OldRuntimeProcessTests : IDisposable
         Assert.Contains("Install .NET runtime 10.0.16", old.Stderr);
     }
 
+    [SkippableFact]
+    [Trait("Job", "trap: DYD-5098, the exemption named a command that does not exist, and the shell's completion call got the warning")]
+    public void TheShellsCompletionCall_GetsNoWarning()
+    {
+        UseOldRuntime();
+
+        var result = _project.Run("", "_complete", "1", "dydo", "ma");
+
+        Assert.Equal((0, ""), (result.ExitCode, result.Stderr));
+        Assert.Contains("map", result.Stdout.Split('\n').Select(line => line.Trim()));
+    }
+
     [SkippableTheory]
     [MemberData(nameof(GuardCalls))]
     [Trait("Job", "contract: DYD-4953, the guard answers on an old .NET byte for byte as on a current one")]
