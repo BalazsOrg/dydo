@@ -70,6 +70,9 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo code-check`** runs your project's own checks, the ones `testing.runner` in `dydo.json` names.
   It is the new name of `dydo gap-check`, which keeps working in 4.0.0.
 - **`dydo test`** runs your tests through DYTEST, if you have it installed (see below).
+- **`dydo statechart`** no longer tries every combination of regions that always change together, which
+  could use up all memory on a small model. When it draws a counterexample that repeats, it no longer
+  shows a way out of the loop that the loop can't take. It also no longer refuses some correct charts.
 - **`dydo token-limit`** lists the files over the size limit. With `--base <branch>` it looks only at what
   changed since that branch. `dydo check --base <branch>` warns about documents that may need a look
   after your change.
