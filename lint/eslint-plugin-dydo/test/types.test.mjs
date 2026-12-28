@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { test } from 'node:test';
 import { typescript as ts } from '../../../DynaDocs.Tests/coverage/ordering-tools.mjs';
 
-const consumer = join(import.meta.dirname, 'consumer.mts');
+const consumer = join(import.meta.dirname, 'consumer.mts').split(sep).join('/');
 
 const problems = (source) => {
   const options = {
@@ -19,7 +19,7 @@ const problems = (source) => {
   host.fileExists = (file) => file === consumer || fileExists(file);
   host.readFile = (file) => (file === consumer ? source : readFile(file));
   return ts.getPreEmitDiagnostics(ts.createProgram([consumer], options, host))
-    .map(({ messageText }) => ts.flattenDiagnosticMessageText(messageText, '\n'));
+    .map(({ code }) => code);
 };
 
 test('trap: DYD-4884, the types take any string as a rule name and still know the rules by name', () => {
@@ -29,5 +29,5 @@ test('trap: DYD-4884, the types take any string as a rule name and still know th
     dydo.rules['comment-forms'].meta;
     dydo.rules.stepdown.meta;
     dydo.configs.recommended.rules['dydo/comment-forms'] satisfies 'error';`), []);
-  assert.equal(problems("import dydo from 'eslint-plugin-dydo';\ndydo.rules.stepdown satisfies string;").length, 1);
+  assert.deepEqual(problems("import dydo from 'eslint-plugin-dydo';\ndydo.rules.stepdown satisfies string;"), [1360]);
 });
