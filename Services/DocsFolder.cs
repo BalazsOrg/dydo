@@ -9,19 +9,19 @@ internal static class DocsFolder
         Path.Combine(projectRoot, ConfigFileLocator.RootFolder(
             ConfigService.ReadFile(Path.Combine(projectRoot, ConfigFileLocator.FileName)).Structure.Root));
 
-    public static string? Find(string startPath)
-    {
-        var config = ConfigService.WithinRepositoryOf(startPath).FindConfigFile();
+    public static string? Find(string startPath) =>
+        Configured(startPath) is { } root && HasIndex(root) ? root : FindLegacy(startPath);
 
-        if (config != null)
-        {
-            var dydoRoot = RootOf(Path.GetDirectoryName(config)!);
-            if (Directory.Exists(dydoRoot) && File.Exists(Path.Combine(dydoRoot, "index.md")))
-                return dydoRoot;
-        }
+    /// <summary>The documentation root dydo.json names, when that folder is there but has no index.md, so <see cref="Find"/> passes it over.</summary>
+    public static string? WithoutIndex(string startPath) =>
+        Configured(startPath) is { } root && !HasIndex(root) ? root : null;
 
-        return FindLegacy(startPath);
-    }
+    private static string? Configured(string startPath) =>
+        ConfigService.WithinRepositoryOf(startPath).FindConfigFile() is { } config && RootOf(Path.GetDirectoryName(config)!) is var root && Directory.Exists(root)
+            ? root
+            : null;
+
+    private static bool HasIndex(string root) => File.Exists(Path.Combine(root, "index.md"));
 
     private static string? FindLegacy(string startPath)
     {

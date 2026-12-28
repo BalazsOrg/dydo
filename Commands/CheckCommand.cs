@@ -84,7 +84,8 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
     {
-        var basePath = DocsFolder.Find(projectRoot);
+        var unindexed = DocsFolder.WithoutIndex(projectRoot);
+        var basePath = unindexed ?? DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -106,6 +107,13 @@ public static class CheckCommand
         {
             Console.WriteLine("No docs folder found.");
             return new DocsOutcome(false, false, false);
+        }
+
+        if (unindexed != null)
+        {
+            var index = PathUtils.NormalizePath(Path.GetRelativePath(projectRoot, Path.Combine(unindexed, "index.md")));
+            ConsoleOutput.WriteError($"{index} is missing, so no document was checked: dydo.json names that folder for the docs. Add the file and check again.");
+            return new DocsOutcome(false, true, false);
         }
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");

@@ -32,7 +32,10 @@ public static class ConsoleOutput
 
         if (errors.Count > 0)
         {
-            WriteError("ERRORS:");
+            // On stdout, like the files and lines under it: a saved report keeps them together.
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("ERRORS:");
+            Console.ResetColor();
             foreach (var fileGroup in errors.GroupBy(v => v.FilePath).OrderBy(g => g.Key))
             {
                 Console.WriteLine($"  {fileGroup.Key}");

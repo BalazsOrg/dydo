@@ -60,6 +60,41 @@ public sealed class CheckDocumentTests
         Checked(path, Guide + Body, exit, exit == 0 ? null : "kebab-case");
 
     [Theory]
+    [Trait("Job", "trap: DYD-5001 check discarded a folder's last dotted part or exempted it as a filename")]
+    [InlineData("1. Getting Started", "1. Getting Started")]
+    [InlineData("api.V2_Draft", "api.V2_Draft -> api.v2-draft")]
+    [InlineData("CLAUDE.md", "CLAUDE.md -> claude.md")]
+    public void CheckFile_ReportsTheWholeFolderName(string folder, string finding)
+    {
+        using var docs = new DocsCase();
+        var file = docs.Write($"guides/{folder}/doc.md", Guide + Body);
+
+        var (_, output) = docs.Expect(1, "check", file);
+
+        Assert.Contains($"Folder name should be kebab-case: {finding}{Environment.NewLine}", output);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5001 check suggested an invalid, unchanged or empty folder name")]
+    [InlineData("Q&A")]
+    [InlineData("q&a")]
+    [InlineData("---")]
+    public void Check_OmitsUnusableFolderSuggestions(string folder)
+    {
+        using var docs = new DocsCase();
+        docs.Write($"guides/{folder}/doc.md", Guide + Body);
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains($"Folder name should be kebab-case: {folder}{Environment.NewLine}", output);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5001 rejecting all dotted folders or dropping the CLAUDE.md file exemption would reject a valid guide")]
+    public void Check_AllowsAVersionedFolderAndAnExemptFile() =>
+        Checked("guides/_v1.2.3/CLAUDE.md", Guide + Body, 0, null);
+
+    [Theory]
     [Trait("Job", "contract: writing-docs.md Title and Optional Summary (an H1 is required; a summary, section or list may follow it)")]
     [InlineData("\n# Doc\n", 0)]
     [InlineData("\n# Doc\n\nAn optional summary.\n", 0)]
