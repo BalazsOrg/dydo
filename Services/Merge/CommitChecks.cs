@@ -100,11 +100,12 @@ internal static class CommitChecks
         return fromProtection.Concat(fromRulesets).Select(check => check.Name != null ? check : throw NoList(sha, RequiredChecks)).Distinct();
     }
 
+    // With protection switched off, a level that is not there means no checks. A blank one switches nothing off: what is listed beside it counts.
     private static bool RequiresChecks(JsonNode branch, string sha) => Text(branch, "protection", "required_status_checks", "enforcement_level") switch
     {
         "off" => false,
         { Length: > 0 } => true,
-        _ => YesNo(branch, "protection", "enabled") == false ? false : throw Unread(sha, "GitHub's answer does not say whether branch protection requires checks")
+        var level => YesNo(branch, "protection", "enabled") == false ? level != null : throw Unread(sha, "GitHub's answer does not say whether branch protection requires checks")
     };
 
     // GitHub names each check in "contexts", and in "checks" too with its app, where -1 is any app. A GitHub that sends
@@ -112,7 +113,7 @@ internal static class CommitChecks
     private static IEnumerable<Check> FromProtection(JsonNode? protection, string sha)
     {
         var contexts = List(protection, "contexts") ?? throw NoList(sha, RequiredChecks);
-        var tied = At(protection, "checks") == null ? [] : List(protection, "checks") ?? throw NoList(sha, RequiredChecks);
+        var tied = protection is JsonObject members && !members.ContainsKey("checks") ? [] : List(protection, "checks") ?? throw NoList(sha, RequiredChecks);
         var checks = tied.Select(check => new Check(Text(check, "context"), At(check, "app_id")?.ToJsonString() == "-1" ? null : Id(check, "app_id"))).ToList();
         return checks.Concat(contexts.Select(context => Text(context))
             .Where(context => checks.All(check => check.Name != context)).Select(context => new Check(context, null)));
