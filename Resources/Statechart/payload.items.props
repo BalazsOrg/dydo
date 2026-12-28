@@ -178,7 +178,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/statechart.ps1</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/statechart.ts">
-      <ExpectedHash>90ac6f57bb1482132f69179ebc7a6a382c70292758187c3d1210852ae4e018cb</ExpectedHash>
+      <ExpectedHash>39e6ae09a85537907c5dda86b78c78ed59befabfcb01fd767ab4c399c2e26473</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/statechart.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/windows-cleanup.ts">
@@ -190,7 +190,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/windows-job.ps1</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/windows.ts">
-      <ExpectedHash>26404d464b080dcf8b2d2f709bafbf263d3ec846ba1f91143e11c85778d2c636</ExpectedHash>
+      <ExpectedHash>28d850f07fd8812a4c68cdbff536d8f02644a86869ac10ba9c640007c0199fa8</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/windows.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/worker.ts">
