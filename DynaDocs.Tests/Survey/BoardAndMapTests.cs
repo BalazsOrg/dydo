@@ -12,6 +12,39 @@ public sealed class BoardAndMapTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
+    [Theory]
+    [Trait("Job", "contract: dydo-commands-linear.md, the keys opening a Review title decide which tickets it judges; trap: DYD-5075 a list ending with ', and' lost its last ticket")]
+    [InlineData("DYD-1, DYD-2, and DYD-3", "completed")]
+    [InlineData("DYD-1, DYD-2 and DYD-3", "completed")]
+    [InlineData("DYD-1, DYD-2, and DYD-3", "started")]
+    public async Task EveryOpeningKey_GetsTheRound_ButALaterKeyDoesNot(string subjects, string state)
+    {
+        var title = $"Review {subjects} after DYD-6";
+        _board.Add(1).Add(2).Add(3).Add(6)
+            .Review(4, "Review DYD-3").Comment(4, "PASS")
+            .Review(5, title, state).Related(5, 3);
+        if (state == "completed")
+            _board.Comment(5, "FAIL");
+
+        var map = await MapWorkTests.Work();
+        var board = SurveyRun.Run("board", "25acbbb9a90b");
+        Assert.True(board.Code == 0, board.Stderr);
+
+        var current = state == "completed" ? "review: FAIL DYD-5" : $"now: DYD-5 {title}";
+        Check(1, current);
+        Check(2, current);
+        Check(3, state == "completed" ? current : $"{current} | review: PASS DYD-4");
+        Check(6, "");
+
+        void Check(int number, string expected)
+        {
+            var key = $"DYD-{number}";
+            Assert.Equal(expected, map[key]);
+            var row = Assert.Single(board.Lines, line => line.StartsWith($"  {key} ", StringComparison.Ordinal));
+            Assert.Equal(expected, string.Join(" | ", row.Split(" | ").Skip(4)));
+        }
+    }
+
     [Fact]
     [Trait("Job", "contract: grilling C C13 (the board and the map share one reader and one computation, so they cannot disagree)")]
     public async Task TheMap_SaysOfEveryOpenTicket_WhatTheBoardSays()

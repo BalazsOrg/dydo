@@ -11,6 +11,7 @@ import { exitCascade, exitHold, planCascade, REDUCED_MOTION, type Cascade } from
 import { MapCanvas } from '../map/MapCanvas';
 import { ThemeContext, useThemePreference } from '../theme/useTheme';
 import { failure, failureOf, NO_GRAPH, ProjectVisit, valueOf, type Loaded, type Refresh, type VisitState } from './ProjectVisit';
+import type { ProjectList } from '../picker/ProjectPicker';
 import { Toolbar } from './Toolbar';
 import { readUrlState, toSearch, type UrlState } from './urlState';
 
@@ -158,6 +159,7 @@ export function App({ elk }: { elk: ELK }) {
         <Toolbar
           teams={valueOf(teams) ?? []}
           projects={valueOf(view.projects) ?? []}
+          projectList={readOf(view.projects)}
           team={url.team}
           project={url.project}
           hasPlates={allPlates.size > 0}
@@ -255,8 +257,14 @@ function onTop(graph: Graph, id: string): boolean {
   return graph.external.some((issue) => issue.id === id) || (graph.issues.some((issue) => issue.id === id) && platesAbove(graph, id).length === 0);
 }
 
+function readOf(projects: Loaded<Project[]> | null): ProjectList {
+  if (projects === null) return 'loading';
+  return failureOf(projects) === null ? 'ready' : 'failed';
+}
+
 function summarize(graph: Graph, plates: number): string {
-  return `${graph.project.name}: ${graph.issues.length} tickets, ${plates} plates`;
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  return `${graph.project.name}: ${count(graph.issues.length, 'ticket')}, ${count(plates, 'plate')}`;
 }
 
 function Placeholder({ url, loading }: { url: UrlState; loading: boolean }) {

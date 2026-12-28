@@ -80,7 +80,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, IRea
     private static bool IsReviewLabel(MapLabel label) => label.Name.Equals("Review", StringComparison.OrdinalIgnoreCase);
 
     // "Review DYD-1 …", "Review r6: DYD-1 …", "Review DYD-1 and DYD-2 …"; a key later in the title is context.
-    [GeneratedRegex(@"^\s*(?i:review)\b\s*(?:(?:r|(?i:round)\s+)\d+\s*)?(?:[:·–—-]|(?:of|for)\b)?\s*(?<key>[A-Z][A-Z0-9]*-\d+)\b(?:\s*(?:,|&|and\b)\s*(?<key>[A-Z][A-Z0-9]*-\d+)\b)*")]
+    [GeneratedRegex(@"^\s*(?i:review)\b\s*(?:(?:r|(?i:round)\s+)\d+\s*)?(?:[:·–—-]|(?:of|for)\b)?\s*(?<key>[A-Z][A-Z0-9]*-\d+)\b(?:\s*(?:,(?:\s*and\b)?|&|and\b)\s*(?<key>[A-Z][A-Z0-9]*-\d+)\b)*")]
     private static partial Regex Subject();
 
     // A line that opens with the verdict: "PASS - rubric/type: …", "## FAIL — 1 blocker", "**PASS** · …",
