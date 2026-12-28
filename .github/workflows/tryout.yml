@@ -1,0 +1,56 @@
+name: DYD-5010 tryout
+
+on:
+  push:
+    branches: [dyd-5010-tryout]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-node:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.0'
+
+      - name: Install Node assurance toolchain
+        run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
+
+      - name: The test as it is on feature/dydo-4-0-1, expected to fail
+        id: before
+        continue-on-error: true
+        run: |
+          git checkout f54b2e2ce1f5397966f244119263c482d64f5893 -- lint/eslint-plugin-dydo/test/types.test.mjs
+          node --test lint/eslint-plugin-dydo/test/types.test.mjs
+
+      - name: The test as changed
+        if: ${{ !cancelled() }}
+        run: |
+          git checkout HEAD -- lint/eslint-plugin-dydo/test/types.test.mjs
+          node --test lint/eslint-plugin-dydo/test/types.test.mjs
+
+      - name: The old test did fail
+        if: ${{ !cancelled() }}
+        run: test '${{ steps.before.outcome }}' = failure
+
+      - name: The whole Node suite, as the release runs it on Windows
+        if: ${{ !cancelled() }}
+        run: node DynaDocs.Tests/coverage/node_tests.cjs
