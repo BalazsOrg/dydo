@@ -2,11 +2,10 @@
 import hashlib
 import io
 import json
-import os
-import re
 import shutil
 import struct
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -23,10 +22,18 @@ PE = b"MZ" + bytes(58) + struct.pack("<I", 64) + b"PE\0\0"
 
 
 def elf(machine, glibc):
-    """This system's shell, a real Linux program, made to name another processor and glibc. The check never runs it."""
-    program = bytearray(re.sub(rb"GLIBC_2\.\d\d", b"GLIBC_" + glibc, Path(shutil.which("sh")).read_bytes()))
-    program[18:20] = machine
-    return bytes(program)
+    """The parts of a Linux program that say its processor and the glibc it needs, as readelf reads them. The check never runs it."""
+    names, strings = b"\0.dynstr\0.gnu.version_r\0.shstrtab\0", b"\0libc.so.6\0GLIBC_" + glibc + b"\0"
+    # libc.so.6 is needed, in one version, whose name is the string at 11.
+    needed = struct.pack("<HHIII", 1, 1, 1, 16, 0) + struct.pack("<IHHII", 0, 0, 2, 11, 0)
+    at = 64
+    sections = bytes(64)
+    for kind, link, content in ((3, 0, strings), (0x6FFFFFFE, 1, needed), (3, 0, names)):
+        name = names.index({strings: b".dynstr", needed: b".gnu.version_r", names: b".shstrtab"}[content])
+        sections += struct.pack("<IIQQQQIIQQ", name, kind, 0, 0, at, len(content), link, link, 1, 0)
+        at += len(content)
+    return (b"\x7fELF\2\1\1" + bytes(9) + b"\3\0" + machine + struct.pack("<IQQQIHHHHHH", 1, 0, 0, at, 0, 64, 0, 0, 64, 4, 3)
+            + strings + needed + names + sections)
 
 
 def programs():
@@ -35,7 +42,7 @@ def programs():
             "win-x64": PE + b"\x64\x86"}
 
 
-@unittest.skipIf(os.name == "nt", "the check runs in bash on Linux")
+@unittest.skipUnless(sys.platform == "linux", "the check reads Linux programs with readelf, which only Linux has")
 class PackageCheckTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

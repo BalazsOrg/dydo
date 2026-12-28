@@ -200,7 +200,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
 
     def test_what_is_published_was_checked_and_started_from_the_very_files(self):
-        """Job: contract: DYD-4948, each archive starts on its own system and the packages on all five, before anything is published."""
+        """Job: contract: DYD-4948 and DYD-4978, each archive starts on its own system, and the packages start and update the last release on
+        all five, before anything is published."""
         workflow = jobs(ROOT / ".github/workflows/release.yml")
         steps = {name: workflow[name]["steps"] for name in ("lint-packages", "start-packages", "nuget")}
         downloads = {name: [step["with"] for step in taken if "download-artifact" in step.get("uses", "")] for name, taken in steps.items()}
@@ -208,7 +209,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual([checked], [taken["name"] for taken in downloads["nuget"]])
         self.assertNotIn("pack", " ".join(step.get("run", "") for step in steps["nuget"]).split())
         self.assertEqual([{"name": checked, "path": "published"}, {"name": "${{ matrix.archive }}", "path": "published"}], downloads["start-packages"])
-        self.assertEqual("bash lint/start-tool.sh published published/${{ matrix.archive }}", steps["start-packages"][-1]["run"])
+        self.assertEqual(["bash lint/start-tool.sh published published/${{ matrix.archive }}", "bash lint/update-tool.sh published"],
+                         [step["run"] for step in steps["start-packages"][-2:]])
         self.assertFalse([step for step in steps["start-packages"] if "if" in step or "continue-on-error" in step])
         started = {(entry["os"], entry["archive"]) for entry in workflow["start-packages"]["strategy"]["matrix"]["include"]}
         self.assertEqual({("ubuntu-latest", "dydo-linux-x64.tar.gz"), ("ubuntu-24.04-arm", "dydo-linux-arm64.tar.gz"),
