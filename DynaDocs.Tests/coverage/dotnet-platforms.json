@@ -84,9 +84,10 @@
       ]
     },
     "Services/SafeDeleteWindowsMetadata.cs": {
-      "sha256": "f9a3c95bb2bcf8e3bbec4a337aefec7358684fa15f5e782cd2f10c52b06ab90e",
+      "sha256": "c8778beb25409bc5d7e4135d5dc5a9906fc854cf03dee9428cef72ce838e6e4b",
       "windows": [
         "Read",
+        "Identity",
         "Apply",
         "CheckStreams"
       ]

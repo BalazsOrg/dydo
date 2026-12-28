@@ -35,8 +35,10 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     [InlineData("a clone in its build output with a commit never pushed", Clone + "has commits on no remote ref")]
     [InlineData("a clone in its build output with a file never committed", Clone + "has uncommitted or untracked changes")]
     [InlineData("a clone in its build output whose branch is gone from the remote", Clone + Lost)]
+    [InlineData("a commit, and it reads another clone's refs", "submodule lib is set to read another place")]
+    [InlineData("a commit, and it is deinitialized and reads another clone's refs", Stored)]
     [InlineData("a commit in a repository begun in a tracked folder", "it contains another Git repository, docs/, which has commits on no remote ref")]
-    [Trait("Job", "trap: DYD-4001 blocker 1 and DYD-4014, work in a submodule that its own git status and remote-tracking refs do not show went with the worktree without a word")]
+    [Trait("Job", "trap: DYD-4001 blocker 1, DYD-4014 and DYD-4873, work in a submodule that its own git status and remote-tracking refs do not show went with the worktree without a word")]
     public void WorkASubmoduleHolds_KeepsTheWorktree(string work, string reason)
     {
         var tree = _case.AddWorktree("feature");
@@ -48,6 +50,36 @@ public sealed class CleanInnerRepositoryTests : IDisposable
         Assert.True(code == 2, stdout);
         Assert.StartsWith($"skipped {tree}: {reason}", LineFor(stdout, tree));
         Assert.Contains("feature", Git(_case.Main, "worktree", "list", "--porcelain").Text);
+    }
+
+    // Everything in it is pushed but one file, which git, asked in the ordinary way, says nothing of.
+    [Theory]
+    [InlineData("core.worktree")]
+    [InlineData("core.bare")]
+    [InlineData("commondir")]
+    [InlineData("core.worktree of a submodule")]
+    [Trait("Job", "trap: DYD-4873 a clone inside that was set to read its files from another place counted as clean, and a file in it went with the worktree without a word")]
+    public void ACloneThatGitReadsElsewhere_KeepsTheWorktree(string by)
+    {
+        var tree = _case.AddWorktree("feature");
+        var other = Path.Combine(_case.Root, "other");
+        Git(_case.Root, "clone", "-q", _case.Origin, other);
+        var inside = Path.Combine(tree, "inside");
+        if (by.EndsWith("submodule", StringComparison.Ordinal))
+            inside = _case.AddSubmodule(tree);
+        else
+            Git(_case.Root, "clone", "-q", _case.Origin, inside);
+        if (by == "commondir")
+            Write(inside, ".git/commondir", Path.Combine(other, ".git") + "\n");
+        else
+            Git(inside, "config", by.Split(' ')[0], by == "core.bare" ? "true" : other);
+        Write(inside, "important.txt", "only here\n");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && LineFor(run.Stdout, tree).Contains("is set to read another place", StringComparison.Ordinal), $"exit {run.Code}\n{run.Stdout}"));
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(inside, "important.txt")));
     }
 
     [Theory]
@@ -178,6 +210,16 @@ public sealed class CleanInnerRepositoryTests : IDisposable
             case "a commit, and it is deinitialized":
                 CommitFile(submodule, "lib.txt", "local only\n");
                 Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+                break;
+            case "a commit, and it reads another clone's refs" or "a commit, and it is deinitialized and reads another clone's refs":
+                var repository = Git(submodule, "rev-parse", "--absolute-git-dir").Text.Trim();
+                Git(_case.Root, "clone", "-q", Library, "clone");
+                CommitFile(submodule, "lib.txt", "local only\n");
+                Git(submodule, "branch", "mine");
+                Git(submodule, "checkout", "-q", "HEAD~1");
+                if (work.Contains("deinitialized", StringComparison.Ordinal))
+                    Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+                File.WriteAllText(Path.Combine(repository, "commondir"), Path.Combine(_case.Root, "clone", ".git") + "\n");
                 break;
             case "a branch gone from the remote, and it is deinitialized":
                 PushTopic(submodule);

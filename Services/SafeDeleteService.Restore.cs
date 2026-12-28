@@ -132,7 +132,11 @@ internal sealed partial class SafeDeleteService
     {
         if (path != null)
         {
-            undo.AddWorktree(path, branch ?? manifest.PrimaryOid);
+            undo.AddWorktree(path, branch ?? manifest.PrimaryOid, name => manifest.Files.FirstOrDefault(file => file.Path == name) switch
+            {
+                { Kind: "file" } => (SafeDeletePaths.Child(Path.Combine(entry, "files"), name), null),
+                var other => (null, other?.LinkTarget),
+            });
             dependencies.Checkpoint("before-reconstruct");
             if (manifest.Worktree != null)
             {

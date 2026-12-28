@@ -25,15 +25,16 @@ internal static class NestedRepositories
     }
 
     /// <summary>
-    /// The commits that only a log of a repository inside names, such as an amended one. Those are no work that must
-    /// be pushed first, so they do not keep the worktree, but they go with it.
+    /// The commits that only a log of a repository inside names, such as an amended one, and the state of each repository.
+    /// Those commits are no work that must be pushed first, so they do not keep the worktree, but they go with it.
     /// </summary>
-    public static IEnumerable<string> OnlyLogged(string? worktree, string record)
+    public static (IReadOnlyList<string> OnlyLogged, IReadOnlyList<string> State) Read(string? worktree, string record)
     {
         var (found, stored, going) = All(worktree, record);
-        return found.Where(inner => inner.IsRepository).Select(inner => (inner.Path, Repository: new InnerRepository(inner.Folder, stored: false, going)))
-            .Concat(stored.Select(folder => (Path: folder, Repository: new InnerRepository(folder, stored: true, going))))
-            .SelectMany(inner => inner.Repository.OnlyLogged().Select(commit => $"{inner.Path}: commit {commit}, which only its log names"));
+        var repositories = found.Where(inner => inner.IsRepository).Select(inner => (inner.Path, Repository: new InnerRepository(inner.Folder, stored: false, going)))
+            .Concat(stored.Select(folder => (Path: folder, Repository: new InnerRepository(folder, stored: true, going)))).ToList();
+        return ([.. repositories.SelectMany(inner => inner.Repository.OnlyLogged().Select(commit => $"{inner.Path}: commit {commit}, which only its log names"))],
+            [.. found.Where(inner => !inner.IsRepository).Select(inner => inner.Path), .. repositories.Select(inner => $"{inner.Path}\n{inner.Repository.State()}")]);
     }
 
     private static (List<Inner> Found, List<string> Stored, string[] Going) All(string? worktree, string record)
