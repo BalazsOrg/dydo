@@ -10,11 +10,11 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/LICENSE</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/PROVENANCE.md">
-      <ExpectedHash>75658ac7b29ae79009cc6dc97615b99ba019e880e3c078478cc8b7008bbfd06c</ExpectedHash>
+      <ExpectedHash>334d7144d271a5403bb72d271e480aeaa3cda8caf5da1e603d2ff71351c2d2c1</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/PROVENANCE.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/SKILL.md">
-      <ExpectedHash>0418c91479f698ebd85137cc6ef88293ec5669232afa98e7bdc66ee619aba34a</ExpectedHash>
+      <ExpectedHash>d08f62d2f4049f14391b7aac940bc734717eec81c738f91f7882dd77700f08be</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/SKILL.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/agents/openai.yaml">
@@ -137,6 +137,10 @@
       <ExpectedHash>e744fa1adfa437fe5d81ed894487b6ea7620b1d002f1d8ba98fe18762e7219d3</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/loop-check.ts</ResourceName>
     </StatechartPayload>
+    <StatechartPayload Include="skills/engineering/statechart/scripts/passes/path-evidence.ts">
+      <ExpectedHash>ae8b32e81ff37753b0ec7106d46e62d741e4abc637c71e8fd165434b2ab3b9b1</ExpectedHash>
+      <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/path-evidence.ts</ResourceName>
+    </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/passes/paths.ts">
       <ExpectedHash>9af1066b007ef86cb05c5e278eef09f090f1e46eb91d356e5146edbd4fee4ec7</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/paths.ts</ResourceName>
@@ -153,12 +157,12 @@
       <ExpectedHash>d740ebfdbb5ec7b4984412a635a596b43af7a77b8bcb49a1463c8afa75299f72</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/regions.ts</ResourceName>
     </StatechartPayload>
-    <StatechartPayload Include="skills/engineering/statechart/scripts/passes/wording.ts">
-      <ExpectedHash>fc52cac98102c1f4498d8701de377ab931984f649365e6f86715cf3fede4dc28</ExpectedHash>
-      <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/wording.ts</ResourceName>
+    <StatechartPayload Include="skills/engineering/statechart/scripts/passes/step-notes.ts">
+      <ExpectedHash>016a26f592475d7a02c75e380584db64d31d31f1c79779f7468b0f994548b750</ExpectedHash>
+      <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/passes/step-notes.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/pipeline.ts">
-      <ExpectedHash>6e9b5309dd7b511f01f53c4e1e14b42533c01f85e1a19cdcd742750c9b22379e</ExpectedHash>
+      <ExpectedHash>a90f9f5f3c441b42d75d2d6023613653e039b5dd3c3050a729d44aaf901797f5</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/scripts/pipeline.ts</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/scripts/posix-lifetime.ts">

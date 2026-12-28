@@ -4,8 +4,8 @@ TLC reached 76 states and 192 steps. The chart draws 10 states and 16 arrows.
 The chart does not draw 59 steps that stay in one chart state.
 The step RMPrepare changes only one of r1 and r2 at a time.
 The step RMChooseToAbort changes only one of r1 and r2 at a time.
-The step RMRcvAbortMsg changes only one of r1 and r2 at a time.
-The step RMRcvCommitMsg changes only one of r1 and r2 at a time.
+The step RMRcvAbortMsg changes at most one of r1 and r2 at a time.
+The step RMRcvCommitMsg changes at most one of r1 and r2 at a time.
 
 ## TCConsistent breaks
 The shortest path has 5 steps:

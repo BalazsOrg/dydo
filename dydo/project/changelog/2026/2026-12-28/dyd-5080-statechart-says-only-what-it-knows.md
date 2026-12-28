@@ -8,19 +8,21 @@ date: 2026-12-28
 
 ## Summary
 
-Two sentences told a reader something untrue.
+Two sentences told a reader something untrue. They are now made from what was observed.
 
-- **A step that changes two regions together only sometimes** was said to do so always. The report now says "can change A and B at the
-  same time. It can also change just B." (DYD-5082)
-- **Above 500 states the chart draws only the bug paths,** and TLC names only the state where each path ends. A group with one such state
-  was said to break the rule "in some cases", even when it breaks it in all. With more than one path the legend now says "in at least one
-  case", and the report says that the other states on these paths can break a rule too. (DYD-5080)
+- **What a step changes** (DYD-5082, DYD-5138). A step that changes two regions together only sometimes was said to do so always. The
+  report now names every change it was seen to make: "can change A and B at the same time. It can also change just B or no region."
+- **Which states break a rule, above 500 states** (DYD-5080, DYD-5137). The chart then draws only the bug paths. TLC searches breadth first,
+  so a state nearer to the start than a rule's break has passed that rule. Of the others only the paths' ends are known. The legend says
+  "in some cases" where another state behind the mark has passed, and "in at least one case" where that is not known. The report says when
+  a state may break a rule that the chart does not mark there. Step notes on such a chart speak of "these paths".
 
-Charts of a whole model are as before.
+Marks, arrows and numbered paths are as before, and so is the legend of a whole model.
 
 ## Files Changed
 
-- `skills/engineering/statechart/scripts/passes/wording.ts` (new), `pipeline.ts`, `test/wording.test.ts` (new)
+- `skills/engineering/statechart/scripts/passes/step-notes.ts` and `path-evidence.ts` (new), `pipeline.ts`, `test/wording.test.ts` (new)
 - `skills/engineering/statechart/SKILL.md`, `PROVENANCE.md`
-- the recorded reports of `LoginGuarded`, `LoginParallel`, `MediaPlayer`, `MediaPlayerFixed` and `MediaPlayerProps`, in those sentences only
-- `Resources/Statechart/payload.json` and `payload.items.props`, which gain the new file
+- the recorded reports of `LoginGuarded`, `LoginParallel`, `MediaPlayer`, `MediaPlayerFixed`, `MediaPlayerProps`, `TwoPhase` and
+  `TwoPhaseFixed`, in their step notes only
+- `Resources/Statechart/payload.json` and `payload.items.props`, which gain the two new files

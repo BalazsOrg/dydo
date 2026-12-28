@@ -22,14 +22,14 @@
     {
       "path": "skills/engineering/statechart/PROVENANCE.md",
       "resource": "Statechart/payload/skills/engineering/statechart/PROVENANCE.md",
-      "bytes": 11228,
-      "sha256": "75658ac7b29ae79009cc6dc97615b99ba019e880e3c078478cc8b7008bbfd06c"
+      "bytes": 11425,
+      "sha256": "334d7144d271a5403bb72d271e480aeaa3cda8caf5da1e603d2ff71351c2d2c1"
     },
     {
       "path": "skills/engineering/statechart/SKILL.md",
       "resource": "Statechart/payload/skills/engineering/statechart/SKILL.md",
-      "bytes": 10301,
-      "sha256": "0418c91479f698ebd85137cc6ef88293ec5669232afa98e7bdc66ee619aba34a"
+      "bytes": 10355,
+      "sha256": "d08f62d2f4049f14391b7aac940bc734717eec81c738f91f7882dd77700f08be"
     },
     {
       "path": "skills/engineering/statechart/agents/openai.yaml",
@@ -212,6 +212,12 @@
       "sha256": "e744fa1adfa437fe5d81ed894487b6ea7620b1d002f1d8ba98fe18762e7219d3"
     },
     {
+      "path": "skills/engineering/statechart/scripts/passes/path-evidence.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/path-evidence.ts",
+      "bytes": 3427,
+      "sha256": "ae8b32e81ff37753b0ec7106d46e62d741e4abc637c71e8fd165434b2ab3b9b1"
+    },
+    {
       "path": "skills/engineering/statechart/scripts/passes/paths.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/paths.ts",
       "bytes": 1900,
@@ -236,16 +242,16 @@
       "sha256": "d740ebfdbb5ec7b4984412a635a596b43af7a77b8bcb49a1463c8afa75299f72"
     },
     {
-      "path": "skills/engineering/statechart/scripts/passes/wording.ts",
-      "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/wording.ts",
-      "bytes": 2176,
-      "sha256": "fc52cac98102c1f4498d8701de377ab931984f649365e6f86715cf3fede4dc28"
+      "path": "skills/engineering/statechart/scripts/passes/step-notes.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/step-notes.ts",
+      "bytes": 1707,
+      "sha256": "016a26f592475d7a02c75e380584db64d31d31f1c79779f7468b0f994548b750"
     },
     {
       "path": "skills/engineering/statechart/scripts/pipeline.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/pipeline.ts",
-      "bytes": 3256,
-      "sha256": "6e9b5309dd7b511f01f53c4e1e14b42533c01f85e1a19cdcd742750c9b22379e"
+      "bytes": 3536,
+      "sha256": "a90f9f5f3c441b42d75d2d6023613653e039b5dd3c3050a729d44aaf901797f5"
     },
     {
       "path": "skills/engineering/statechart/scripts/posix-lifetime.ts",

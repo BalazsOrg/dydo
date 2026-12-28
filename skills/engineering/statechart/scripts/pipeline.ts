@@ -4,6 +4,7 @@ import { report } from "./backends/report.ts";
 import {
   type Answers,
   type Bug,
+  type Chart,
   type CheckedView,
   type CheckResult,
   type Graph,
@@ -16,10 +17,11 @@ import {
 import { asParents, ask, labelGraph, storiesOf } from "./passes/label.ts";
 import { lift } from "./passes/lift.ts";
 import { loopCheck } from "./passes/loop-check.ts";
+import { pathEvidence } from "./passes/path-evidence.ts";
 import { bugs, drawOrder, walk } from "./passes/reach.ts";
 import { regionsLie } from "./passes/region-check.ts";
 import { drawRegions } from "./passes/regions.ts";
-import { atLeastOneCase, judgesOnlyTheEnds, stepNotes, UNMARKED_NOTE } from "./passes/wording.ts";
+import { stepNotes } from "./passes/step-notes.ts";
 
 function* inParts(lines: string[]) {
   let start = 0;
@@ -55,22 +57,26 @@ export function project(graph: Graph, walked: Walk, view: View, found: Bug[]) {
   };
 }
 
+function written(result: CheckResult, walked: Walk, found: Bug[], chart: Chart | undefined) {
+  if (!chart) return { chart, lines: undefined };
+  const lines = mermaidLines(chart);
+  if (!result.paths) return { chart, lines };
+  const { notes, legend } = pathEvidence(result, walked, found, chart);
+  return { chart: { ...chart, notes }, lines: legend(lines) };
+}
+
 export function compile(result: CheckResult, view: CheckedView) {
   const walked = walk(result.graph);
   const found = [...(result.paths ?? bugs(result.graph, walked))].sort(shortestFirst);
   for (const p of result.properties) if (p.bug) found.push({ rule: p.rule, ...p.bug });
-  const { chart, stories } =
+  const { chart: drawnChart, stories } =
     found.length || !result.paths
       ? project(result.graph, walked, view, found)
       : { chart: undefined, stories: new Map<Bug, Story>() };
-  const onlyEnds = judgesOnlyTheEnds(result.paths, found);
-  if (onlyEnds) chart?.notes.push(UNMARKED_NOTE);
+  const { chart, lines } = written(result, walked, found, drawnChart);
   const text = report(result, found, chart, stories);
   const files = new Map<string, Iterable<string | Uint8Array>>();
-  if (chart) {
-    const lines = mermaidLines(chart);
-    files.set("chart.mmd", inParts(onlyEnds ? atLeastOneCase(lines) : lines));
-  }
+  if (lines) files.set("chart.mmd", inParts(lines));
   files.set("report.md", [text]);
   files.set("tlc.out", plainText(result.messages));
   const drawn = new Set<string>();
