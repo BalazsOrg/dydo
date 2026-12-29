@@ -74,7 +74,7 @@ internal sealed partial class LinearReader
         var open = work.Issues.Where(issue => issue.IsOpen()).Select(issue => issue.Id).ToHashSet();
         return new LinearBoardRead(
             new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
-            work, (await ClosedInsideAsync(Text(project, "id"), open, ct)).CountBy(closed => closed.Value).ToDictionary(), await OpenBlockersAsync(work, open, ct));
+            work, await ClosedInsideAsync(Text(project, "id"), open, ct), await OpenBlockersAsync(work, open, ct));
     }
 
     // A blocker outside the Project is only an id here, so whether it is open is asked for those few.

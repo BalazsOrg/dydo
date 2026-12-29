@@ -1,12 +1,12 @@
 namespace DynaDocs.Services.Map;
 
 /// <summary>One read of a Project for the survey board: its open tickets and completed Reviews.</summary>
-/// <param name="ClosedInside">How many closed tickets sit under an open one, each counted at the nearest open ticket above it.</param>
+/// <param name="ClosedInside">Each closed ticket under an open one, at any depth, with its parent.</param>
 /// <param name="OpenBlockers">The keys of the open tickets that block an open one, by the blocked one's id.</param>
 internal sealed record LinearBoardRead(
     LinearBoardRead.ProjectOnBoard Project,
     LinearWork Work,
-    IReadOnlyDictionary<string, int> ClosedInside,
+    IReadOnlyDictionary<string, string> ClosedInside,
     ILookup<string, string> OpenBlockers)
 {
     /// <param name="StatusType">Linear's Project status type; <c>completed</c> once it has landed.</param>

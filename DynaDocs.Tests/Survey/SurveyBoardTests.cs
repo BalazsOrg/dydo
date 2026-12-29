@@ -87,6 +87,24 @@ public sealed class SurveyBoardTests : IDisposable
         Assert.DoesNotContain("inside:", Row(7), StringComparison.Ordinal);
     }
 
+    // viewer/src/graph/inside.test.ts has the same tickets, by the same numbers.
+    [Fact]
+    [Trait("Job", "trap: DYD-5264, a closed ticket with work moving inside it counted as closed on the board and as moving on the map")]
+    public void AClosedTicket_CountsAsMoving_WhileWorkInsideItMoves()
+    {
+        // DYD-1 holds six open leaves, a canceled one and DYD-9, closed long ago over DYD-10 in progress. DYD-11 holds DYD-12,
+        // canceled over DYD-13 in review, and DYD-14, closed over nothing but closed work.
+        _board.Add(1);
+        for (var leaf = 2; leaf <= 7; leaf++)
+            _board.Add(leaf).Under(1, leaf);
+        _board.Add(8, "canceled").Under(1, 8).Add(9, "completed").Closed(9, hours: 1000).Under(1, 9).Add(10, "started").Under(9, 10)
+            .Add(11).Add(12, "canceled").Closed(12, hours: 1000).Under(11, 12).Add(13, "In Review").Under(12, 13)
+            .Add(14, "completed").Under(11, 14).Add(15, "completed").Under(14, 15);
+
+        Assert.EndsWith(" | inside: 9 (1 closed, 2 in progress, 6 not started)", Row(1), StringComparison.Ordinal);
+        Assert.EndsWith(" | inside: 4 (2 closed, 2 in review)", Row(11), StringComparison.Ordinal);
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 R17 (the Review ticket holds PASS or FAIL; the forms reviewers write)")]
     [InlineData(PassLine, "PASS DYD-2")]

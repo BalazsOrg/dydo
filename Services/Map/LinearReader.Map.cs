@@ -51,33 +51,32 @@ internal sealed partial class LinearReader
         await AddWorkAsync(parts, await OlderReviewsAsync(Text(project, "id"), drawn, parts.Relations, ct), ct);
         var work = await CompleteAsync(parts, ct);
         var closedInside = await ClosedInsideAsync(Text(project, "id"), shown, ct);
+        var parents = work.Issues.Where(issue => shown.Contains(issue.Id)).ToDictionary(issue => issue.Id, issue => issue.ParentId);
+        // A closed ticket the map leaves out counts at the nearest drawn one above it.
+        var closedAt = closedInside.Keys.CountBy(id => Above(id).First(parents.ContainsKey)).ToDictionary();
 
         var running = new RunningWork(work, now);
         var issues = work.Issues.Where(issue => shown.Contains(issue.Id))
-            .Select(issue => issue with { Work = WorkOn(issue, running), ClosedInside = closedInside.Values.Count(above => above == issue.Id) }).ToList();
+            .Select(issue => issue with { Work = WorkOn(issue, running), ClosedInside = closedAt.GetValueOrDefault(issue.Id) }).ToList();
         var relations = work.Relations.Where(relation => shown.Contains(relation.From) || shown.Contains(relation.To)).ToList();
         var linked = relations.SelectMany(relation => new[] { relation.From, relation.To }).Except(work.Issues.Select(issue => issue.Id)).ToHashSet();
         var external = (await IssuesByIdAsync("MapLinkedIssues", 100, linked, "...IssueFields", ct, $"or: [{MapWindow}]")).Select(ToIssue).ToList();
         shown.UnionWith(external.Select(issue => issue.Id));
-        var parents = issues.ToDictionary(issue => issue.Id, issue => issue.ParentId);
         // What a ticket holds is in its count already, and no line is drawn to it either.
-        var closedBlockers = await ClosedBlockersAsync([.. relations.Where(relation => !Holds(relation.To, relation.From))], shown, ct);
+        var closedBlockers = await ClosedBlockersAsync([.. relations.Where(relation => !Above(relation.From).Contains(relation.To))], shown, ct);
         return new MapGraph(
             new MapGraphProject(Text(project, "id"), Text(project, "name"), Text(project, "url")),
             issues.ConvertAll(issue => issue with { ClosedBlockers = closedBlockers.GetValueOrDefault(issue.Id) }), external,
             // A relation to a ticket the map leaves out goes with it.
             [.. relations.Where(relation => shown.Contains(relation.From) && shown.Contains(relation.To))]);
 
-        bool Holds(string ticket, string left)
+        IEnumerable<string> Above(string id)
         {
-            for (var above = closedInside.GetValueOrDefault(left); above is not null; above = parents.GetValueOrDefault(above))
-            {
-                if (above == ticket)
-                    return true;
-            }
-
-            return false;
+            for (var above = ParentOf(id); above is not null; above = ParentOf(above))
+                yield return above;
         }
+
+        string? ParentOf(string id) => closedInside.GetValueOrDefault(id) ?? parents.GetValueOrDefault(id);
     }
 
     private static MapWork? WorkOn(MapIssue issue, RunningWork running)
@@ -101,8 +100,8 @@ internal sealed partial class LinearReader
             .ToDictionary(blocked => blocked.Key, blocked => blocked.OrderBy(blocker => blocker.Identifier, StringComparer.Ordinal).ToList());
     }
 
-    // The closed tickets under the drawn ones, at any depth, that are not drawn, each with the nearest drawn one above it: the
-    // map says how far a ticket is (DR 070 §12) and draws none of them, so it asks for their ids alone, a step down at a time.
+    // The closed tickets under the shown ones, at any depth, that are not shown, each with its parent: the map and the board
+    // say how far a ticket is (DR 070 §12) and show none of them, so they ask for their ids alone, a step down at a time.
     // A step costs a request, and the tickets closed long ago at the top level of a big Project are not asked for.
     private async Task<Dictionary<string, string>> ClosedInsideAsync(string projectId, HashSet<string> shown, CancellationToken ct)
     {
@@ -117,8 +116,7 @@ internal sealed partial class LinearReader
                     """, "id parent { id }", ct);
                 foreach (var issue in closed.Where(issue => !shown.Contains(Text(issue, "id")) && !found.ContainsKey(Text(issue, "id"))))
                 {
-                    var parent = Text(issue.GetProperty("parent"), "id");
-                    found.Add(Text(issue, "id"), found.GetValueOrDefault(parent, parent));
+                    found.Add(Text(issue, "id"), Text(issue.GetProperty("parent"), "id"));
                     inside.Add(Text(issue, "id"));
                 }
             }

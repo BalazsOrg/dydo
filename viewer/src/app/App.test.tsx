@@ -391,7 +391,7 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     unmount();
     open('?team=team-1&project=project-1&at=gone');
     await waitFor(() => expect(card('T-P')).not.toBeNull());
-    expect(path()).toEqual(['Project One']);
+    expect([path(), at()]).toEqual([['Project One'], null]);
   });
 
   it('goes to an outside ticket where its card stands in the Project', async () => {
