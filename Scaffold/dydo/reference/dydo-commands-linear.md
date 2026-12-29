@@ -33,9 +33,8 @@ $env:LINEAR_API_KEY = '<your key>'
 [Environment]::SetEnvironmentVariable('LINEAR_API_KEY', $env:LINEAR_API_KEY, 'User')
 ```
 
-The first line alone is session-only and is lost when the session ends. The second persists across
-restarts for future apps. Fully restart existing terminal/editor apps to pick up the saved value;
-the current shell can run `dydo map` immediately because of the first line.
+The first line sets it for this session, the second for apps started later. Restart open terminals and editors
+to pick it up.
 
 On **bash/zsh**, set it for the current session:
 
@@ -43,63 +42,53 @@ On **bash/zsh**, set it for the current session:
 export LINEAR_API_KEY='<your key>'
 ```
 
-To persist it across restarts, also add that export line to your shell startup file. For Bash, use
-`~/.bashrc` and ensure your login startup file (for example, `~/.bash_profile`) sources it. For Zsh,
-use `~/.zshrc`, or `$ZDOTDIR/.zshrc` if `ZDOTDIR` is set. New interactive shells will load it; run
-`dydo map` from a configured shell. Running `export` alone does not save it for later sessions.
+To keep it across restarts, add that line to your shell's startup file: `~/.bashrc`, or `~/.zshrc`.
 
-The page reads `GET /api/teams`, `GET /api/projects?team=<teamId>` and `GET /api/graph?project=<projectId>`.
-These routes read Linear afresh. Opening a Project also requests `GET /api/saved?project=<projectId>`:
-its response is `{ "snapshot": null }` on a miss, or a snapshot with `graph` and UTC `fetchedAt`.
-The viewer captures this baseline before starting its fresh request, so a fast fresh response cannot
-overwrite the old snapshot before it is read. A miss or lookup failure also starts fresh fetching
-immediately. Fresh fetching overlaps saved layout and the viewing window.
-The saved canvas stays visible for at least two seconds after layout and initial viewport fitting,
-then fresh changes use the normal Refresh animation. Its timestamp identifies saved data. A failed
-fetch retains that map and timestamp, warns, and permits Refresh to retry. An unchanged graph settles
-quietly; reduced motion keeps the viewing window without motion.
+The page reads `GET /api/teams`, `GET /api/projects?team=<teamId>` and `GET /api/graph?project=<projectId>`,
+each afresh from Linear. Opening a Project first requests `GET /api/saved?project=<projectId>`: `{ "snapshot":
+null }` on a miss, or a snapshot with `graph` and UTC `fetchedAt`. The fresh request starts once that has
+answered or failed. A saved map is shown with its timestamp for at least two seconds, then fresh changes use
+the normal Refresh animation. A failed fetch keeps that map, warns, and permits Refresh to retry.
 
 The map shows a Project's open tickets and those completed, canceled or marked duplicate in the last
 3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
 shown sits under it. Linear filters the read on state and closing time, so older closed tickets are not
 paged ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 12).
-Of those, only what a ticket shown needs is read: each closed ticket above it, by id, the completed
-Reviews that judge it, for the verdict, the number of closed tickets inside it, and the names of its closed blockers. A blocker or related ticket in another Project follows the same
-3 days, and a relation is drawn only when both its ends are. Archived tickets are never shown.
+Of those, only what a ticket shown needs is read: each closed ticket above it, by id, the completed Reviews
+that judge it, for the verdict, the number of closed tickets inside it, and the names of its closed blockers.
+A blocker or related ticket in another Project follows the same 3 days, and a relation is drawn only when both
+its ends are. Archived tickets are never shown.
 
-**Levels.** A ticket with sub-tickets is a small project with a map of its own. A Project opens on its
-top-level tickets; a click on such a ticket, or Enter on its title, opens its map, and so on at any depth. A
-line at the top names the way there, with a step back to each map above, and says of the open ticket what its
-card says: its status, its bar and the open tickets it waits for. A linked ticket that stands elsewhere is
-drawn dashed, with the ticket or the Project it is in; a click goes there. Once closed it is not drawn.
+**Levels.** A Project opens on its top-level tickets. A click on a ticket with sub-tickets, or Enter on its
+title, opens that ticket's own map, at any depth. The line at the top leads back to each map above and says of
+the open ticket what its card says, and which open tickets it waits for. An open linked ticket that stands
+elsewhere is drawn dashed, with the ticket or the Project it is in, and a click goes there; a closed one is
+not drawn.
 
-**Expand** on a card shows its sub-tickets in place, as the same drawing inside the big one, one level only: a
-sub-ticket with sub-tickets of its own opens its own map instead. Expand all does the same for every card on
-the map. No line is drawn between a ticket and what it holds.
+**Expand** on a card shows its sub-tickets in place, as the same drawing, one level only: a sub-ticket with
+sub-tickets opens its own map instead. No line is drawn between a ticket and what it holds.
 
-**Order.** The same rules lay out every map and the inside of every expanded card. Tickets joined by the links
+**Order.** Every map and the inside of every expanded card follow the same rules. Tickets joined by the links
 drawn between them form a group, and in a group a blocker sits left of what it blocks. The one exception is a
 blocking loop, such as two cards that block each other: one of its links has to go back to the left. Of two
-related tickets the older sits left, unless blocking links put it right. Along the top of each group runs its
-longest blocking chain: the chain's cards share one top edge, and no other card of the group rises above them.
-The group with the longest chain of all stands above everything else. Below it, left to right is time: a group
-is as old as its first ticket and never stands right of a newer one, and the tickets linked to nothing stand
-in one block for each day they were opened, four wide, under that day. In a block, what is in progress comes
-first, then what is in review, what waits and what is closed. When the row grows too wide, neighbours share a
-column, the older on top; past the height of a screen the map only grows to the right. A map too big to read
-whole opens at its newest end. The order comes from the links, the statuses and when each ticket was opened,
-on every drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
+related tickets the older sits left, unless blocking links put it right. A group's longest blocking chain runs
+along its top: the chain's cards share one top edge, and no other card of the group rises above them. The
+group with the longest chain of all stands above everything else. Below it, left to right is time: a group is
+as old as its first ticket and never stands right of a newer one, and tickets linked to nothing stand in one
+block a day, four wide, under the day they were opened: in progress first, then in review, waiting and closed.
+When the row grows too wide, neighbours share a column, the older on top; past the height of a screen the map
+only grows to the right. A map too big to read whole opens at its newest end. Nothing stores a position.
+Tickets opened at the same moment go by their Linear id.
 
 A card also says what Linear records of the work on its ticket, by the same rules as the [board](#board), so
 the two agree:
 
-- **The bar** of a ticket with sub-tickets says how much inside it is closed, in review, in progress and not
-  started, at any depth, with the numbers. It counts the closed tickets the map leaves out too. When all of
-  them are closed and the ticket is open, a green `all <n> closed` asks for a look.
-- **The status** is Linear's, except that work inside moves it: `In Progress` when anything inside is in
-  progress, whatever Linear says of the ticket, and `In Review` when something inside is in review and the
-  ticket is neither in progress nor in review itself. Hovering says what Linear has. A closed ticket with open
-  work inside keeps its status and is not faded. The map writes nothing to Linear.
+- **The bar** counts what is inside a ticket at any depth: closed, in review, in progress and not started.
+  Closed tickets the map leaves out count too. A green `all <n> closed` marks an open ticket with
+  nothing open inside.
+- **The status** is Linear's, unless work inside moves it: `In Progress` when anything inside is in progress,
+  whatever Linear says, and `In Review` when something inside is in review and the ticket is in neither state.
+  Hovering says what Linear has. A closed ticket with open work inside is not faded.
 - **The `now:` line** names the first started sub-ticket or started Review of the ticket, and how many more
   there are.
 - **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not
@@ -113,20 +102,16 @@ the two agree:
 A card without any of these stays short, and a closed ticket with nothing inside is smaller still. Hovering
 names every ticket behind the line, `liveness`, `⛓` and `✓`, and the Review behind the verdict.
 
-The legend in the corner starts folded, and the browser remembers whether it was left open.
+The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
+for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so
+Back returns; expanding rewrites the URL in place. A reload or a shared link opens the same view. An id the
+map does not have is ignored, and a `focus` that is not on the named map opens the map that holds its card.
+The browser remembers whether the legend, folded at first, was left open.
 
-The URL holds the view: besides `team`, `project` and `focus`, `at=<issueId>` names the ticket whose map is
-open, and each expanded card is one `expanded=<issueId>` parameter. Opening a map adds a step to the browser's
-history, so Back returns to the last one. Expanding or collapsing rewrites the URL in place, so a reload or a
-shared link opens the same view. An id in the URL that the map does not have is ignored. When the `focus` of a
-visit, such as an external blocker's jump, is not on the map the URL names, the map that holds its card opens
-instead.
-
-The server stores only the latest successful map for each opened Project under the OS user's local
-application data `dydo/map` directory, outside repositories. Opaque endpoint/key partitions isolate
-credentials and key rotation; corrupt or inaccessible files are treated as misses. No Linear writes,
-polling, history, or prefetching unopened Projects occur. Delete this directory to forget saved maps.
-`DYDO_MAP_CACHE_DIR` overrides the cache root for isolated tests.
+The server keeps only the latest successful map of each opened Project, in `dydo/map` under the OS user's
+local application data, apart for each endpoint and key. A corrupt or unreadable file counts as a miss. Delete
+the folder to forget saved maps. The map never writes to Linear, polls, or reads a Project you have not
+opened. `DYDO_MAP_CACHE_DIR` overrides the cache root for isolated tests.
 
  The viewer is embedded when `viewer/dist/` was built before dydo; a dydo built
 without it serves a page at `/` saying the viewer was not built, and `dydo map --help` says so too.
@@ -157,9 +142,6 @@ merge all stay unchecked. Linear sends open tickets, tickets closed in the last 
 Reviews. Closing times tell the board when a parent lost its last open part. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
-
-A Project of 350 open tickets and 550 completed Reviews took 39 requests and 10 seconds on 2026-12-23. That is 5% of
-the points Linear allows a user in an hour, and every key of that user shares them.
 
 **Findings.** What asks for an officer's look comes first, or `none`. `liveness` and `old-should` are one
 line each: the count, the oldest five, and a mark on the row of every ticket they count.

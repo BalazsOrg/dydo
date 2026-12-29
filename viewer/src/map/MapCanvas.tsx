@@ -85,7 +85,7 @@ const TIMING_PROPERTIES = Object.fromEntries(
   Object.entries(TIMING).map(([name, ms]) => [`--refresh-${name}`, `${String(ms)}ms`]),
 ) as React.CSSProperties;
 
-/** A node's or link's part in a refresh, as a class and its turn in the cascade, for styles.css. */
+/** A node's or link's part in a refresh, as a class and its turn in the cascade, for map.css. */
 function marked(mark: NodeMark | EdgeMark | undefined): { className?: string; style?: React.CSSProperties } {
   if (mark === undefined) return {};
   const delay = mark.kind === 'removed' ? {} : { style: { '--refresh-delay': `${String(mark.delay)}ms` } as React.CSSProperties };

@@ -172,7 +172,7 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
       this rule is not part of the Linear workspace standard; it lives in the admiral's landing step.
       The L1 proposal had placed it in the standard, citing C9. C9 itself puts it in the landing (its
       Moves, step 4), and its one line for the standard is Linear setup: Sub-issue auto-close stays
-      off. The standard carries the landing check today (`linear-workspace-standard.md:113-114`).
+      off.
 12. **The map is a roadmap at every level (C10, C11, C12).** "the map should serve as a roadmap and
     within individual tickets when I expand them they should be their own little roadmap and that's
     recursive" … "there should be the opportunity to dig as deep as the work needs it to be."
@@ -180,15 +180,14 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
       view held in the URL. A card shows its current hop ("now: Review r2") and chips: open shoulds, a
       blocker in another group, liveness.
     - **As amended by Balazs on 2026-12-29**
-      ([DYD-5204](https://linear.app/bodnar-balazs/issue/DYD-5204)), after 4.0.0 unfolded cards inside
-      cards: "I do want the map to be a useful tool for me and also for the agents so that I can
-      actually see what's going on and where are we going." A ticket with sub-tickets opens its own
-      map, the same drawing at any depth, with a path back. A small button also expands it in place,
-      one level only. Its card carries a bar of how much inside is closed, in review, in progress and
-      not started, and shows it as in progress when work inside moves, whatever Linear says.
+      ([DYD-5204](https://linear.app/bodnar-balazs/issue/DYD-5204)): a ticket with sub-tickets opens
+      its own map, the same drawing at any depth. A small button also expands it in place, one level
+      only. Its card has a bar of how much inside is closed, in review, in progress and not started,
+      and shows as in progress when work inside moves, whatever Linear says.
     - Order, computed and never stored ("I like this."): within a connected group a blocker sits
       left of what it blocks; groups are ordered by their first ticket's createdAt, oldest left; the
-      longest chain is the top row. Tickets without links stand in blocks by the day they were opened (2026-12-29).
+      longest chain is the top row. Tickets without links stand in blocks by the
+      day they were opened.
     - Continuous Projects are never rotated: "old tickets should be hidden from the view." Reads
       filter server-side on state and completedAt, never fetch-all-then-filter.
 13. **The board is `dydo survey board <project>` (C13).** "we already have a command called … dydo
@@ -230,25 +229,10 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
 
 - **Enablement:** delete `Implementing`, `In Review` and `Ready to Merge` in the Dydo team; keep
   Sub-issue auto-close off; re-home in-flight tickets by hand.
-- **Linear workspace standard,** rebuilt from the model (DR 064 decision 11): the status table and
-  type paths; "the captain alone sets"; "A review blocker stays a FAIL and never becomes a ticket";
-  one-level-deep sub-tickets; and, per R4, the landing check
-  (`dydo/reference/linear-workspace-standard.md:32`, `:41-49`, `:112-114`, `:144-146`, `:155`).
-- **Code:** `LinearReader` reads timestamps and attachments with server-side filters; the map
-  renderer opens collapsed, applies one layout at every depth and keeps the window in the URL;
-  `dydo merge` reads the named Review; the survey gains `board` and its new findings.
-- **The ledger's consumers,** follow-up work, untouched here:
-  `skills/roles/officers/admiral/resources/check-in.md` (its Ledger section, Tick and Survey lines,
-  the `fix ledger` verb, the fixed dispatch) and the admiral's Reconcile step
-  (`skills/roles/officers/admiral/SKILL.md:74-78`), with their claims; `Services/Survey/Ledger.cs`,
-  `LedgerRow.cs`, the ledger branch of `SurveyRules.cs` (the only reader of the Project body,
-  `:24`), `Commands/SurveyCommand.cs`'s description and their tests and `survey.feature`;
-  `dydo/reference/dydo-commands.md` §dydo survey; the glossary's Lane entry; and the `Scaffold/`
-  copies.
-- **The spec move,** follow-up: `feature-spec-convention.md`, `_working-specs.md`,
-  `admiral/resources/scaffold-project.md`, `working-tree-standard.md:49`, `about.md:27`, the
-  glossary's Feature spec entry (Spec and Contract, through domain-modeling); retire the 3.6.0 spec.
-  Lost: `dydo check` validates no links inside the spec.
+- **Linear workspace standard,** rebuilt from the model (DR 064 decision 11).
+- **Code:** Linear filters what `LinearReader` reads; the map keeps its view in the URL; `dydo merge`
+  reads the named Review; the survey gains `board` and its new findings.
+- **Lost:** `dydo check` validates no links inside the spec.
 - **Open:** "Contract" also names the working-tree and architecture contracts; whether DYTEST changes
   the CI findings Project is the admiral's to route.
 
