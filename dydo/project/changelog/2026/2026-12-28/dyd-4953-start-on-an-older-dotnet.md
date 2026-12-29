@@ -8,8 +8,8 @@ date: 2026-12-28
 
 ## Summary
 
-This is for Windows, Alpine Linux, and any processor but x64 and arm64, where dydo runs on the installed .NET. dydo 4.0.0 does not
-start on a .NET 10 older than 10.0.16. `dotnet tool update` reports success all the same, and a guard that does not start stops
+This is for Windows, Alpine Linux, and any processor but x64 and arm64, where dydo runs on the installed .NET. dydo 3.6.0 does not
+start on a .NET 10 older than 10.0.14. `dotnet tool update` reports success all the same, and a guard that does not start stops
 nothing. Now dydo starts on any .NET 10:
 
 - **The guard works.** On an older .NET it answers as on a current one: the same stdout, stderr and exit code. No guard rule changed.
@@ -18,8 +18,8 @@ nothing. Now dydo starts on any .NET 10:
 - **The commands that use the network refuse to run:** `dydo map`, `dydo survey`, `dydo usage`, `dydo merge` and
   `dydo statechart resume`. Each says so by name, with the cure, and exits 2.
 
-The older runtimes have a hole in their certificate checks (CVE-2026-133284), and dydo sends API keys over such connections. Before,
-.NET itself kept dydo off them. Now dydo's own code does, in one place, `Services/NetworkGate.cs`. A version it cannot read, or does not
+The older runtimes have a hole in their certificate checks (CVE-2026-133284), and dydo sends API keys over such connections. So
+dydo's own code keeps off them, in one place, `Services/NetworkGate.cs`. A version it cannot read, or does not
 know to have the fix, counts as old. .NET 11, on which dydo runs only when you tell .NET to, has the fix from 11.0.1 on.
 
 A connection within the machine counts as network too. That holds for the server of `dydo map`, which had a hole of its own before
