@@ -29,6 +29,23 @@ public sealed class BoardFindingsTests : IDisposable
         [.. Board().SkipWhile(line => line != "Findings").Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
 
     [Theory]
+    [Trait("Job", "trap: DYD-5051 handover prose names the former holder and invents a shared thread")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HandoverProse_IsNotAHolderRecord(bool attached)
+    {
+        const string title = "T3 · writer · model";
+        const string current = "t3-thread://here/new";
+        _board.Add(1, "started").Add(2, "started").Attach(2, title, Thread)
+            .Comment(1, $"[{title}]({current}) replaces [{title}]({Thread})", minute: 5);
+        if (attached)
+            _board.Attach(1, title, current);
+
+        Assert.Contains($"recorded holder: {(attached ? current : "—")}", Assert.Single(Board(), line => line.StartsWith("  DYD-1 ", StringComparison.Ordinal)));
+        Assert.DoesNotContain(Findings(), line => line.StartsWith("shared-thread", StringComparison.Ordinal));
+    }
+
+    [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S24, linear-workspace-standard.md Statuses (a sub-ticket in progress and quiet for two hours, or a ticket in progress with no open sub-ticket for two hours, counted from the later of its last change and its latest liveness comment; no other comment counts)")]
     [InlineData("a ticket quiet 121 minutes", true)]
     [InlineData("a ticket quiet 119 minutes", false)]
@@ -43,11 +60,17 @@ public sealed class BoardFindingsTests : IDisposable
     [InlineData("a quiet ticket with a plain comment ten minutes ago", true)]
     [InlineData("a quiet ticket with a comment about liveness ten minutes ago", true)]
     [InlineData("a quiet ticket with a liveness reply ten minutes ago", true)]
+    [InlineData("a sub-ticket under review", false)]
+    [InlineData("a Review finished an hour ago", false)]
+    [InlineData("a child finished an hour ago", false)]
     public void QuietWork_RaisesLiveness_AfterTwoHours(string of, bool raised)
     {
         _board.Add(1, "started").Quiet(1, of.Contains("119", StringComparison.Ordinal) ? 119 : 121);
         switch (of)
         {
+            case "a sub-ticket under review": _board.Add(3).Under(3, 1).Review(2, "Review DYD-1", "started"); break;
+            case "a Review finished an hour ago": _board.Review(2, "Review DYD-1").Closed(2, 1); break;
+            case "a child finished an hour ago": _board.Add(2, "completed").Under(1, 2).Closed(2, 1); break;
             case "a quiet ticket not started": _board.Add(1).Quiet(1, 121); break;
             case "a quiet ticket with an open part": _board.Add(2).Under(1, 2); break;
             case "a quiet ticket with an open Review": _board.Review(2, "Review DYD-1", "started"); break;
@@ -153,5 +176,20 @@ public sealed class BoardFindingsTests : IDisposable
         Assert.Contains("dydo.json", run.Stderr);
         Assert.Empty(run.Stdout);
         Assert.Empty(_case.Linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5051 only distinct newest standalone links can make a holder ambiguous")]
+    public void StandaloneLinks_CountOnceAndRepliesDoNotBreakTies()
+    {
+        const string title = "T3 · writer · model";
+        _board.Add(1, "started").Attach(1, title, "t3-thread://here/old")
+            .Comment(1, Thread, minute: 1).Comment(1, $"<{Thread}>", minute: 1)
+            .Comment(1, $"[{title}]({Thread})", minute: 1)
+            .Comment(1, $"{title} replaces t3-thread://here/old", minute: 2);
+        Assert.Contains(Board(), line => line.Contains($"recorded holder: {Thread}", StringComparison.Ordinal));
+
+        _board.Attach(1, title, "t3-thread://here/other", minute: 1).Comment(1, Thread, minute: 3, reply: true);
+        Assert.Contains(Board(), line => line.Contains("recorded holder: —", StringComparison.Ordinal));
     }
 }

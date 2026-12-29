@@ -17,9 +17,10 @@ internal static class SurveyRules
     {
         var blockers = read.Blockers;
         var unblocked = read.Open.Concat(read.Outside)
+            .Where(Scheduled)
             .Where(issue => issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();
-        var offerable = read.Open.Where(CanOffer).ToList();
+        var offerable = read.Open.Where(Scheduled).Where(CanOffer).ToList();
 
         IEnumerable<SurveyFinding> findings =
         [
@@ -29,7 +30,7 @@ internal static class SurveyRules
                 .Select(issue => Finding("pickable", issue, "unstarted, unassigned, no open blocker")),
             .. offerable.Where(issue => issue.State.Type == "backlog" && issue.Assignee is null && blockers[issue.Id].All(IsClosed))
                 .Select(issue => Finding("uncontracted", issue, "Backlog, unassigned, no open blocker")),
-            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0 && issue.HasLabel("Question"))
+            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0 && issue.HasLabel("Question") && !issue.HasLabel("AFK"))
                 .Select(issue => Finding("question-no-priority", issue, "an open Question with no priority")),
         ];
 
@@ -49,6 +50,8 @@ internal static class SurveyRules
         new(kind, issue.Identifier, issue.Title, reason);
 
     private static bool IsClosed(MapIssue issue) => !issue.IsOpen();
+
+    private static bool Scheduled(MapIssue issue) => !issue.State.Name.Equals("FutureFeature", StringComparison.OrdinalIgnoreCase);
 
     private static bool CanOffer(MapIssue issue)
     {

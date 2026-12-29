@@ -111,10 +111,11 @@ public sealed class SurveyFindingsTests : IDisposable
     {
         _board.Add(1, "backlog").Add(2, "backlog").Add(3, "started", "Ada").Add(4, "backlog", "Ada")
             .Add(5, "backlog").Add(6, "completed").Add(8, "triage").Add(9, "backlog", project: InOther)
-            .Blocks(3, 2).Blocks(6, 5).Blocks(6, 9);
+            .Add(7, "FutureFeature").Blocks(6, 7).Blocks(3, 2).Blocks(6, 5).Blocks(6, 9);
 
         var run = Survey();
 
+        Assert.DoesNotContain("DYD-7", run.KeysOf("unblocked"));
         Assert.Equal(["DYD-1", "DYD-5"], run.KeysOf("uncontracted"));
         Assert.Contains("uncontracted DYD-1 Issue 1 — Backlog, unassigned, no open blocker", run.Findings);
         Assert.Empty(run.KeysOf("pickable"));
@@ -125,7 +126,8 @@ public sealed class SurveyFindingsTests : IDisposable
     public void AnOpenQuestion_WithNoPriority_IsListed()
     {
         _board.Add(1, "backlog", "Ada", labels: "Question").Add(2, "backlog", "Ada", labels: "Question", priority: 2)
-            .Add(3, "completed", labels: "Question").Add(4, "backlog", "Ada").Add(5, "started", "Ada", labels: "Bug,Question")
+            .Add(3, "completed", labels: "Question").Add(4, "backlog", "Ada").Add(5, "started", "Ada", labels: "Bug,Question,HITL")
+            .Add(6, labels: "Question,AFK")
             .Add(9, "backlog", "Ada", labels: "Question", project: InOther).Add(10, "completed").Blocks(10, 9);
 
         Assert.Equal(["DYD-1", "DYD-5"], Survey().KeysOf("question-no-priority"));

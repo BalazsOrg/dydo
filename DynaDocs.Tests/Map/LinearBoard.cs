@@ -145,7 +145,7 @@ internal sealed class LinearBoard
 
         var board = call.Operation == "BoardIssues";
         var reviews = LinearQueries.AsksForCompletedReviews(call);
-        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (call.Operation != "ProjectIssues" || IsOpen(issue)) && (!board || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
+        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (call.Operation != "ProjectIssues" || IsOpen(issue)) && (!board || window || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
             .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue)).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;

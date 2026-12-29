@@ -44,7 +44,7 @@ internal static partial class LinearQueries
 
     // Open tickets, and those closed in the last three days (dydo 4.0.0 S19).
     private const string MapWindow =
-        """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }, { completedAt: { gte: "-P3D" } }, { canceledAt: { gte: "-P3D" } }""";
+        """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } } { completedAt: { gte: "-P3D" } } { canceledAt: { gte: "-P3D" } }""";
 
     private const string CompletedReviews =
         """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";
@@ -107,13 +107,13 @@ internal static partial class LinearQueries
         ["IssueIncomingPage"] = $$"""
             query IssueIncomingPage($id: String!, $after: String) { issue(id: $id) { inverseRelations(after: $after) { {{Incoming}} } } }
             """,
-        // The board asks Linear for open work and completed Reviews only (dydo 4.0.0 S21, S22).
+        // The board asks Linear for open work, recent closures and completed Reviews (dydo 4.0.0 S21, S22).
         ["BoardIssues"] = $$"""
             query BoardIssues($projectId: String!, $after: String) {
               project(id: $projectId) { name status { type }
               documents(filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
               issues(after: $after, filter: { or: [
-                { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }
+                {{MapWindow}}
                 { and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }
               ] }) { {{PageInfo}} nodes { {{Work}} } } }
             }

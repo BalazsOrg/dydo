@@ -5,6 +5,10 @@ using DynaDocs.Tests.Map;
 /// <summary><c>dydo survey board</c> and <c>dydo map</c> over one Project, side by side.</summary>
 public sealed class BoardAndMapTests : IDisposable
 {
+    private const string PassInCode =
+        "`PASS - rubric/type: code; candidate d9ce3933d5723aff6a820fbd357bec104a98ccbd; " +
+        "base 0568f03e811ba6c3afccad111fe2800dd2f8716a; review https://linear.app/x/issue/DYD-2`";
+
     private readonly LinearCase _case = LinearCase.Start();
     private readonly LinearBoard _board = new();
 
@@ -56,7 +60,7 @@ public sealed class BoardAndMapTests : IDisposable
     {
         _board.Add(1, "started").Quiet(1, 300).Add(2, "started").Quiet(2, 300).Under(1, 2).Add(3, "started").Under(2, 3)
             .Add(4).Blocks(4, 1).Add(5, "started").Quiet(5, 180).Add(6, "completed").Closed(6, hours: 20).Under(6, 5)
-            .Review(7, "Review DYD-2 and DYD-5", "started").Review(8, "Second look").Related(8, 4).Comment(8, "## PASS")
+            .Review(7, "Review DYD-5", "started").Review(8, "Second look").Related(8, 4).Comment(8, "## PASS")
             .Review(9, "Third look").Related(9, 4).Related(9, 5).Comment(9, "FAIL");
 
         var map = await MapWorkTests.Work();
@@ -66,6 +70,67 @@ public sealed class BoardAndMapTests : IDisposable
             .ToDictionary(line => line.Trim().Split(' ')[0], line => string.Join(" | ", line.Split(" | ").Skip(4).Select(part => part.StartsWith("quiet ", StringComparison.Ordinal) ? "quiet" : part)));
         Assert.Equal(6, board.Count);
         Assert.Contains(board.Values, said => said.Contains("quiet", StringComparison.Ordinal) && said.Contains("now:", StringComparison.Ordinal));
+        Assert.DoesNotContain("quiet", board["DYD-5"]);
         Assert.All(board, row => Assert.Equal(row.Value, map[row.Key]));
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-4463, the board and map missed a verdict set as code or headed Verdict, round 1")]
+    [InlineData("Scope: Ticket review\r\n  " + PassInCode + "\r\nNo blockers.", "PASS")]
+    [InlineData("`FAIL - 1 blocker`", "FAIL")]
+    [InlineData("## Verdict, round 1: PASS", "PASS")]
+    [InlineData("## Verdict, round 2: **FAIL**", "FAIL")]
+    [InlineData("**Verdict, round 2:** FAIL\n" + PassInCode, "unknown")]
+    [InlineData("**Verdict, round 2**: FAIL\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2 — FAIL\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2 · FAIL\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2: `FAIL`\n" + PassInCode, "unknown")]
+    [InlineData("**Verdict**: FAIL\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict — FAIL\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2: `FAIL`", "FAIL")]
+    [InlineData("**Verdict, round 2**: FAIL", "FAIL")]
+    [InlineData("## Verdict — FAIL", "FAIL")]
+    [InlineData("## Verdict, round 2: `FAIL` was the last result.", "unknown")]
+    [InlineData("## Verdict: PASS", "PASS")]
+    [InlineData("PASS", "PASS")]
+    [InlineData("FAIL", "FAIL")]
+    [InlineData("`PASS`\n## Verdict, round 2: PASS", "PASS")]
+    [InlineData("PASS\n`FAIL - 1 blocker`", "unknown")]
+    [InlineData("I would say **FAIL** here.", "unknown")]
+    [InlineData("`PASS would need another round.`", "unknown")]
+    [InlineData("`FAIL - 1 blocker` was the previous verdict.", "unknown")]
+    [InlineData("## Verdict, round 2: `FAIL` — 1 blocker\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2: **`FAIL`**\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2: `FAIL` (1 blocker)\n" + PassInCode, "unknown")]
+    [InlineData("## Verdict, round 2: `FAIL` (1 blocker)", "FAIL")]
+    [InlineData("`PASS` would need another round.", "unknown")]
+    [InlineData("`FAIL - 1 blocker", "unknown")]
+    public async Task BothShowOnlyTheVerdictDeclaredOutsideReplies(string comment, string verdict)
+    {
+        _board.Add(1).Review(2, "Review DYD-1").Comment(2, comment).Comment(2, "`FAIL - 1 blocker`", reply: true);
+
+        await AssertVerdictOnBoardAndMap($"review: {verdict} DYD-2");
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4463, reading only one of two conflicting declarations gives an old Review a definite verdict")]
+    public async Task AnOlderReview_WithConflictingComments_HasAnUnknownVerdict()
+    {
+        _board.Add(1).Review(2, "Review DYD-1").Closed(2, hours: 500)
+            .Comment(2, "## Verdict, round 2: FAIL")
+            .Comment(2, PassInCode, minute: 1);
+
+        await AssertVerdictOnBoardAndMap("review: unknown DYD-2");
+    }
+
+    private static async Task AssertVerdictOnBoardAndMap(string expected)
+    {
+        var map = await MapWorkTests.Work();
+        var board = SurveyRun.Run("board", "25acbbb9a90b");
+        Assert.True(board.Code == 0, board.Stderr);
+
+        Assert.Equal(expected, map["DYD-1"]);
+        var row = Assert.Single(board.Lines, line => line.StartsWith("  DYD-1 ", StringComparison.Ordinal));
+        Assert.Equal(expected, string.Join(" | ", row.Split(" | ").Skip(4)));
     }
 }
