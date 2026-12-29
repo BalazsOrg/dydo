@@ -1,6 +1,7 @@
 import type { ElkPort } from 'elkjs/lib/elk-api';
+import type { PlateLine } from './arrange';
 import { portAt } from './chainRow';
-import type { Crossings, Line } from './crossings';
+import type { Crossings } from './crossings';
 
 /** Between the lines that meet one side of a card. */
 const PORT_STEP = 8;
@@ -9,7 +10,7 @@ const PORT_STEP = 8;
 export interface Joint {
   key: string;
   card: string;
-  side: Line['side'];
+  side: PlateLine['side'];
   /** It is a link of the group's longest chain. */
   chain: boolean;
   /** The place in the group of the card at its other end. */
@@ -47,7 +48,7 @@ export function portsOf(card: string, joints: Joint[], width: number, crossings:
  * in the group. Cards of one column stand in that order, which spares most lines from one column below the chain from
  * crossing; it does not order the lines of two tickets in one open card, or of cards in different columns.
  */
-function spread(joints: Joint[], side: Line['side'], middle: number, chained: boolean): number[] {
+function spread(joints: Joint[], side: PlateLine['side'], middle: number, chained: boolean): number[] {
   const others = joints.filter(({ chain }) => !chain).sort((a, b) => (side === 'source' ? a.far - b.far : b.far - a.far));
   const first = chained ? PORT_STEP : 0;
   const step = Math.min(PORT_STEP, (middle - PORT_STEP - first) / Math.max(1, others.length - 1));

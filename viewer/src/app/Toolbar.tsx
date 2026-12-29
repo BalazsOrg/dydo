@@ -12,7 +12,6 @@ interface ToolbarProps {
   project: string | null;
   hasPlates: boolean;
   showRelated: boolean;
-  summary: string | null;
   canRefresh: boolean;
   refreshing: boolean;
   notice: string | null;
@@ -27,7 +26,7 @@ interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { teams, projects, team, project, hasPlates, showRelated, summary, notice } = props;
+  const { teams, projects, team, project, hasPlates, showRelated, notice } = props;
   return (
     <header className="toolbar">
       <span className="brand">dydo map</span>
@@ -56,7 +55,6 @@ export function Toolbar(props: ToolbarProps) {
         <input type="checkbox" checked={showRelated} onChange={(event) => props.onShowRelated(event.target.checked)} />
         Show related
       </label>
-      {summary !== null && <span className="summary">{summary}</span>}
       {notice !== null && (
         <span className="refresh-notice" role="status">
           {notice}

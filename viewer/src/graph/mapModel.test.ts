@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph } from '../api/types';
-import { buildMapModel, NO_SIGNALS, type MapModel } from './mapModel';
+import { buildMapModel, NO_SIGNALS, waitsFor, type MapModel, type ViewOptions } from './mapModel';
 import { blocks, makeGraph, makeIssue, related } from './testIssues';
 
-const expanded = { collapsed: new Set<string>(), showRelated: false };
+const topOnly: ViewOptions = { at: null, expanded: new Set(), showRelated: false };
+const expanded: ViewOptions = { ...topOnly, expanded: new Set(['P']) };
 
 // parent P holds A and B; B holds C (a plate inside a plate); X stands alone.
 const tree = [
@@ -17,52 +18,67 @@ const tree = [
 function kinds(model: MapModel): Record<string, string> {
   return Object.fromEntries(model.nodes.map((node) => [node.id, `${node.kind}${node.parentId === null ? '' : `<${node.parentId}`}`]));
 }
+const nodeOf = (model: MapModel, id: string) => model.nodes.find((node) => node.id === id);
 
-describe('buildMapModel plates', () => {
-  it('makes a parent with sub-issues a plate holding them, nested plates included', () => {
-    expect(kinds(buildMapModel(makeGraph(tree), expanded))).toEqual({ P: 'plate', A: 'issue<P', B: 'plate<P', C: 'issue<B', X: 'issue' });
+describe('buildMapModel levels (DYD-5204, points 3 and 4)', () => {
+  it('opens on the tickets without a parent, each that holds others a plate', () => {
+    const model = buildMapModel(makeGraph(tree), topOnly);
+    expect(kinds(model)).toEqual({ P: 'plate', X: 'issue' });
+    expect([nodeOf(model, 'P')?.expanded, nodeOf(model, 'X')?.expanded]).toEqual([false, null]);
   });
 
-  it('lists every parent before its children', () => {
-    const order = buildMapModel(makeGraph([...tree].reverse()), expanded).nodes.map((node) => node.id);
-    expect(order.indexOf('P')).toBeLessThan(order.indexOf('B'));
-    expect(order.indexOf('B')).toBeLessThan(order.indexOf('C'));
+  it('expands a plate in place by one level only: a plate inside it stays closed, whatever is asked', () => {
+    const model = buildMapModel(makeGraph([...tree].reverse()), { ...topOnly, expanded: new Set(['P', 'B', 'X']) });
+    expect(kinds(model)).toEqual({ P: 'plate', A: 'issue<P', B: 'plate<P', X: 'issue' });
+    expect([nodeOf(model, 'P')?.expanded, nodeOf(model, 'B')?.expanded]).toEqual([true, null]);
+    expect(model.nodes.map((node) => node.id).indexOf('P')).toBeLessThan(model.nodes.map((node) => node.id).indexOf('B'));
+  });
+
+  it('gives a ticket a map of its own, at any depth, with what it is linked to elsewhere outside it', () => {
+    const graph = makeGraph(tree, [blocks('X', 'C'), blocks('A', 'B'), blocks('C', 'P')]);
+    const onP = buildMapModel(graph, { ...topOnly, at: 'P' });
+    expect(kinds(onP)).toEqual({ A: 'issue', B: 'plate', X: 'external' });
+    expect(onP.edges.map(({ id }) => id)).toEqual(['blocks:A->B', 'blocks:X->B']);
+    const onB = buildMapModel(graph, { ...topOnly, at: 'B' });
+    expect(kinds(onB)).toEqual({ C: 'issue', X: 'external' });
+  });
+
+  it('says where an outside ticket stands: the ticket that holds it, or its Project', () => {
+    const graph = makeGraph(tree, [blocks('A', 'X'), blocks('C', 'X'), blocks('E', 'X'), blocks('N', 'X')], [makeIssue('E', { project: { id: 'p2', name: 'Two' } }), makeIssue('N', { project: null })]);
+    const inX = { ...graph, issues: [...graph.issues, makeIssue('x', { parentId: 'X' })], relations: graph.relations.map((relation) => ({ ...relation, to: 'x' })) };
+    const model = buildMapModel(inX, { ...topOnly, at: 'X' });
+    expect(['A', 'C', 'E', 'N'].map((id) => nodeOf(model, id)?.place)).toEqual(['T-P Issue P', 'T-B Issue B', 'Two', 'No project']);
   });
 
   it('draws an issue whose parent is outside the Project at top level', () => {
-    const model = buildMapModel(makeGraph([makeIssue('A', { parentId: 'elsewhere' })]), expanded);
-    expect(kinds(model)).toEqual({ A: 'issue' });
+    expect(kinds(buildMapModel(makeGraph([makeIssue('A', { parentId: 'elsewhere' })]), topOnly))).toEqual({ A: 'issue' });
   });
 
-  it('counts sub-issues at any depth', () => {
-    const model = buildMapModel(makeGraph(tree), expanded);
-    expect(model.nodes.find((node) => node.id === 'P')?.descendants).toBe(3);
-  });
-
-  it('hides the sub-issues of a collapsed plate and keeps its header', () => {
-    const model = buildMapModel(makeGraph(tree), { collapsed: new Set(['P']), showRelated: false });
-    expect(kinds(model)).toEqual({ P: 'plate', X: 'issue' });
-    expect(model.nodes[0]?.collapsed).toBe(true);
-  });
-
-  it('ignores a collapse request for an issue without sub-issues', () => {
-    const model = buildMapModel(makeGraph(tree), { collapsed: new Set(['X']), showRelated: false });
-    expect(model.nodes.find((node) => node.id === 'X')?.collapsed).toBe(false);
+  it('draws no link between a plate and what it holds, as the plate says that already', () => {
+    const graph = makeGraph(tree, [blocks('P', 'A'), blocks('C', 'P'), related('B', 'C')]);
+    expect(buildMapModel(graph, { ...expanded, showRelated: true }).edges).toEqual([]);
   });
 
   it('carries the pickable and closed flags', () => {
     const model = buildMapModel(makeGraph(tree), expanded);
     const flags = Object.fromEntries(model.nodes.map((node) => [node.id, [node.pickable, node.closed]]));
-    expect(flags).toEqual({ P: [false, false], A: [false, true], B: [true, false], C: [true, false], X: [true, false] });
+    expect(flags).toEqual({ P: [false, false], A: [false, true], B: [true, false], X: [true, false] });
+  });
+});
+
+describe('waitsFor', () => {
+  it('names the open tickets elsewhere that hold up all of a map: those that block its ticket or one above it', () => {
+    const graph = makeGraph([...tree, makeIssue('D', { type: 'completed' })], [blocks('X', 'P'), blocks('E', 'B'), blocks('D', 'B'), blocks('C', 'B'), blocks('A', 'C')], [makeIssue('E', { project: null })]);
+    expect(waitsFor(graph, 'B').map(({ id }) => id)).toEqual(['X', 'E']);
   });
 });
 
 describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
   const should = [{ name: 'should', color: '#F5A623' }];
   const quiet = { now: [], verdict: null, quiet: true };
-  const signals = (graph: Graph, collapsed: string[] = []) =>
+  const signals = (graph: Graph, view: ViewOptions = expanded) =>
     Object.fromEntries(
-      buildMapModel(graph, { collapsed: new Set(collapsed), showRelated: false }).nodes.map(({ id, signals: { shoulds, blockers, quiet: silent } }) => [
+      buildMapModel(graph, view).nodes.map(({ id, signals: { shoulds, blockers, quiet: silent } }) => [
         id,
         [shoulds, blockers.map((issue) => issue.id).join(), silent.map((issue) => issue.id).join()],
       ]),
@@ -75,7 +91,7 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
       makeIssue('B', { parentId: 'P', labels: should, type: 'completed' }),
       makeIssue('C', { parentId: 'A', labels: should, type: 'backlog' }),
     ]);
-    expect(signals(graph)).toEqual({ P: [2, '', ''], A: [1, '', ''], B: [0, '', ''], C: [0, '', ''] });
+    expect(signals(graph)).toEqual({ P: [2, '', ''], A: [1, '', ''], B: [0, '', ''] });
   });
 
   it('names the open blockers of a card that sit outside the card holding it', () => {
@@ -88,20 +104,12 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
     const none = [0, '', ''];
     expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E', ''], C: none, X: none, D: none, S: none, E: none });
     // Collapsed into P, that same block joins P with X on the top level: one group.
-    expect(signals(graph, ['P'])).toMatchObject({ P: none });
-  });
-
-  it('names an outside blocker once on the collapsed card that holds two tickets it blocks', () => {
-    const graph = makeGraph(
-      [makeIssue('Q'), makeIssue('P', { parentId: 'Q' }), makeIssue('A', { parentId: 'P' }), makeIssue('B', { parentId: 'P' }), makeIssue('Y')],
-      [blocks('Y', 'A'), blocks('Y', 'B')],
-    );
-    expect(signals(graph, ['P'])['P']).toEqual([0, 'Y', '']);
+    expect(signals(graph, topOnly)).toMatchObject({ P: none });
   });
 
   it('marks a card whose own work or a sub-ticket\'s has gone quiet', () => {
     const graph = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('C', { parentId: 'A', type: 'started', work: quiet }), makeIssue('X', { work: quiet })]);
-    expect(signals(graph)).toEqual({ P: [0, '', 'C'], A: [0, '', 'C'], C: [0, '', 'C'], X: [0, '', 'X'] });
+    expect(signals(graph)).toEqual({ P: [0, '', 'C'], A: [0, '', 'C'], X: [0, '', 'X'] });
   });
 });
 
@@ -110,7 +118,7 @@ describe('buildMapModel edges', () => {
     const graph = makeGraph(tree, [blocks('X', 'C'), blocks('A', 'X')]);
     expect(buildMapModel(graph, expanded).edges).toEqual([
       { id: 'blocks:A->X', type: 'blocks', source: 'A', target: 'X', muted: true },
-      { id: 'blocks:X->C', type: 'blocks', source: 'X', target: 'C', muted: false },
+      { id: 'blocks:X->B', type: 'blocks', source: 'X', target: 'B', muted: false },
     ]);
   });
 
@@ -129,9 +137,9 @@ describe('buildMapModel edges', () => {
     ]);
   });
 
-  it('re-anchors edges of hidden sub-issues to the outermost collapsed plate and merges duplicates', () => {
+  it('re-anchors edges of hidden sub-issues to the card that holds them and merges duplicates', () => {
     const graph = makeGraph(tree, [blocks('X', 'C'), blocks('X', 'A'), blocks('C', 'A')]);
-    const model = buildMapModel(graph, { collapsed: new Set(['P', 'B']), showRelated: false });
+    const model = buildMapModel(graph, topOnly);
     expect(model.edges).toEqual([{ id: 'blocks:X->P', type: 'blocks', source: 'X', target: 'P', muted: false }]);
   });
 
@@ -139,7 +147,7 @@ describe('buildMapModel edges', () => {
     ['closed first', [blocks('A', 'X'), blocks('C', 'X')]],
     ['open first', [blocks('C', 'X'), blocks('A', 'X')]],
   ])('keeps a merged edge strong when any of its blockers is open (%s)', (_order, relations) => {
-    const model = buildMapModel(makeGraph(tree, relations), { collapsed: new Set(['P']), showRelated: false });
+    const model = buildMapModel(makeGraph(tree, relations), topOnly);
     expect(model.edges).toEqual([{ id: 'blocks:P->X', type: 'blocks', source: 'P', target: 'X', muted: false }]);
   });
 
@@ -154,8 +162,10 @@ describe('buildMapModel edges', () => {
       parentId: null,
       pickable: false,
       closed: true,
-      collapsed: false,
-      descendants: 0,
+      inside: null,
+      expanded: null,
+      place: 'No project',
+      linearState: null,
       signals: NO_SIGNALS,
     });
   });

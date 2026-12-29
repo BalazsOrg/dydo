@@ -32,6 +32,7 @@ internal sealed partial class LinearReader
     // the completed Reviews besides, because they hold the verdicts. The inner `and` is needed: Linear reads two fields
     // side by side in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
     private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
+    private const string ClosedTickets = """{ state: { type: { in: ["completed", "canceled", "duplicate"] } } }""";
     private const string CompletedReviews =
         """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";
 

@@ -104,7 +104,7 @@ test('labels come from Linear in its colours, by name, beside the identifier lin
   await expect(card.locator('.label-chip')).toHaveCount(0);
 });
 
-test('a ticket just closed is faded, one closed long ago is gone, and open work stays under its old closed parent', async ({ page, map, linear }) => {
+test('a ticket just closed is faded, one closed long ago is only counted, and open work stays under its old closed parent', async ({ page, map, linear }) => {
   const done = { name: 'Done', type: 'completed', color: '#5e6ad2' };
   const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   linear.workspace.issues.push(
@@ -119,7 +119,8 @@ test('a ticket just closed is faded, one closed long ago is gone, and open work 
   await expect(node(page, 'DYD-1').locator('.issue-card')).toHaveCSS('opacity', '1');
   await expect(node(page, 'DYD-4').locator('.issue-card')).toHaveCSS('opacity', '0.55');
   await expect(node(page, 'DYD-5')).toHaveCount(0);
-  await expect(node(page, 'DYD-6').locator('.plate-header')).toHaveCSS('opacity', '0.55');
+  await expect(node(page, 'DYD-6').locator('.plate-header')).toHaveCSS('opacity', '1');
+  await expect(node(page, 'DYD-6').getByRole('img')).toHaveAccessibleName('3 inside: 2 closed, 1 not started');
   await page.getByRole('button', { name: 'Expand DYD-6' }).click();
   await expect(node(page, 'DYD-7').locator('.issue-card')).toHaveCSS('opacity', '1');
   await expect(node(page, 'DYD-8').locator('.issue-card')).toHaveCSS('opacity', '0.55');

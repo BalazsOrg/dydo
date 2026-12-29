@@ -11,7 +11,6 @@ function renderToolbar(overrides: Partial<Parameters<typeof Toolbar>[0]> = {}) {
     project: null,
     hasPlates: true,
     showRelated: false,
-    summary: null,
     canRefresh: true,
     refreshing: false,
     notice: null as string | null,
@@ -73,11 +72,10 @@ describe('Toolbar', () => {
   });
 
   it('disables the Project choice without a team and the plate buttons without plates', () => {
-    renderToolbar({ team: null, hasPlates: false, summary: 'Map: 3 issues' });
+    renderToolbar({ team: null, hasPlates: false });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Project Choose a Project' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Collapse all' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Expand all' }).disabled).toBe(true);
-    expect(screen.getByText('Map: 3 issues')).toBeTruthy();
   });
 
   it('offers Refresh beside the Project choice and reports it', () => {
@@ -94,10 +92,8 @@ describe('Toolbar', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' }).disabled).toBe(true);
   });
 
-  it('shows what the latest refresh changed right after the summary', () => {
-    renderToolbar({ summary: 'Map: 3 issues', notice: '3 changed · 1 new' });
-    const notice = screen.getByRole('status');
-    expect(notice.textContent).toBe('3 changed · 1 new');
-    expect(notice.previousElementSibling?.textContent).toBe('Map: 3 issues');
+  it('shows what the latest refresh changed', () => {
+    renderToolbar({ notice: '3 changed · 1 new' });
+    expect(screen.getByRole('status').textContent).toBe('3 changed · 1 new');
   });
 });

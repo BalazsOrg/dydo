@@ -2,7 +2,8 @@ import { EDGE_COLORS } from '../layout/toFlow';
 
 export function Legend() {
   return (
-    <div className="legend" aria-label="Legend">
+    <details className="legend" aria-label="Legend" open>
+      <summary>Legend</summary>
       <LegendLine color={EDGE_COLORS.blocks} label="blocks (arrow points at the blocked ticket)" arrow />
       <LegendLine color={EDGE_COLORS.muted} label="resolved blocker" arrow />
       <LegendLine color={EDGE_COLORS.related} label="related" dashed />
@@ -10,12 +11,18 @@ export function Legend() {
         <span className="legend-swatch pickable-swatch" /> pickable
       </div>
       <div className="legend-row">
-        <span className="legend-swatch external-swatch" /> ticket outside this Project
+        <span className="legend-swatch external-swatch" /> ticket outside this map
       </div>
       <div className="legend-row">
         <span className="legend-swatch chain-swatch">⛓</span> blocked from outside its group
       </div>
-    </div>
+      <div className="legend-row legend-stages">
+        <span className="stage-count stage-closed">closed</span>
+        <span className="stage-count stage-review">in review</span>
+        <span className="stage-count stage-running">in progress</span>
+        <span className="stage-count stage-waiting">not started</span>
+      </div>
+    </details>
   );
 }
 

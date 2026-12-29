@@ -32,7 +32,7 @@ describe('diffGraphs', () => {
       new Map([
         ['A', ['state', 'pickable']],
         ['B', ['assignee']],
-        ['C', ['title']],
+        ['C', ['title', 'inside']],
         ['D', ['parent']],
         ['X', ['state']],
       ]),

@@ -24,7 +24,7 @@ export function RefreshLayers({ id, ring, region, drawOld }: RefreshLayersProps)
   return (
     <>
       {mark.kind === 'changed' && mark.previous !== null && faded !== mark && (
-        <div className="refresh-ghost" aria-hidden="true" onAnimationEnd={(event) => {
+        <div className="refresh-ghost" aria-hidden="true" inert onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) setFaded(mark);
           }}
         >

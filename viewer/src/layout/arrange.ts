@@ -8,12 +8,15 @@ export interface Size {
 /** A node's box, placed from its plate's corner, or from the map's at top level. */
 export type Box = XYPosition & Size;
 
-/** A line between a group and a side of the plate it is in: out on the right of the group, in on its left. */
+/**
+ * One end of an edge on its way through a plate: out on the right of its group, in on the left. No two share one, so a
+ * reader can tell which ticket blocks which.
+ */
 export interface PlateLine {
   key: string;
   side: 'source' | 'target';
-  /** It joins the plate itself, so it turns back: a line out meets the plate's left side, a line in its right. */
-  inside: boolean;
+  /** The card in the plate that the line comes from or goes to. */
+  child: string;
 }
 
 export interface Block extends Size {
@@ -41,9 +44,14 @@ const LANE = 8;
 const STEP = 6;
 /** A plate's side padding has room for this many lanes. */
 const SIDE_LANES = 2;
-/** A row of groups may grow this wide, or this many times as wide as the level is tall, before groups share a column. */
-const ROW = 1200;
+/**
+ * A row of groups may grow this wide, or this many times as wide as the level is tall, before groups share a column: about
+ * a screen on which the cards can still be read.
+ */
+const ROW = 2800;
 const ASPECT = 1.7;
+/** This tall fills such a screen, so a level grows no taller but on to the right. */
+const TALL = 1500;
 
 /**
  * Places one level's groups by map order: the mainline is the top row; the rest go below it in columns, oldest
@@ -53,7 +61,7 @@ const ASPECT = 1.7;
 export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   const columns = fill(rest, mainline);
   const detours = new Map<string, Detour>();
-  const turning = (block: Block, side: PlateLine['side'], straight: boolean) => block.lines.filter((line) => line.side === side && (line.inside || !straight));
+  const turning = (block: Block, side: PlateLine['side'], straight: boolean) => (straight ? [] : block.lines.filter((line) => line.side === side));
   const sides = (column: Block[], first: boolean, last: boolean) => ({
     left: column.flatMap((block) => turning(block, 'target', first)),
     right: column.flatMap((block) => turning(block, 'source', last)),
@@ -73,8 +81,8 @@ export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   const places: XYPosition[] = [];
   let [width, height] = [0, 0];
   const place = (column: Block[], lines: ReturnType<typeof sides>, x: number, y: number, lanes: Map<string, number>) => {
-    lines.left.forEach((line, index) => detours.set(line.key, { x: x - LANE - index * STEP, y: y - LANE - (lanes.get(lane(line)) ?? 0) * STEP }));
-    lines.right.forEach((line, index) => detours.set(line.key, { x: x + widest(column) + LANE + index * STEP, y: y - LANE - (lanes.get(lane(line)) ?? 0) * STEP }));
+    lines.left.forEach((line, index) => detours.set(line.key, { x: x - LANE - index * STEP, y: y - LANE - (lanes.get(line.key) ?? 0) * STEP }));
+    lines.right.forEach((line, index) => detours.set(line.key, { x: x + widest(column) + LANE + index * STEP, y: y - LANE - (lanes.get(line.key) ?? 0) * STEP }));
     let down = y;
     for (const block of column) {
       places.push({ x, y: down });
@@ -94,6 +102,28 @@ export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   return { places, detours, size: { width, height } };
 }
 
+/**
+ * Loose tickets as a block of columns, filled top to bottom and then to the right, so the later ones stand right too:
+ * `WIDE` columns, and more where the block would not fit a screen.
+ */
+export function block(cards: Size[]): Size & { places: XYPosition[] } {
+  for (let across = Math.min(WIDE, cards.length); ; across += 1) {
+    const places: XYPosition[] = [];
+    let [x, tall] = [0, 0];
+    for (let index = 0; index < across; index += 1) {
+      const column = cards.slice(places.length, places.length + Math.ceil((cards.length - places.length) / (across - index)));
+      let y = 0;
+      for (const card of column) {
+        places.push({ x, y });
+        y += card.height + CARD_GAP;
+      }
+      tall = Math.max(tall, y - CARD_GAP);
+      x += widest(column) + CARD_GAP;
+    }
+    if (tall <= TALL || across === cards.length) return { places, width: x - CARD_GAP, height: tall };
+  }
+}
+
 /** The groups in columns, as few in each as keep the row from growing too wide; the mainline may be wider still. */
 function fill(groups: Block[], mainline: Block | null): Block[][] {
   const top = mainline === null ? 0 : mainline.height + GAP.y;
@@ -105,7 +135,7 @@ function fill(groups: Block[], mainline: Block | null): Block[][] {
       else columns.push([group]);
     }
     const width = columns.reduce((sum, column) => sum + widest(column) + GAP.x, -GAP.x);
-    if (columns.length <= 1 || width <= Math.max(ROW, mainline?.width ?? 0, ASPECT * (top + tallest(columns)))) return columns;
+    if (columns.length <= 1 || top + limit >= TALL || width <= Math.max(ROW, mainline?.width ?? 0, ASPECT * (top + tallest(columns)))) return columns;
   }
 }
 
@@ -114,11 +144,12 @@ const widest = (column: Size[]) => Math.max(...column.map((group) => group.width
 const tallest = (columns: Size[][]) => Math.max(...columns.map(heightOf));
 
 const heightOf = (column: Size[]) => column.reduce((sum, group) => sum + group.height + GAP.y, -GAP.y);
-/** The lanes above one row, by what they carry. */
+
+/** How many of a day's tickets stand side by side before a second one goes below the first. */
+const WIDE = 4;
+const CARD_GAP = 18;
+
+/** The lanes above one row, by the line in each. */
 function rowLanes(lines: PlateLine[]): Map<string, number> {
-  return new Map([...new Set(lines.map(lane))].map((key, index) => [key, index]));
-}
-/** Lines that join the plate itself all end at one point of it, so they share a lane. */
-function lane(line: PlateLine): string {
-  return line.inside ? line.side : line.key;
+  return new Map(lines.map(({ key }, index) => [key, index]));
 }

@@ -37,7 +37,8 @@ test('Refresh swaps in the new graph in place and cascades what changed, then fi
   for (const identifier of REMOVED) await expect(node(page, identifier)).toHaveCount(0);
   for (const identifier of ADDED) await expect(node(page, identifier)).toHaveClass(/refresh-added/);
   for (const identifier of CHANGED) await expect(node(page, identifier)).toHaveClass(/refresh-changed/);
-  await expect(node(page, 'DYD-265').locator('.plate-header .state-name').first()).toHaveText('In Review');
+  // Linear has it In Review, but a ticket inside it is in progress (DYD-5204, point 6).
+  await expect(node(page, 'DYD-265').locator('.plate-header .state-name').first()).toHaveText('In Progress');
   await expect(node(page, 'DYD-268').locator('.pickable-badge')).toHaveCount(0);
   await expect(node(page, 'DYD-268').locator('.assignee').first()).toHaveText('Balazs');
   await expect(blocking(page, after, 'DYD-290', 'DYD-291')).toHaveClass(/refresh-added/);
@@ -121,7 +122,7 @@ test('each refresh cross-fades the cards it changed from their old look, the sam
   await refresh(page).click();
   await expect(notice(page)).toHaveText('5 changed · 2 new · 2 removed · 1 link added · 2 links removed');
   await oldLooks(CHANGED.length);
-  await expect(node(page, 'DYD-265').locator('.refresh-ghost .plate-header .state-name')).toHaveText('In Review');
+  await expect(node(page, 'DYD-265').locator('.refresh-ghost .plate-header .state-name')).toHaveText('In Progress');
 });
 
 test('with reduced motion a refresh applies at once and rings what changed', async ({ page }) => {

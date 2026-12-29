@@ -47,9 +47,11 @@ internal sealed partial class LinearReader
         // Older Reviews come for their verdicts alone; the map draws them no more than any other ticket closed long ago.
         await AddWorkAsync(parts, await OlderReviewsAsync(Text(project, "id"), drawn, parts.Relations, ct), ct);
         var work = await CompleteAsync(parts, ct);
+        var closedInside = await ClosedInsideAsync(Text(project, "id"), shown, ct);
 
         var running = new RunningWork(work, now);
-        var issues = work.Issues.Where(issue => shown.Contains(issue.Id)).Select(issue => issue with { Work = WorkOn(issue, running) }).ToList();
+        var issues = work.Issues.Where(issue => shown.Contains(issue.Id))
+            .Select(issue => issue with { Work = WorkOn(issue, running), ClosedInside = closedInside.GetValueOrDefault(issue.Id) }).ToList();
         var relations = work.Relations.Where(relation => shown.Contains(relation.From) || shown.Contains(relation.To)).ToList();
         var linked = relations.SelectMany(relation => new[] { relation.From, relation.To }).Except(work.Issues.Select(issue => issue.Id)).ToHashSet();
         var external = (await IssuesByIdAsync("MapLinkedIssues", 100, linked, "...IssueFields", ct, $"or: [{MapWindow}]")).Select(ToIssue).ToList();
@@ -68,6 +70,36 @@ internal sealed partial class LinearReader
             running.Rounds.Verdicts.GetValueOrDefault(issue.Id),
             running.IsQuiet(issue));
         return work is { Now.Count: 0, Verdict: null, Quiet: false } ? null : work;
+    }
+
+    // How many closed tickets sit under each drawn one, at any depth, without being drawn: the map says how far a ticket is
+    // (DR 070 §12) and draws none of them, so it asks for their ids alone, a step down at a time. A step costs a request,
+    // and the tickets closed long ago at the top level of a big Project are not asked for.
+    private async Task<Dictionary<string, int>> ClosedInsideAsync(string projectId, HashSet<string> shown, CancellationToken ct)
+    {
+        var drawnAbove = shown.ToDictionary(id => id);
+        var counts = new Dictionary<string, int>();
+        for (var parents = shown; parents.Count > 0;)
+        {
+            var inside = new HashSet<string>();
+            foreach (var asked in parents.Chunk(250))
+            {
+                var closed = await IssuesAsync("MapClosedInside", 250, $$"""
+                    { project: { id: { eq: "{{projectId}}" } } }, {{ClosedTickets}}, { parent: { id: { in: [{{Quoted(asked)}}] } } }
+                    """, "id parent { id }", ct);
+                foreach (var issue in closed.Where(issue => !drawnAbove.ContainsKey(Text(issue, "id"))))
+                {
+                    var above = drawnAbove[Text(issue.GetProperty("parent"), "id")];
+                    drawnAbove.Add(Text(issue, "id"), above);
+                    counts[above] = counts.GetValueOrDefault(above) + 1;
+                    inside.Add(Text(issue, "id"));
+                }
+            }
+
+            parents = inside;
+        }
+
+        return counts;
     }
 
     // The Reviews closed before the window that judge a drawn ticket, found from that ticket the three ways ReviewRounds

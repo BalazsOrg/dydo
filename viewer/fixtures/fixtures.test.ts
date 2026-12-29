@@ -123,9 +123,9 @@ describe('scenario fixtures', () => {
     const diff = diffGraphs(scenario, refreshed);
     const identifiers = (graph: Graph, ids: Iterable<string>) => [...ids].map((id) => [...graph.issues, ...graph.external].find((issue) => issue.id === id)?.identifier).sort();
     expect(Object.fromEntries([...diff.changed].map(([id, fields]) => [identifiers(scenario, [id])[0], fields]))).toEqual({
-      'DYD-263': ['state'],
-      'DYD-264': ['state'],
-      'DYD-265': ['state'],
+      'DYD-263': ['state', 'inside'],
+      'DYD-264': ['state', 'inside'],
+      'DYD-265': ['state', 'inside'],
       'DYD-266': ['title', 'labels'],
       'DYD-268': ['state', 'assignee', 'pickable'],
     });

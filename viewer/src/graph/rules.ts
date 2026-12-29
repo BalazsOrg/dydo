@@ -21,7 +21,7 @@ export function pickableIds(graph: Graph): Set<string> {
   );
 }
 
-export function isClosed(issue: Issue): boolean {
+export function isClosed(issue: Pick<Issue, 'state'>): boolean {
   return CLOSED_TYPES.has(issue.state.type);
 }
 

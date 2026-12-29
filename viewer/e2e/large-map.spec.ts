@@ -7,13 +7,17 @@ const graph = loadGraph('graph-large.json');
 const ids = new Set(graph.issues.map((issue) => issue.id));
 const parentOf = new Map(graph.issues.flatMap((issue) => (issue.parentId !== null && ids.has(issue.parentId) ? [[issue.id, issue.parentId] as const] : [])));
 const plates = new Set(parentOf.values());
+/** What the Project's map draws with every card on it expanded: its top level and one level inside. */
+const drawnIssues = graph.issues.filter((issue) => parentOf.get(parentOf.get(issue.id) ?? '') === undefined);
+const drawnPlates = drawnIssues.filter((issue) => plates.has(issue.id));
+const deeperPlates = drawnPlates.filter((issue) => parentOf.has(issue.id));
 const topLevel = graph.issues.filter((issue) => !parentOf.has(issue.id));
 const SHOTS = 'e2e/screenshots';
 
 async function openLarge(page: Page, focus?: string) {
   await serveFixtures(page);
   await page.goto(mapUrl(LARGE_PROJECT, focus, plates));
-  await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(graph.issues.length);
+  await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(drawnIssues.length);
 }
 
 /** How far, in screen pixels, a node's centre sits from the map's centre. */
@@ -31,14 +35,14 @@ function viewport(page: Page) {
 test.describe('large Project map', () => {
   test.use({ viewport: { width: 2400, height: 1500 } });
 
-  test('draws every issue with expanded plates, status cues and closed work', async ({ page }) => {
+  test('draws the top level with one level inside its cards, status cues and closed work', async ({ page }) => {
     await openLarge(page);
     expect(graph.issues.length).toBeGreaterThanOrEqual(150);
-    await expect(page.locator('.react-flow__node-plate')).toHaveCount(plates.size);
-    await expect(page.locator('.plate.collapsed')).toHaveCount(0);
-    const closed = graph.issues.filter((issue) => ['completed', 'canceled', 'duplicate'].includes(issue.state.type));
-    await expect(page.locator('.issue-card.closed, .plate.closed')).toHaveCount(closed.length);
-    await expect(page.locator('.react-flow__node-issue .status-icon, .react-flow__node-plate .plate-header .status-icon')).toHaveCount(graph.issues.length);
+    await expect(page.locator('.react-flow__node-plate')).toHaveCount(drawnPlates.length);
+    await expect(page.locator('.plate.collapsed')).toHaveCount(deeperPlates.length);
+    const closed = drawnIssues.filter((issue) => ['completed', 'canceled', 'duplicate'].includes(issue.state.type) && !plates.has(issue.id));
+    await expect(page.locator('.issue-card.closed')).toHaveCount(closed.length);
+    await expect(page.locator('.react-flow__node-issue .status-icon, .react-flow__node-plate .plate-header .status-icon')).toHaveCount(drawnIssues.length);
     await expect(node(page, 'DYD-217').locator('.state-name')).toHaveText('In Progress');
     await expect(node(page, 'DYD-11').locator('.state-name')).toHaveText('Done');
     await page.screenshot({ path: `${SHOTS}/large-overview.png` });
@@ -110,8 +114,8 @@ test.describe('large Project map', () => {
     await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(topLevel.length);
     await page.screenshot({ path: `${SHOTS}/large-collapsed.png` });
     await page.getByRole('button', { name: 'Expand all' }).click();
-    await expect(page.locator('.react-flow__node-plate')).toHaveCount(plates.size);
-    await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(graph.issues.length);
+    await expect(page.locator('.react-flow__node-plate')).toHaveCount(drawnPlates.length);
+    await expect(page.locator('.react-flow__node-issue, .react-flow__node-plate')).toHaveCount(drawnIssues.length);
   });
 
   test('collapses one plate and re-anchors its edges', async ({ page }) => {

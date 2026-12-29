@@ -1,0 +1,77 @@
+import type { Graph, Issue } from '../api/types';
+import { insideOf, projectTotals } from '../graph/inside';
+import { pathTo, waitsFor } from '../graph/mapModel';
+import { isClosed } from '../graph/rules';
+import { statusPalette } from '../map/colors';
+import { InsideBar, inWords } from '../map/InsideBar';
+import { LinearLink } from '../map/IssueSummary';
+import { StatusIcon } from '../map/StatusIcon';
+import { useTheme } from '../theme/useTheme';
+
+interface MapPathProps {
+  graph: Graph;
+  at: string | null;
+  /** Opens the map of a ticket above, or the Project's, on the ticket the path goes on to. */
+  onOpen: (at: string | null, from: string) => void;
+}
+
+/** Where the open map stands in the Project, the way back up, and how far the work on it is. */
+export function MapPath({ graph, at, onOpen }: MapPathProps) {
+  const path = pathTo(graph, at);
+  const here = path.at(-1);
+  return (
+    <div className="map-path">
+      <nav aria-label="Path">
+        <ol>
+          <li>
+            {here === undefined ? <strong aria-current="page">{graph.project.name}</strong> : <Step name={graph.project.name} onOpen={() => onOpen(null, path[0]?.id ?? here.id)} />}
+          </li>
+          {path.slice(0, -1).map((issue, index) => (
+            <li key={issue.id}>
+              <Step name={issue.title} onOpen={() => onOpen(issue.id, path[index + 1]?.id ?? here?.id ?? '')} />
+            </li>
+          ))}
+          {here !== undefined && (
+            <li>
+              <strong aria-current="page" title={here.title}>
+                {here.title}
+              </strong>
+            </li>
+          )}
+        </ol>
+      </nav>
+      {here === undefined ? <span className="map-totals">{inWords(projectTotals(graph)) || 'No open tickets'}</span> : <Standing graph={graph} issue={here} />}
+    </div>
+  );
+}
+
+function Step({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <button type="button" title={name} onClick={onOpen}>
+      {name}
+    </button>
+  );
+}
+
+/** What the ticket's card says of it, as the card itself is one map up. */
+function Standing({ graph, issue }: { graph: Graph; issue: Issue }) {
+  const inside = insideOf(graph).get(issue.id);
+  const state = inside?.state ?? issue.state;
+  const color = statusPalette(state.color, useTheme()).readable;
+  const blockers = waitsFor(graph, issue.id);
+  return (
+    <div className="map-standing">
+      <LinearLink issue={issue} />
+      <span className="state" style={{ color }}>
+        <StatusIcon type={state.type} color={color} />
+        {state.name}
+      </span>
+      {inside !== undefined && <InsideBar inside={inside} open={!isClosed({ state })} />}
+      {blockers.length > 0 && (
+        <span className="work-chip outside" title={blockers.map(({ identifier, title }) => `${identifier} ${title}`).join('\n')}>
+          waits for {blockers.map(({ identifier }) => identifier).join(', ')}
+        </span>
+      )}
+    </div>
+  );
+}

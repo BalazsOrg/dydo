@@ -1,7 +1,8 @@
 import type { Graph, Issue, Relation } from '../api/types';
+import { insideOf } from './inside';
 import { pickableIds } from './rules';
 
-export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'work';
+export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'work' | 'inside';
 
 /** A blocking relation: `from` blocks `to`. */
 export interface Block {
@@ -23,11 +24,13 @@ export function diffGraphs(before: Graph, after: Graph): GraphDiff {
   const old = issuesById(before);
   const now = issuesById(after);
   const pickable = { before: pickableIds(before), after: pickableIds(after) };
+  const inside = { before: insideOf(before), after: insideOf(after) };
   const changed = new Map<string, ChangedField[]>();
   for (const [id, issue] of now) {
     const was = old.get(id);
     if (was === undefined) continue;
     const fields = changedFields(was, issue, pickable.before.has(id) !== pickable.after.has(id));
+    if (JSON.stringify(inside.before.get(id)) !== JSON.stringify(inside.after.get(id))) fields.push('inside');
     if (fields.length > 0) changed.set(id, fields);
   }
   const oldBlocks = blocksOf(before.relations);

@@ -37,6 +37,8 @@ export interface Issue {
   closedAt: string | null;
   /** Null when there is none to show, and for an issue outside the Project. */
   work: Work | null;
+  /** The closed sub-tickets, at any depth, that the map leaves out; each counts at the nearest ticket above it on the map. */
+  closedInside: number;
 }
 
 /** What Linear records of the work on an issue, computed as `dydo survey board` does. */

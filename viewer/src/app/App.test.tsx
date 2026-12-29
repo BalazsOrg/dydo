@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ELK as ElkApi } from 'elkjs/lib/elk-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeGraph, makeIssue } from '../graph/testIssues';
+import { blocks, makeGraph, makeIssue } from '../graph/testIssues';
 import { App } from './App';
 import { card, chooseProject, fitBy, graphOne, graphTwoNested, holdFrames, json, listed, mapShown, open, restoreAppApi, runFrames, served, stubAppApi } from './appTestKit';
 import { flow } from './recordingFlow';
@@ -23,7 +23,7 @@ describe('App selectors and URL state', () => {
     chooseProject('Project One');
     expect(window.location.search).toBe('?team=team-1&project=project-1');
     await mapShown();
-    expect(screen.getByText('Project One: 4 tickets, 1 plate')).toBeTruthy();
+    expect(screen.getByText('1 in progress, 2 not started')).toBeTruthy();
   });
 
   it('prompts for a Project once a team is chosen', async () => {
@@ -84,7 +84,7 @@ describe('App map', () => {
     await mapShown();
     fireEvent.click(card('T-E')!);
     expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E');
-    await waitFor(() => expect(screen.getByText('Project Two: 1 ticket, 0 plates')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 not started')).toBeTruthy());
   });
 
   it('only focuses an external issue without a Project', async () => {
@@ -276,7 +276,7 @@ describe('App navigation and fitting', () => {
     );
     await waitFor(() => expect(card('T-E')).not.toBeNull());
     expect(card('T-X')).toBeNull();
-    expect(scale()).toBeGreaterThan(1);
+    expect(scale()).toBe(1);
   });
 
   /** Where a card's centre sits on screen, from the map's transform and the card's place on it. */
@@ -288,35 +288,30 @@ describe('App navigation and fitting', () => {
     return { x: x! + (left! + half(shown?.style.width)) * zoom!, y: y! + (top! + half(shown?.style.height)) * zoom! };
   }
 
-  it('keeps a toggled plate centred where its new layout puts it', async () => {
+  it('centres a toggled plate where its new layout puts it', async () => {
     await fitBy(() => open('?team=team-1&project=project-1&focus=P&expanded=P'));
     await mapShown();
-    const centre = onScreen('T-P');
     fireEvent.click(screen.getByRole('button', { name: 'Collapse T-P' }));
     await waitFor(() => expect(card('T-A')).toBeNull());
     await waitFor(() => {
       runFrames();
       const plate = onScreen('T-P');
-      expect(plate.x).toBeCloseTo(centre.x);
-      expect(plate.y).toBeCloseTo(centre.y);
+      const { width, height } = flow.store!.getState();
+      expect(plate.x).toBeCloseTo(width / 2);
+      expect(plate.y).toBeCloseTo(height / 2);
     });
   });
 
-  it('expands the plates above the hidden card an external jump lands on, in the URL too, and centres the card', async () => {
+  it('opens the map that holds the ticket an external jump lands on, in the URL too', async () => {
     served.graphTwo = () => json(graphTwoNested);
     open('?team=team-1&project=project-1');
     await mapShown();
     fireEvent.click(card('T-E')!);
     await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
-    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
-    await waitFor(() => {
-      runFrames();
-      const { width, height } = flow.store!.getState();
-      expect(onScreen('T-E').x).toBeCloseTo(width / 2);
-      expect(onScreen('T-E').y).toBeCloseTo(height / 2);
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse T-Q' }));
-    await waitFor(() => expect(card('T-E')).toBeNull());
+    expect(window.location.search).toBe('?team=team-2&project=project-2&at=Q&focus=E');
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Path' })).getByRole('button', { name: 'Project Two' }));
+    await waitFor(() => expect(card('T-Q')?.className).toContain('selected'));
+    expect(card('T-E')).toBeNull();
     expect(window.location.search).toBe('?team=team-2&project=project-2&focus=Q');
   });
 
@@ -352,11 +347,66 @@ describe('App navigation and fitting', () => {
     expect(window.location.search).toBe('?team=team-1&project=project-1&focus=X');
   });
 
-  it('opens the plates above the card a focus-only link names', async () => {
+  it('opens the map that holds the card a focus-only link names', async () => {
     served.graphTwo = () => json(graphTwoNested);
     open('?team=team-2&project=project-2&focus=E');
     await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
-    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
+    expect(window.location.search).toBe('?team=team-2&project=project-2&at=Q&focus=E');
   });
 });
 
+describe('App maps inside maps (DYD-5204, point 3)', () => {
+  // P holds A, which holds D, which holds the leaf L; X blocks L.
+  const deep = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('D', { parentId: 'A' }), makeIssue('L', { parentId: 'D' }), makeIssue('X')], [blocks('X', 'L')]);
+  const at = () => new URLSearchParams(window.location.search).get('at');
+  const path = () => [...screen.getByRole('navigation', { name: 'Path' }).querySelectorAll('li')].map((step) => step.textContent);
+
+  beforeEach(() => {
+    served.graph = () => json(deep);
+  });
+
+  it('opens a ticket\'s own map from its card, at any depth, and comes back by Back or by the path', async () => {
+    open('?team=team-1&project=project-1');
+    await mapShown();
+    fireEvent.click(card('T-P')!);
+    await waitFor(() => expect(card('T-A')).not.toBeNull());
+    expect([at(), card('T-P'), card('T-X')?.className]).toEqual(['P', null, 'external-card']);
+    fireEvent.click(screen.getByRole('button', { name: 'Issue A' }));
+    await waitFor(() => expect(card('T-D')).not.toBeNull());
+    expect(path()).toEqual(['Project One', 'Issue P', 'Issue A']);
+
+    act(() => window.history.back());
+    await waitFor(() => expect(card('T-A')).not.toBeNull());
+    expect(at()).toBe('P');
+    fireEvent.click(screen.getByRole('button', { name: 'Project One' }));
+    await waitFor(() => expect(card('T-P')?.className).toContain('selected'));
+    expect(at()).toBeNull();
+  });
+
+  it('restores the map a link names, and opens the Project\'s for a ticket it does not have', async () => {
+    const { unmount } = open('?team=team-1&project=project-1&at=D');
+    await waitFor(() => expect(card('T-L')).not.toBeNull());
+    expect(path()).toEqual(['Project One', 'Issue P', 'Issue A', 'Issue D']);
+    unmount();
+    open('?team=team-1&project=project-1&at=gone');
+    await waitFor(() => expect(card('T-P')).not.toBeNull());
+    expect(path()).toEqual(['Project One']);
+  });
+
+  it('goes to an outside ticket where its card stands in the Project', async () => {
+    open('?team=team-1&project=project-1&at=D');
+    await waitFor(() => expect(card('T-L')).not.toBeNull());
+    fireEvent.click(card('T-X')!);
+    await waitFor(() => expect(card('T-P')).not.toBeNull());
+    expect(window.location.search).toBe('?team=team-1&project=project-1&focus=X');
+  });
+
+  it('says why a map is empty when all of its work closed long ago', async () => {
+    served.graph = () => json(makeGraph([makeIssue('P', { closedInside: 2 }), makeIssue('X')]));
+    open('?team=team-1&project=project-1');
+    await mapShown();
+    fireEvent.click(card('T-P')!);
+    expect(await screen.findByText(/Everything inside this ticket is closed/)).toBeTruthy();
+    expect(screen.getByRole('img', { name: '2 inside: 2 closed' })).toBeTruthy();
+  });
+});

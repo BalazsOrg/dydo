@@ -38,6 +38,10 @@
   --error-text: #991b1b;
   --warn-surface: #ffedd5;
   --warn-text: #9a3412;
+  --stage-closed: #6b74d8;
+  --stage-review: #2f9e8f;
+  --stage-running: #e0a100;
+  --stage-waiting: #dbe1e9;
   --edge-blocks: #334155;
   --edge-muted: #b4bcc8;
   --edge-related: #8b5cf6;
@@ -89,6 +93,10 @@
   --error-text: #fca5a5;
   --warn-surface: #33200f;
   --warn-text: #fdba74;
+  --stage-closed: #7d85e0;
+  --stage-review: #3fb5a5;
+  --stage-running: #e5ab22;
+  --stage-waiting: #3a3d45;
   --edge-blocks: #a0a5ae;
   --edge-muted: #545962;
   --edge-related: #a78bfa;
@@ -351,8 +359,86 @@ body,
   color: var(--text-muted);
 }
 
-.toolbar .summary {
-  margin-left: auto;
+/* Where the open map stands, and how far the work on it is */
+
+.map-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  min-height: 40px;
+  padding: 6px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+
+.map-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-path li {
+  display: flex;
+  align-items: center;
+}
+
+.map-path li + li::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 10px 0 8px;
+  border: solid var(--text-faint);
+  border-width: 1.5px 1.5px 0 0;
+  rotate: 45deg;
+}
+
+.map-path li > * {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-path li strong {
+  color: var(--text-strong);
+}
+
+.map-path li button {
+  max-width: 260px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.map-path li button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.map-standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.map-standing .linear-link {
+  margin-left: 0;
+}
+
+.map-standing .inside {
+  width: 240px;
+}
+
+.map-totals {
   color: var(--text-muted);
 }
 
@@ -418,7 +504,10 @@ body,
 }
 
 .placeholder {
-  margin: 48px auto;
+  position: absolute;
+  inset: 48px 24px auto;
+  z-index: 1;
+  margin: 0;
   text-align: center;
   color: var(--text-muted);
 }
@@ -511,6 +600,29 @@ body,
   min-height: 0;
 }
 
+button.title {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plate-header:hover button.title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button.title:focus-visible,
+.plate-toggle:focus-visible,
+.map-path button:focus-visible {
+  outline: 2px solid var(--selected);
+  outline-offset: 2px;
+}
+
 .card-bottom {
   display: flex;
   align-items: center;
@@ -572,6 +684,102 @@ body,
 .work-chip.warn {
   background: var(--warn-surface);
   color: var(--warn-text);
+}
+
+/* How far the work inside a ticket is: a bar in four stages, and their numbers in the same order. */
+.card-inside {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 8px;
+  height: 28px;
+}
+
+.inside {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.inside-bar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+/* One ticket in hundreds is still seen. */
+.inside-bar > span {
+  min-width: 3px;
+  background: var(--stage);
+}
+
+.inside-counts {
+  display: flex;
+  gap: 10px;
+  height: 18px;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.stage-closed {
+  --stage: var(--stage-closed);
+}
+
+.stage-review {
+  --stage: var(--stage-review);
+}
+
+.stage-running {
+  --stage: var(--stage-running);
+}
+
+.stage-waiting {
+  --stage: var(--stage-waiting);
+}
+
+.stage-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stage-count::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage);
+}
+
+.stage-count.stage-waiting::before {
+  background: none;
+  border: 1.5px solid var(--text-faint);
+}
+
+/* The day a group's first ticket was opened. */
+.day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Over the plates, as the days inside an expanded one stand on it; React Flow lifts a selected one to 1000. */
+.react-flow__viewport-portal {
+  z-index: 1001;
 }
 
 .state {
@@ -659,8 +867,7 @@ body,
 
 .closed.issue-card,
 .closed.external-card,
-.plate.closed > .plate-header,
-.plate.closed > .plate-toggle {
+.plate.closed > .plate-header {
   opacity: 0.55;
 }
 
@@ -672,7 +879,7 @@ body,
   opacity: 1;
 }
 
-/* Plates: a parent issue holding its sub-issues */
+/* Plates: a ticket with a map of its own, drawn as the top sheet of a small stack */
 
 .plate {
   width: 100%;
@@ -706,22 +913,22 @@ body,
 }
 
 .plate-toggle {
-  position: absolute;
-  top: calc(var(--header) + 8px);
-  left: 14px;
-  padding: 2px 8px;
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 5px;
   background: var(--card);
   font: inherit;
   font-size: 11px;
+  line-height: 18px;
   color: var(--text-secondary);
   cursor: pointer;
 }
 
-.plate.collapsed .plate-toggle {
-  top: auto;
-  bottom: -13px;
+.plate-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
 }
 
 /* External issues: another Project, or none */
@@ -759,10 +966,7 @@ body,
 /* Legend */
 
 .legend {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   background: var(--legend-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
@@ -770,10 +974,15 @@ body,
   color: var(--text-secondary);
 }
 
+.legend summary {
+  cursor: pointer;
+}
+
 .legend-row {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: 4px;
 }
 
 .legend-swatch {
@@ -790,6 +999,10 @@ body,
 .external-swatch {
   border: 1.5px dashed var(--external-border);
   background: var(--external-surface);
+}
+
+.legend-stages {
+  gap: 10px;
 }
 
 .chain-swatch {

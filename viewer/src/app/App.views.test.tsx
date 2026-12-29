@@ -278,7 +278,7 @@ describe('App ignores answers for a view it has left', () => {
     await new Promise((settle) => setTimeout(settle, 50));
     expect(card('T-E')).not.toBeNull();
     expect(card('T-X')).toBeNull();
-    expect(screen.getByText('Project Two: 1 ticket, 0 plates')).toBeTruthy();
+    expect(screen.getByText('1 not started')).toBeTruthy();
   });
 
   it('drops a graph failure that arrives after the Project changed', async () => {
