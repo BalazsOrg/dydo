@@ -1,8 +1,8 @@
 # LoginParallel
 
 TLC reached 12 states and 29 steps. The chart draws 7 states and 10 arrows.
-The step ThePasswordIsWrong changes Session and Tries at the same time.
-The step ThePasswordIsRight changes Session and Tries at the same time.
+The step ThePasswordIsWrong can change Session and Tries at the same time. It can also change just Session or just Tries.
+The step ThePasswordIsRight can change Session and Tries at the same time. It can also change just Session or just Tries.
 
 ## SignedInWhileLocked breaks
 The shortest path has 5 steps:
