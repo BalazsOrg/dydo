@@ -13,9 +13,9 @@ the module's exports in another order, and a program that goes through them did 
 says that the exports could change order, and changes nothing. Private functions still move, and types between the functions don't
 hold them back. An exported value between them does.
 
-The C# page recommends StyleCop's member order fix. That fix also moves the fields of a struct, the methods of a COM interface and
-the properties of a type that is written as JSON, without a word. The page now names these cases and gives the line that keeps the
-fix away from such a type.
+The C# page no longer tells anybody to apply StyleCop's member order fix. That fix also changed the layout of a struct, the methods of
+a COM interface, what a record prints and the JSON of a type, without a word. The four checks still report, and members are moved by
+hand. A plain `dotnet format` applies the same fix, so the page gives the command that leaves these checks out.
 
 ## Files Changed
 

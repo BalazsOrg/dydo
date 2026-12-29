@@ -1,22 +1,14 @@
 namespace DynaDocs.Tests.StackRecords;
 
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Integration.GuardHook;
 
 public sealed class DotnetMemberOrderFixTests
 {
     [Fact]
-    [Trait("Job", "contract: dotnet.md StyleCop.Analyzers, DYD-3283 and DYD-5222, apply safe moves, leave unsafe diagnostics and keep a layout")]
-    public Task AdoptingTheRecordFixesOnlyMovableMembers() => CheckProject("");
-
-    [Fact]
-    [Trait("Job", "trap: DYD-3286, a prior trait order without kind disabled initializer protection")]
-    public Task RecordOverridesAnExistingUnsafeTraitOrder() =>
-        CheckProject("stylecop.ordering.elementOrder = accessibility, constant, static, readonly");
-
-    private static async Task CheckProject(string existing)
+    [Trait("Job", "contract: dotnet.md StyleCop.Analyzers, DYD-5222 and DYD-5249, the order checks report and the page's dotnet format moves no member")]
+    public async Task TheRecordReportsMemberOrder_AndItsFormatCommandLeavesItAlone()
     {
         var root = FixtureRoot.CreateFolder("member-order-");
         try
@@ -24,34 +16,18 @@ public sealed class DotnetMemberOrderFixTests
             var record = File.ReadAllText(RepositoryFiles.Locate("dydo", "reference", "stacks", "dotnet.md"));
             Assert.Equal(record, File.ReadAllText(RepositoryFiles.Locate("Scaffold", "dydo", "reference", "stacks", "dotnet.md")));
             var command = record.ReplaceLineEndings("\n").Split('\n')
-                .Single(line => line.StartsWith("dotnet format analyzers ", StringComparison.Ordinal));
-            WriteProject(root, record, existing);
-            var examples = existing.Length == 0 ? Examples : Examples.Where(e => e.Name == "Sequence").ToArray();
-            foreach (var (name, before, _, _) in examples)
-                File.WriteAllText(Path.Combine(root, name + ".cs"), Source(name, before));
-            var layout = Path.Combine(root, "Layout.cs");
-            var kept = string.Join('\n', record.ReplaceLineEndings("\n").Split('\n')
-                .Where(line => line.StartsWith("#pragma warning disable SA120", StringComparison.Ordinal))
-                .Append("public struct Layout\n{\n    private byte tag;\n    public int Length;\n}\n"));
-            File.WriteAllText(layout, kept);
+                .Single(line => line.StartsWith("dotnet format ", StringComparison.Ordinal));
+            WriteProject(root, record);
+            foreach (var (name, _, source) in Types)
+                File.WriteAllText(Path.Combine(root, name + ".cs"), source);
 
-            var arguments = command.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..];
             var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
-            var fix = await Run(root, host, arguments, TimeSpan.FromMinutes(5));
-            Assert.True(fix.Exit == 0, $"Expected a successful fix, exit {fix.Exit}: {fix.Output}");
-            Assert.All(examples, example =>
-            {
-                var actual = File.ReadAllText(Path.Combine(root, example.Name + ".cs")).ReplaceLineEndings("\n");
-                Assert.Equal(Source(example.Name, example.After), actual);
-            });
-            Assert.Equal(kept, File.ReadAllText(layout).ReplaceLineEndings("\n"));
+            var format = await Run(root, host, command.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..], TimeSpan.FromMinutes(5));
 
-            var verify = await Run(root, host, [.. arguments, "--verify-no-changes"], TimeSpan.FromMinutes(5));
-            Assert.True(verify.Exit != 0, $"Expected withheld diagnostics, got exit 0: {verify.Output}");
-            var remaining = Regex.Matches(verify.Output, @"(\w+)\.cs\(\d+,\d+\): error (SA120[1-4])")
-                .Select(m => $"{m.Groups[1].Value} {m.Groups[2].Value}").Distinct().Order().ToArray();
-            var expected = examples.Where(e => e.Diagnostic != null).Select(e => $"{e.Name} {e.Diagnostic}").Order();
-            Assert.True(expected.SequenceEqual(remaining), $"Expected {string.Join(", ", expected)}, saw {verify.Output}");
+            Assert.True(format.Exit == 0, $"Expected a successful format, exit {format.Exit}: {format.Output}");
+            Assert.All(Types, type => Assert.Equal(type.Source, File.ReadAllText(Path.Combine(root, type.Name + ".cs")).ReplaceLineEndings("\n")));
+            var build = await Run(root, host, ["build", "--no-restore"], TimeSpan.FromMinutes(5));
+            Assert.All(Types, type => Assert.Matches($@"{type.Name}\.cs\(\d+,\d+\): error {type.Check}", build.Output));
         }
         finally
         {
@@ -59,36 +35,15 @@ public sealed class DotnetMemberOrderFixTests
         }
     }
 
-    private static readonly (string Name, string Before, string After, string? Diagnostic)[] Examples =
+    private static readonly (string Name, string Check, string Source)[] Types =
     [
-        ("Kind", "public void Save() { }|private int count;", "private int count;|public void Save() { }", null),
-        ("Access", "private void Write() { }|public void Save() { }", "public void Save() { }|private void Write() { }", null),
-        ("Constant", "public int value;|public const int Max = 4;", "public const int Max = 4;|public int value;", null),
-        ("Static", "public void Save() { }|public static void Reset() { }",
-            "public static void Reset() { }|public void Save() { }", null),
-        ("Independent", "private int instance = 1;|private static int shared = 2;",
-            "private static int shared = 2;|private int instance = 1;", null),
-        ("Instance", Instance, Instance, "SA1201"),
-        ("Sequence", "private static int first = 1;|public static int second = 2;|private void Save() { }|public void Read() { }",
-            "private static int first = 1;|public static int second = 2;|public void Read() { }|private void Save() { }", "SA1202"),
-        ("Property", "public int First { get; } = 1;|public int second = 2;",
-            "public int First { get; } = 1;|public int second = 2;", "SA1201"),
-        ("Event", "public static event System.Action First = delegate { };|public static int second = 2;",
-            "public static event System.Action First = delegate { };|public static int second = 2;", "SA1201"),
-        ("Region", "private void Write() { }|#region API|public void Read() { }|#endregion",
-            "private void Write() { }|#region API|public void Read() { }|#endregion", "SA1202"),
-        ("Directive", "private void Write() { }|#if true|public void Read() { }|#endif",
-            "private void Write() { }|#if true|public void Read() { }|#endif", "SA1202"),
+        ("Receipt", "SA1201", "public record Receipt\n{\n    public int Amount { get; init; }\n    public int Code;\n}\n"),
+        ("Header", "SA1202", "public struct Header\n{\n    private byte tag;\n    public int Length;\n}\n"),
+        ("Limits", "SA1203", "public class Limits\n{\n    public int Used;\n    public const int Max = 4;\n}\n"),
+        ("Counter", "SA1204", "public class Counter\n{\n    public int Mine = 1;\n    public static int All = 2;\n}\n"),
     ];
 
-    private const string Instance = "private readonly int first = Log(1);|public int Second { get; } = Log(2);" +
-        "|public event System.EventHandler Third = Handler(3);|private static int Log(int n) => n;" +
-        "|private static System.EventHandler Handler(int n) => delegate { };";
-
-    private static string Source(string name, string members) =>
-        $"public class {name}\n{{\n    {members.Replace("|", "\n    ", StringComparison.Ordinal)}\n}}\n";
-
-    private static void WriteProject(string root, string record, string existing)
+    private static void WriteProject(string root, string record)
     {
         var version = XDocument.Load(RepositoryFiles.Locate("Directory.Build.props")).Descendants("PackageReference")
             .Single(p => p.Attribute("Include")?.Value == "StyleCop.Analyzers").Attribute("Version")!.Value;
@@ -106,10 +61,9 @@ public sealed class DotnetMemberOrderFixTests
             </configuration>
             """);
         var settings = record.Split('\n').Select(line => line.Trim())
-            .Where(line => line.StartsWith("stylecop.ordering.", StringComparison.Ordinal)
-                || line.StartsWith("dotnet_diagnostic.SA120", StringComparison.Ordinal)
+            .Where(line => line.StartsWith("dotnet_diagnostic.SA120", StringComparison.Ordinal)
                 || line.StartsWith("dotnet_analyzer_diagnostic.category-StyleCop.", StringComparison.Ordinal));
-        File.WriteAllLines(Path.Combine(root, ".editorconfig"), ["root = true", "[*.cs]", existing, .. settings]);
+        File.WriteAllLines(Path.Combine(root, ".editorconfig"), ["root = true", "[*.cs]", .. settings]);
     }
 
     internal static async Task<(int Exit, string Output)> Run(string root, string executable, string[] arguments, TimeSpan limit)
