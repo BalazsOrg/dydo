@@ -66,7 +66,7 @@ Break the work into **tracer bullet** tickets.
 
 </vertical-slice-rules>
 
-In a Project, group the slices into its Milestones: few and meaningful, the walking skeleton first, the landing last.
+In a Project, only its outcomes stand at the top level: few and meaningful, the walking skeleton first, the landing last. Every slice goes below the outcome it serves. A Milestone marks a checkpoint and is no parent.
 
 Give each ticket its Type, its Mode where a captain holds the Type, and its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 
@@ -78,7 +78,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 
 - **Title**: short descriptive name
 - **Type and Mode**
-- **Milestone**: the one it belongs to, in a Project
+- **Parent**: the outcome it serves, in a Project
 - **Blocked by**: which other tickets (if any) must complete first
 - **What it delivers**: the end-to-end behaviour this ticket makes work
 
@@ -92,9 +92,9 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. When the source is an existing ticket, create each ticket as its native sub-ticket, with two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise, unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. In a Project, publish the outcomes it still lacks first, then each slice as a native sub-ticket of its outcome. When the source is an existing ticket, create each ticket as its native sub-ticket. Two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise, unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, and settled owned paths: pickable by construction once in `Todo`.
 
-The coordinator opens the root Review at Inquisition scope.
+The coordinator opens the root Review at Inquisition scope, under the landing.
 For the first round only, that Review starts in `Backlog` if unconfirmed.
 The user confirms it by moving it to `Todo`.
 

@@ -86,12 +86,12 @@ Before pickup check for held returns and unfinished recovery, even in Todo. Leav
 
 Claim an eligible ticket by assignment before starting work.
 
-The resolution is recorded as a named evidence comment using the `DECIDED` form in the communication
-protocol. Assets created while resolving a ticket are linked from it, not pasted in.
+Record the resolution as a comment that opens `DECIDED: <the answer>`, with who decided and the
+evidence. Link assets created while resolving a ticket, never paste them in.
 
 The holder charts and re-charts the Project, contracts `uncontracted` tickets and runs the release harvest.
-The holder defines Project contracts as tickets under the Project.
-Delivery captains specify local contracts as Sub-tickets under their ticket.
+The holder makes the Project's outcomes, its only top-level tickets, and puts each contract below one.
+Delivery captains put local contracts below their own ticket.
 In each ticket description, freeze a quote from every governing spec section and link that section.
 The same Types, statuses and chain hold. The captain specifies its parent before naming
 disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
@@ -291,9 +291,9 @@ Charting starts from a Linear Project and a loose destination.
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
    other fog.
-4. **Create the tickets you can specify now** (at level 0 use Ask), then wire blocking
-   edges in a **second pass** once tickets have keys. Derive affected Tasks from the spec
-   by “Tickets”. Group Project Tasks into a few Linear Milestones, walking skeleton first and landing last.
+4. **Create the tickets you can specify now** (at level 0 use Ask): the outcomes first, a dozen at
+   most, walking skeleton first and landing last, then the contracts below them, by “Tickets”.
+   Wire blocking edges in a **second pass** once tickets have keys. A Milestone is no parent.
 5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
    on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
    parallel by `delegate_task`. Each records its cited answer on its ticket.
@@ -313,8 +313,8 @@ Charting starts from a Linear Project and a loose destination.
 4. Post the **resolution comment** at the Type's outcome.
    - Link local results from the parent Task. Route discoveries by “The map”.
    - Return separate results via the coordinator to the holder. Preserve pending delivery.
-   - As holder, link in Resolutions so far. Create and wire new tickets (level 0 uses Ask),
-     assign Tasks to Milestones and clear graduated fog. Rule out work beyond scope.
+   - As holder, link in Resolutions so far. Create and wire new tickets below their outcome
+     (level 0 uses Ask) and clear graduated fog. Rule out work beyond scope.
      Update or cancel invalidated tickets. Record map completion in a ticket comment.
 5. On governing tickets verify your completion's Resolutions so far entry even after later transfers.
    Neither current holder nor receipts suffice. Wait if missing or unclear. Recheck assignment and holds.

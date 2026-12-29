@@ -24,7 +24,7 @@ Check with the user that these seams match their expectations.
 
 3. Write the spec using the template below, then publish it to Linear as one ticket whose description is the spec. Create it in `Todo` - no need for additional triage - with one Type (`Feature`, or `Bug` when the conversation is a fix) and one Mode: `AFK` when an agent can take it to reviewed completion alone, `HITL` when the user said he will work it with an agent.
 
-If the conversation belongs to an existing Project, file the ticket in that Project. The map holder owns `Spec: <Project>` and any linked feature specs.
+If the conversation belongs to an existing Project, file the ticket in that Project as one of its outcomes. The map holder owns `Spec: <Project>` and any linked feature specs.
 
 For each behavior or decision shared across tickets in that Project, check whether the map holder has chosen a Project or linked feature spec with a section that covers it. If so, quote and link the relevant sections in this ticket. Otherwise, send the map holder this ticket's spec as a candidate.
 

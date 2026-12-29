@@ -15,7 +15,8 @@ type: reference
 ## Statuses
 
 - Whoever starts a step sets it In Progress and attaches the holder's T3 thread link, titled `T3 · <role> · <model>`; neither the assignee nor Linear's `delegate` carries identity.
-- Whoever started a step closes it; a parent's In Progress means its officer holds it.
+- Whoever started a step closes it, except a change: the officer who oversees its merge closes it once that merge is green. A parent's In Progress means its officer holds it.
+- The writer who fixes a blocker Bug sets it In Progress at the start, and Done once proof ran on the fixed head.
 - `liveness` fires on a sub-ticket In Progress and quiet for 2 hours, or a ticket In Progress with no open sub-ticket for 2 hours, counted from the later of its last change and its latest `liveness <UTC time>: <outcome>` comment.
 - A change whose merge is reverted goes back to its writer, and its ticket records `reverted: <gate> red on <merge SHA>`.
 - On a re-plan, dead sub-tickets go Canceled with a one-line reason.
@@ -27,16 +28,19 @@ type: reference
 - Every Review carries exactly one Scope label, set by whoever opens it: Leaf evidence check, Ticket review, Feature / Milestone or Inquisition. An inquisition is a Review at Inquisition scope, and its sub-tickets are Reviews. A lens is what a scope switches on, and gets no label.
 - The Mode label, AFK or HITL, says who the work waits on.
 - Severity is `blocker`, `should` or `nit`. A blocker is a problem so bad that it needs fixing now. A should is a problem that needs a fix, but the fix can wait. A nit is an observation the reviewer rules on. It may need no fix at all. For example, the reviewer may rule that a case needs no fix if no real user would hit it and it would do little harm even if one did. A hostile user is a real user. FAIL means at least one blocker.
-- A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. A should waits for its natural time: it is fixed as the code evolves, or batched with other shoulds where a refactor naturally picks them up, never jumped on at once.
+- A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. A should waits for its natural time: a change to the same code, a batch, or a lane that would otherwise stand idle. No planned work waits for it.
 
 ## Tickets
 
+- **The top level of a Project holds only its outcomes,** a dozen at most, in the order they build on each other, the landing last. One captain holds each as a small project of its own; the coordinator holds the landing. The work is always a ticket below it, even when it is a single change.
+- **Every other ticket has a parent in the same Project from the moment it is created:** the outcome it serves, or a ticket below that. What serves the whole Project, such as the map holder's ticket, an Inquisition or the landing's Walkthrough, goes under the landing, which is therefore made first. A Milestone marks a checkpoint and is no parent. The continuous pair are plain lists without outcomes.
+- **A ticket that moves to another Project gets a parent there in the same step,** one of that Project's outcomes, and a `related` link to the ticket it was found under. If none fits, one new outcome takes all that move.
 - A ticket exists only when someone other than its asker uses what the work leaves; a native helper, a lookup, a native seat among several, a command or a file stays off the record.
 - One agent holds one ticket, and several steps given to one agent are wrapped in one ticket; sub-tickets may nest.
-- A leaf lane or a batched should is one ticket.
-- A change's review is a Review ticket beside it, never under it, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
+- A leaf lane or a batch of shoulds is one ticket.
+- A change's review is a Review ticket beside it, under the same parent and never under the change, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
 - A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
-- At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and each blocker Bug closes Done when fixed. The next round is a new Review, opened only once every blocker Bug of the round is Done and proof ran on the fixed head.
+- At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and the next round is a new Review, opened only once every blocker Bug of the round is Done.
 - A change is Done only when merged, and no ticket stands for a merge. Its officer merges it AFK: by `dydo merge`, the one entry point, into a `feature/*` branch, or into master for a two-way change; a one-way change into master lands only by his click.
 - The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
@@ -50,10 +54,8 @@ type: reference
 ## Shoulds
 
 - A should is registered as a child of the ticket where it was found, the ticket a Review judged and never the Review, after the round holder checks the open shoulds under that ticket and its ancestors for a duplicate. The should carries Type `Bug` and Severity `should`.
-- A should's parent may close Done while the should stays open.
-- Shoulds are collected into a `Shoulds batch N` root ticket the coordinator cuts for one captain (Type `Feature` by default); there is no standing collection ticket.
-- The batch captain re-parents the shoulds into it and keeps a `related: found in <KEY> rN` link on each.
-- The batch captain marks a duplicate should Duplicate.
+- A should stays under that ticket for good, also when the ticket closes Done before it.
+- A batch is one ticket below an outcome, for one captain, that names the shoulds it fixes. They keep their parents. Its captain closes each one it fixes and marks a duplicate Duplicate.
 
 ## Spec and contract
 

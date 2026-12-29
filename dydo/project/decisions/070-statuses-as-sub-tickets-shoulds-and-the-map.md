@@ -163,16 +163,14 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
     - The round's holder registers a should as a child of the ticket it concerns, Severity should,
       after checking that ticket and its ancestors for a duplicate. Its parent may close Done while
       it stays open.
-    - The admiral cuts a "Shoulds batch N" root ticket for one captain: fixed in place before the
-      parent merges if cheap, when a lane is free, before an inquisition round, or at the landing.
-      The batch captain re-parents them, keeps "related: found in DYD-xxx rN", and marks duplicates.
-      No standing collection ticket.
+    - **Amended 2026-12-29: the root batch goes.** Balazs: "reduce the number of top level tickets into
+      meaningful parts … each ticket is basically a project of its own". A batch is a ticket below one
+      of the Project's outcomes that names the shoulds it fixes, and they keep their parents. This rule
+      used to cut a "Shoulds batch N" root ticket and re-parent them
+      ([DYD-5218](https://linear.app/bodnar-balazs/issue/DYD-5218)). No standing collection ticket.
     - At the landing every should is Done, Canceled with a reason ("accepted as is"), or moved to
       another Project by his call. **R4** ([note](https://linear.app/bodnar-balazs/issue/DYD-1086#comment-29607e5e-2e01-4534-9532-92ef2b8a8cd9)):
-      this rule is not part of the Linear workspace standard; it lives in the admiral's landing step.
-      The L1 proposal had placed it in the standard, citing C9. C9 itself puts it in the landing (its
-      Moves, step 4), and its one line for the standard is Linear setup: Sub-issue auto-close stays
-      off. The standard carries the landing check today (`linear-workspace-standard.md:113-114`).
+      this rule lives in the admiral's landing step, not in the Linear workspace standard.
 12. **The map is a roadmap at every level (C10, C11, C12).** "the map should serve as a roadmap and
     within individual tickets when I expand them they should be their own little roadmap and that's
     recursive" … "there should be the opportunity to dig as deep as the work needs it to be."
@@ -217,8 +215,7 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
     One agent holds one open top-level ticket at a time (decision 4), so a lane of several tickets
     is a chain of blocking relations. Keeping the ledger
     would give each claim two homes, and `no-ledger`, `unlaned` and `stale-row` would only keep the
-    copy in sync. They retire with it, and so does `started-unassigned` (C7). This ruling drops
-    C7's accepted bullet "The admiral's lane ledger keeps its lane → captain link" (decision 9).
+    copy in sync. They retire with it, and so does `started-unassigned` (C7).
 
 ## Consequences
 
@@ -226,23 +223,14 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
   Sub-issue auto-close off; re-home in-flight tickets by hand.
 - **Linear workspace standard,** rebuilt from the model (DR 064 decision 11): the status table and
   type paths; "the captain alone sets"; "A review blocker stays a FAIL and never becomes a ticket";
-  one-level-deep sub-tickets; and, per R4, the landing check
-  (`dydo/reference/linear-workspace-standard.md:32`, `:41-49`, `:112-114`, `:144-146`, `:155`).
+  one-level-deep sub-tickets; and, per R4, the landing check.
 - **Code:** `LinearReader` reads timestamps and attachments with server-side filters; the map
   renderer opens collapsed, applies one layout at every depth and keeps the window in the URL;
   `dydo merge` reads the named Review; the survey gains `board` and its new findings.
-- **The ledger's consumers,** follow-up work, untouched here:
-  `skills/roles/officers/admiral/resources/check-in.md` (its Ledger section, Tick and Survey lines,
-  the `fix ledger` verb, the fixed dispatch) and the admiral's Reconcile step
-  (`skills/roles/officers/admiral/SKILL.md:74-78`), with their claims; `Services/Survey/Ledger.cs`,
-  `LedgerRow.cs`, the ledger branch of `SurveyRules.cs` (the only reader of the Project body,
-  `:24`), `Commands/SurveyCommand.cs`'s description and their tests and `survey.feature`;
-  `dydo/reference/dydo-commands.md` §dydo survey; the glossary's Lane entry; and the `Scaffold/`
-  copies.
-- **The spec move,** follow-up: `feature-spec-convention.md`, `_working-specs.md`,
-  `admiral/resources/scaffold-project.md`, `working-tree-standard.md:49`, `about.md:27`, the
-  glossary's Feature spec entry (Spec and Contract, through domain-modeling); retire the 3.6.0 spec.
-  Lost: `dydo check` validates no links inside the spec.
+- **The ledger's consumers,** follow-up work: the admiral's steps, the ledger code of `dydo survey`,
+  its reference and the glossary's Lane entry.
+- **The spec move,** follow-up: the pages that name the old place, and the glossary's Feature spec
+  entry; retire the 3.6.0 spec. Lost: `dydo check` validates no links inside the spec.
 - **Open:** "Contract" also names the working-tree and architecture contracts; whether DYTEST changes
   the CI findings Project is the admiral's to route.
 

@@ -17,7 +17,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   from the user's intent would show. The map holder places few; every delivery ticket belongs to
   one, and each has a Walkthrough Ticket. The first is the **walking skeleton**, the rough
   foundation the Project is built on; the landing is the last.
-- **Ticket** - A ticket is a step on the Project map toward the destination, sized to what one agent can handle within its context.
+- **Ticket** - A ticket is a step on the Project map toward the destination, sized to what one agent can handle within its context. At a Project's top level stand only its outcomes, each a small project of its own with its tickets below it.
 - **Task** - the role a captain-held ticket plays on a Wayfinder map; a name for that role, not a
   separate Linear Type.
 - **Sub-ticket** - optional decomposition when child tickets need independent tracking.
