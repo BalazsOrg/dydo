@@ -27,10 +27,10 @@ changes as outstanding. Limit "current" to files you proved current against that
 
 ## Steps
 
-1. **Fetch.** Clone https://github.com/bodnarbalazs/dydo into a temp directory outside the project.
+1. **Fetch.** Clone https://github.com/BalazsOrg/dydo into a temp directory outside the project.
    Read a file at a tag with `git show <tag>:<path>`.
 2. **New and CLI.**
-   - New = the latest release tag: `gh release view -R bodnarbalazs/dydo --json tagName`. No
+   - New = the latest release tag: `gh release view -R BalazsOrg/dydo --json tagName`. No
      signed-in `gh`: the newest `v*` tag by version in the clone's `git ls-remote --tags origin`,
      skipping pre-releases (a `-` after the version) and peeled `^{}` refs. Read this skill at new:
      when it differs from the text you follow, follow new's from step 1, plus any rule the
@@ -114,12 +114,6 @@ changes as outstanding. Limit "current" to files you proved current against that
    Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
    and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
 
-   Give every file of the merge set its mode at new, which `git ls-tree -r <new>` shows. A copy made
-   with `git show <tag>:<path> > <path>` loses it, and earlier updates lost it that way, so a file
-   that differs from upstream only in mode has no project edit. Set `chmod +x` for `100755` and
-   `chmod -x` for `100644`. Where `git config core.fileMode` is `false`, as on Windows, set it in
-   the index: `git add --chmod=+x <path>`, or `--chmod=-x`.
-
    Normalise line endings to LF first; a CRLF checkout against `git show`'s LF otherwise reads as
    an edit on every line. Write each result back with the project file's line endings.
    Then apply the `### Merge normalisations` of each release after the file's base, up to new, in
@@ -144,6 +138,12 @@ changes as outstanding. Limit "current" to files you proved current against that
      says they kept it. Record their answer in step 9's report.
    - Remove directories the deletions leave empty.
    - A skill, or a doc under the docs root, that only the project has: leave it alone.
+
+   **Modes.** Give each file the update wrote, and each one the project never edited, its mode at new,
+   which `git ls-tree -r <new>` shows. A copy made with `git show <tag>:<path> > <path>` loses it, and
+   earlier updates lost it that way, so a file that differs from upstream only in mode has no project
+   edit. Set `chmod +x` for `100755` and `chmod -x` for `100644`. Where `git config core.fileMode` is
+   `false`, as on Windows, set it in the index: `git add --chmod=+x <path>`, or `--chmod=-x`.
 
    **Entry file.** Ours is the project file derived from a rendered entry point: it keeps its
    first heading and most of its lines. Several derive: merge the one at the reference's entry
@@ -178,15 +178,18 @@ changes as outstanding. Limit "current" to files you proved current against that
    - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
      project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
    - each protected file the user applied equals its merge result, line endings aside;
-   - every file of the merge set has new's mode, and each one without project edits new's blob too.
-     Stage the update, then compare `git ls-files -s -- <paths>` in the project with
-     `git ls-tree -r <new> -- <paths>` in the clone, each file paired as in step 4. Report every
-     mismatch with both sides, then repair it; a blob that differs only in line endings stays,
-     and so does a path left to the user;
-   - `dydo token-limit --base <the branch the update merges into>` exits 0. For an upstream file it
-     names, propose an entry in the project's token-limit ignore file: a `#` line with the reason,
-     vendored from dydo, then the exact path. Add it with the user's OK; keep the file whole. Any
-     other file it names is the user's to decide;
+   - every file step 6 gave a mode has it, and each one without project edits has new's blob too.
+     Compare a rendered file, such as the entry file, with its rendering. Stage the update, then
+     compare `git ls-files -s -- <paths>` in the project with `git ls-tree -r <new> -- <paths>` in
+     the clone, each file paired as in step 4. Report every mismatch with both sides, then repair
+     it; a blob that differs only in line endings stays. List, never repair, a path the project
+     deleted, a file with base unknown, a protected file not applied and a path left to the user;
+   - `dydo token-limit --base <the branch the update merges into>` exits 0, or each file it still
+     names is listed with the user's answer. It passes over a skill file held as dydo ships it, so
+     what it names holds the project's own text. The user shortens or splits it, or has you list its
+     exact path in `token-limit.ignore`, under a `#` line with the reason. Say that `dydo pr-ready`
+     refuses the pull request while one is left. Move or drop an entry whose file the update moved
+     or removed;
    - every Upgrade step step 5 kept is applied or listed for the user;
    - `dydo check` exits 0; warnings are fine;
    - every What to compare category is walked, each finding resolved or listed for the user;
@@ -198,7 +201,7 @@ changes as outstanding. Limit "current" to files you proved current against that
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;
    files left for them to decide; leftovers to delete; test trees removed; mode and blob mismatches;
-   token-limit entries added; upgrade steps applied; project tweaks kept;
+   files over the token limit, each with the user's answer; upgrade steps applied; project tweaks kept;
    checkouts step 7 deferred, each with what to run there; dydo defects found; the step 8 output.
    Name the machine-local files, the git-ignored ones `init` and `setup-skills.mjs` write
    (`.gitignore`, the reference install): after pulling, each teammate needs a CLI at new or
@@ -207,7 +210,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    The commit is the user's: hand them a commit message and PR text holding the report's file
    lists, exceptions included (skipped, base unknown, left to them, protected not applied), the
    record the next update's step 4 reads. Once they have committed and pushed it, run
-   `dydo pr-ready <the tree the PR comes from>` and fix what it lists until it prints `ready:`.
+   `dydo pr-ready <the tree the PR comes from>` and fix what it lists until it prints `ready:`, or
+   lists only files the user chose to leave over the token limit.
 
 ## What to compare
 
@@ -254,14 +258,11 @@ asking, and report each such case as a dydo defect with its repro.
 lists added and removed files, test trees and `dydo-principles` left out; step 6's rename rule says which are moves. `skills/` at new
 against the project's shows the project-local ones.
 
-**Linear workspace.** Through whatever Linear connection the session has, read the team's label
-groups, labels, ticket statuses and templates, and compare them with the Linear Workspace Standard the
-reference writes (`reference/linear-workspace-standard.md` in its docs root), names, colours and
-status order included. Compare Project statuses through the user's workspace-settings read-back.
-List each difference. Follow upstream's Getting Started §5 at the new tag in step 1's temp clone
-(`git show <new>:dydo/guides/getting-started.md`): create missing label groups and labels only with
-the user's OK; list missing or misordered ticket statuses, Project statuses and templates for the
-user's clicks. A team value only the project has is a tweak: keep and list it. Templates the
-connection cannot read (the standard does not require it to): list the standard's for the user to
-check. A project that keeps no work in Linear has nothing
-to compare; with no Linear connection in the session, list the category for the user and skip it.
+**Linear workspace.** Through whatever Linear connection the session has, read the team's ticket
+statuses, label groups and labels, and compare them with the Linear Workspace Standard the reference
+writes (`reference/linear-workspace-standard.md` in its docs root): the names and order of its
+statuses, and its Type, Scope, Mode and Severity labels. It sets no colours, ticket templates or
+Project statuses. List each difference. Create missing label groups and labels only with the user's
+OK; list missing or misordered ticket statuses for the user's clicks. A team value only the project
+has is a tweak: keep and list it. A project that keeps no work in Linear has nothing to compare; with
+no Linear connection in the session, list the category for the user and skip it.

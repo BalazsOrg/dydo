@@ -6,7 +6,7 @@ using DynaDocs.Utils;
 /// <summary>
 /// The token-limit rule of DR 069. Against a merge target it gates every file the branch adds or
 /// changes, type changes included, committed, uncommitted or untracked; a file the change does not
-/// touch is not gated (DR 068 rule 5). A target that is missing, invalid or shares no history is a
+/// touch is not gated (DR 068 rule 5), nor is one a project holds as dydo ships it. A target that is missing, invalid or shares no history is a
 /// failure with guidance, never a silent pass. The whole-tree run only reports. <c>dydo pr-ready</c>
 /// and <c>dydo token-limit</c>, which the static gate runs, share it.
 /// </summary>
@@ -95,7 +95,7 @@ internal static class TokenLimitGate
             var file = new FileInfo(Path.Combine(gitRoot, path));
             if (!file.Exists || file.LinkTarget != null || !limit.IsOver(file.Length)) continue;
             var relative = PathUtils.NormalizePath(Path.GetRelativePath(limit.ProjectRoot, file.FullName));
-            if (!limit.Ignores(relative))
+            if (!limit.Ignores(relative) && !ShippedFiles.HoldsUnchanged(limit.ProjectRoot, relative))
                 over.Add(new(path, TokenLimit.Count(file.Length)));
         }
         return over;

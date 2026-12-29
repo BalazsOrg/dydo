@@ -125,17 +125,10 @@ on it.
    - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
      logs and archives, and pictures too. So does a page with the executable bit. Each stops
      `gh pr create`, as in step 1. Ask before removing or moving a file.
-7. **After the merge, let large files through.** Four files dydo ships are over the token limit. With
-   the user's OK, list those the project gained or changed in `token-limit.ignore` at the project root,
-   each under its own `#` line with the reason:
-   - `skills/engineering/statechart/scripts/pnpm-lock.yaml`
-   - `skills/engineering/verify-dydo/resources/officer-transition/guard-mode-set-corpus.json`
-   - `skills/engineering/verify-dydo/scripts/officer_transition.py`
-   - `skills/productivity/animatic/kit/house.css`
-
-   `dydo token-limit --base <branch>` shows what is left. It also names the project's own files over
-   the limit, if the update changed as little as one link in them or carried the project's rules into
-   them. `dydo pr-ready` refuses the update's pull
+7. **After the merge, let the project's own large files through.** dydo passes over the skill files it
+   ships, as long as the project hasn't edited them. `dydo token-limit --base <branch>` names the
+   project's own files over the limit, if the update changed as little as one link in them, and dydo's
+   files that carry the project's rules. `dydo pr-ready` refuses the update's pull
    request while one is left. Show the user that list and suggest the shortest way through: add each file
    to `token-limit.ignore`, with the reason "over the limit before 4.0.0" or "holds the project's own
    rules", and shorten it another day. They can also shorten or split a file now, or set another limit with

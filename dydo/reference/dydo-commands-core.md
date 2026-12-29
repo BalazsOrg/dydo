@@ -93,7 +93,7 @@ directory outside the project and `<tag>` with the release tag that matches your
 If you already copied the skills, skip this command block to preserve your local edits.
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo "<clone>"
+git clone https://github.com/BalazsOrg/dydo "<clone>"
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
   ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"

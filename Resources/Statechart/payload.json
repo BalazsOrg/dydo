@@ -10,8 +10,8 @@
     {
       "path": "setup-skills.mjs",
       "resource": "Statechart/payload/setup-skills.mjs",
-      "bytes": 6877,
-      "sha256": "6e7f66f3df14f7c8f60619e426d3a617fcaa6c810cebac13d89f57984252a36d"
+      "bytes": 7262,
+      "sha256": "e6f408f01c09a0bb2bf53d3ee40a3f4660ae3e9e834926943c7ffef379ae4dbd"
     },
     {
       "path": "skills/engineering/statechart/LICENSE",
