@@ -42,8 +42,12 @@ exit {code}
 """
 
 
+def compact(value):
+    return json.dumps(value, separators=(",", ":"))
+
+
 def answer(decision="deny", **changed):
-    return json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": "No.", **changed}})
+    return compact({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": "No.", **changed}})
 
 
 DENY = answer()
@@ -132,10 +136,10 @@ class UpdateToolTests(unittest.TestCase):
         self.refused("not the dydo that was installed", update='rm "$5/dydo"')
 
     def test_only_the_one_answer_the_hosts_take_is_a_refusal(self):
-        """Job: trap: DYD-5113, a line of a log or an allowing answer that held the word deny somewhere passed as a refusal."""
-        allowed_with_a_note = json.dumps({**json.loads(answer("allow")), "debug": {"permissionDecision": "deny"}})
+        """Job: trap: DYD-5113, any output with the fragment "permissionDecision":"deny" passed as a refusal, in a log or an allowing answer too."""
+        allowed_with_a_note = compact({**json.loads(answer("allow")), "debug": {"permissionDecision": "deny"}})
         for case, harmful in (("text before it", "log: " + DENY), ("text after it", DENY + " done"), ("two answers", DENY + DENY),
-                              ("it allows", answer("allow")), ("it allows, and a note says deny", allowed_with_a_note), ("a field more", json.dumps({**json.loads(DENY), "debug": 1})),
+                              ("it allows", answer("allow")), ("it allows, and a note says deny", allowed_with_a_note), ("a field more", compact({**json.loads(DENY), "debug": 1})),
                               ("another event", answer(hookEventName="PostToolUse")), ("no reason", answer(permissionDecisionReason=" ")),
                               ("a list", f"[{DENY}]"), ("no JSON", '"permissionDecision":"deny"'), ("null", "null")):
             with self.subTest(case=case):

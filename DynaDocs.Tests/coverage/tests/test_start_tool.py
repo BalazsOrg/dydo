@@ -94,8 +94,8 @@ class StartToolTests(unittest.TestCase):
                     self.assertIn(f"start-tool: {named}", done.stderr)
                     self.assertIn("does not work", done.stderr)
 
-    def test_a_guard_that_only_mentions_a_deny_has_not_refused(self):
-        """Job: trap: DYD-5174, any text that held the word deny passed for a refusal, also one the hosts do not take."""
+    def test_a_deny_the_hosts_do_not_take_is_no_refusal(self):
+        """Job: trap: DYD-5174, any output with the fragment "permissionDecision":"deny" passed for a refusal, also one the hosts do not take."""
         for case, said in (("two answers", DENY + DENY), ("a field more", DENY[:-1] + ', "debug": 1}'), ("no reason", answer(permissionDecisionReason=""))):
             with self.subTest(case=case):
                 done = self.start("installed", dydo(said))
