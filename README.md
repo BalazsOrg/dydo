@@ -222,8 +222,8 @@ dydo has no OpenCode init mode.
 | `dydo init <integration> --join` | Wire another host or machine into an existing project |
 | `dydo adopt <version>` | Record the dydo release the project adopted (`dydoVersion` in `dydo.json`) |
 | `dydo check [path]` | Validate documentation |
-| `dydo fix [path]` | Apply supported documentation repairs |
-| `dydo index [path]` | Overwrite `index.md` with a fixed navigation page |
+| `dydo fix [path]` | Repair docs only, including with `fix .` at the project root |
+| `dydo index [path]` | Refresh an unedited generated index or list links missing from an authored page |
 | `dydo graph <file>` | Show document graph connections |
 | `dydo graph stats [--top N]` | Rank documents by incoming links |
 | `dydo guard` | Evaluate one tool call against the hook rules and nudges (run by the hooks) |

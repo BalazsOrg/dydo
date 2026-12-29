@@ -73,6 +73,7 @@ public sealed class UnparsableDocumentTests
         docs.Write("guides/deep.md", Guide + "\n# Deep\n" + Deep);
 
         Assert.Contains("guides/deep.md: " + Refused, docs.Expect(0, "graph", "stats").Output);
+        File.Delete(docs.Doc("index.md"));
         docs.Expect(0, "index");
     }
 }

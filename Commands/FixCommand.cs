@@ -27,7 +27,7 @@ public static class FixCommand
         return command;
     }
 
-    internal static int Execute(string? path, Action? beforeConfigCommit = null)
+    private static int Execute(string? path)
     {
         try
         {
@@ -38,22 +38,34 @@ public static class FixCommand
                 return ExitCodes.ToolError;
             }
 
+            DocsFolder.RequireWritableRoot(scope.CorpusRoot);
             Console.WriteLine($"Fixing {scope.FilePath ?? scope.DirectoryPath ?? scope.CorpusRoot}...");
             Console.WriteLine();
 
-            var configService = ConfigService.WithinRepositoryOf(scope.FoundFrom);
+            var configService = ConfigService.WithinRepositoryOf(Environment.CurrentDirectory);
             var scanner = new DocScanner(new MarkdownParser(), configService);
+            var selected = scope.FilePath ?? scope.DirectoryPath;
+            if (selected != null && (scanner.Excluded(scope.CorpusRoot, selected) ||
+                !PathContainment.Same(PathContainment.Real(selected), Path.Combine(PathContainment.Real(scope.CorpusRoot),
+                    Path.GetRelativePath(scope.CorpusRoot, selected)))))
+            {
+                ConsoleOutput.WriteError($"Refusing excluded or linked path: {selected}");
+                return ExitCodes.ToolError;
+            }
             var resolutionCorpus = scanner.ScanDirectory(scope.CorpusRoot);
             var docs = SelectDocs(scope, resolutionCorpus);
             if (docs == null)
                 return ExitCodes.ToolError;
 
+            if (configService.LoadConfig(scope.CorpusRoot) is { } config)
+                foreach (var problem in CheckConfigValidator.Validate(config))
+                    ConsoleOutput.WriteWarning(problem);
+
             Console.WriteLine("FIXED:");
 
-            var pendingConfig = RestoreScanExcludeInvariants(configService, scope.CorpusRoot);
             var renamedFilePath = scope.FilePath == null ? null : GetKebabDestination(scope.FilePath);
-            var (renamed, nameConflicts) = FixFileHandler.FixNaming(docs);
-            var fixedCount = (pendingConfig?.Added ?? 0) + renamed;
+            var (renamed, nameConflicts) = FixFileHandler.FixNaming(docs, scope.CorpusRoot, scanner);
+            var fixedCount = renamed;
 
             if (renamedFilePath != null && renamed == 1)
                 scope = scope with { FilePath = renamedFilePath };
@@ -97,11 +109,6 @@ public static class FixCommand
 
             if (nameConflicts.Count > 0)
                 return ExitCodes.ValidationErrors;
-            if (pendingConfig is (var config, var configPath, _))
-            {
-                beforeConfigCommit?.Invoke();
-                configService.SaveConfig(config, configPath);
-            }
             return undecodable.Count > 0 ? ExitCodes.ValidationErrors : ExitCodes.Success;
         }
         catch (Exception ex)
@@ -114,52 +121,31 @@ public static class FixCommand
     private static FixScope? ResolveScope(string? path, out string? error)
     {
         error = null;
-        if (!string.IsNullOrEmpty(path))
+        var start = Environment.CurrentDirectory;
+        var root = DocsFolder.Find(start);
+        if (root == null) return null;
+        if (string.IsNullOrEmpty(path)) return new FixScope(root, null, null);
+
+        var full = Path.GetFullPath(path);
+        var project = DocsFolder.ProjectDirectory(start);
+        if (!PathContainment.ScopeWithin(full, root))
         {
-            if (Directory.Exists(path))
-            {
-                var directoryPath = Path.GetFullPath(path);
-                var corpusRoot = DocsFolder.Find(Environment.CurrentDirectory);
-                if (corpusRoot == null)
-                    return null;
-
-                corpusRoot = Path.GetFullPath(corpusRoot);
-                if (PathContainment.ScopeWithin(corpusRoot, directoryPath))
-                    return new FixScope(corpusRoot, null, null, Environment.CurrentDirectory);
-                if (!PathContainment.ScopeWithin(directoryPath, corpusRoot))
-                {
-                    error = $"Path is outside the docs tree: {path}";
-                    return null;
-                }
-                return new FixScope(corpusRoot, null, directoryPath, Environment.CurrentDirectory);
-            }
-            if (File.Exists(path))
-            {
-                var filePath = Path.GetFullPath(path);
-                var (corpusRoot, foundFrom) = FindContainingCorpusRoot(filePath);
-                return new FixScope(corpusRoot, filePath, null, foundFrom);
-            }
-            return null;
+            var real = PathContainment.Real(path, start);
+            var realProject = PathContainment.Real(project);
+            if (PathContainment.Within(real, realProject))
+                full = Path.Combine(project, Path.GetRelativePath(realProject, real));
         }
-
-        var docsPath = DocsFolder.Find(Environment.CurrentDirectory);
-        return docsPath == null ? null : new FixScope(Path.GetFullPath(docsPath), null, null, Environment.CurrentDirectory);
-    }
-
-    private static (string CorpusRoot, string FoundFrom) FindContainingCorpusRoot(string filePath)
-    {
-        var parent = new FileInfo(filePath).Directory!;
-
-        for (var cursor = parent; cursor != null; cursor = cursor.Parent)
-        {
-            var candidate = DocsFolder.Find(cursor.FullName);
-            if (candidate != null && PathContainment.ScopeWithin(filePath, candidate))
-                return (candidate, cursor.FullName);
-            if (ConfigService.IsIndependentRepository(cursor.FullName))
-                break;
-        }
-
-        return (parent.FullName, parent.FullName);
+        if (Directory.Exists(full) && PathContainment.ScopeWithin(full, project) && PathContainment.ScopeWithin(root, full))
+            return new FixScope(root, null, null);
+        if (!PathContainment.ScopeWithin(full, root))
+            error = $"Path is outside the docs tree: {path}";
+        else if (Directory.Exists(full))
+            return new FixScope(root, null, full);
+        else if (File.Exists(full))
+            return new FixScope(root, full, null);
+        else
+            error = $"Path not found: {path}";
+        return null;
     }
 
     private static List<DocFile>? SelectDocs(FixScope scope, List<DocFile> resolutionCorpus)
@@ -189,27 +175,5 @@ public static class FixCommand
         return Path.Combine(Path.GetDirectoryName(filePath)!, fileName);
     }
 
-    // The restored config still to be committed, or null when there is nothing to commit: no
-    // loadable config in this corpus, or every invariant already present.
-    private static (DydoConfig Config, string Path, int Added)? RestoreScanExcludeInvariants(
-        IConfigService configService,
-        string startPath)
-    {
-        var configPath = configService.FindConfigFile(startPath);
-        if (configPath == null)
-            return null;
-
-        var config = configService.LoadConfig(startPath);
-        if (config == null)
-            return null;
-
-        var added = ConfigFactory.EnsureDefaultScanExclude(config);
-        if (added == 0)
-            return null;
-
-        ConsoleOutput.WriteSuccess($"  ✓ Restored {added} scanExclude invariant(s) in dydo.json");
-        return (config, configPath, added);
-    }
-
-    private sealed record FixScope(string CorpusRoot, string? FilePath, string? DirectoryPath, string FoundFrom);
+    private sealed record FixScope(string CorpusRoot, string? FilePath, string? DirectoryPath);
 }

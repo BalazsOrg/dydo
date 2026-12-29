@@ -7,12 +7,13 @@ using DynaDocs.Utils;
 
 internal static class FixFileHandler
 {
-    public static (int renamed, List<string> conflicts) FixNaming(List<DocFile> docs)
+    public static (int renamed, List<string> conflicts) FixNaming(List<DocFile> docs, string root, DocScanner scanner)
     {
         var renamed = 0;
         var conflicts = new List<string>();
 
-        foreach (var doc in docs.ToList())
+        var inbound = new Lazy<ILookup<string, string>>(InboundLinks);
+        foreach (var doc in docs)
         {
             if (doc.ParseError != null || PathUtils.IsKebabCase(doc.FileName))
                 continue;
@@ -25,6 +26,20 @@ internal static class FixFileHandler
 
             var newName = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(doc.FileName)) + ".md";
             var newPath = Path.Combine(Path.GetDirectoryName(doc.FilePath)!, newName);
+
+            if (scanner.Excluded(root, newPath))
+            {
+                conflicts.Add($"{doc.RelativePath} - Rename destination is excluded: {newName}");
+                continue;
+            }
+
+            var sources = inbound.Value[Path.GetFullPath(doc.FilePath)]
+                .Concat(inbound.Value[Path.GetFileNameWithoutExtension(doc.FileName)]).Distinct().ToList();
+            if (sources.Count > 0)
+            {
+                conflicts.Add($"{doc.RelativePath} - Rename would break links from {string.Join(", ", sources)}");
+                continue;
+            }
 
             if (File.Exists(newPath))
             {
@@ -46,6 +61,62 @@ internal static class FixFileHandler
 
         return (renamed, conflicts);
     }
+
+    private static ILookup<string, string> InboundLinks()
+    {
+        var project = DocsFolder.ProjectDirectory(Environment.CurrentDirectory);
+        var links = new List<(string Target, string Source)>();
+        foreach (var file in ProjectMarkdown(project))
+        {
+            var relative = Path.GetRelativePath(project, file);
+            foreach (var link in ReadLinks(file))
+            {
+                if (link.Type == LinkType.External || link.Target.Length == 0) continue;
+                var target = link.Type == LinkType.Wikilink
+                    ? WikiName(link.Target)
+                    : Path.GetFullPath(link.Target, Path.GetDirectoryName(file)!);
+                links.Add((target, $"{relative}:{link.LineNumber}"));
+            }
+        }
+        return links.ToLookup(pair => pair.Target, pair => pair.Source, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> ProjectMarkdown(string project)
+    {
+        var pending = new Stack<string>();
+        pending.Push(project);
+        while (pending.TryPop(out var folder))
+        {
+            FileSystemInfo[] entries;
+            try { entries = new DirectoryInfo(folder).GetFileSystemInfos(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ConsoleOutput.WriteWarning($"Could not check incoming links in {folder}: {ex.Message}");
+                continue;
+            }
+
+            foreach (var entry in entries)
+            {
+                if (entry.Name == ".git" || entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (entry is DirectoryInfo) pending.Push(entry.FullName);
+                else if (entry.Extension.Equals(".md", StringComparison.OrdinalIgnoreCase)) yield return entry.FullName;
+            }
+        }
+    }
+
+    private static List<LinkInfo> ReadLinks(string file)
+    {
+        try { return LinkExtractor.Extract(File.ReadAllText(file), includeReferences: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            ConsoleOutput.WriteWarning($"Could not check incoming links in {file}: {ex.Message}");
+            return [];
+        }
+    }
+
+    private static string WikiName(string target) =>
+        target.EndsWith(".md", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFileNameWithoutExtension(target) : Path.GetFileName(target);
 
     public static (int converted, List<string> manualFixes, List<string> undecodable) FixWikilinks(List<DocFile> docsToFix, List<DocFile> resolutionCorpus)
     {
@@ -93,11 +164,19 @@ internal static class FixFileHandler
             {
                 rewritten.Append(doc.Content.AsSpan(unchangedStart));
                 LinkExtractor.EscapeReferenceCollisions(rewritten, labels);
-                File.WriteAllText(doc.FilePath, rewritten.ToString());
+                WriteRepair(doc, rewritten.ToString());
             }
         }
 
         return (linksConverted, manualFixes, undecodable);
+    }
+
+    private static void WriteRepair(DocFile doc, string text)
+    {
+        var original = StoredText.Read(doc.FilePath);
+        if (original is not { Exact: true } || File.ReadAllText(doc.FilePath) != doc.Content)
+            throw new IOException($"{doc.FilePath} changed during repair.");
+        StoredText.Replace(doc.FilePath, original, text);
     }
 
     // Written back, bytes the file's encoding cannot hold would become replacement characters (DYD-4413),
