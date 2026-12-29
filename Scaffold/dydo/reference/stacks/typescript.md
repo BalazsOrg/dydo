@@ -16,42 +16,31 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### dydo-check-test-placement
 
-- **Registry:** a dydo release on GitHub. It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
-- **Add it:** with that package. The command runs independently of ESLint configuration.
+- **Registry:** it is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
+- **Add it:** with that package. It runs without ESLint.
 - **Rules:** `frontend-test-placement`.
 
 ### typescript-eslint
 
 - **Registry:** npm, `typescript-eslint`.
-- **Add it:** in the ESLint config:
+- **Add it:** in the ESLint config, from the second line on in the config object with its rules:
 
   ```js
   import tseslint from "typescript-eslint";
-  ```
-
-  and in the config object that carries its rules:
-
-  ```js
   plugins: { "@typescript-eslint": tseslint.plugin },
   languageOptions: { parser: tseslint.parser },
   ```
 
-  This registers the plugin and its parser and turns no rule on. A config that already spreads one
-  of `tseslint.configs` has both registered.
+  This turns no rule on. A config that already spreads one of `tseslint.configs` has both.
 - **Rules:** `@typescript-eslint/ban-ts-comment`.
 
 ### @eslint-community/eslint-plugin-eslint-comments
 
 - **Registry:** npm, `@eslint-community/eslint-plugin-eslint-comments`.
-- **Add it:** in the ESLint config:
+- **Add it:** in the ESLint config, the second line in the config object with its rules:
 
   ```js
   import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
-  ```
-
-  and in the config object that carries its rules:
-
-  ```js
   plugins: { "@eslint-community/eslint-comments": eslintComments },
   ```
 
@@ -59,9 +48,8 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
 
 ### dydo-check-structure
 
-- **Registry.** A dydo release on GitHub. It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
-- **Add it.** With that package. The command runs independently of ESLint. Directory scans
-  also need Git on `PATH`.
+- **Registry.** It is a command in [eslint-plugin-dydo](#eslint-plugin-dydo).
+- **Add it.** With that package. It runs without ESLint. Directory scans also need Git on `PATH`.
 - **Rules.** `folder-size` and `catch-all` in `frontend` mode.
 
 ### stylelint
@@ -101,13 +89,21 @@ the `rules` of a config object in its exported array. The stylelint lines go in 
   "eslint-plugin-dydo": "https://github.com/BalazsOrg/dydo/releases/download/v<dydo version>/eslint-plugin-dydo-<dydo version>.tgz"
   ```
 
-  then in the ESLint config:
+  then in the ESLint config, with `@typescript-eslint/parser` and `typescript` installed:
 
   ```js
   import dydo from "eslint-plugin-dydo";
+  import parser from "@typescript-eslint/parser";
+
+  export default [
+    dydo.configs.recommended,
+    { ...dydo.configs.typescript, languageOptions: { parser } },
+  ];
   ```
 
-  and `dydo.configs.recommended` in the exported config array.
+  ESLint reads a TypeScript file only when the config names it, as `typescript` does here, and **is
+  silent about the others**: `npx eslint --print-config <file>` answers `undefined` for one. A config
+  that already names them, with a parser, needs only `dydo.configs.recommended`.
 - **Rules:** `dydo/stepdown` and `dydo/comment-forms`, both at error.
 
   `dydo/comment-forms` checks DR 074's forms. A comment is `TODO(remove-when: …)`,
@@ -163,7 +159,7 @@ selector.
   | `import-locality` | Relative paths across slices tie callers to folder depth. Use relative imports within a slice and an alias across slices or layers. |
 
 - **Turn it on.** In your frontend's `steiger.config.ts`, register the plugin and include
-  only the rule lines you choose. This example shows the full selection.
+  only the rule lines you choose, here all.
 
   ```ts
   import fsd from '@feature-sliced/steiger-plugin';
@@ -197,13 +193,11 @@ selector.
   ```
 
   For a frontend with its source in `src/`, run `steiger ./src --fail-on-warnings` as a
-  package script from the frontend directory. Fix every finding and get a passing run in the
-  same change that enables the rules.
+  package script from the frontend directory.
 
 - **Notes.** The plugin checks the layers it recognizes. A clean run says nothing about code
   outside those layers. `fsd/import-locality` checks how you write an import. It does not decide which
-  slices or layers may depend on one another. The LC project uses ESLint zones and an
-  architecture checker to enforce layer direction and restrict imports between peer slices.
+  slices or layers may depend on one another. ESLint zones and an architecture checker can.
   The selection above omits `fsd/forbidden-imports`, `fsd/no-cross-imports` and
   `fsd/no-higher-level-imports`. Check separately how your project enforces those boundaries.
 
@@ -338,12 +332,8 @@ selector.
   dydo-check-test-placement "<scan-root>"
   ```
 
-  In a dydo source checkout, run once per scan root from the repository root. Relative paths
-  start there.
-
-  ```sh
-  node tools/frontend-test-placement/check.mjs "<scan-root>"
-  ```
+  In a dydo source checkout, run `node tools/frontend-test-placement/check.mjs "<scan-root>"` from the
+  repository root, where relative paths start.
 
 - **Notes:** the recursive scan includes files runners miss. It skips symlink entries and
   directories named exactly `__tests__`. It reports regular files with `.test.` or `.spec.` in
@@ -355,7 +345,7 @@ selector.
 
 - **Tool** eslint-plugin-dydo.
 - **Why** Modules read top down, with callers above shared helpers and recursive groups together.
-- **Turn it on** with `dydo.configs.recommended`. Stepdown works without Perfectionist.
+- **Turn it on** with the config in [eslint-plugin-dydo](#eslint-plugin-dydo). It works without Perfectionist.
 - **Notes** If moving a binding risks an early read, ESLint reports the risk without a fix.
 
 ### perfectionist/sort-classes: group class members
@@ -376,10 +366,7 @@ if (!sortClasses) throw new Error("Missing perfectionist/sort-classes");
 
 const guarded = {
   ...perfectionist,
-  rules: {
-    ...perfectionist.rules,
-    "sort-classes": guardClassOrder(sortClasses),
-  },
+  rules: { ...perfectionist.rules, "sort-classes": guardClassOrder(sortClasses) },
 };
 
 export default [
@@ -409,8 +396,7 @@ export default [
 The guard withholds the whole class fix if it cannot preserve the order of static initializers,
 instance initializers, constructor keys and prototype keys. Errors remain.
 
-Check with `npx eslint .` and apply fixes with `npx eslint . --fix`. Resolve remaining errors
-in the same change.
+Check with `npx eslint .` and apply fixes with `npx eslint . --fix`.
 
 ## Related
 

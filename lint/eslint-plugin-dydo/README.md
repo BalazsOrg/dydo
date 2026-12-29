@@ -4,15 +4,25 @@ dydo's own ESLint rules. The plugin carries only rules dydo wrote, for gaps no m
 fills, and its `recommended` config turns every one of them on at error. It releases with dydo, at
 dydo's version.
 
-Turn it on in a flat config (`eslint.config.js` or `eslint.config.ts`):
+Turn it on in a flat config (`eslint.config.js` or `eslint.config.ts`). For a project with TypeScript:
 
 ```js
 import dydo from "eslint-plugin-dydo";
+import parser from "@typescript-eslint/parser";
 
 export default [
   dydo.configs.recommended,
+  { ...dydo.configs.typescript, languageOptions: { parser } },
 ];
 ```
+
+**No output does not mean that a file was checked.** ESLint reads a TypeScript file only when your
+config names it, and it says nothing about the files it leaves out. `dydo.configs.typescript` names
+`.ts`, `.tsx`, `.mts` and `.cts` files and needs a parser, here `@typescript-eslint/parser`.
+`npx eslint --print-config <file>` answers `undefined` for a file that ESLint does not read.
+
+`dydo.configs.recommended` alone is enough for JavaScript, and for a project whose config already
+names its TypeScript files and their parser.
 
 Adopting it includes making the project pass it, in the same change.
 

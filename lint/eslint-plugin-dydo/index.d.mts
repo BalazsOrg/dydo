@@ -3,15 +3,18 @@ interface DydoRule {
   create: (context: unknown) => Record<string, ((...nodes: unknown[]) => void) | undefined>;
 }
 
+interface DydoConfig<Name extends string> {
+  name: Name;
+  plugins: { dydo: DydoPlugin };
+  rules: Record<string, 'error'> & { 'dydo/comment-forms': 'error'; 'dydo/stepdown': 'error' };
+}
+
 interface DydoPlugin {
   meta: { name: string; version: string; namespace: 'dydo' };
   rules: Record<string, DydoRule> & { 'comment-forms': DydoRule; stepdown: DydoRule };
   configs: {
-    recommended: {
-      name: 'dydo/recommended';
-      plugins: { dydo: DydoPlugin };
-      rules: Record<string, 'error'> & { 'dydo/comment-forms': 'error'; 'dydo/stepdown': 'error' };
-    };
+    recommended: DydoConfig<'dydo/recommended'>;
+    typescript: DydoConfig<'dydo/typescript'> & { files: string[] };
   };
 }
 
