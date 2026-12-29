@@ -299,12 +299,6 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] 
 /** Within one day the order is by how much a ticket asks of the reader. */
 const FIRST: Stage[] = ['running', 'review', 'waiting', 'closed'];
 
-/** The reader's own day a ticket was opened on, or null when its time cannot be read. */
-function dayOf(issue: Issue): string | null {
-  const opened = new Date(issue.createdAt);
-  return Number.isNaN(opened.getTime()) ? null : opened.toDateString();
-}
-
 function oldestFirst(issues: Issue[]): Issue[] {
   const opened = (issue: Issue) => {
     const time = Date.parse(issue.createdAt);
@@ -318,6 +312,12 @@ const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
 /** The same link the other way round. */
 function turned({ from, to, source, target, ...link }: LevelLink): LevelLink {
   return { ...link, from: to, to: from, source: { ...target, side: 'source' }, target: { ...source, side: 'target' } };
+}
+
+/** The reader's own day a ticket was opened on, or null when its time cannot be read. */
+function dayOf(issue: Issue): string | null {
+  const opened = new Date(issue.createdAt);
+  return Number.isNaN(opened.getTime()) ? null : opened.toDateString();
 }
 
 /** The card each ticket is drawn as on one level: its own, or that of the ticket which holds it there. */
