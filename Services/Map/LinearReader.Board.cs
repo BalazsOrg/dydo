@@ -53,7 +53,10 @@ internal sealed partial class LinearReader
     /// A Project's open and recently closed tickets and its completed Reviews, with when each was opened, when a started one last changed, its
     /// attachments, comments and relations, and its parent's state and labels.
     /// </summary>
-    public async Task<LinearBoardRead> ReadBoardAsync(string projectId, CancellationToken ct)
+    public Task<LinearBoardRead> ReadBoardAsync(string projectId, CancellationToken ct) =>
+        ReadConsistentlyAsync(() => ReadBoardOnceAsync(projectId, ct));
+
+    private async Task<LinearBoardRead> ReadBoardOnceAsync(string projectId, CancellationToken ct)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
@@ -63,7 +66,7 @@ internal sealed partial class LinearReader
                 project = Found(data, "project", $"Linear has no project {projectId}.");
                 return project.GetProperty("issues");
             },
-            nodes.Add, ct);
+            UniqueTickets(nodes.Add), ct);
 
         var specs = project.GetProperty("documents").GetProperty("nodes").EnumerateArray()
             .Select(document => new LinearBoardRead.Document(Text(document, "title"), Text(document, "url"))).ToList();
@@ -129,6 +132,8 @@ internal sealed partial class LinearReader
     {
         var started = issues.Where(issue => issue.State.Type == "started").Select(issue => issue.Id).ToHashSet();
         var read = await IssuesByIdAsync("LastChanges", 50, started, "id history(first: 1, orderBy: updatedAt) { nodes { updatedAt } }", ct);
+        if (!started.SetEquals(read.Select(node => Text(node, "id"))))
+            throw new IncompleteReadException("The history lookup did not return the same started tickets.");
         return [.. read.SelectMany(node => node.GetProperty("history").GetProperty("nodes").EnumerateArray()
             .Select(entry => (Text(node, "id"), When(entry, "updatedAt"))))];
     }

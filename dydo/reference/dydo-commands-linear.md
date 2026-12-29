@@ -25,7 +25,7 @@ prints that URL, opens it unless `--no-browser` is given, and runs until Ctrl+C.
 GET only; the key stays in the dydo process and never reaches the browser.
 
 Create a personal API key in Linear under Settings > Account > Security & access > Personal API keys.
-Replace `<your key>` in the commands below with that key.
+
 
 On **Windows PowerShell**, set it for this session and save it for your Windows account:
 
@@ -70,16 +70,16 @@ not drawn.
 sub-tickets opens its own map instead. No line is drawn between a ticket and what it holds.
 
 **Order.** Every map and the inside of every expanded card follow the same rules. Tickets joined by the links
-drawn between them form a group, and in a group a blocker sits left of what it blocks. The one exception is a
-blocking loop, such as two cards that block each other: one of its links has to go back to the left. Of two
-related tickets the older sits left, unless blocking links put it right. A group's longest blocking chain runs
-along its top: the chain's cards share one top edge, and no other card of the group rises above them. The
-group with the longest chain of all stands above everything else. Below it, left to right is time: a group is
-as old as its first ticket and never stands right of a newer one, and tickets linked to nothing stand in one
-block a day, four wide, under the day they were opened: in progress first, then in review, waiting and closed.
-When the row grows too wide, neighbours share a column, the older on top; past the height of a screen the map
-only grows to the right. A map too big to read whole opens at its newest end. Nothing stores a position.
-Tickets opened at the same moment go by their Linear id.
+drawn between them form a group, and in a group a blocker sits left of what it blocks. Only in a blocking loop
+does one link go back to the left. Of two related tickets the older sits left, unless blocking links put it
+right. A group's longest blocking chain runs along its top: the chain's cards share one top edge, and no other
+card of the group rises above them. The group with the longest chain of all stands above everything else.
+Below it, left to right is time: a group is as old as its first ticket and never stands right of a newer one,
+and tickets linked to nothing stand in one block a day, four wide, under the day they were opened: in progress
+first, then in review, waiting and closed. When the row grows too wide, neighbours share a column, the older
+on top; past the height of a screen the map only grows to the right. A map too big to read whole opens at its
+newest end. Nothing stores a position.
+
 
 A card also says what Linear records of the work on its ticket, by the same rules as the [board](#board), so
 the two agree:
@@ -107,7 +107,7 @@ The URL holds the view: `team`, `project`, `at` for the ticket whose map is open
 for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so
 Back returns; expanding rewrites the URL in place. A reload or a shared link opens the same view. An id the
 map does not have is ignored, and a `focus` that is not on the named map opens the map that holds its card.
-The browser remembers whether the legend, folded at first, was left open.
+
 
 The server keeps only the latest successful map of each opened Project, in `dydo/map` under the OS user's
 local application data, apart for each endpoint and key. A corrupt or unreadable file counts as a miss. Delete
@@ -117,8 +117,7 @@ opened. `DYDO_MAP_CACHE_DIR` overrides the cache root for isolated tests.
  The viewer is embedded when `viewer/dist/` was built before dydo; a dydo built
 without it serves a page at `/` saying the viewer was not built, and `dydo map --help` says so too.
 
-`DYDO_LINEAR_ENDPOINT` replaces the Linear GraphQL URL. It is a test seam for pointing dydo map at a
-fake Linear, not a user setting.
+`DYDO_LINEAR_ENDPOINT` replaces the Linear GraphQL URL. It is for tests, not a user setting.
 
 ### dydo survey
 
@@ -131,10 +130,15 @@ dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by P
 dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
-`dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
+`dydo survey` reads one Project with the user's `LINEAR_API_KEY` and prints plain text. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
 the same key help as [dydo map](#dydo-map) and exits `2` before any request.
+
+Survey, board and map restart the whole read once if Linear repeats a ticket in a paged list or
+omits a started ticket from a history lookup. If the second read is also incomplete, survey and
+board print only an error and exit `2`. The map returns a Linear error and keeps the last saved map.
+A ticket returned with empty history still counts as unchanged since creation.
 
 #### Board
 
@@ -168,7 +172,7 @@ ticket. A should or a nit is no part, because it waits by design.
 form one group, the oldest first. A row reads:
 
 ```text
-  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY> | inside: <n> (<how many are closed, in review, in progress, not started>) | waits for: <KEYs>
+  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY> | inside: <n> (<by stage>) | waits for: <KEYs>
 ```
 
 - `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled

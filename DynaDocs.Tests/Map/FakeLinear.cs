@@ -40,10 +40,15 @@ internal sealed partial class FakeLinear : IDisposable
         call => throw new InvalidOperationException($"the fake has no answer for {call.Operation}");
 
     /// <summary>
-    /// The answer when dydo looks up its tickets' older Reviews, their last changes, or the closed tickets inside or before
-    /// them; there are none by default.
+    /// By default there are no older Reviews, no closed tickets inside or before the ones asked about, and every requested
+    /// ticket has empty history.
     /// </summary>
-    public Func<LinearCall, string> Lookup { get; set; } = _ => LinearJson.LinkedPage();
+    public Func<LinearCall, string> Lookup { get; set; } = call => call.Operation == "LastChanges"
+        ? LinearJson.LinkedPage([.. TicketId().Matches(call.Query).Select(id => $"\"id\":{id.Value},\"history\":{{\"nodes\":[]}}")])
+        : LinearJson.LinkedPage();
+
+    [GeneratedRegex("\"id-[0-9]+\"")]
+    private static partial Regex TicketId();
 
     /// <summary>Answers each call with HTTP 200 and the body for it.</summary>
     public void Serve(Func<LinearCall, string> body) => Answer = call => Task.FromResult((200, body(call)));
