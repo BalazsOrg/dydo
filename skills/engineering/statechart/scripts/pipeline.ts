@@ -21,6 +21,7 @@ import { pathEvidence } from "./passes/path-evidence.ts";
 import { bugs, drawOrder, walk } from "./passes/reach.ts";
 import { regionsLie } from "./passes/region-check.ts";
 import { drawRegions } from "./passes/regions.ts";
+import { withScope } from "./passes/scope.ts";
 import { stepNotes } from "./passes/step-notes.ts";
 
 function* inParts(lines: string[]) {
@@ -74,7 +75,7 @@ export function compile(result: CheckResult, view: CheckedView) {
       ? project(result.graph, walked, view, found)
       : { chart: undefined, stories: new Map<Bug, Story>() };
   const { chart, lines } = written(result, walked, found, drawnChart);
-  const text = report(result, found, chart, stories);
+  const text = withScope(report(result, found, chart, stories), result);
   const files = new Map<string, Iterable<string | Uint8Array>>();
   if (lines) files.set("chart.mmd", inParts(lines));
   files.set("report.md", [text]);
