@@ -29,42 +29,17 @@ over `dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity
 If StyleCop is new to the project, the `none` lines in the SA1402 example let you start with
 only the rules you select. If the project already uses StyleCop, keep its category settings.
 
-StyleCop's own code fix applies SA1201 through SA1204. Use version 1.3.180 or later. The fix
-keeps initializers in order only when two settings hold for every file it touches: the trait
-order contains `kind`, and the member kind order is set explicitly. Add both in `.editorconfig`
-under `[*.cs]`, below any ordering lines the project already has, so these win. They are
-StyleCop's default traits and the predefined SA1201 order, so a project on the defaults keeps
-the same check:
-
-```ini
-stylecop.ordering.elementOrder = kind, accessibility, constant, static, readonly
-stylecop.ordering.memberKindOrder = field, constructor, destructor, delegate, event, enum, interface, extension, property, indexer, conversionOperator, operator, method, struct, class
-```
-
-A project with its own trait order may keep it, in any sequence, if it contains `kind`; without
-`kind`, SA1201 checks no member kinds anyway. Other settings can override these. `elementOrder`
-or `memberKindOrder` under `orderingRules` in a `stylecop.json` the project includes as an
-`AdditionalFiles` item wins over `.editorconfig`, so set both there instead when the file has
-either. Within one `.editorconfig`, the last matching line for a key wins, whichever section
-holds it, and an `.editorconfig` closer to the file wins over its parents. Give each matching
-section and nested file both lines, or remove its ordering lines. Don't run the fix until every
-file's effective settings hold both. Then apply the fixes from the folder that holds the project
-or solution:
+Let these four checks report only. Move the members by hand, or have an agent do it that reads what
+each type is, because the order of members can be behavior: the layout of a struct, the methods of a
+COM interface, what a record prints, the JSON of a type, and initializers that build on each other.
+Where the order has to stay, suppress the check there with a reason. A plain `dotnet format` moves
+members too once the checks are errors, so leave them out of it:
 
 ```sh
-dotnet format analyzers --diagnostics SA1201 SA1202 SA1203 SA1204 --severity error
+dotnet format --exclude-diagnostics SA1201 SA1202 SA1203 SA1204
 ```
 
-With both settings, the fix never moves a field, event or auto-property initializer across
-another in the same sequence, static or instance, so initializers keep their run order. It
-withholds any such move, and moves across preprocessor directives or regions, and leaves their
-diagnostics in place. Other moves in the same type still apply. Without them, the fix checks
-only direct field dependencies and can reorder initializers.
-
-Move a withheld member by hand, keeping the relative order within each initializer sequence.
-For example, a public static field moved ahead of a private field it reads can capture the
-private field's default value. If the required order conflicts with a dependency, resolve it
-first. Make the build pass in the same change that enables the check.
+Make the build pass in the same change that enables the check.
 
 ### Roslynator.Analyzers
 
