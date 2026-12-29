@@ -19,7 +19,7 @@ const projects = [
 ];
 
 function renderPicker(overrides: Partial<Parameters<typeof ProjectPicker>[0]> = {}) {
-  const props = { projects, value: null, disabled: false, onSelect: vi.fn(), ...overrides };
+  const props = { projects, read: 'ready' as const, value: null, disabled: false, onSelect: vi.fn(), ...overrides };
   render(<ProjectPicker {...props} />);
   return props;
 }
@@ -94,6 +94,18 @@ describe('ProjectPicker', () => {
     expect(screen.getByText('Canceled').className).toBe('picker-cue cue-canceled');
     fireEvent.change(search(), { target: { value: 'nothing' } });
     expect(screen.getByText('No Projects match.')).toBeTruthy();
+  });
+
+  it.each([
+    ['they load', { read: 'loading' as const, projects: [] }, 'Loading the Projects…', 'Loading the Projects…'],
+    ['they could not be read', { read: 'failed' as const, projects: [] }, 'The Projects could not be read.', 'The Projects could not be read.'],
+    ['all are canceled', { projects: [project('Dropped map', 'canceled', 'Canceled')] }, 'This team has only canceled Projects. Search to find one.', 'No Projects match.'],
+  ])('trap: DYD-5032, the list said the team has no Projects while there are some | says what is so when %s', (_when, props, empty, searched) => {
+    renderPicker(props);
+    openPicker();
+    expect(screen.getByText(empty)).toBeTruthy();
+    fireEvent.change(search(), { target: { value: 'nothing like it' } });
+    expect(screen.getByText(searched)).toBeTruthy();
   });
 
   it('says when the team has no Projects', () => {

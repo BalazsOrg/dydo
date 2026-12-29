@@ -2,8 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import type { Project } from '../api/types';
 import { pickerSections, rowKey, targetLabel, type ListState, type Row } from './projectList';
 
+/** How the read of the team's Projects stands. */
+export type ProjectList = 'loading' | 'failed' | 'ready';
+
 interface ProjectPickerProps {
   projects: Project[];
+  read: ProjectList;
   value: string | null;
   disabled: boolean;
   onSelect: (id: string) => void;
@@ -13,7 +17,7 @@ interface ProjectPickerProps {
 const FRESH: ListState = { query: '', closedExpanded: false, showAllClosed: false };
 
 /** The Project choice: a button naming the selection that opens a searchable, status-grouped listbox. */
-export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPickerProps) {
+export function ProjectPicker({ projects, read, value, disabled, onSelect }: ProjectPickerProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(FRESH);
@@ -164,7 +168,7 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
               </div>
             ))}
           </div>
-          {rows.length === 0 && <p className="picker-empty">{list.query.trim() === '' ? 'This team has no Projects.' : 'No Projects match.'}</p>}
+          {rows.length === 0 && <p className="picker-empty">{emptyText(read, projects, list.query)}</p>}
         </div>
       )}
     </div>
@@ -192,4 +196,12 @@ function RowContent({ row, today }: { row: Row; today: Date }) {
       {date !== null && <span className={`picker-date${date.overdue ? ' overdue' : ''}`}>{date.text}</span>}
     </>
   );
+}
+
+/** Why the list shows no row. Canceled Projects are found only by searching. */
+function emptyText(read: ProjectList, projects: Project[], query: string): string {
+  if (read === 'loading') return 'Loading the Projects…';
+  if (read === 'failed') return 'The Projects could not be read.';
+  if (query.trim() !== '') return 'No Projects match.';
+  return projects.length === 0 ? 'This team has no Projects.' : 'This team has only canceled Projects. Search to find one.';
 }

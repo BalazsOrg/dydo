@@ -36,6 +36,21 @@ test('selectors write team and Project into the URL and draw the map', async ({ 
   await page.screenshot({ path: 'e2e/screenshots/scenario.png' });
 });
 
+test('trap: DYD-4844, the legend lay on the zoom and fit buttons | each of them can be clicked, also in a small window', async ({ page }) => {
+  await serveFixtures(page);
+  for (const size of [{ width: 1600, height: 1000 }, { width: 900, height: 600 }]) {
+    await page.setViewportSize(size);
+    await page.goto(mapUrl(SCENARIO_PROJECT));
+    await expect(node(page, 'DYD-272').or(page.locator('.react-flow__node')).first()).toBeVisible();
+    const view = page.locator('.react-flow__viewport');
+    for (const name of ['Zoom In', 'Zoom Out', 'Fit View']) {
+      const before = await view.getAttribute('style');
+      await page.getByRole('button', { name }).click({ timeout: 5000 });
+      if (name !== 'Fit View') await expect(view).not.toHaveAttribute('style', before ?? '');
+    }
+  }
+});
+
 test('a Project opens on its top-level tickets, and a reload keeps the plates expanded in the URL', async ({ page }) => {
   await serveFixtures(page);
   await page.goto(mapUrl(SCENARIO_PROJECT));

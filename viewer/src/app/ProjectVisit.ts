@@ -52,7 +52,8 @@ export class ProjectVisit {
 
   refresh(): void {
     if (this.abort.signal.aborted || !this.savedSettled) return;
-    this.state = { ...this.state, refreshing: true, refreshFailure: null };
+    // The last failure stays on screen while the retry runs: it says why the map is an old one.
+    this.state = { ...this.state, refreshing: true };
     this.emit();
     void fetchGraph(this.project, this.abort.signal).then(
       (graph) => { if (!this.abort.signal.aborted) { this.pending = graph; this.apply(); } },
@@ -69,7 +70,9 @@ export class ProjectVisit {
 
   layoutFailed(graph: Graph): void {
     if (this.state.savedAt === null || valueOf(this.state.graph) !== graph) return;
-    this.state = { ...this.state, graph: this.state.refreshFailure === null ? null : { failure: this.state.refreshFailure }, savedAt: null, refreshFailure: null };
+    const { refreshing, refreshFailure } = this.state;
+    const settled = refreshFailure !== null && !refreshing;
+    this.state = { ...this.state, graph: settled ? { failure: refreshFailure } : null, savedAt: null, refreshFailure: settled ? null : refreshFailure };
     this.emit();
     this.apply();
   }

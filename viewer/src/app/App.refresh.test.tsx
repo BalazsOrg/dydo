@@ -93,7 +93,7 @@ describe('App refresh in place', () => {
     expect(transform()).toBe(viewport);
     expect(window.location.search).toBe(search);
     await waitFor(() => expect(refreshButton().disabled).toBe(false));
-    expect(screen.getByText('Project One: 5 tickets, 1 plates')).toBeTruthy();
+    expect(screen.getByText('Project One: 5 tickets, 1 plate')).toBeTruthy();
   });
 
   it('fades a removed ticket out on the old map before the new one replaces it', async () => {
@@ -131,6 +131,21 @@ describe('App refresh in place', () => {
     fireEvent.click(refreshButton());
     expect((await notice()).textContent).toBe('No changes');
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('trap: DYD-5030, the reason a refresh failed vanished as soon as the next one started | the error stays while the retry runs, and a new one replaces it', async () => {
+    await openMap();
+    served.graph = () => json({ error: { code: 'linear_error', message: 'Linear failed.' } }, 502);
+    fireEvent.click(refreshButton());
+    expect((await screen.findByRole('alert')).textContent).toBe('linear_error Linear failed.');
+    let answer!: (response: Response) => void;
+    served.graph = () => new Promise<Response>((done) => { answer = done; }) as unknown as Response;
+    fireEvent.click(refreshButton());
+    await waitFor(() => expect(refreshButton().getAttribute('aria-busy')).toBe('true'));
+    expect(screen.getByRole('alert').textContent).toBe('linear_error Linear failed.');
+    answer(json({ error: { code: 'linear_rate_limited', message: 'Too many reads.' } }, 503));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('linear_rate_limited Too many reads.'));
+    expect(card('T-X')).not.toBeNull();
   });
 
   it('draws a map a refresh fetched after the first fetch failed, with nothing to compare', async () => {
@@ -239,7 +254,7 @@ describe('App refresh in place', () => {
       answer.resolve(json(withoutX));
       await new Promise((settle) => setTimeout(settle, 20));
     });
-    expect(screen.getByText('Project Two: 1 tickets, 0 plates')).toBeTruthy();
+    expect(screen.getByText('Project Two: 1 ticket, 0 plates')).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
   });
 
