@@ -8,13 +8,15 @@ date: 2026-12-29
 
 ## Summary
 
-Agents can keep `--locked-mode` on a .NET restore, suppress npm scripts and use pnpm offline
+Agents can keep `--locked-mode` on a .NET restore, use `--ignore-scripts` or `--prefer-offline`
+with npm ci or frozen pnpm installs, and use pnpm offline
 with a frozen lockfile. A reference between C# projects no longer prompts for package approval.
 The [install warning](../../../../understand/guard-system-nudges.md) still covers adding packages.
 
 Bash can discard standard output with `>/dev/null` beside a variable. The guard explains
 multiline writes and possible redirects, and asks for a fresh call when a check times out.
-Timeouts still refuse the call. Plan-mode guidance names shipped skills, the memory refusal
+Timeouts now refuse the call even on the second check during file analysis (DYD-5254).
+Plan-mode guidance names shipped skills, the memory refusal
 links to the current repository and comment notices no longer claim the adopter's CI will fail.
 
 ## Files Changed

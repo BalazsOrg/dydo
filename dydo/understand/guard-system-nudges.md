@@ -45,8 +45,8 @@ its verb, with the original spelling and quotes.
 
 | Command | When the warning stays quiet |
 |---|---|
-| `pnpm install --frozen-lockfile` | No package. Supports a project directory (`-C` or `--dir`), `--store-dir`, `--offline` and `--prefer-offline`. |
-| `npm ci` | No package. Supports `--cache`, `--ignore-scripts`, `--no-audit` and `--no-fund`. |
+| `pnpm install --frozen-lockfile` | No package. Supports a project directory (`-C` or `--dir`), `--store-dir`, `--offline`, `--prefer-offline` and `--ignore-scripts`. |
+| `npm ci` | No package. Supports `--cache`, `--ignore-scripts`, `--prefer-offline`, `--no-audit` and `--no-fund`. |
 | `dotnet restore` | At most one project or solution path. Supports `--locked-mode`, `-v level` and `-r runtime`. |
 
 Each path is one shell word, which can include quoted spaces. In Bash it can also hold a

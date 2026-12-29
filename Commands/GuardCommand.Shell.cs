@@ -73,10 +73,7 @@ public static partial class GuardCommand
             return null;
 
         if (dangerReason == BashCommandAnalyzer.CheckTimeout)
-        {
-            Console.Error.WriteLine($"BLOCKED: {dangerReason}");
-            return ExitCodes.ToolError;
-        }
+            return RefuseDangerousCheckTimeout();
 
         Console.Error.WriteLine("BLOCKED: Dangerous command pattern detected.");
         Console.Error.WriteLine($"  Reason: {BashCommandAnalyzer.RefusalText(command, dangerReason)}");
@@ -99,11 +96,19 @@ public static partial class GuardCommand
         return ExitCodes.ToolError;
     }
 
+    private static int RefuseDangerousCheckTimeout()
+    {
+        Console.Error.WriteLine($"BLOCKED: {BashCommandAnalyzer.CheckTimeout}");
+        return ExitCodes.ToolError;
+    }
+
     private static int? AnalyzeAndCheckBashOperations(
         string command, string directory, OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
         HostMemoryFolders memory)
     {
         var analysis = bashAnalyzer.Analyze(command);
+        if (analysis.DangerousPatternReason == BashCommandAnalyzer.CheckTimeout)
+            return RefuseDangerousCheckTimeout();
 
         foreach (var warning in analysis.Warnings)
             Console.Error.WriteLine($"WARNING: {warning}");
@@ -115,7 +120,10 @@ public static partial class GuardCommand
         {
             Console.Error.WriteLine("BLOCKED: The guard cannot verify writes with the bypass patterns listed above.");
             if (analysis.HasCommandLineBreak)
-                Console.Error.WriteLine("  Submit each line separately or join dependent commands with && on one line. Use the editor for multiline scripts.");
+            {
+                Console.Error.WriteLine("  If this is one command, remove the line continuation and keep the command on one line.");
+                Console.Error.WriteLine("  Submit separate commands individually or join dependent commands with &&. Use the editor for multiline scripts.");
+            }
             if (!analysis.HasCommandLineBreak || analysis.Warnings.Count > 1)
                 Console.Error.WriteLine("  Use literal paths for writes and separate them from expansions.");
             if (command.Contains('>'))

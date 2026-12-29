@@ -19,7 +19,8 @@ Evaluate one tool call against the two path tiers, the dangerous-command rules, 
 nudges. Runtime hooks invoke this command automatically; the argument form is for diagnostics.
 
 If a check times out, the call is refused. Submit the same call again for a fresh check.
-For a multiline write, submit each command separately and use literal paths. In Bash, join
+For one command split over lines, remove the continuation and keep it on one line.
+For several writes, submit each command separately and use literal paths. In Bash, join
 dependent commands with `&&`. See [restore options and project references](../understand/guard-system-nudges.md)
 before dropping a lock or script restriction in response to an install warning.
 

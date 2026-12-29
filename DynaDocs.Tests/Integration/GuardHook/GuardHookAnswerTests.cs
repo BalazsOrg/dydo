@@ -74,6 +74,16 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4438 a continued command must stay together")]
+    public async Task ContinuedWrite_ExplainsHowToKeepOneCommandTogether()
+    {
+        await InitProjectAsync("none");
+        var reason = (await ShellAsync("Bash", "cp a.txt \\\n  b.txt")).AssertPreToolUseDenied();
+        Assert.Contains("one command", reason);
+        Assert.Contains("continuation", reason);
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-4438 literal lines were blamed on variable expansion")]
     public async Task MultilineWrite_ExplainsHowToSeparateCommands()
     {

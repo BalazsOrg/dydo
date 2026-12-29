@@ -74,6 +74,8 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
     [InlineData("first", "git status --short")]
     [InlineData("last", "echo ready")]
     [InlineData("last", "git status --short")]
+    [InlineData("second-pass", "echo ready")]
+    [InlineData("second-pass", "cp a.txt b.txt")]
     public async Task RuleTimeout_RefusesWithRetryAdviceOnEveryAttempt(string rule, string command)
     {
         await InitProjectAsync();

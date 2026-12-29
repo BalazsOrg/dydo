@@ -12,8 +12,12 @@ type: concept
 
 A literal `>/dev/null` in Bash discards output. A redirection to a file still counts as a write.
 The guard can read `>` inside `[[ ... ]]` as a possible redirection and refuse it beside a variable.
-When line breaks prevent checking a write, submit the commands separately or join dependent
-commands on one line with `&&`. Use the file editor for multiline script content.
+For one command split across lines, remove the line continuation and keep the arguments together
+on one line. Submit separate commands individually or join dependent commands with `&&`.
+Use the file editor for multiline script content.
+
+The guard checks dangerous patterns before the nudges and again during file analysis.
+If either check times out, the guard refuses the call and asks the agent to try again.
 
 Bash commands get deeper treatment than direct tool calls:
 

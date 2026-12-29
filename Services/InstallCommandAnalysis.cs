@@ -263,7 +263,7 @@ internal sealed partial class InstallCommandAnalysis
             Operation.Ci => !complete || _operands.Count != 0 || _options.Count(o => o.Name == "--cache") > 1
                 || _options.Any(option => option switch
                 {
-                    ("--ignore-scripts" or "--no-audit" or "--no-fund", null) => false,
+                    ("--ignore-scripts" or "--no-audit" or "--no-fund" or "--prefer-offline", null) => false,
                     ("--cache", var path) => !IsPath(path),
                     _ => true
                 }),
@@ -291,7 +291,7 @@ internal sealed partial class InstallCommandAnalysis
 
             return _options.Any(option => option.Name switch
             {
-                "--frozen-lockfile" or "--offline" or "--prefer-offline" => option.Value != null,
+                "--frozen-lockfile" or "--offline" or "--prefer-offline" or "--ignore-scripts" => option.Value != null,
                 "--store-dir" or "--dir" or "-C" => !IsPath(option.Value),
                 _ => true
             });
