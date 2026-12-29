@@ -40,6 +40,10 @@ Local changes:
   checks with strict types; the unused bindings upstream left in byte-identical files stay.
   `worker.ts` and `native-entry.ts` write each part through `Buffer.from`, the same bytes as
   upstream's string-only conversion, without the arm no compiled part reaches.
+- The region check builds the possible starts and joint moves one at a time and stops at
+  the first one the model lacks; upstream builds the whole product first. The loop check
+  compares an exit's label and whole destination with the steps of the loop's own states;
+  upstream compares each region alone. `test/regions.test.ts` covers both.
 - CLI output validation, worker launch and publication are local functions
   to meet the cognitive-complexity limit; verdict classification avoids a nested ternary.
   Native lifecycle tests retain real tool execution with absolute, relative, bare and
