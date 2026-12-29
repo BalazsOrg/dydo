@@ -8,13 +8,12 @@ date: 2026-12-23
 
 ## Summary
 
-**Check .NET before you update dydo with `dotnet tool`.** `dotnet --list-runtimes` must list
-`Microsoft.NETCore.App` 10.0.16 or a later 10.x. Without it the update reports success, but dydo can't
-start, and Claude Code then lets every call through: no running session has a guard. See step 1.
+On Linux and macOS `dotnet tool` now installs a native dydo with .NET built in. On a busy Linux machine its guard answered
+`git status` in 15 ms, where 3.6.0 took 662 ms.
 
 In 4.0.0 every agent that holds a ticket is that ticket's captain. The separate crew skills, such as
 `code-writer` and `reviewer`, are gone, and their work is described in skills any captain can use. One
-command, `dydo archive`, removes branches and worktrees and keeps a copy. dydo no longer comes from npm.
+command, `dydo archive`, removes branches and worktrees and keeps a copy.
 
 Most of the upgrade runs by itself. It keeps what you wrote, and asks before it removes or replaces any
 of it. These parts are yours: update dydo on every machine, trust the changed Codex hooks, list the
@@ -26,21 +25,14 @@ on it.
 
 ## Upgrade steps
 
-1. **Before the update, check .NET, then install the new dydo.** Until you have it, don't run
-   `dydo clean`: it can lose commits, as the end of this step explains.
-   - **First run `dotnet --list-runtimes`.** If `Microsoft.NETCore.App` 10.0.16 or a later 10.x isn't
-     there, install it before anything else. SDK 10.0.405 brings it. If you updated without it, every
-     `dydo` command ends with exit code 150 and Claude Code runs without the guard until you install it.
-   - Run `dotnet tool install -g dydo`. If `dotnet tool list -g` already lists dydo, run
-     `dotnet tool update -g dydo` instead. Both need the .NET 10 SDK. Run them outside your project,
-     because a `global.json` there can stop them.
-   - Without the SDK, take the archive for your platform from the GitHub release and put `dydo` on
-     `PATH`. It needs no .NET, so the check above doesn't apply.
-   - Open a new shell. `which -a dydo` (Windows: `where.exe dydo`) must list the new copy. Only then, if
-     `npm ls -g dydo` lists an old one, run `npm uninstall -g dydo`: without any copy there is no guard.
-   - Check that `dydo version` prints 4.0.0.
-
-   Change any script or CI job that installs dydo from npm the same way.
+1. **Install the new dydo.** Until you have it, don't run `dydo clean`: it can lose commits, as the end of
+   this step explains.
+   - Run `dotnet tool update -g dydo`, outside your project, because a `global.json` there can stop it. It
+     needs a .NET SDK, 10 or later. When it is cut off, run it again at once: until then there may be no
+     `dydo`, and without one there is no guard.
+   - Open a new shell. `which -a dydo` lists the new copy alone, and `dydo version` prints 4.0.0.
+   - On Windows and Alpine Linux dydo runs on the installed .NET instead.
+     [The install page](../../../../guides/getting-started.md#1-install-or-update-dydo) says what it needs there.
 
    The new dydo is stricter at once, in every project on the machine. So before agents work again, run
    these two in each project:
@@ -51,7 +43,7 @@ on it.
      picture or a log, the guard refuses every `gh pr create`, saying "This PR would not match the
      branch in your tree". Move such files elsewhere and commit that, now or in step 6.
 
-   **Why no `dydo clean` before 4.0.0:** in 3.5 and 3.6 it can delete a branch whose commits exist nowhere
+   **Why no `dydo clean` before 4.0.0:** in 3.6 it can delete a branch whose commits exist nowhere
    else, such as a reverted experiment or the single commits of a squash-merged branch. Tell your agents
    too, because the old rules have them run it after a merge. Until Git cleans up,
    `git fsck --lost-found` may still find lost commits.
@@ -59,8 +51,7 @@ on it.
    `skills/productivity/update-dydo/SKILL.md` from the `v4.0.0` tag, in a clone of dydo's repository
    outside your project. Follow that copy from its step 1, in your own top-level session. Leave your
    project's copy in place for the merge. If an older updater brought you here, stop before it merges
-   and start with the 4.0.0 copy. A project on 3.4.1 or older has no updater and no `dydoVersion`. It
-   starts here too.
+   and start with the 4.0.0 copy.
 
    The new updater doesn't copy the tests dydo keeps for its own skills. It removes the unchanged copies
    an older update brought in, and lists them. A copy your project changed stays until you decide, and
@@ -125,6 +116,10 @@ on it.
    - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
      logs and archives, and pictures too. So does a page with the executable bit. Each stops
      `gh pr create`, as in step 1. Ask before removing or moving a file.
+   - The folder that `structure.root` in `dydo.json` names has to exist and hold an `index.md`. `check` read
+     another `docs/` folder before, or none, and said that all was well. `dydo index` writes a missing index.
+   - A folder name is read whole, so `1. Getting Started` or `api.V2_Draft` is an error now.
+   - The `date` of a decision or changelog page has to be a real day, written `YYYY-MM-DD`.
 7. **After the merge, let large files through.** Four files dydo ships are over the token limit. With
    the user's OK, list those the project gained or changed in `token-limit.ignore` at the project root,
    each under its own `#` line with the reason:
@@ -148,8 +143,7 @@ on it.
    to a Linear document on its Project, keep it, or delete it. Change nothing without that answer.
 10. **After the merge, name your models.** Captains choose from
     `skills/roles/officers/ticket-captain/resources/roster.md`. The short list it ships with is a
-    placeholder. dydo's maker will write their own later, and every project can write its own now: ask
-    the user which models their agents may use, and put those in its place.
+    placeholder. Ask the user which models their agents may use, and put those in its place.
 11. **After the merge, look at `testing.runner` in `dydo.json`.** dydo now looks for a bare name on `PATH`
     only. If the first item is the plain name of a file in the project, such as `run.sh`, it has to become
     a path, `./run.sh`. Names of installed programs, such as `python`, stay, if they are on the `PATH`
@@ -163,6 +157,9 @@ on it.
     - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
       has unresolved conflicts.
 
+    Over SSH, `dydo archive` now asks nothing: no passphrase, no password, no question about an unknown host.
+    Tell the user to load a key that has a passphrase into an ssh agent first.
+
     Show T3 Code users [T3 worktrees](./dydo-4-0-0-what-changed.md#commands).
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the
     `pr` skill, show the user and update the check and its examples. The door line now comes first,
@@ -172,9 +169,7 @@ on it.
     `.claude/settings.json`, `.codex/hooks.json` and `.codex/rules/dydo.rules` change. They go into the
     update's commit, which is the user's.
     - Everyone who works on the project installs 4.0.0, as in step 1, before that commit reaches a branch
-      they pull. **A dydo of 3.4.1 or older can't run the new Claude hook. A fresh clone there has no
-      guard. Claude Code shows only a "hook failed" notice.** One from 3.5.0 to 3.6.0 still guards, but
-      shows an error after each file an agent writes.
+      they pull. A 3.6.0 still guards with the new hooks, but shows an error after each file an agent writes.
     - Everyone who uses Codex, the user included, reopens the project after the change and trusts the
       changed hooks. **Until they do, their Codex runs without the guard.**
     - **If `dydo init <host> --join` ends with an error, the guard may be off.** Show the user the message,
@@ -183,8 +178,6 @@ on it.
       many or a `//` comment.
     - `dydo init codex` also stops, naming an "ambiguous table header", when `.codex/config.toml` has tables
       such as `[agents.reviewer]` but no `[agents]` line. Add an empty `[agents]` line above them.
-    - A checkout last set up by 3.4.1 or older stays guarded. It shows an error when an agent stops, until
-      `dydo init <host> --join` runs there.
 15. **After activation, refresh two warnings in `dydo.json`.** `dydo adopt` doesn't change a warning that
     is already there, so a project from 3.6.0 keeps the old install warning, which misses
     `dotnet package add` and stops some harmless restores. For it and the warning about documents outside
@@ -206,7 +199,7 @@ on it.
 18. **After activation, prepare `dydo merge`,** if the user's agents use it. Ask the user to set
     `LINEAR_API_KEY` where the agents run. Without it every merge is refused. Check that `git --version` is
     2.40 or later there. Pull requests already open need a PASS line that ends with
-    `; review <Review ticket>`.
+    `; review <Review ticket>`: its key or its plain address. A link with a title of its own is refused.
 19. **After activation, ask whether agents may merge into the default branch.** Without a `guardPaths` list
     in `dydo.json` on that branch, nothing lands there without the user's click, as before. To turn it on,
     the user adds the list: the paths whose change must wait for them, such as CI workflows, the files that
