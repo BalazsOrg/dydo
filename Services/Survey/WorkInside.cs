@@ -9,6 +9,11 @@ using DynaDocs.Services.Map.Contract;
 /// </summary>
 internal sealed class WorkInside
 {
+    private const string Closed = "closed";
+    private const string InReview = "in review";
+    private const string InProgress = "in progress";
+    private const string NotStarted = "not started";
+
     private readonly LinearBoardRead _read;
     private readonly ILookup<string, MapIssue> _under;
 
@@ -23,20 +28,22 @@ internal sealed class WorkInside
     /// <summary>Such as <c>15 (12 closed, 3 in progress)</c>, or null for a ticket that holds none.</summary>
     public string? Of(MapIssue issue)
     {
-        var closed = _under[issue.Id].Append(issue).Sum(one => _read.ClosedInside.GetValueOrDefault(one.Id));
-        var open = _under[issue.Id].ToLookup(StageOf);
-        var counts = new[] { (Name: "closed", Count: closed), ("in review", open["in review"].Count()), ("in progress", open["in progress"].Count()), ("not started", open["not started"].Count()) };
-        var total = counts.Sum(count => count.Count);
-        return total == 0 ? null : $"{total} ({string.Join(", ", counts.Where(count => count.Count > 0).Select(count => $"{count.Count} {count.Name}"))})";
+        var counts = _under[issue.Id].CountBy(StageOf).ToDictionary();
+        counts[Closed] = _under[issue.Id].Append(issue).Sum(one => _read.ClosedInside.GetValueOrDefault(one.Id));
+        var said = new[] { Closed, InReview, InProgress, NotStarted }.Where(stage => counts.GetValueOrDefault(stage) > 0).ToList();
+        return said.Count == 0 ? null : $"{counts.Values.Sum()} ({string.Join(", ", said.Select(stage => $"{counts[stage]} {stage}"))})";
     }
 
     private string StageOf(MapIssue issue)
     {
         var stages = _under[issue.Id].Append(issue).Select(OwnStage).ToHashSet();
-        return stages.Contains("in progress") ? "in progress" : stages.Contains("in review") ? "in review" : "not started";
+        return new[] { InProgress, InReview }.FirstOrDefault(stages.Contains) ?? NotStarted;
     }
 
-    private static string OwnStage(MapIssue issue) =>
-        issue.State.Type != "started" ? "not started"
-        : issue.State.Name.Contains("review", StringComparison.OrdinalIgnoreCase) ? "in review" : "in progress";
+    private static string OwnStage(MapIssue issue)
+    {
+        if (issue.State.Type != "started")
+            return NotStarted;
+        return issue.State.Name.Contains("review", StringComparison.OrdinalIgnoreCase) ? InReview : InProgress;
+    }
 }
