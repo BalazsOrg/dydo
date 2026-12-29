@@ -1,8 +1,23 @@
+import { useState } from 'react';
 import { EDGE_COLORS } from '../layout/toFlow';
 
+/** Kept for the next visit, like the theme. */
+const LEGEND_KEY = 'dydo-map-legend';
+
+/** Starts folded, as it lies over the map, and stays as the reader left it. */
 export function Legend() {
+  const [open, setOpen] = useState(wasOpen);
+  const keep = (next: boolean) => {
+    if (next === open) return;
+    setOpen(next);
+    try {
+      localStorage.setItem(LEGEND_KEY, next ? 'open' : 'closed');
+    } catch {
+      return;
+    }
+  };
   return (
-    <details className="legend" aria-label="Legend" open>
+    <details className="legend" aria-label="Legend" open={open} onToggle={(event) => keep(event.currentTarget.open)}>
       <summary>Legend</summary>
       <LegendLine color={EDGE_COLORS.blocks} label="blocks (arrow points at the blocked ticket)" arrow />
       <LegendLine color={EDGE_COLORS.muted} label="resolved blocker" arrow />
@@ -27,6 +42,15 @@ export function Legend() {
       </div>
     </details>
   );
+}
+
+/** Blocked storage throws on any access; it reads as folded. */
+function wasOpen(): boolean {
+  try {
+    return localStorage.getItem(LEGEND_KEY) === 'open';
+  } catch {
+    return false;
+  }
 }
 
 function LegendLine({ color, label, arrow = false, dashed = false }: { color: string; label: string; arrow?: boolean; dashed?: boolean }) {

@@ -113,6 +113,8 @@ the two agree:
 A card without any of these stays short, and a closed ticket with nothing inside is smaller still. Hovering
 names every ticket behind the line, `liveness`, `⛓` and `✓`, and the Review behind the verdict.
 
+The legend in the corner starts folded, and the browser remembers whether it was left open.
+
 The URL holds the view: besides `team`, `project` and `focus`, `at=<issueId>` names the ticket whose map is
 open, and each expanded card is one `expanded=<issueId>` parameter. Opening a map adds a step to the browser's
 history, so Back returns to the last one. Expanding or collapsing rewrites the URL in place, so a reload or a

@@ -38,10 +38,13 @@ test('selectors write team and Project into the URL and draw the map', async ({ 
 
 test('trap: DYD-4844, the legend lay on the zoom and fit buttons | each of them can be clicked, also in a small window', async ({ page }) => {
   await serveFixtures(page);
+  // It starts folded; left open, it is as large as it was.
+  await page.addInitScript(() => localStorage.setItem('dydo-map-legend', 'open'));
   for (const size of [{ width: 1600, height: 1000 }, { width: 900, height: 600 }]) {
     await page.setViewportSize(size);
     await page.goto(mapUrl(SCENARIO_PROJECT));
     await expect(node(page, 'DYD-272').or(page.locator('.react-flow__node')).first()).toBeVisible();
+    await expect(page.locator('.legend[open]')).toBeVisible();
     const view = page.locator('.react-flow__viewport');
     for (const name of ['Zoom In', 'Zoom Out', 'Fit View']) {
       const before = await view.getAttribute('style');

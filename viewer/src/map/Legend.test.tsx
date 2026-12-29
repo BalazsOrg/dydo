@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { EDGE_COLORS } from '../layout/toFlow';
 import { Legend } from './Legend';
@@ -21,6 +21,19 @@ function samples() {
 }
 
 describe('Legend', () => {
+  it('starts folded, and stays on the next visit as it was left', async () => {
+    localStorage.clear();
+    const { unmount } = render(<Legend />);
+    const legend = () => screen.getByLabelText<HTMLDetailsElement>('Legend');
+    expect(legend().open).toBe(false);
+    fireEvent.click(screen.getByText('Legend'));
+    await waitFor(() => expect(localStorage.getItem('dydo-map-legend')).toBe('open'));
+    unmount();
+    render(<Legend />);
+    expect(legend().open).toBe(true);
+    localStorage.clear();
+  });
+
   it('explains the three edge styles', () => {
     render(<Legend />);
     expect(samples()).toEqual([
