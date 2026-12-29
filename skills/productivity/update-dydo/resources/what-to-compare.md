@@ -47,7 +47,7 @@ against the project's shows the project-local ones.
 statuses, label groups and labels, and compare them with the Linear Workspace Standard the reference
 writes (`reference/linear-workspace-standard.md` in its docs root): the names and order of its
 statuses, and its Type, Scope, Mode and Severity labels. It sets no colours, ticket templates or
-Project statuses. List each difference. Create the missing label groups and labels, rename and delete
-none, and list them. List missing or misordered ticket statuses for the user's clicks. A team value only the project
+Project statuses. List each difference. Create the missing label groups and labels and list them;
+renaming, deleting and moving is asked, as the skill says. List missing or misordered ticket statuses for the user's clicks. A team value only the project
 has is a tweak: keep and list it. A project that keeps no work in Linear has nothing to compare; with
 no Linear connection in the session, list the category for the user and skip it.

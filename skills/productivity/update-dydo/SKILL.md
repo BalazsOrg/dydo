@@ -20,8 +20,11 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 **Choose the safe way yourself.** Where a step leaves a choice, keep what the project has: its edited
 text, its files and folders, its settings. Say so in the report and go on; the user can change it any
 time. Ask only for what is theirs: applying a change to a protected file, the entry file and
-`dydo.json` included, trusting changed hooks, ticket statuses in Linear, and a change outside the
-project, such as a shared host profile. Ask for these together, in as few turns as the steps allow.
+`dydo.json` included, trusting changed hooks, their own files over the token limit, and a change
+outside the project, such as a shared host profile. Ask for these together, in as few turns as the
+steps allow. **In Linear,** add missing labels and label groups yourself, and the Linear projects an
+Upgrade step tells you to create, and report them. Ask before you rename, delete or move anything
+there, and leave the ticket statuses to the user.
 
 Report to the user even if you stop early. In every report, including step 4's "current" message,
 name the comparison release or explain why you couldn't identify it. Use only the evidence you
@@ -159,9 +162,21 @@ changes as outstanding. Limit "current" to files you proved current against that
 
    **Protected files.** The guard blocks writes to the Protected Patterns in the docs root's
    `files-off-limits.md`. For each one the merge changes, write the result to a temp file outside
-   the project, show the user the diff, ask them to apply it, and carry on.
+   the project, for the user to apply.
 
    Then run the Upgrade steps step 5 put after the merge.
+
+   **Files over the token limit.** Run `dydo token-limit --base <the branch the update merges into>`.
+   It passes over a skill file held as dydo ships it, so what it names holds the project's own text.
+   Never exempt such a file yourself. First ask whether the update has to touch it at all: take back
+   a change it doesn't need, and make the others as small as they can be. For each file still named,
+   propose one answer: split it later, with a ticket, or exempt it for good. Until they split it, both
+   need an entry in the ignore file the command's message names: the file's exact path under a `#` line
+   with the ticket or the reason. Write an entry only on the user's yes. Move or drop, without
+   asking, the entry of a file the update moved or removed.
+
+   **Ask once.** In one turn, show the user the diff of each protected file to apply, and each file
+   over the limit with its size and your proposed answer. Then carry on.
 7. **Activate** the update's own checkout: for each host `dydo.json` wires, run
    `dydo init <host> --join`, then `node setup-skills.mjs` from its root. Every other checkout
    `git worktree list` shows is deferred unless the user says go naming it: `--join` writes the
@@ -187,11 +202,9 @@ changes as outstanding. Limit "current" to files you proved current against that
      the clone, each file paired as in step 4. Report every mismatch with both sides, then repair
      it; a blob that differs only in line endings stays. List, never repair, a path the project
      deleted, a file with base unknown, a protected file not applied and a path left to the user;
-   - `dydo token-limit --base <the branch the update merges into>` exits 0. It passes over a skill
-     file held as dydo ships it, so what it names holds the project's own text. List that file's exact
-     path in the project's `token-limit.ignore`, under a `#` line with the reason: over the limit
-     before the update, or holding the project's own rules. The user can shorten it another day. Move
-     or drop an entry whose file the update moved or removed;
+   - `dydo token-limit --base <the branch the update merges into>` exits 0, or names only files listed
+     for the user with their answer, or as still waiting for it. `dydo pr-ready` refuses the pull
+     request until each has an entry or is under the limit;
    - every Upgrade step step 5 kept is applied or listed for the user;
    - `dydo check` exits 0; warnings are fine. Where the update removed or moved the target of a
      link, put in the new target the Upgrade steps name and leave the words, in old records too;
@@ -205,7 +218,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;
    files left for them to decide; leftovers to delete; test trees removed; mode and blob mismatches;
-   `token-limit.ignore` entries added; choices you made for them; upgrade steps applied; project tweaks kept;
+   files over the token limit, each with its size, the user's answer and any entry added; what you
+   added in Linear; choices you made for them; upgrade steps applied; project tweaks kept;
    checkouts step 7 deferred, each with what to run there; dydo defects found; the step 8 output.
    Name the machine-local files, the git-ignored ones `init` and `setup-skills.mjs` write
    (`.gitignore`, the reference install): after pulling, each teammate needs a CLI at new or

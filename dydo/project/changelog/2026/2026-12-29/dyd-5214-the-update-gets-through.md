@@ -13,8 +13,12 @@ date: 2026-12-29
   `skills/`, `third-party-notices/` and `setup-skills.mjs` by their content. One that a project holds as dydo ships it needs no
   entry in `token-limit.ignore`. Once the project edits it, it counts. (DYD-4364)
 - **`/update-dydo` decides more by itself.** Where a safe way exists, it takes it and says so: it keeps the project's edited text, files,
-  folders and settings. It asks only about protected files, changed hooks, ticket statuses in Linear and anything outside the project.
-- **It gets past the token limit.** A file that holds the project's own text goes into `token-limit.ignore` with its reason. (DYD-3814)
+  folders and settings. It asks only about protected files, changed hooks, the project's own files over the token limit and anything outside the
+  project. In Linear it adds missing labels and Projects by itself, and asks before it renames, deletes or moves anything.
+- **It never exempts a project's own file from the token limit by itself.** It first takes back what the update need not change. It shows
+  the rest once, together with the protected files, each with its size and a proposed answer: split it later or exempt it. An
+  open answer no longer holds up the update, only its pull request. The entry goes into the ignore file the project configured.
+  (DYD-3814, DYD-5269, DYD-5271)
 - **It recognises dydo's own text from between two releases,** and no longer takes such a page for the project's.
 - **Links survive the update.** The 4.0.0 upgrade steps name the new target for each page that is gone, and two shipped pages no longer
   link a heading that a project's own version of a page may lack.

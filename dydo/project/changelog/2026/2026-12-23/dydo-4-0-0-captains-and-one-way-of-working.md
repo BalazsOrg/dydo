@@ -19,7 +19,8 @@ command, `dydo archive`, removes branches and worktrees and keeps a copy. dydo n
 
 Most of the upgrade runs by itself. It keeps what you wrote and lists every choice it made for you.
 These parts are yours: update dydo on every machine, trust the changed Codex hooks, apply the changes to
-`AGENTS.md`, `dydo.json` and other protected files, and change the ticket statuses in Linear.
+`AGENTS.md`, `dydo.json` and other protected files, decide about your own files over the size limit, and
+change the ticket statuses in Linear.
 
 [What changed](./dydo-4-0-0-what-changed.md) tells you what is different afterwards. Read
 [what the guard still misses](./dydo-4-0-0-what-changed.md#what-the-guard-still-misses) before you rely
@@ -130,13 +131,14 @@ on it.
    - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
      logs and archives, and pictures too. So does a page with the executable bit. Each stops
      `gh pr create`, as in step 1. Ask before removing or moving a file.
-7. **After the merge, let the project's own large files through.** dydo passes over the skill files it
+7. **After the merge, ask about the project's own large files.** dydo passes over the skill files it
    ships, as long as the project hasn't edited them. `dydo token-limit --base <branch>` names the
    project's own files over the limit, if the update changed as little as one link in them, and dydo's
    files that carry the project's rules. `dydo pr-ready` refuses the update's pull
-   request while one is left. Add each to `token-limit.ignore`, with the reason "over the limit before
-   4.0.0" or "holds the project's own rules", and list it. The user can shorten or split it another day,
-   or set another limit with `tokenLimit.tokens` in `dydo.json`.
+   request while one is left. Exempt none of them yourself. Take back a change the update doesn't need, and
+   keep the others small. Put each file still named, with its size and your proposed answer, before the
+   user together with the protected files: split it later, with a ticket, or exempt it. On their yes, add it
+   with that ticket or reason to the ignore file the command names.
 8. **After the merge, take out exceptions for dydo's old tests.** If the project's own test or lint
    settings make an exception for `skills/engineering/statechart/scripts/test`, remove it and list it.
 9. **After the merge, leave your feature specs where they are.** dydo no longer ships
@@ -239,7 +241,7 @@ on it.
    [the runner's own page](../2026-12-24/dyd-1373-code-check-runner.md), as one change with one OK. Never
    copy dydo's `gap_check.py` over the project's: it only forwards to other files now, and the project's
    runner would be lost. Two things to know:
-   - A renamed runner over the token limit must be split too, unless `token-limit.ignore` lists it.
+   - A renamed runner over the token limit must be split too, unless the project's ignore file lists it.
    - `gate coverage` is now `report coverage`. Change it in scripts and CI only once the runner itself
      knows the new name. An older one answers `invalid operation syntax`. With the new runner, coverage
      below a percentage no longer fails the run. If yours also held the limits on complexity and
