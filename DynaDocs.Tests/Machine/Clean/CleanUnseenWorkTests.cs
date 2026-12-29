@@ -126,9 +126,9 @@ public sealed class CleanUnseenWorkTests : IDisposable
 
     // git status is empty in each, and all commits are pushed.
     [Theory]
-    [InlineData("submodule", "a rebase that put changes aside", "submodule lib is in the middle of a Git operation (REBASE_HEAD) that can hold changes; finish or abort it first")]
-    [InlineData("submodule, not checked out", "a rebase that put changes aside", "is in the middle of a Git operation (REBASE_HEAD) that can hold changes; finish or abort it first")]
-    [InlineData("clone", "a rebase that put changes aside", "it contains another Git repository, clone/, which is in the middle of a Git operation (REBASE_HEAD) that can hold changes; finish or abort it first")]
+    [InlineData("submodule", "a rebase that put changes aside", "submodule lib is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
+    [InlineData("submodule, not checked out", "a rebase that put changes aside", "is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
+    [InlineData("clone", "a rebase that put changes aside", "it contains another Git repository, clone/, which is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
     [InlineData("clone", "patches that git am stopped at", "it contains another Git repository, clone/, which is in the middle of a Git operation (rebase-apply) that can hold changes; finish or abort it first")]
     [InlineData("submodule", "what a filter leaves out", "submodule lib has a part of run.nb that is not committed, since a Git filter leaves it out; copy that file out, then delete it and check it out again, first")]
     [InlineData("clone", "what a filter leaves out", "it contains another Git repository, clone/, which has a part of run.nb that is not committed, since a Git filter leaves it out; copy that file out, then delete it and check it out again, first")]
@@ -155,6 +155,44 @@ public sealed class CleanUnseenWorkTests : IDisposable
         Assert.True(Directory.Exists(tree));
     }
 
+    [Theory]
+    [InlineData("the worktree itself")]
+    [InlineData("submodule")]
+    [InlineData("submodule, not checked out")]
+    [InlineData("clone")]
+    [Trait("Job", "trap: DYD-5242 a finished rebase kept the worktree for good, since Git leaves REBASE_HEAD behind")]
+    public void ARebase_KeepsTheWorktree_OnlyUntilItIsFinished(string kind)
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = kind == "the worktree itself" ? tree : Inner(kind, tree);
+        var file = FirstFile(inner);
+        CommitFile(inner, file, "theirs\n");
+        Git(inner, "tag", "theirs");
+        Git(inner, "reset", "-q", "--hard", "HEAD~1");
+        CommitFile(inner, file, "mine\n");
+        Assert.False(DynaDocs.Services.GitRunner.Run(inner, "rebase", "-q", "theirs").Ok, "the rebase did not stop");
+
+        var (stopped, said, _) = _case.Clean("--dry-run", tree);
+
+        Assert.True(stopped == 2, said);
+        Assert.Contains("a Git operation", LineFor(said, tree));
+
+        Write(inner, file, "both\n");
+        Git(inner, "add", file);
+        Git(inner, "-c", "core.editor=true", "rebase", "--continue");
+        Push(inner);
+        if (kind.StartsWith("submodule", StringComparison.Ordinal))
+            Commit(tree, "the new lib");
+        if (kind.EndsWith("not checked out", StringComparison.Ordinal))
+            Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.StartsWith($"removed {tree}; ", LineFor(stdout, tree));
+        Assert.False(Directory.Exists(tree));
+    }
+
     private string Inner(string kind, string tree)
     {
         var path = Path.Combine(tree, "clone");
@@ -170,8 +208,7 @@ public sealed class CleanUnseenWorkTests : IDisposable
 
     private void Arrange(string work, string inner)
     {
-        // The file every repository inside starts with.
-        var file = File.Exists(Path.Combine(inner, "lib.txt")) ? "lib.txt" : "readme.md";
+        var file = FirstFile(inner);
         switch (work)
         {
             case "a lock":
@@ -201,6 +238,9 @@ public sealed class CleanUnseenWorkTests : IDisposable
                 break;
         }
     }
+
+    // The file every repository here starts with.
+    private static string FirstFile(string repository) => File.Exists(Path.Combine(repository, "lib.txt")) ? "lib.txt" : "readme.md";
 
     private static void Push(string inner)
     {
