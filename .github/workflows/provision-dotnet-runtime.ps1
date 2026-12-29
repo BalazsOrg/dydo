@@ -20,8 +20,10 @@ $installer = Join-Path $env:RUNNER_TEMP "dotnet-install.$kind"
 $added = @('shared/Microsoft.NETCore.App', 'host/fxr') |
     ForEach-Object { Join-Path $env:DOTNET_ROOT $_ '10.0.16' } | Where-Object { -not (Test-Path $_) }
 for ($try = 1; ; $try++) {
+    $step = 'download'
     try {
         Invoke-WebRequest $address -OutFile $installer -ConnectionTimeoutSeconds $Patience -OperationTimeoutSeconds $Patience
+        $step = 'install'
         if ($IsWindows) {
             & $installer -Runtime dotnet -Version 10.0.16 -InstallDir $env:DOTNET_ROOT -NoPath -SkipNonVersionedFiles
         } else {
@@ -30,13 +32,16 @@ for ($try = 1; ; $try++) {
         }
         break
     } catch {
-        $reason = $_.Exception.Message
+        # The outer message of a lost connection only says that something went wrong; its innermost cause says what.
+        $cause = $_.Exception
+        while ($cause.InnerException) { $cause = $cause.InnerException }
+        $reason = ($_.Exception.Message, $cause.Message | Select-Object -Unique) -join ' '
         $added | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
         if ($try -gt $Pauses.Count) {
-            throw "The .NET runtime 10.0.16 did not install from $address in $try tries. The last one failed: $reason"
+            throw "The .NET runtime 10.0.16 did not install from $address in $try tries. The last one failed in the ${step}: $reason"
         }
         $pause = $Pauses[$try - 1]
-        Write-Host "Try $try to install the .NET runtime from $address failed: $reason. The next one starts in $pause seconds."
+        Write-Host "Try $try to install the .NET runtime from $address failed in the $step; the next one starts in $pause seconds. $reason"
         Start-Sleep -Seconds $pause
     }
 }

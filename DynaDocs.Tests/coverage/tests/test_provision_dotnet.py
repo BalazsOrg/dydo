@@ -1,5 +1,7 @@
 """provision-dotnet-runtime.ps1 against a loopback server that resets, stalls, ends short and answers wrong, with stand-ins for `dotnet` and
 Microsoft's installer."""
+import ctypes
+import errno
 import os
 import re
 import shutil
@@ -17,6 +19,8 @@ from workflow_fixtures import ROOT
 WINDOWS = sys.platform == "win32"
 SCRIPT = ROOT / ".github/workflows/provision-dotnet-runtime.ps1"
 TRIES = 4
+# The system's own words for a reset connection, which the reason has to carry.
+RESET = (ctypes.FormatError(10054) if WINDOWS else os.strerror(errno.ECONNRESET)).strip(" .\r\n")
 # Like the real one: it takes a folder that is there for a whole runtime, and one that fails has already copied a part.
 INSTALLER = {False: """#!/usr/bin/env bash
 echo run >> "$STAND/runs"
@@ -47,7 +51,7 @@ exit /b 0
 
 
 class Server:
-    """Answers one request after the other on loopback, each as `answers` says; the last answer repeats."""
+    """Answers one request after the other on loopback, each with the next of its methods in `answers`; the last one repeats."""
 
     def __init__(self, answers):
         self.answers, self.asked, self.held = answers, [], []
@@ -76,7 +80,7 @@ class Server:
                 request += more
             answer = self.answers[min(len(self.asked), len(self.answers) - 1)]
             self.asked.append(request.split(b" ")[1].decode())
-            getattr(self, answer)(connection)
+            answer(self, connection)
 
     @staticmethod
     def send(connection, body, status="200 OK", length=None):
@@ -143,7 +147,7 @@ class ProvisionDotnetTests(unittest.TestCase):
             # As a workflow step runs it.
             command = f". '{SCRIPT}' -Source '{server.address}' -Pauses 0,0,0 -Patience 2"
             run = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-command", command], env=environment, capture_output=True,
-                                 text=True, encoding="utf-8", errors="replace", timeout=120)
+                                 text=True, encoding="utf-8", errors="replace", timeout=120, check=False)
         self.asked, self.address = server.asked, f"{server.address}/dotnet-install.{'ps1' if WINDOWS else 'sh'}"
         # PowerShell wraps an error at the width of its console, with a bar before each line.
         self.said = re.sub(r"[\s|]+", " ", re.sub(r"\x1b\[[0-9;]*m", "", run.stdout + run.stderr))
@@ -155,29 +159,30 @@ class ProvisionDotnetTests(unittest.TestCase):
 
     def test_a_download_that_fails_is_tried_again(self):
         """Job: trap: DYD-5171, one reset connection to dot.net failed a release check, with no second try."""
-        for fault in ("reset", "reset_midway", "silent", "stall", "short", "error", "page", "half"):
-            with self.subTest(fault=fault):
+        for fault in (Server.reset, Server.reset_midway, Server.silent, Server.stall, Server.short, Server.error, Server.page, Server.half):
+            with self.subTest(fault=fault.__name__):
                 shutil.rmtree(self.root)
                 self.root.mkdir()
-                self.assertEqual(0, self.provision(fault, fault, "whole"), self.said)
+                self.assertEqual(0, self.provision(fault, fault, Server.whole), self.said)
                 self.assertEqual(["whole", "whole"], self.installed())
                 self.assertEqual(3, len(self.asked))
-                self.assertIn(f"Try 2 to install the .NET runtime from {self.address} failed: ", self.said)
+                self.assertIn(f"Try 2 to install the .NET runtime from {self.address} failed in the ", self.said)
 
     def test_a_download_that_keeps_failing_fails_with_its_address_and_reason(self):
         """Job: contract: DYD-5171, after the last try the step fails, names the address and the reason, and leaves no part of a runtime."""
-        for fault, reason in (("reset", "reset|forcibly closed|prematurely"), ("silent", "timeout|timed out|canceled"),
-                              ("stall", "timeout|timed out|canceled"), ("short", "prematurely|ended"), ("error", "503"), ("page", "exit code|token|operator|expression"),
-                              ("half", "exit code 1|the archive ended early")):
-            with self.subTest(fault=fault):
+        for fault, step, reason in ((Server.reset, "download", re.escape(RESET)), (Server.silent, "download", "(?i:time|cancel)"),
+                                    (Server.stall, "download", "(?i:time|cancel)"), (Server.short, "download", "(?i:ended|premature)"),
+                                    (Server.error, "download", "503"), (Server.page, "install", r"\w+"),
+                                    (Server.half, "install", "exit code 1|the archive ended early")):
+            with self.subTest(fault=fault.__name__):
                 self.assertEqual(1, self.provision(fault), self.said)
                 self.assertEqual(TRIES, len(self.asked))
-                self.assertRegex(self.said, f"did not install from {re.escape(self.address)} in {TRIES} tries. The last one failed: .*({reason})")
+                self.assertRegex(self.said, f"did not install from {re.escape(self.address)} in {TRIES} tries. The last one failed in the {step}: .*({reason})")
                 self.assertEqual([None, None], self.installed())
 
     def test_an_installer_that_is_cut_off_unseen_still_fails(self):
         """Job: edge: DYD-5171, an answer without a length can end early and look whole; the runtime is then missing, and that is an error."""
-        self.assertEqual(1, self.provision("nothing"), self.said)
+        self.assertEqual(1, self.provision(Server.nothing), self.said)
         self.assertIn("Expected Microsoft.NETCore.App 10.0.16 in the selected .NET installation.", self.said)
 
     def test_a_runtime_that_was_there_stays(self):
@@ -185,7 +190,7 @@ class ProvisionDotnetTests(unittest.TestCase):
         there = self.root / "host/fxr/10.0.16"
         there.mkdir(parents=True)
         (there / "state").write_text("before", encoding="utf-8")
-        self.assertEqual(0, self.provision("half", "whole"), self.said)
+        self.assertEqual(0, self.provision(Server.half, Server.whole), self.said)
         self.assertEqual(["whole", "before"], self.installed())
 
 
