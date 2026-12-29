@@ -49,10 +49,10 @@ describe('App map', () => {
     expect(document.querySelectorAll('.react-flow__node-plate')).toHaveLength(1);
     expect(card('T-X')?.textContent).toContain('Ada');
     expect(card('T-A')?.textContent).toContain('Pickable');
-    expect(card('T-B')?.textContent).toContain('unassigned');
     expect(card('T-B')?.className).toContain('closed');
     expect(card('T-E')?.className).toContain('external-card');
-    expect(card('T-N')?.textContent).toContain('No project');
+    expect([card('T-N'), card('T-P')?.querySelector('.work-chip')]).toEqual([null, null]);
+    expect(card('T-A')?.textContent).toContain('✓ T-N');
   });
 
   it('marks only the pickable issue', async () => {
@@ -88,6 +88,7 @@ describe('App map', () => {
   });
 
   it('only focuses an external issue without a Project', async () => {
+    served.graph = () => json({ ...graphOne, external: graphOne.external.map((issue) => (issue.id === 'N' ? makeIssue('N', { project: null }) : issue)) });
     open('?team=team-1&project=project-1');
     await mapShown();
     fireEvent.click(card('T-N')!);

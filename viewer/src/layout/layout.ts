@@ -13,7 +13,7 @@ import { toFlow, type MapFlow } from './toFlow';
 
 /** Around the sub-issues of an expanded plate, whose header is above them. */
 const PLATE_PADDING = { top: 14, side: 18 } as const;
-/** Above each group is the day of its first ticket. */
+/** Room above each group for the day it is from; linked tickets go by their links and show none, but line up with the rest. */
 const DAY = 26;
 
 /** ELK runs in a Web Worker so a large layout never blocks the page. */
@@ -21,11 +21,9 @@ export function createElk(): Elk {
   return new ELK({ workerFactory: () => new Worker(elkWorkerUrl) });
 }
 
-/** Where a group has been put, by the ticket that dates it, from its plate's corner. */
+/** Where one day's loose tickets have been put, from their plate's corner, and one of them, which knows the day. */
 export interface Dated extends XYPosition {
-  first: string;
-  /** Its tickets are linked, so they need not all be from that day. */
-  linked: boolean;
+  ticket: string;
   plate: string | null;
 }
 
@@ -41,14 +39,13 @@ interface Shape extends Block {
  */
 export async function layoutMap(elk: Elk, model: MapModel): Promise<MapFlow> {
   const boxes = new Map<string, Box>(model.nodes.map((node) => [node.id, { x: 0, y: 0, ...cardSize(node) }]));
-  const ages = new Map(model.nodes.map((node) => [node.id, Date.parse(node.issue.createdAt)]));
   const crossings = new Crossings(model, boxes);
   const days: Dated[] = [];
-  for (const level of model.levels) days.push(...(await layoutLevel(elk, level, boxes, crossings, ages)));
+  for (const level of model.levels) days.push(...(await layoutLevel(elk, level, boxes, crossings)));
   return toFlow(model, boxes, crossings.routes(), days);
 }
 
-async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, crossings: Crossings, ages: ReadonlyMap<string, number>): Promise<Dated[]> {
+async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, crossings: Crossings): Promise<Dated[]> {
   const { plate, order } = level;
   const groups = [...(order.mainline === null ? [] : [order.mainline]), ...order.rest];
   const linked = groups.filter((group) => group.ids.length > 1 && !group.loose);
@@ -76,7 +73,7 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
   const origin = plate === null ? { x: 0, y: 0 } : { x: PLATE_PADDING.side, y: top };
   const width = size.width + 2 * PLATE_PADDING.side;
 
-  const days = groups.map((group, index): Dated => {
+  const days = groups.flatMap((group, index): Dated[] => {
     const corner = moved(places[index] ?? { x: 0, y: 0 }, origin);
     const shape = shapes[index];
     for (const [id, at] of shape?.cards ?? []) boxes.set(id, { ...sizeOf(boxes.get(id)), ...moved(at, corner) });
@@ -97,8 +94,7 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
       const side = { x: out ? width : 0, y: lane?.y ?? beside.y };
       crossings.addLeg(plate ?? '', line, [...start, beside, ...(lane === null ? [] : [{ x: lane.x, y: beside.y }, lane]), side]);
     }
-    const first = [...group.ids].sort((a, b) => (ages.get(a) ?? 0) - (ages.get(b) ?? 0))[0] ?? '';
-    return { first, linked: !group.loose, plate, ...corner };
+    return group.loose ? [{ ticket: group.ids[0] ?? '', plate, ...corner }] : [];
   });
   if (plate !== null) boxes.set(plate, { x: 0, y: 0, width, height: size.height + top + PLATE_PADDING.side });
   return days;

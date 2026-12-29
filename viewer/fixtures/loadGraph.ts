@@ -23,5 +23,6 @@ function timed(issue: Issue): Issue {
     closedAt: ['completed', 'canceled', 'duplicate'].includes(issue.state.type) ? CAPTURED : null,
     work: null,
     closedInside: 0,
+    closedBlockers: null,
   };
 }

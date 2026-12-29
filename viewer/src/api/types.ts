@@ -39,12 +39,20 @@ export interface Issue {
   work: Work | null;
   /** The closed sub-tickets, at any depth, that the map leaves out; each counts at the nearest ticket above it on the map. */
   closedInside: number;
+  /** The closed tickets that blocked it and that the map leaves out; null when there is none. */
+  closedBlockers: Part[] | null;
+}
+
+/** A ticket by name alone. */
+export interface Part {
+  identifier: string;
+  title: string;
 }
 
 /** What Linear records of the work on an issue, computed as `dydo survey board` does. */
 export interface Work {
   /** The started sub-issues and Reviews. */
-  now: { identifier: string; title: string }[];
+  now: Part[];
   /** The latest completed Review's, with its key: `PASS DYD-12`, `FAIL DYD-12` or `unknown …`. */
   verdict: string | null;
   /** In progress, and no sign of life for two hours. */

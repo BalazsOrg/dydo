@@ -2,7 +2,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { ReactNode } from 'react';
 import type { Issue } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
-import { cardSize } from '../layout/cardSize';
+import { cardSize, isBrief } from '../layout/cardSize';
 import type { MapFlowNode } from '../layout/toFlow';
 import { useTheme } from '../theme/useTheme';
 import { statusPalette } from './colors';
@@ -33,7 +33,7 @@ function IssueCard({ node, selected, children }: { node: MapNode; selected: bool
       data-identifier={issue.identifier}
     >
       {children}
-      <IssueSummary node={node} color={palette.readable} />
+      {isBrief(node) ? <Name issue={issue} color={palette.readable} /> : <IssueSummary node={node} color={palette.readable} />}
     </div>
   );
 }
@@ -111,6 +111,20 @@ function ExternalCard({ node, selected, children }: { node: MapNode; selected: b
   return (
     <div className={classes('external-card', closed && 'closed', selected && 'selected')} data-identifier={issue.identifier}>
       {children}
+      <Name issue={issue} color={color} />
+      <div className="external-project">{node.place}</div>
+    </div>
+  );
+}
+
+function classes(...names: (string | false)[]): string {
+  return names.filter(Boolean).join(' ');
+}
+
+/** All a small card says of its ticket: the status as an icon, its labels, key and title. */
+function Name({ issue, color }: { issue: Issue; color: string }) {
+  return (
+    <>
       <div className="card-top">
         <StatusIcon type={issue.state.type} color={color} />
         <LabelChips labels={issue.labels} />
@@ -119,13 +133,8 @@ function ExternalCard({ node, selected, children }: { node: MapNode; selected: b
       <div className="title" title={issue.title}>
         {issue.title}
       </div>
-      <div className="external-project">{node.place}</div>
-    </div>
+    </>
   );
-}
-
-function classes(...names: (string | false)[]): string {
-  return names.filter(Boolean).join(' ');
 }
 
 export const nodeTypes = { issue: IssueNode, plate: PlateNode, external: ExternalNode };

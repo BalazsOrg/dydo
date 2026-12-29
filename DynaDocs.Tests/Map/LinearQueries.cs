@@ -98,6 +98,13 @@ internal static partial class LinearQueries
         ["MapOlderReviews"] = $$"""
             query MapOlderReviews($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }
             """,
+        // The map names and counts the closed tickets it leaves out, and reads no more of them (DYD-5204).
+        ["MapClosedInside"] = $$"""
+            query MapClosedInside($after: String) { issues(after: $after) { nodes { id parent { id } } {{PageInfo}} } }
+            """,
+        ["MapClosedBlockers"] = $$"""
+            query MapClosedBlockers($after: String) { issues(after: $after) { nodes { id identifier title } {{PageInfo}} } }
+            """,
         ["MapLinkedIssues"] = $$"""
             query MapLinkedIssues($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
             """,
@@ -145,6 +152,14 @@ internal static partial class LinearQueries
             && (Ids(query.Replace("{parent:{id:", "{parent:{", StringComparison.Ordinal), "{id:{in:[").Contains($"\"id-{number}\"", StringComparison.Ordinal)
                 || (parent is { } above && Ids(query, "{parent:{id:{in:[").Contains($"\"id-{above}\"", StringComparison.Ordinal))
                 || TitlePiece().Matches(call.Query).Any(piece => title.Contains(piece.Groups[1].Value, StringComparison.Ordinal)));
+    }
+
+    /// <summary>Whether <paramref name="call"/> asks for the Project's closed tickets under this parent.</summary>
+    public static bool AsksForClosedUnder(LinearCall call, int parent)
+    {
+        var query = Flat(call.Query);
+        return query.Contains(Flat($$$"""{ project: { id: { eq: "{{{LinearJson.ProjectId}}}" } } }, { state: { type: { in: ["completed", "canceled", "duplicate"] } } }"""), StringComparison.Ordinal)
+            && Ids(query, "{parent:{id:{in:[").Contains($"\"id-{parent}\"", StringComparison.Ordinal);
     }
 
     private static string Ids(string query, string opening) =>

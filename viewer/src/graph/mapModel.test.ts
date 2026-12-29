@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Graph } from '../api/types';
-import { buildMapModel, NO_SIGNALS, waitsFor, type MapModel, type ViewOptions } from './mapModel';
+import { buildMapModel, waitsFor, type MapModel, type ViewOptions } from './mapModel';
 import { blocks, makeGraph, makeIssue, related } from './testIssues';
 
 const topOnly: ViewOptions = { at: null, expanded: new Set(), showRelated: false };
@@ -44,10 +44,10 @@ describe('buildMapModel levels (DYD-5204, points 3 and 4)', () => {
   });
 
   it('says where an outside ticket stands: the ticket that holds it, or its Project', () => {
-    const graph = makeGraph(tree, [blocks('A', 'X'), blocks('C', 'X'), blocks('E', 'X'), blocks('N', 'X')], [makeIssue('E', { project: { id: 'p2', name: 'Two' } }), makeIssue('N', { project: null })]);
+    const graph = makeGraph([...tree, makeIssue('O', { parentId: 'P' })], [blocks('O', 'X'), blocks('C', 'X'), blocks('E', 'X'), blocks('N', 'X')], [makeIssue('E', { project: { id: 'p2', name: 'Two' } }), makeIssue('N', { project: null })]);
     const inX = { ...graph, issues: [...graph.issues, makeIssue('x', { parentId: 'X' })], relations: graph.relations.map((relation) => ({ ...relation, to: 'x' })) };
     const model = buildMapModel(inX, { ...topOnly, at: 'X' });
-    expect(['A', 'C', 'E', 'N'].map((id) => nodeOf(model, id)?.place)).toEqual(['T-P Issue P', 'T-B Issue B', 'Two', 'No project']);
+    expect(['O', 'C', 'E', 'N'].map((id) => nodeOf(model, id)?.place)).toEqual(['T-P Issue P', 'T-B Issue B', 'Two', 'No project']);
   });
 
   it('draws an issue whose parent is outside the Project at top level', () => {
@@ -63,6 +63,15 @@ describe('buildMapModel levels (DYD-5204, points 3 and 4)', () => {
     const model = buildMapModel(makeGraph(tree), expanded);
     const flags = Object.fromEntries(model.nodes.map((node) => [node.id, [node.pickable, node.closed]]));
     expect(flags).toEqual({ P: [false, false], A: [false, true], B: [true, false], X: [true, false] });
+  });
+});
+
+describe('the order within a day (DYD-5204, point 2)', () => {
+  it('has what moves first, then what waits, then what is closed, each oldest first', () => {
+    const at = (hour: number) => ({ createdAt: `2026-12-01T1${String(hour)}:00:00` });
+    const issues = [makeIssue('done', { type: 'completed', ...at(1) }), makeIssue('todo', at(2)), makeIssue('later', { type: 'backlog', ...at(3) }), makeIssue('runs', { type: 'started', ...at(4) })];
+    const [level] = buildMapModel(makeGraph(issues), topOnly).levels;
+    expect(level?.order.rest.map(({ ids, loose }) => [ids, loose])).toEqual([[['runs', 'todo', 'later', 'done'], true]]);
   });
 });
 
@@ -151,23 +160,19 @@ describe('buildMapModel edges', () => {
     expect(model.edges).toEqual([{ id: 'blocks:P->X', type: 'blocks', source: 'P', target: 'X', muted: false }]);
   });
 
-  it('mutes the edge from a closed external blocker and draws the blocker as a closed external node', () => {
+  // Job: contract: DYD-5204, point 7 (old closed tickets stay out of the way, and a blocker out of view leaves a small sign)
+  it('names a closed blocker from outside on the card it blocked, and does not draw it', () => {
     const outside = makeIssue('E', { type: 'completed', project: null });
-    const model = buildMapModel(makeGraph(tree, [blocks('E', 'X')], [outside]), expanded);
-    expect(model.edges).toEqual([{ id: 'blocks:E->X', type: 'blocks', source: 'E', target: 'X', muted: true }]);
-    expect(model.nodes.find((node) => node.id === 'E')).toEqual({
-      id: 'E',
-      kind: 'external',
-      issue: outside,
-      parentId: null,
-      pickable: false,
-      closed: true,
-      inside: null,
-      expanded: null,
-      place: 'No project',
-      linearState: null,
-      signals: NO_SIGNALS,
-    });
+    const old = { identifier: 'T-9', title: 'Closed long ago' };
+    const issues = tree.map((issue) => (issue.id === 'C' ? { ...issue, closedBlockers: [old] } : issue));
+    const graph = makeGraph(issues, [blocks('E', 'X'), blocks('E', 'C'), blocks('X', 'E')], [outside]);
+    const signs = (view: ViewOptions) => Object.fromEntries(buildMapModel(graph, view).nodes.map(({ id, signals }) => [id, signals.passed.map(({ identifier }) => identifier).join()]));
+    expect(signs(topOnly)).toEqual({ P: 'T-9,T-E', X: 'T-E' });
+    expect(signs(expanded)).toEqual({ P: '', A: '', B: 'T-9,T-E', X: 'T-E' });
+    expect(buildMapModel(graph, topOnly).edges).toEqual([]);
+    // On a ticket's own map a closed ticket of the same Project is as much outside.
+    const within = buildMapModel(makeGraph(tree, [blocks('A', 'C')]), { ...topOnly, at: 'B' });
+    expect(within.nodes.map(({ id, signals }) => [id, signals.passed.map((part) => part.identifier)])).toEqual([['C', ['T-A']]]);
   });
 
   it('shows an external issue only while one of its edges is visible', () => {

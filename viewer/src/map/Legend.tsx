@@ -16,6 +16,9 @@ export function Legend() {
       <div className="legend-row">
         <span className="legend-swatch chain-swatch">⛓</span> blocked from outside its group
       </div>
+      <div className="legend-row">
+        <span className="legend-swatch chain-swatch">✓</span> its blocker is closed and off this map
+      </div>
       <div className="legend-row legend-stages">
         <span className="stage-count stage-closed">closed</span>
         <span className="stage-count stage-review">in review</span>

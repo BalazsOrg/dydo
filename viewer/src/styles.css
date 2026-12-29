@@ -782,6 +782,11 @@ button.title:focus-visible,
   z-index: 1001;
 }
 
+.work-chip.passed {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
 .state {
   display: inline-flex;
   align-items: center;
@@ -798,11 +803,6 @@ button.title:focus-visible,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.assignee.unassigned {
-  color: var(--text-faint);
-  font-style: italic;
 }
 
 .linear-link {
@@ -942,6 +942,10 @@ button.title:focus-visible,
   border: 1.5px dashed var(--external-border);
   border-radius: 8px;
   cursor: pointer;
+}
+
+.issue-card.closed .title {
+  -webkit-line-clamp: 1;
 }
 
 .external-card .title {

@@ -81,5 +81,6 @@ internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root
             State: { Name: not null, Type: not null, Color: not null }, Team: { Id: not null, Key: not null }, Labels: not null, CreatedAt: not null }
         && (issue.Project is null or { Id: not null, Name: not null })
         && issue.Labels.All(label => label is { Name: not null, Color: not null })
+        && (issue.ClosedBlockers?.All(part => part is { Identifier: not null, Title: not null }) ?? true)
         && (issue.Work is null || (issue.Work.Now?.All(part => part is { Identifier: not null, Title: not null }) ?? false));
 }

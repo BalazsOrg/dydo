@@ -56,9 +56,10 @@ internal sealed partial class LinearReader
         var linked = relations.SelectMany(relation => new[] { relation.From, relation.To }).Except(work.Issues.Select(issue => issue.Id)).ToHashSet();
         var external = (await IssuesByIdAsync("MapLinkedIssues", 100, linked, "...IssueFields", ct, $"or: [{MapWindow}]")).Select(ToIssue).ToList();
         shown.UnionWith(external.Select(issue => issue.Id));
+        var closedBlockers = await ClosedBlockersAsync(relations, shown, ct);
         return new MapGraph(
             new MapGraphProject(Text(project, "id"), Text(project, "name"), Text(project, "url")),
-            issues, external,
+            issues.ConvertAll(issue => issue with { ClosedBlockers = closedBlockers.GetValueOrDefault(issue.Id) }), external,
             // A relation to a ticket the map leaves out goes with it.
             [.. relations.Where(relation => shown.Contains(relation.From) && shown.Contains(relation.To))]);
     }
@@ -70,6 +71,18 @@ internal sealed partial class LinearReader
             running.Rounds.Verdicts.GetValueOrDefault(issue.Id),
             running.IsQuiet(issue));
         return work is { Now.Count: 0, Verdict: null, Quiet: false } ? null : work;
+    }
+
+    // The blockers of the drawn tickets that are not drawn themselves, by the ticket they blocked. Every open one is drawn, so
+    // these are closed; Linear leaves archived ones out.
+    private async Task<Dictionary<string, List<MapPart>>> ClosedBlockersAsync(List<MapRelation> relations, HashSet<string> shown, CancellationToken ct)
+    {
+        var blocking = relations.Where(relation => relation.Type == "blocks" && shown.Contains(relation.To) && !shown.Contains(relation.From)).ToList();
+        var named = (await IssuesByIdAsync("MapClosedBlockers", 250, [.. blocking.Select(relation => relation.From)], "id identifier title", ct))
+            .ToDictionary(node => Text(node, "id"), node => new MapPart(Text(node, "identifier"), Text(node, "title")));
+        return blocking.Where(relation => named.ContainsKey(relation.From))
+            .GroupBy(relation => relation.To, relation => named[relation.From])
+            .ToDictionary(blocked => blocked.Key, blocked => blocked.OrderBy(blocker => blocker.Identifier, StringComparer.Ordinal).ToList());
     }
 
     // How many closed tickets sit under each drawn one, at any depth, without being drawn: the map says how far a ticket is

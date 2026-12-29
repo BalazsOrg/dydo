@@ -1,7 +1,7 @@
-import type { Graph, Issue, Relation } from '../api/types';
+import type { Graph, Issue, Part, Relation } from '../api/types';
 import type { SiblingLink } from './columns';
-import { insideOf, type Inside } from './inside';
-import { mapOrder, type MapOrder } from './mapOrder';
+import { insideOf, stageOf, type Inside, type Stage } from './inside';
+import { mapOrder, type MapGroup, type MapOrder } from './mapOrder';
 import { isClosed, isShould, pickableIds } from './rules';
 import { IssueTree } from './tree';
 
@@ -34,11 +34,13 @@ export interface Signals {
   shoulds: number;
   /** The open blockers that are in no group with it: they sit outside the card that holds it. */
   blockers: Issue[];
+  /** The closed blockers of what the card stands for that are not on this map. */
+  passed: Part[];
   /** The quiet ones among it and its sub-issues. */
   quiet: Issue[];
 }
 
-export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], quiet: [] };
+export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], passed: [], quiet: [] };
 
 export interface MapEdge {
   id: string;
@@ -88,7 +90,7 @@ export interface ViewOptions {
 /** Turns a contract Graph into one level of the map: its cards, those in its expanded plates, their links and their order. */
 export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
   const whole = inOneOrder(answered);
-  const graph = levelOf(whole, view.at);
+  const { graph, passed } = withoutClosedOutside(levelOf(whole, view.at));
   const tree = new IssueTree(graph.issues);
   const everywhere = new IssueTree(whole.issues);
   const issueOf = new Map(whole.issues.map((issue) => [issue.id, issue]));
@@ -119,6 +121,7 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
       signals: {
         shoulds: under.filter((one) => !isClosed(one) && isShould(one)).length,
         blockers: blockers.get(issue.id) ?? [],
+        passed: byKey([issue, ...(expanded === true ? [] : under)].flatMap((one) => [...(one.closedBlockers ?? []), ...(passed.get(one.id) ?? [])])),
         quiet: [issue, ...under].filter((one) => one.work?.quiet === true),
       },
     };
@@ -178,6 +181,18 @@ function inOneOrder(graph: Graph): Graph {
   return { ...graph, issues, external, relations };
 }
 
+/** A closed ticket outside the map is not drawn: each ticket it blocked only names it (`passed`). */
+function withoutClosedOutside(level: Graph): { graph: Graph; passed: Map<string, Part[]> } {
+  const gone = new Map(level.external.filter(isClosed).map((issue) => [issue.id, issue]));
+  const passed = new Map<string, Part[]>();
+  for (const { type, from, to } of level.relations) {
+    const blocker = gone.get(from);
+    if (type === 'blocks' && blocker !== undefined) passed.set(to, [...(passed.get(to) ?? []), blocker]);
+  }
+  const relations = level.relations.filter(({ from, to }) => !gone.has(from) && !gone.has(to));
+  return { graph: { ...level, external: level.external.filter((issue) => !gone.has(issue.id)), relations }, passed };
+}
+
 /**
  * One ticket's map as a graph of its own: what it holds is all there is, and every ticket elsewhere that one of those is
  * linked to stands outside. The ticket itself and those above it are the map's frame, so no link to them is drawn.
@@ -228,6 +243,10 @@ function blockersElsewhere(graph: Graph, cards: Cards): Map<string, Issue[]> {
   return found;
 }
 
+function byKey(parts: Part[]): Part[] {
+  return [...new Map(parts.map((part) => [part.identifier, part])).values()];
+}
+
 /** The level itself and that of each expanded plate, all ordered by the same rule. */
 function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] {
   const ages = new Map(oldestFirst(nodes.map((node) => node.issue)).map(({ id }, age) => [id, age]));
@@ -248,14 +267,19 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] 
   const linked = new Set(edges.flatMap((edge) => [edge.source, edge.target, cards.topOf(edge.source), cards.topOf(edge.target)]));
   const looseDays = new Map(nodes.flatMap(({ id, issue }) => (linked.has(id) ? [] : [[id, dayOf(issue) ?? id] as const])));
   const expanded = nodes.filter((node) => node.expanded === true).map((node) => node.id);
+  const stages = new Map(nodes.map(({ id, closed, issue }) => [id, FIRST.indexOf(closed ? 'closed' : stageOf(issue.state))]));
+  const movingFirst = (group: MapGroup): MapGroup => (group.loose ? { ...group, ids: [...group.ids].sort((a, b) => (stages.get(a) ?? 0) - (stages.get(b) ?? 0)) } : group);
   return [...expanded, null].map((plate) => {
     const own = links.get(plate) ?? [];
     const order = mapOrder(nodes.filter((node) => node.parentId === plate).map((node) => node.id), own, looseDays);
     const columns = new Map([...(order.mainline === null ? [] : [order.mainline]), ...order.rest].flatMap((group) => [...group.columns]));
     const goesLeft = ({ from, to }: LevelLink) => (columns.get(from) ?? 0) > (columns.get(to) ?? 0);
-    return { plate, order, links: own.map((link) => (!link.blocks && goesLeft(link) ? turned(link) : link)) };
+    return { plate, order: { ...order, rest: order.rest.map(movingFirst) }, links: own.map((link) => (!link.blocks && goesLeft(link) ? turned(link) : link)) };
   });
 }
+
+/** Within one day the order is by how much a ticket asks of the reader. */
+const FIRST: Stage[] = ['running', 'review', 'waiting', 'closed'];
 
 /** The reader's own day a ticket was opened on, or null when its time cannot be read. */
 export function dayOf(issue: Issue): string | null {

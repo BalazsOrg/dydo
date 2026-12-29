@@ -38,6 +38,7 @@ describe('Legend', () => {
       ['legend-swatch pickable-swatch', 'pickable'],
       ['legend-swatch external-swatch', 'ticket outside this map'],
       ['legend-swatch chain-swatch', '⛓ blocked from outside its group'],
+      ['legend-swatch chain-swatch', '✓ its blocker is closed and off this map'],
     ]);
     expect([...document.querySelectorAll('.stage-count')].map((stage) => stage.textContent)).toEqual(['closed', 'in review', 'in progress', 'not started']);
   });

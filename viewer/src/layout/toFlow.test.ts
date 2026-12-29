@@ -17,7 +17,7 @@ const boxes = new Map([
 const routes = new Map([['blocks:X->A', [{ x: 1, y: 2 }, { x: 3, y: 2 }, { x: 3, y: 4 }]]]);
 
 describe('toFlow', () => {
-  const flow = toFlow(model, boxes, routes, [{ first: 'A', linked: true, plate: 'P', x: 10, y: 114 }]);
+  const flow = toFlow(model, boxes, routes, [{ ticket: 'A', plate: 'P', x: 10, y: 114 }]);
 
   it('places each node in its box, a child from the corner of its plate', () => {
     const place = Object.fromEntries(flow.nodes.map((node) => [node.id, [node.position.x, node.position.y, node.parentId ?? null]]));
@@ -25,7 +25,7 @@ describe('toFlow', () => {
   });
 
   it('places a day on the map, though its group is placed from the corner of its plate', () => {
-    expect(flow.days).toEqual([{ key: 'A', opened: '2026-12-01T09:00:00.000Z', linked: true, x: 110, y: 164 }]);
+    expect(flow.days).toEqual([{ key: 'A', opened: '2026-12-01T09:00:00.000Z', x: 110, y: 164 }]);
   });
 
   it('gives each node its size as already measured, not draggable', () => {

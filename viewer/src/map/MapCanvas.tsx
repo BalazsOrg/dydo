@@ -158,13 +158,12 @@ function Drawn({ nodes, onDrawn }: { nodes: MapFlowNode[]; onDrawn: () => void }
   return null;
 }
 
-/** When each group's first ticket was opened, above the group. */
+/** The day each block of loose tickets was opened on, above the block. */
 function Days({ days }: { days: Day[] }) {
   return (
     <ViewportPortal>
-      {days.map(({ key, opened, linked, x, y }) => (
+      {days.map(({ key, opened, x, y }) => (
         <time key={key} className="day" dateTime={opened} style={{ transform: `translate(${String(x)}px, ${String(y)}px)` }}>
-          {linked && 'since '}
           {DAY_FORMAT.format(new Date(opened))}
         </time>
       ))}

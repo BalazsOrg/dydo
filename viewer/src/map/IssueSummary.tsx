@@ -38,7 +38,7 @@ export function IssueSummary({ node, color }: IssueSummaryProps) {
         {pickable ? (
           <span className="pickable-badge">Pickable</span>
         ) : (
-          <span className={issue.assignee === null ? 'assignee unassigned' : 'assignee'}>{issue.assignee ?? 'unassigned'}</span>
+          issue.assignee !== null && <span className="assignee">{issue.assignee}</span>
         )}
       </div>
       {inside !== null && (

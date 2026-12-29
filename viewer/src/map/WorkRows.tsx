@@ -1,3 +1,4 @@
+import type { Part } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
 import { hasChips, isRunning } from '../layout/cardSize';
 
@@ -35,6 +36,12 @@ export function WorkRows({ node }: { node: MapNode }) {
               {signals.blockers.length > 1 && ` +${String(signals.blockers.length - 1)}`}
             </span>
           )}
+          {signals.passed.length > 0 && (
+            <span className="work-chip outside passed" title={`Closed blockers that are not on this map:\n${signals.passed.map(named).join('\n')}`}>
+              ✓ {signals.passed[0]?.identifier}
+              {signals.passed.length > 1 && ` +${String(signals.passed.length - 1)}`}
+            </span>
+          )}
           {signals.shoulds > 0 && (
             <span className="work-chip" title="Open shoulds under this ticket">
               {signals.shoulds} should{signals.shoulds === 1 ? '' : 's'}
@@ -46,6 +53,6 @@ export function WorkRows({ node }: { node: MapNode }) {
   );
 }
 
-function named({ identifier, title }: { identifier: string; title: string }): string {
+function named({ identifier, title }: Part): string {
   return `${identifier} ${title}`;
 }

@@ -27,6 +27,7 @@ export function makeIssue(id: string, overrides: Partial<Issue> & { type?: State
     createdAt: '2026-12-01T09:00:00.000Z',
     work: null,
     closedInside: 0,
+    closedBlockers: null,
     closedAt: ['completed', 'canceled', 'duplicate'].includes(type) ? '2026-12-21T09:00:00.000Z' : null,
     ...rest,
   };

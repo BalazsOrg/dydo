@@ -55,12 +55,12 @@ describe('map nodes', () => {
   it('says what runs now, the latest verdict and what asks for a look, on a card and on a plate', () => {
     const work = { now: [{ identifier: 'T-2', title: 'Build it' }, { identifier: 'T-3', title: 'Review r2: T-a' }], verdict: 'FAIL T-9', quiet: true };
     const issue = makeIssue('a', { work });
-    const signals = { shoulds: 2, blockers: [makeIssue('x')], quiet: [issue] };
+    const signals = { shoulds: 2, blockers: [makeIssue('x')], passed: [makeIssue('y'), makeIssue('z')], quiet: [issue] };
     draw({ ...base, issue, signals });
     draw({ ...base, ...holding, issue, signals });
     for (const card of ['.issue-card', '.plate']) {
       expect(document.querySelector(`${card} .card-now`)?.textContent).toBe('now: T-2 Build it+1');
-      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['FAIL', 'liveness', '⛓ T-x', '2 shoulds']);
+      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['FAIL', 'liveness', '⛓ T-x', '✓ T-y +1', '2 shoulds']);
     }
     expect(screen.getAllByTitle('Latest Review: FAIL T-9')).toHaveLength(2);
   });
@@ -106,7 +106,7 @@ describe('map nodes', () => {
     expect(screen.getByText('Pickable')).toBeTruthy();
   });
 
-  it('puts the Pickable badge bottom right, where an unassigned card reads unassigned', () => {
+  it('puts the Pickable badge bottom right, where another card names its assignee', () => {
     draw({ ...base, pickable: true });
     const bottom = document.querySelector('.card-bottom');
     expect(bottom?.lastElementChild?.className).toBe('pickable-badge');
@@ -185,13 +185,17 @@ describe('map nodes', () => {
     expect(icon?.innerHTML).toContain(readable);
   });
 
-  it('greys out the assignee of an unassigned card only', () => {
+  it('names the assignee, and says nothing where there is none', () => {
     draw(base);
     draw({ ...base, id: 'b', issue: makeIssue('b', { assignee: 'Ada' }) });
-    expect([...document.querySelectorAll('.assignee')].map((assignee) => [assignee.textContent, assignee.className])).toEqual([
-      ['unassigned', 'assignee unassigned'],
-      ['Ada', 'assignee'],
-    ]);
+    expect([...document.querySelectorAll('.card-bottom')].map((bottom) => bottom.textContent)).toEqual(['Todo', 'TodoAda']);
+  });
+
+  it('says of a closed ticket with nothing inside no more than its status as an icon, its labels, key and title', () => {
+    draw({ ...base, closed: true, issue: makeIssue('a', { type: 'completed', work: { now: [], verdict: 'PASS T-2', quiet: false } }) });
+    const card = document.querySelector('.issue-card');
+    expect(card?.textContent).toBe('T-a ↗Issue a');
+    expect(card?.querySelector('.status-icon')?.getAttribute('data-state-type')).toBe('completed');
   });
 
   it('names the full title and the Linear link on hover', () => {

@@ -12,7 +12,7 @@ export type MapFlowEdge = Edge<{ edge: MapEdge; points: XYPosition[] | null }, '
 export interface MapFlow {
   nodes: MapFlowNode[];
   edges: MapFlowEdge[];
-  /** The day of each group's first ticket, to stand above the group. */
+  /** The day above each block of loose tickets. */
   days: Day[];
 }
 
@@ -20,7 +20,6 @@ export interface Day extends XYPosition {
   key: string;
   /** ISO timestamp. */
   opened: string;
-  linked: boolean;
 }
 
 /** The model as React Flow draws it, each node in its box and each routed edge through its points. */
@@ -55,10 +54,10 @@ export function toFlow(model: MapModel, boxes: ReadonlyMap<string, Box>, routes:
     }),
   );
   const openedOn = new Map(model.nodes.map(({ id, issue }) => [id, issue.createdAt]));
-  const days = dated.flatMap(({ first, linked, plate, x, y }): Day[] => {
+  const days = dated.flatMap(({ ticket, plate, x, y }): Day[] => {
     const around = boxes.get(plate ?? '') ?? { x: 0, y: 0 };
-    const opened = openedOn.get(first) ?? '';
-    return Number.isNaN(Date.parse(opened)) ? [] : [{ key: first, opened, linked, x: x + around.x, y: y + around.y }];
+    const opened = openedOn.get(ticket) ?? '';
+    return Number.isNaN(Date.parse(opened)) ? [] : [{ key: ticket, opened, x: x + around.x, y: y + around.y }];
   });
   return { nodes, edges, days };
 }

@@ -56,7 +56,12 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above,
     const across = (issues: { id: string }[]) => new Set(issues.map(({ id }) => at(id).x)).size;
     expect([across(first) >= 4, across(second) >= 4]).toEqual([true, true]);
     expect(Math.max(...first.map(({ id }) => at(id).right)) < Math.min(...second.map(({ id }) => at(id).x))).toBe(true);
-    expect(flow.days.filter(({ key }) => key.startsWith('d')).map(({ opened: time, linked }) => [time.slice(0, 10), linked])).toEqual([['2026-12-03', false], ['2026-12-04', false]]);
+    expect(flow.days.filter(({ key }) => key.startsWith('d')).map(({ opened: time }) => time.slice(0, 10))).toEqual(['2026-12-03', '2026-12-04']);
+  });
+
+  it('puts no day over linked tickets, which go by their links', async () => {
+    const { flow } = await drawn(makeGraph([...above, opened('A', 4, parent), opened('B', 3, parent)], [blocks('A', 'B')]), false, map);
+    expect(flow.days.filter(({ key }) => ['A', 'B'].includes(key))).toEqual([]);
   });
 
   it('never puts an older ticket right of a newer one, however many there are', async () => {

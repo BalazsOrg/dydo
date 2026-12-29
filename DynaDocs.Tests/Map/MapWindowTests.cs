@@ -55,7 +55,7 @@ public sealed class MapWindowTests : IDisposable
             _board.Add(n, "completed").Closed(n, hours: 96);
 
         Assert.Equal(["DYD-1"], Keys(await Graph()));
-        Assert.Equal(["MapIssues", "MapReviewsOf"], _case.Linear.Calls.Select(call => call.Operation));
+        Assert.Equal(["MapIssues", "MapReviewsOf", "MapClosedInside"], _case.Linear.Calls.Select(call => call.Operation));
     }
 
     [Fact]
@@ -74,6 +74,24 @@ public sealed class MapWindowTests : IDisposable
             Enumerable.Range(1, 9).Select(n => $"id-{n + 1}").Append(null),
             graph.GetProperty("issues").EnumerateArray().OrderBy(issue => int.Parse(issue.GetProperty("identifier").GetString()![4..], System.Globalization.CultureInfo.InvariantCulture))
                 .Select(issue => issue.GetProperty("parentId").GetString()));
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-5204, point 5 (how much inside a ticket is closed: every closed ticket the map leaves out counts, at any depth, at the nearest one above it that is shown)")]
+    public async Task ClosedTicketsTheMapLeavesOut_AreCounted_WhereTheySit()
+    {
+        // Under DYD-1: DYD-2 closed long ago with DYD-3 and DYD-4 in it, and DYD-5 closed just now with DYD-6 in it. DYD-7 is
+        // in another Project, DYD-8 archived, and DYD-9 under no ticket.
+        _board.Add(1);
+        foreach (var (parent, number) in new[] { (1, 2), (2, 3), (3, 4), (5, 6), (1, 7), (1, 8) })
+            _board.Add(number, number == 3 ? "canceled" : "completed", project: number == 7 ? LinearJson.InOther : LinearJson.InMap, archived: number == 8)
+                .Closed(number, hours: 1000).Under(parent, number);
+        _board.Add(5, "completed").Closed(5, hours: 2).Under(1, 5).Add(9, "completed").Closed(9, hours: 1000);
+
+        var graph = await Graph();
+
+        Assert.Equal(["DYD-1: 3", "DYD-5: 1"],
+            graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {issue.GetProperty("closedInside")}").Order());
     }
 
     [Theory]
@@ -105,5 +123,12 @@ public sealed class MapWindowTests : IDisposable
         Assert.Equal(["DYD-1", "DYD-2", "DYD-5"], Keys(graph));
         Assert.Equal(["DYD-6"], Keys(graph, "external"));
         Assert.Equal(["id-2>id-1", "id-5>id-2", "id-6>id-1"], Links(graph));
+        // DYD-5204, point 7: a closed blocker the map leaves out is still named on what it blocked.
+        Assert.Equal(["DYD-1: DYD-3 DYD-7", "DYD-2: ", "DYD-5: DYD-3"],
+            graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {Blockers(issue)}").Order());
+
+        static string Blockers(JsonElement issue) => issue.GetProperty("closedBlockers") is { ValueKind: JsonValueKind.Array } blockers
+            ? string.Join(" ", blockers.EnumerateArray().Select(blocker => blocker.GetProperty("identifier").GetString()))
+            : "";
     }
 }
