@@ -18,8 +18,9 @@ Places where the skills and guides asked for two opposite things, or for somethi
   doubt. (DYD-4854)
 - **The merge names the pull request's head.** `dydo merge` asks for it. After a clean sync it is a later commit than the reviewed one.
   (DYD-4623, DYD-4708)
-- **When GitHub's answer to a merge is lost, run the same command again.** It says whether the merge landed. "Never retry" stands
-  only for a merge that landed with other parents or files than it should. (DYD-4828)
+- **When GitHub's answer to a merge is lost, look before you run the command again.** Check that the pull request is still open at
+  the same head and still targets the branch you meant. The command takes whatever target the pull request has then. After a second lost answer,
+  read the branch. "Never retry" stands only for a merge that landed with other parents or files than it should. (DYD-4828, DYD-5279)
 - **A check that fails once and then passes** gets one line on the change's ticket. DYTEST has nothing that counts it. (DYD-4383)
 - **A verdict that passes keeps the word FAIL out of its first line,** since `dydo merge` reads it as a rejection. (DYD-4708)
 - Three sentences in the map of `/verify-dydo` named tests and rules that are gone. (DYD-4708)
@@ -29,4 +30,4 @@ Places where the skills and guides asked for two opposite things, or for somethi
 - `skills/roles/officers/ticket-captain/resources/`: `merge.md` and `verdict.md`
 - `skills/roles/officers/coordinator/resources/`: `writer-handoff.md` and `click-request.md`
 - `skills/engineering/pr/SKILL.md`, and three pages under `skills/engineering/verify-dydo/resources/features/`
-- `dydo/guides/working-tree-standard.md` and `testing-strategy.md`, with their `Scaffold/` copies
+- `dydo/guides/working-tree-standard.md` and `testing-strategy.md`, and `dydo/reference/dydo-commands-delivery.md`, with their `Scaffold/` copies

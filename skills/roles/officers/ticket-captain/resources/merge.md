@@ -41,7 +41,7 @@ Start a fresh Review once any escalation is resolved, all blockers are fixed and
 
 - **Conflict or failed gate before merge.** Return it to the writer for repair and fresh review.
 - **Stale target.** Only a confirmed refusal before writing permits a retry. Recheck the PASS and restart at step 1.
-- **The merge may have landed.** The command says so when GitHub's answer is lost. Run the same command again with the same two SHAs. It says whether the merge landed, and merges only if it did not and neither branch has moved.
+- **The merge may have landed.** The command says so when GitHub's answer is lost. Before a second run, check that the PR is still open at the head you named and still targets the branch you meant, because the two SHAs don't name that branch: if not, stop and read the branch you meant; if so, run the same command again, and if that answer is lost too, read the branch instead of a third run.
 - **Unexpected parents or tree.** Keep the ticket open. Never retry. Verify the landed SHA and parents. Compare the intended tree, the automatic merge of the actual parents and the landed tree. Check the PASS, required gates and receipt, hosted CI and feature tip. Resume only if all agree. Seek independent judgment on confirmed deviations, even with green CI.
 - **Failed CI.** Rerun once on the same commit under the same conditions. If green, note the flake in one line on the change ticket. File a CI finding if the same check has flaked before. If the failure changes, establish the cause first.
 - **Reproducible failure caused by the merge.** File a CI finding. Revert immediately if reversible, otherwise follow the recovery plan. Return to the writer for repair and fresh review.
