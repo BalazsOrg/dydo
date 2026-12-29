@@ -1,5 +1,5 @@
 import type { Project, Team } from '../api/types';
-import { ProjectPicker } from '../picker/ProjectPicker';
+import { ProjectPicker, type ProjectList } from '../picker/ProjectPicker';
 import type { ThemePreference } from '../theme/theme';
 import { ThemeControl } from '../theme/ThemeControl';
 import { RefreshButton } from './RefreshButton';
@@ -7,6 +7,7 @@ import { RefreshButton } from './RefreshButton';
 interface ToolbarProps {
   teams: Team[];
   projects: Project[];
+  projectList: ProjectList;
   team: string | null;
   project: string | null;
   hasPlates: boolean;
@@ -43,7 +44,7 @@ export function Toolbar(props: ToolbarProps) {
           ))}
         </select>
       </label>
-      <ProjectPicker projects={projects} value={project} disabled={team === null} onSelect={props.onProject} />
+      <ProjectPicker projects={projects} read={props.projectList} value={project} disabled={team === null} onSelect={props.onProject} />
       <RefreshButton disabled={!props.canRefresh} busy={props.refreshing} onRefresh={props.onRefresh} />
       <button type="button" disabled={!hasPlates} onClick={props.onCollapseAll}>
         Collapse all

@@ -1,44 +1,4 @@
 #!/usr/bin/env node
-// The default animatic pipeline: frames -> PNG (Playwright), lines -> speech
-// (the machine's built-in voice, else Kokoro), PNG + speech -> MP4 (ffmpeg,
-// constant 30fps H.264, so it plays in any player and survives upload).
-//
-//   node animatic.mjs check [--stage speech|render] [--engine kokoro]
-//   node animatic.mjs setup --approved <step> [--stage speech|render] [--engine kokoro]
-//   node animatic.mjs say "<one line>" [-o sample.wav]
-//   node animatic.mjs build <storyboard.json> [-o animatic.mp4] [--target 90] [--sheet sheet.png]
-//   node animatic.mjs estimate <storyboard.json> [--target 90]
-//   node animatic.mjs render <storyboard.json> [--sheet sheet.png]
-//   node animatic.mjs screenshot <url> -o frame.png
-//   node animatic.mjs speak  <storyboard.json>
-//   node animatic.mjs stitch <storyboard.json> [-o animatic.mp4] [--gap 0.3]
-//
-// --to <folder>, on build, render, speak and stitch: puts build/, movie and sheet there.
-//
-// Voice flags, on any verb: --engine say|sapi|espeak-ng|espeak|kokoro,
-// --voice <name>, --tts-command "<cmd>". Style flag, on build and render:
-// --css <file>, a stylesheet layered over kit/house.css for generated frames.
-//
-// Check locally with the chosen flags. Only setup --approved <step> may install or
-// download dependencies, after the user approves the changes for this run.
-//
-// `build` is the one to run. It checks the plan against --target (default
-// 90s; --target 0 skips it), renders and voices, stitches, verifies
-// the MP4 and prints one report. The other verbs are its stages.
-//
-// A storyboard is a JSON array, one entry per moment, in playback order.
-// Paths are relative to the storyboard file:
-//
-//   { "say": "spoken line", "frame": { "type": "code", ... } }   a generated frame (FRAMES.md)
-//   { "say": "spoken line", "lit": 42 }                         a Reveal of the frame before
-//   { "say": "spoken line", "html": "frames/01.html" }          your own page (kit/README.md)
-//   { "say": "spoken line", "image": "shots/02.png" }           your own frame, any size (letterboxed)
-//   { "audio": "takes/03.wav", "html": "frames/03.html" }        your own speech
-//   { "seconds": 2, "image": "end.png" }                         a silent hold
-//
-// Everything generated lands in `build/` beside the storyboard or in --to.
-// Dependencies live in one shared folder, $ANIMATIC_HOME (default
-// ~/.cache/animatic), so every project reuses one install and one model.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -51,6 +11,48 @@ import { checkJobParent, checkNativeSpeech } from "./native-speech.mjs";
 import { outputs, planOutputs, voiceStage } from "./outputs.mjs";
 import { withScratch } from "./media.mjs";
 import { playbackSeconds, stitch, verify } from "./stitch.mjs";
+
+const USAGE = `The default animatic pipeline: frames -> PNG (Playwright), lines -> speech
+(the machine's built-in voice, else Kokoro), PNG + speech -> MP4 (ffmpeg,
+constant 30fps H.264, so it plays in any player and survives upload).
+
+  node animatic.mjs check [--stage speech|render] [--engine kokoro]
+  node animatic.mjs setup --approved <step> [--stage speech|render] [--engine kokoro]
+  node animatic.mjs say "<one line>" [-o sample.wav]
+  node animatic.mjs build <storyboard.json> [-o animatic.mp4] [--target 90] [--sheet sheet.png]
+  node animatic.mjs estimate <storyboard.json> [--target 90]
+  node animatic.mjs render <storyboard.json> [--sheet sheet.png]
+  node animatic.mjs screenshot <url> -o frame.png
+  node animatic.mjs speak  <storyboard.json>
+  node animatic.mjs stitch <storyboard.json> [-o animatic.mp4] [--gap 0.3]
+
+--to <folder>, on build, render, speak and stitch: puts build/, movie and sheet there.
+
+Voice flags, on any verb: --engine say|sapi|espeak-ng|espeak|kokoro,
+--voice <name>, --tts-command "<cmd>". Style flag, on build and render:
+--css <file>, a stylesheet layered over kit/house.css for generated frames.
+
+Check locally with the chosen flags. Only setup --approved <step> may install or
+download dependencies, after the user approves the changes for this run.
+
+\`build\` is the one to run. It checks the plan against --target (default
+90s; --target 0 skips it), renders and voices, stitches, verifies
+the MP4 and prints one report. The other verbs are its stages.
+
+A storyboard is a JSON array, one entry per moment, in playback order.
+Paths are relative to the storyboard file:
+
+  { "say": "spoken line", "frame": { "type": "code", ... } }   a generated frame (FRAMES.md)
+  { "say": "spoken line", "lit": 42 }                         a Reveal of the frame before
+  { "say": "spoken line", "html": "frames/01.html" }          your own page (kit/README.md)
+  { "say": "spoken line", "image": "shots/02.png" }           your own frame, any size (letterboxed)
+  { "audio": "takes/03.wav", "html": "frames/03.html" }        your own speech
+  { "seconds": 2, "image": "end.png" }                         a silent hold
+
+Everything generated lands in \`build/\` beside the storyboard or in --to.
+Dependencies live in one shared folder, $ANIMATIC_HOME (default
+~/.cache/animatic), so every project reuses one install and one model.
+`;
 
 const SKILL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WIDTH = 1920;
@@ -316,6 +318,7 @@ async function planBuild(entries) {
     die("fix the plan first (the WARN lines above). Nothing was rendered or voiced", 2);
   }
   const sb = readStoryboard(entries);
+  await prepare();
   if (!flags.force && !p.measured && p.target > 0) {
     await voiceStage(sb);
     p = plan(entries, sb.moments);
@@ -329,7 +332,6 @@ async function planBuild(entries) {
 
 const build = async () => {
   const t0 = Date.now();
-  await prepare();
   const { sb, p } = await planBuild(readEntries());
   const stages = await Promise.allSettled([render(sb), p.timed ? undefined : voiceStage(sb)]);
   for (const stage of stages) if (stage.status === "rejected") throw stage.reason;
@@ -417,7 +419,7 @@ const verbs = {
 };
 
 if (!Object.hasOwn(verbs, verb)) {
-  console.log(fs.readFileSync(new URL(import.meta.url)).toString().split("\n").slice(1).join("\n").match(/^(\/\/.*\n)+/)[0].replace(/^\/\/ ?/gm, ""));
+  console.log(USAGE);
   process.exit(verb ? 1 : 0);
 }
 if (!["estimate", "stitch"].includes(verb)) guardImports(HOME);

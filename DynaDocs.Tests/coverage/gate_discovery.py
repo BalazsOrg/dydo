@@ -17,11 +17,18 @@ def _unittest_discovery(path, relative):
     return None
 
 
+def _imports_a_registrar(path, text):
+    """Whether a module beside the test file, which it imports, registers tests for it."""
+    beside = (path.parent / name for name in re.findall(r"""\bfrom\s+['"](\./[^'"]+)['"]""", text))
+    return any(re.search(r"""\bfrom\s+['"]node:test['"]""", helper.read_text(encoding="utf-8-sig"))
+               for helper in beside if helper.is_file())
+
+
 def _node_discovery(path, relative):
     if not re.search(r"\.test\.(?:(?:c|m)?js|ts)$", relative):
         return None
     text = path.read_text(encoding="utf-8-sig")
-    if re.search(r"\btest\s*\(", text) and "node:test" in text:
+    if re.search(r"\btest\s*\(", text) and "node:test" in text or _imports_a_registrar(path, text):
         return {"id": relative + "#node-test", "file": relative}
     return None
 

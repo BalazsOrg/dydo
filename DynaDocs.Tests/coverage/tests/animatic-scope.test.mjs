@@ -5,9 +5,8 @@ import { approval, fixture, stopped, succeeds } from "./animatic-fixture.mjs";
 
 const first = ".animatic-packages-1";
 
-// Job: trap: DYD-2600, ignoring install scripts still lets npm fetch unrelated dependencies.
 for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides", "workspaces"]) {
-  test("scoped npm repair ignores root " + section, t => {
+  test("trap: DYD-2600, ignoring install scripts still lets npm fetch unrelated dependencies. | scoped npm repair ignores root " + section, t => {
     const { run, hide, put, read, file, actions } = fixture(t);
     const manifest = JSON.stringify({ [section]: section === "workspaces" ? ["extra"] : { puppeteer: "24.0.0" } });
     put("package.json", manifest);
@@ -29,8 +28,7 @@ for (const section of ["dependencies", "devDependencies", "optionalDependencies"
   });
 }
 
-// Job: contract: DYD-2524, a partial install preserves the other stage and uses the disclosed destination.
-test("scoped npm repair preserves existing speech and only supplies missing render tools", t => {
+test("contract: DYD-2524, a partial install preserves the other stage and uses the disclosed destination. | scoped npm repair preserves existing speech and only supplies missing render tools", t => {
   const { run, hide, file, read, put, actions } = fixture(t);
   put("package.json", '{"dependencies":{"kokoro-js":"^1.0.0"}}');
   hide("node_modules/playwright");
@@ -44,8 +42,7 @@ test("scoped npm repair preserves existing speech and only supplies missing rend
   assert.equal(actions(), "npm ");
 });
 
-// Job: edge: a failed setup or new occupant must never turn a private destination into an existing npm project.
-test("scoped npm repair skips occupied and incomplete destinations", t => {
+test("edge: a failed setup or new occupant must never turn a private destination into an existing npm project. | scoped npm repair skips occupied and incomplete destinations", t => {
   const { run, hide, put, read, actions, file } = fixture(t);
   hide("node_modules/shiki");
   const approved = approval(run, /shiki/);
@@ -60,9 +57,8 @@ test("scoped npm repair skips occupied and incomplete destinations", t => {
   succeeds(run("check"), /Ready/);
 });
 
-// Job: trap: DYD-2600, AAC output and WAV input do not establish the ability to convert a fresh line.
 for (const missing of ["encoder", "muxer", "resample", "bad rate", "short"]) {
-  test("PCM readiness checks " + missing + " for speech and full recording support", t => {
+  test("trap: DYD-2600, AAC output and WAV input do not establish the ability to convert a fresh line. | PCM readiness checks " + missing + " for speech and full recording support", t => {
     const { run, actions } = fixture(t);
     const env = { NO_PCM: missing };
     for (const verb of ["check", "build", "say", "speak"]) stopped(run(verb, [], env), /ffmpeg.*WAV/i);
@@ -76,9 +72,8 @@ for (const missing of ["encoder", "muxer", "resample", "bad rate", "short"]) {
   });
 }
 
-// Job: trap: DYD-2600, sheet scratch was a caller's existing file even when page creation failed.
 for (const point of ["success", "create", "navigate", "capture"]) {
-  test("scratch sheet preserves neighboring files on " + point, t => {
+  test("trap: DYD-2600, sheet scratch was a caller's existing file even when page creation failed. | scratch sheet preserves neighboring files on " + point, t => {
     const { run, file, read, put, actions } = fixture(t);
     put("output/.sheet.html", "existing");
     put("build/999.png", "unrelated");
@@ -97,9 +92,8 @@ for (const point of ["success", "create", "navigate", "capture"]) {
   });
 }
 
-// Job: trap: DYD-2600, neighboring source files are never scratch, including prefix matches.
 for (const engine of ["kokoro", "espeak", "command", "sapi"]) {
-  test("scratch speech preserves existing sources for " + engine, t => {
+  test("trap: DYD-2600, neighboring source files are never scratch, including prefix matches. | scratch speech preserves existing sources for " + engine, t => {
     const { run, file, read, put } = fixture(t);
     const names = ["sample.src.wav", "sample.src.txt", "sample.src.notes"];
     for (const name of names) put(name, "existing");
@@ -111,8 +105,7 @@ for (const engine of ["kokoro", "espeak", "command", "sapi"]) {
   });
 }
 
-// Job: trap: DYD-2600, verifying the MP4 must leave neighboring concat lists untouched.
-test("scratch verification leaves the caller's concat list alone", t => {
+test("trap: DYD-2600, verifying the MP4 must leave neighboring concat lists untouched. | scratch verification leaves the caller's concat list alone", t => {
   const { run, file, read } = fixture(t);
   succeeds(run("build", ["--engine", "espeak", "--target", "0"], { SENTINELS: "1", WPS: "20", EXPECT_FRAMES: "39" }), /no warnings/);
   const refs = fs.readdirSync(file(".")).filter(name => name.startsWith(".verify-"));
@@ -120,8 +113,7 @@ test("scratch verification leaves the caller's concat list alone", t => {
   assert.equal(read(refs[0]), "existing");
 });
 
-// Job: contract: a clean install provides the supported dependencies without importing another graph.
-test("scoped npm repair can supply a clean package tree", t => {
+test("contract: a clean install provides the supported dependencies without importing another graph. | scoped npm repair can supply a clean package tree", t => {
   const { run, hide, file, read, actions } = fixture(t);
   hide("node_modules");
   const approved = approval(run, /playwright.*shiki.*kokoro-js/);

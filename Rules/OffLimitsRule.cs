@@ -10,16 +10,18 @@ public class OffLimitsRule : RuleBase
 
     private readonly IOffLimitsService _offLimitsService;
 
-    public OffLimitsRule(IOffLimitsService? offLimitsService = null)
+    private readonly IConfigService _configService;
+
+    public OffLimitsRule(IOffLimitsService? offLimitsService = null, IConfigService? config = null)
     {
         _offLimitsService = offLimitsService ?? new OffLimitsService();
+        _configService = config ?? new ConfigService();
     }
 
     public override IEnumerable<Violation> ValidateFolder(string folderPath, List<DocFile> allDocs, string basePath)
     {
         // Only validate at the dydo root level (not in subfolders)
-        var configService = new ConfigService();
-        var dydoRoot = configService.GetDydoRoot(basePath);
+        var dydoRoot = _configService.GetDydoRoot(basePath);
 
         var normalizedFolderPath = Path.GetFullPath(folderPath).TrimEnd(Path.DirectorySeparatorChar);
         var normalizedDydoRoot = Path.GetFullPath(dydoRoot).TrimEnd(Path.DirectorySeparatorChar);
@@ -51,7 +53,7 @@ public class OffLimitsRule : RuleBase
             );
         }
 
-        var projectRoot = configService.GetProjectRoot(basePath) ?? basePath;
+        var projectRoot = _configService.GetProjectRoot(basePath) ?? basePath;
         var missingPaths = _offLimitsService.ValidateLiteralPaths(projectRoot);
 
         foreach (var path in missingPaths)

@@ -17,12 +17,12 @@ export function useThemePreference(): { preference: ThemePreference; theme: Them
   useLayoutEffect(() => applyTheme(document.documentElement, theme), [theme]);
 
   const choose = useCallback((next: ThemePreference) => {
+    setPreference(next);
     try {
       localStorage.setItem(THEME_KEY, next);
     } catch {
-      // Storage blocked or full: the choice holds for this session only.
+      return;
     }
-    setPreference(next);
   }, []);
   return { preference, theme, choose };
 }

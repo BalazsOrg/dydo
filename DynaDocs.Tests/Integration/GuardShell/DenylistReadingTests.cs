@@ -97,6 +97,19 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt("Bash", command);
     }
 
+    // IgnoreCase reads the Kelvin sign as a k, so the rules refuse these spellings; the check that skips
+    // a rule whose words a command lacks compares letters more narrowly and must not skip it here.
+    [Theory]
+    [Trait("Job", "trap: DYD-2091 a rule skipped because its word is spelled with the Kelvin sign for k would let the command through")]
+    [InlineData("m\u212Afs.ext4 disk.img")]
+    [InlineData("security dump-\u212Aeychain")]
+    public async Task DangerSpelledWithAKelvinSign_IsRefused(string command)
+    {
+        await InitProjectAsync();
+
+        await AssertDangerousRefusalOnEveryAttempt("Bash", command);
+    }
+
     // B18: a quote starts a command only after a shell -c flag or an ssh remote command; a known
     // disk target blocks anywhere; a command named after whitespace in quoted prose fails closed.
     [Theory]

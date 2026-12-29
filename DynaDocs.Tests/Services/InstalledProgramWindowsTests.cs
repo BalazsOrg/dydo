@@ -87,6 +87,8 @@ public sealed class InstalledProgramWindowsTests : IDisposable
         Environment.CurrentDirectory = _current;
         Environment.SetEnvironmentVariable("PATH", $"{installed};{_path}");
 
-        Assert.Equal(7, DydoCli.Run("gap-check").Code);
+        var (exit, stdout, stderr) = ConsoleCapture.All(() => CodeCheckCommand.ExecuteAsync("code-check", [], _current, CancellationToken.None).GetAwaiter().GetResult());
+
+        Assert.True(exit == 7, $"exit {exit}, expected 7: {stdout}{stderr}");
     }
 }

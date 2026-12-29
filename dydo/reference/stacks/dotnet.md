@@ -115,8 +115,18 @@ first. Make the build pass in the same change that enables the check.
   <PackageReference Include="Dydo.Analyzers" Version="<dydo version>" PrivateAssets="all" />
   ```
 
-- **Rules:** none yet. dydo writes a rule only for a gap no maintained rule fills, and each is on at
-  error once the package is added.
+- **Rules:** DYDA001, the comment rule of dydo DR 074. The package line above turns it on at error;
+  nothing else is needed. Every comment must be `TODO(remove-when: …)` or
+  `QUIRK(<upstream>): …` on one line, a tool directive with a one-line reason of at least one word
+  with a letter (`#pragma warning disable|restore` with a trailing `// reason`, or
+  `// ReSharper disable|restore … -- reason`), or a doc comment on the published surface. The
+  published surface is an externally visible member of a project whose `IsPackable` is `true` or
+  whose `PackageId` is set in the project; the package's `build/` targets read both after the
+  project's `Directory.Build.targets` and before the .NET SDK fills in its defaults. No form may
+  hold a path, `file:line`, commit hash or time word. The rule reports only the clear ones, such as
+  `./src`, `src/app/main` or `Parser.cs:42`. It does not catch `src/app`, `/etc` or `LICENSE:10`, nor
+  read a comment inside an `#if` branch the build leaves out; review catches those. The package
+  README has the full list. dydo writes a rule only for a gap no maintained rule fills.
 
 ## Rules
 
@@ -273,6 +283,19 @@ first. Make the build pass in the same change that enables the check.
   csharp_style_prefer_top_level_statements = false
   dotnet_diagnostic.IDE0211.severity = error
   ```
+
+## Conventions for review
+
+No lint checks these two. Each takes a judgement about the code, so review checks them.
+
+- **Pure rules live in Domain.** Domain holds the rules that stay true regardless of the app: facts
+  about the business, which take data and return an answer. Application holds the use cases, which
+  load data, ask Domain for decisions, save the result and notify.
+- **A type used by one file sits beside that file when it belongs to that file's concept.** A type
+  already in its own concept's folder stays there, such as the entry point a command calls or one of
+  a family of rules that a single file lists. When both sit loose in folders named for a kind, such
+  as `Commands/` and `Services/`, their place is a shared folder named for the concept, not the
+  caller's folder. Look for other users first, tests included.
 
 ## Related
 

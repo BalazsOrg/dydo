@@ -11,12 +11,19 @@ logic in `toolchain.mjs`, package checks in `packages.mjs`, `dependency-scope.mj
 and `import-boundary.mjs`,
 model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
-ffmpeg commands and readiness check in `media.mjs`. `native-speech.mjs` checks native
-speech requirements. `programs.mjs` finds the programs they start and fills in the voice command. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build made.
-All thirteen enter Node measurement.
+ffmpeg commands, readiness check and temporary folders in `media.mjs`. `native-speech.mjs` checks native
+speech requirements. `programs.mjs` finds the programs they start and fills in the voice command, and `sh-places.mjs`
+says how each placeholder of that command stands for `sh`. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build made.
+All fourteen enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
-Only `scripts/frames.mjs` still matches its
-upstream blob. The kit contains local edits.
+Only `scripts/frames.mjs` and `kit/house.css` still match their
+upstream blobs.
+
+Local changes to `kit/`:
+
+- The six HTML pages drop their header comments: dydo keeps no comment in a skill file.
+- `kit/README.md` adds a section, "The examples", with each page's advice, and its rule 4 also
+  names a session's lines and warns off a formatter.
 
 The instructions read flags from `dydo/reference/animatic.md`, check local readiness before
 use, and reserve acquisition for one approved step at a time. The check starts Chromium

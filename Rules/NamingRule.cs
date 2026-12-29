@@ -20,11 +20,14 @@ public class NamingRule : RuleBase
         var pathParts = doc.RelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         foreach (var part in pathParts.SkipLast(1))
         {
-            if (!PathUtils.IsKebabCase(part))
-            {
-                var suggested = PathUtils.ToKebabCase(part.Replace('\\', '-'));
-                yield return CreateError(doc, $"Folder name should be kebab-case: {part} -> {suggested}");
-            }
+            if (PathUtils.IsKebabCaseSegment(part)) continue;
+
+            var message = $"Folder name should be kebab-case: {part}";
+            var suggested = PathUtils.ToKebabCase(part.Replace('\\', '-'));
+            if (PathUtils.IsKebabCaseSegment(suggested))
+                message += $" -> {suggested}";
+
+            yield return CreateError(doc, message);
         }
     }
 }

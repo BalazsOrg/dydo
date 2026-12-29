@@ -61,16 +61,21 @@ quietly; reduced motion keeps the viewing window without motion.
 
 The map shows a Project's open tickets and those completed, canceled or marked duplicate in the last
 3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
-shown sits under it. Linear filters the read on state and closing time, so older closed tickets cost
-nothing to read. A blocker or related ticket in another Project follows the same 3 days, and a relation is
-drawn only when both its ends are. Archived tickets are never shown.
+shown sits under it. Linear filters the read on state and closing time, so older closed tickets are not
+paged ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 12).
+Of those, only what a ticket shown needs is read: each closed ticket above it, by id, and the completed
+Reviews that judge it, for the verdict. A blocker or related ticket in another Project follows the same
+3 days, and a relation is drawn only when both its ends are. Archived tickets are never shown.
 
 One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
-between them form a group, and in a group a blocker sits left of what it blocks. The group with the longest
-blocking chain is the top row, with that chain along its top. The other groups go below it, oldest left: a group is
-as old as the Project's first ticket in it, and never stands right of a newer one. When the row grows too wide,
-neighbours in that order share a column, the older on top. The order comes from the links and from when each ticket was
-opened, on every drawing; nothing stores a position.
+between them form a group, and in a group a blocker sits left of what it blocks. The one exception is a blocking
+loop, such as two cards that block each other: one of its links has to go back to the left. Of two related tickets
+the older sits left, unless blocking links put it right. Along the top of each group runs its longest blocking
+chain: the chain's cards share one top edge, and no other card of the group rises above them. The group with the
+longest chain of all stands above the other groups. Those go below it, oldest left: a group is as old as the
+Project's first ticket in it, and never stands right of a newer one. When the row grows too wide, neighbours in that
+order share a column, the older on top. The order comes from the links and from when each ticket was opened, on every
+drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
 
 A card also says what Linear records of the work on its ticket, by the same rules as the
 [board](#board), so the two agree:
@@ -124,8 +129,8 @@ the same key help as [dydo map](#dydo-map) and exits `2` before any request.
 
 `dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
 proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
-merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so old closed
-work costs nothing. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so no other
+closed ticket is paged. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
@@ -142,8 +147,10 @@ line each: the count, the oldest five, and a mark on the row of every ticket the
 | `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
 | `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
 
-Quiet time runs from the last sign of life Linear records: the ticket's last update, or its newest
-comment when that is later. So a `liveness <UTC time>: <outcome>` comment, or any other, silences the finding for 2 hours.
+Quiet time runs from the last change in the ticket's Linear history, or from its newest `liveness <UTC time>: <outcome>` comment when that
+is later ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 14).
+So such a comment silences the finding for 2 hours. No other comment does, nor a reply, unless
+Linear records a change with it, such as the link it adds to a ticket the comment names.
 Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
 stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
 ticket. A should or a nit is no part, because it waits by design.
@@ -161,10 +168,16 @@ form one group, the oldest first. A row reads:
 - `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
   last verdict up.
 
-**Which ticket a Review judged.** The keys that open its title decide: `Review DYD-1 …`,
-`Review r2: DYD-1 …`, `Review DYD-1 and DYD-2 …`. Without one it is the Review's parent, or, with no
-parent, its only linked ticket. So a Review that sits beside its ticket names it in its title. A Review
-under another Review is a seat of it and gives no verdict.
+**Which ticket a Review judged.** Its title decides when it opens with a ticket: `Review DYD-1 …`,
+`Review r2: DYD-1 …`. Every ticket from there to the explanation counts, whatever joins them:
+`Review DYD-1 with DYD-3: …`, `Review DYD-1–DYD-3`, `Review DYD-1, 2 and 3`. The explanation begins at a
+colon, a semicolon, a `·` or a spaced dash, at a word such as `after`, `against` or `without`, or at a word
+such as `on` or `for` that points at a ticket (`on DYD-3's branch`). Text in brackets does not count.
+Best put a colon after the tickets.
+
+When the title does not open with a ticket, it is the Review's parent, or, with no parent, its only linked
+ticket. So a Review that sits beside its ticket names it in its title. A Review under another Review is a
+seat of it and gives no verdict.
 
 **What the verdict is.** A line of a top-level comment on the Review that opens with `PASS` or `FAIL`,
 such as `PASS - rubric/type: …`, `## FAIL — 1 blocker` or `## Round 1 · PASS with one should`. It
@@ -195,8 +208,9 @@ closed work costs nothing; a closed blocker is looked up by its id.
 
 The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
 it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
-`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches.
-Both checks ignore case. Neither finding authorizes dispatch.
+`Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches, and so does
+having no parent for a ticket labelled both `Review` and `Inquisition`. `unblocked` still reports either.
+These checks ignore case. Neither finding authorizes dispatch.
 
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:

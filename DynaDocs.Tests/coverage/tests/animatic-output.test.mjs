@@ -107,10 +107,9 @@ function recordedStory(f, audio) {
   earlier(f, "build/01.png");
 }
 
-// Job: trap: DYD-2603, an actual input take and a caller's concat list were overwritten even on failure.
 for (const verb of ["stitch", "build"]) {
   for (const fail of [false, true]) {
-    test("recording collision during " + verb + (fail ? " failure" : " success"), t => {
+    test("trap: DYD-2603, an actual input take and a caller's concat list were overwritten even on failure. | recording collision during " + verb + (fail ? " failure" : " success"), t => {
       const f = setup(t);
       const audio = verb === "build" ? "build/track.wav" : "takes/line.wav";
       recordedStory(f, audio);
@@ -144,9 +143,8 @@ for (const verb of ["stitch", "build"]) {
   }
 }
 
-// Job: trap: DYD-2603, npm can report success without placing any files in the selected project.
 for (const mode of ["dry-run", "package-lock-only"]) {
-  test("npm completion overrides inherited " + mode, t => {
+  test("trap: DYD-2603, npm can report success without placing any files in the selected project. | npm completion overrides inherited " + mode, t => {
     const f = setup(t);
     f.hide("node_modules/shiki");
     const approved = approval(f.run, /shiki/);
@@ -158,9 +156,8 @@ for (const mode of ["dry-run", "package-lock-only"]) {
   });
 }
 
-// Job: trap: DYD-2603, an incomplete project must not shadow a working older package or borrow a parent.
 for (const mode of ["empty", "partial", "broken", "core", "transformers", "voice"]) {
-  test("npm completion refuses " + mode + " despite exit zero", t => {
+  test("trap: DYD-2603, an incomplete project must not shadow a working older package or borrow a parent. | npm completion refuses " + mode + " despite exit zero", t => {
     const f = setup(t);
     const name = { core: "playwright", voice: "kokoro-js", transformers: "kokoro-js" }[mode] ?? "shiki";
     // A selected but damaged numbered project has a usable ancestor in the legacy home.
@@ -181,9 +178,8 @@ for (const mode of ["empty", "partial", "broken", "core", "transformers", "voice
   });
 }
 
-// Job: trap: DYD-2603, full SAPI builds may include recordings requiring PCM conversion.
 for (const missing of ["encoder", "muxer", "stereo"]) {
-  test("recorded SAPI audio requires " + missing + " only in the full pipeline", t => {
+  test("trap: DYD-2603, full SAPI builds may include recordings requiring PCM conversion. | recorded SAPI audio requires " + missing + " only in the full pipeline", t => {
     const f = setup(t);
     recordedStory(f, "takes/line.wav");
     const env = { NO_PCM: missing };
@@ -197,9 +193,8 @@ for (const missing of ["encoder", "muxer", "stereo"]) {
   });
 }
 
-// Job: contract: DYD-2603, screenshot recipes use the renderer's offline package discovery.
 for (const home of ["legacy", "numbered", "missing"]) {
-  test("offline screenshot uses " + home + " Playwright", t => {
+  test("contract: DYD-2603, screenshot recipes use the renderer's offline package discovery. | offline screenshot uses " + home + " Playwright", t => {
     const f = setup(t);
     if (home !== "legacy") f.hide("node_modules/playwright");
     if (home === "numbered") {
@@ -220,9 +215,8 @@ for (const home of ["legacy", "numbered", "missing"]) {
   });
 }
 
-// Job: trap: a supported source recording may already occupy the default MP4 path.
 for (const verb of ["stitch", "build"]) {
-  test("recording collision at the default movie path for " + verb, t => {
+  test("trap: a supported source recording may already occupy the default MP4 path. | recording collision at the default movie path for " + verb, t => {
     const f = setup(t);
     recordedStory(f, "animatic.mp4");
     const result = f.run(verb, [...sapi, "--target", "0"], { EXPECT_FRAMES: "30" });

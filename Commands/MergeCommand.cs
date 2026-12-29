@@ -1,7 +1,9 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Services;
 using DynaDocs.Services.Merge;
+using DynaDocs.Utils;
 
 /// <summary>
 /// <c>dydo merge</c>: merge a reviewed PR into its base with a merge commit. The rules
@@ -19,7 +21,7 @@ public static class MergeCommand
         // Both pins are validated by the merge itself, so a missing value is the same refusal as a short one.
         var headOption = new Option<string?>("--match-head-commit")
         {
-            Description = "Required: the full 40-character SHA the reviewer passed; the PR head must equal it, and it is what merges"
+            Description = "Required: the full 40-character SHA of the PR head, the commit the reviewer passed or a later one that adds only clean syncs; it is what merges"
         };
         var baseOption = new Option<string?>("--match-base-commit")
         {
@@ -34,7 +36,7 @@ public static class MergeCommand
         command.Options.Add(headOption);
         command.Options.Add(baseOption);
         command.Options.Add(dryRunOption);
-        command.SetAction(parseResult => PullRequestMerge.Run(Environment.CurrentDirectory,
+        command.SetAction(parseResult => NetworkGate.Refuses("merge") ? ExitCodes.ToolError : PullRequestMerge.Run(Environment.CurrentDirectory,
             new MergeRequest(parseResult.GetValue(prArgument), parseResult.GetValue(headOption), parseResult.GetValue(baseOption), parseResult.GetValue(dryRunOption)),
             sources));
         return command;

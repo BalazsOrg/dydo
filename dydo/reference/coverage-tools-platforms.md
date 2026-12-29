@@ -9,7 +9,7 @@ type: reference
 [Coverage and Assurance Tools](./coverage-tools.md)
 
 Python platform measurement is configured in `DynaDocs.Tests/coverage/python-platforms.json`.
-Its explicit neutral rule assigns all ordinary inventory targets to Linux. Its three mixed-source
+Its explicit neutral rule assigns all ordinary inventory targets to Linux. Its mixed-source
 entries name Windows-native callables and pin the normalized source bytes; every unnamed point
 in those modules stays Linux-owned. Review those entries whenever their source changes. Coverage
 is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) and its 2026-12-09 amendment): platform ownership places each
@@ -56,9 +56,9 @@ in place; release and publishing workflows are independent.
 measures only those statechart and safe-delete members. Linux measures every other point.
 
 `windows_tests` lists the fully qualified names of the selected Windows tests and records why
-they run. Some tests reach the named native members. Others exercise Windows-specific .NET
-behavior through shared dydo code. These include the tests for paths that differ only in case
-and for overlong link targets.
+they run. They exercise Windows-specific .NET behavior through shared dydo code, such as paths
+that differ only in case and overlong link targets. None reaches a named native member, so those
+points stay in the Windows report, unreached.
 
 `dotnet_platform.py` partitions the native join by emitted-body owner and
 writes `platform_selection` beside the measured modules in `adapters/dotnet-coverage.json`. That

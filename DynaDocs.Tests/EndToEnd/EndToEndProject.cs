@@ -36,6 +36,11 @@ internal sealed class EndToEndProject : IDisposable
 
     public string Folder => _folder!;
 
+    /// <summary>The program that runs dydo.dll, and what stands before it: another .NET than the machine's, or options for its host.</summary>
+    public IReadOnlyList<string> Launcher { get; set; } = ["dotnet"];
+
+    public Dictionary<string, string> Variables { get; } = [];
+
     public void Dispose()
     {
         try { if (_folder != null) Directory.Delete(_folder, true); }
@@ -45,7 +50,7 @@ internal sealed class EndToEndProject : IDisposable
 
     public (int ExitCode, string Stdout, string Stderr) Run(string stdin, params string[] arguments)
     {
-        var start = new ProcessStartInfo("dotnet")
+        var start = new ProcessStartInfo(Launcher[0])
         {
             WorkingDirectory = Folder,
             RedirectStandardInput = true,
@@ -58,6 +63,8 @@ internal sealed class EndToEndProject : IDisposable
             if (value == null) start.Environment.Remove(name);
             else start.Environment[name] = value;
         if (_shell != null) start.Environment["SHELL"] = _shell;
+        foreach (var (name, value) in Variables) start.Environment[name] = value;
+        foreach (var argument in Launcher.Skip(1)) start.ArgumentList.Add(argument);
         start.ArgumentList.Add(_dllPath);
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
 

@@ -179,12 +179,14 @@ public static class GraphCommand
         var basePath = DocsFolder.Find(projectRoot);
         if (basePath == null)
         {
-            ConsoleOutput.WriteError("Could not find docs folder. Ensure a 'docs' folder with index.md exists.");
+            ConsoleOutput.WriteError(DocsFolder.Problem(projectRoot, "there is no graph") ?? "Could not find docs folder. Ensure a 'docs' folder with index.md exists.");
             return null;
         }
 
         // The scanner already applies the project's agent workspace exclusion.
-        var docs = new DocScanner(new MarkdownParser()).ScanDirectory(basePath);
+        var docs = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(projectRoot)).ScanDirectory(basePath);
+        foreach (var doc in docs.Where(doc => doc.ParseError != null))
+            Console.Error.WriteLine($"warning: {doc.RelativePath}: {doc.ParseError}");
         var graph = new DocGraph(new LinkResolver());
         graph.Build(docs, basePath);
         return graph;

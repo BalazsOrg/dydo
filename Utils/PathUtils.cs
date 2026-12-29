@@ -11,18 +11,14 @@ public static partial class PathUtils
     /// </summary>
     private static readonly HashSet<string> ExemptFiles = ["CLAUDE.md", ".gitkeep"];
 
-    public static bool IsKebabCase(string name)
+    public static bool IsKebabCase(string name) =>
+        ExemptFiles.Contains(name) || IsKebabCaseSegment(Path.GetFileNameWithoutExtension(name));
+
+    internal static bool IsKebabCaseSegment(string name)
     {
-        if (ExemptFiles.Contains(name)) return true;
-
-        var nameWithoutExt = Path.GetFileNameWithoutExtension(name);
-        if (nameWithoutExt.StartsWith('_')) nameWithoutExt = nameWithoutExt[1..];
-
-        if (string.IsNullOrEmpty(nameWithoutExt)) return false;
-
-        return KebabCaseRegex().IsMatch(nameWithoutExt);
+        if (name.StartsWith('_')) name = name[1..];
+        return KebabCaseRegex().IsMatch(name);
     }
-
 
     public static string ToKebabCase(string input)
     {

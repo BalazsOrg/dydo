@@ -85,14 +85,14 @@ internal static class CommitChecks
         return conclusion != null && GreenConclusions.Contains(conclusion) ? null : $"{name} {conclusion ?? "no conclusion"}";
     }
 
-    // Branch protection's contexts count only while it enforces them; rulesets list theirs per rule. A check that a
-    // ruleset ties to an app is met by that app's run alone: anyone who can push can post a commit status of any name.
+    // Branch protection's checks count only while it enforces them; rulesets list theirs per rule. A check that either
+    // ties to an app is met by that app's run alone: anyone who can push can post a commit status of any name.
     private static IEnumerable<Check> Required(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
     {
         var protection = At(branch, "protection", "required_status_checks");
         IEnumerable<Check> fromProtection = !RequiresChecks(branch, sha)
             ? []
-            : (List(protection, "contexts") ?? throw NoList(sha, RequiredChecks)).Select(context => new Check(Text(context), null));
+            : FromProtection(protection, sha);
         var fromRulesets = Rules(github, repo, sha, target)
             .Where(rule => Text(rule, "type") == "required_status_checks")
             .SelectMany(rule => (List(rule, "parameters", "required_status_checks") ?? throw NoList(sha, RequiredChecks))
@@ -100,12 +100,24 @@ internal static class CommitChecks
         return fromProtection.Concat(fromRulesets).Select(check => check.Name != null ? check : throw NoList(sha, RequiredChecks)).Distinct();
     }
 
+    // With protection switched off, a level that is not there means no checks. A blank one switches nothing off: what is listed beside it counts.
     private static bool RequiresChecks(JsonNode branch, string sha) => Text(branch, "protection", "required_status_checks", "enforcement_level") switch
     {
         "off" => false,
         { Length: > 0 } => true,
-        _ => YesNo(branch, "protection", "enabled") == false ? false : throw Unread(sha, "GitHub's answer does not say whether branch protection requires checks")
+        var level => YesNo(branch, "protection", "enabled") == false ? level != null : throw Unread(sha, "GitHub's answer does not say whether branch protection requires checks")
     };
+
+    // GitHub names each check in "contexts", and in "checks" too with its app, where -1 is any app. A GitHub that sends
+    // no "checks" ties none to an app; one it sends has to be a whole list, or a tie could go unseen.
+    private static IEnumerable<Check> FromProtection(JsonNode? protection, string sha)
+    {
+        var contexts = List(protection, "contexts") ?? throw NoList(sha, RequiredChecks);
+        var tied = protection is JsonObject members && !members.ContainsKey("checks") ? [] : List(protection, "checks") ?? throw NoList(sha, RequiredChecks);
+        var checks = tied.Select(check => new Check(Text(check, "context"), At(check, "app_id")?.ToJsonString() == "-1" ? null : Id(check, "app_id"))).ToList();
+        return checks.Concat(contexts.Select(context => Text(context))
+            .Where(context => checks.All(check => check.Name != context)).Select(context => new Check(context, null)));
+    }
 
     // An id that is there but is no number is one no app has.
     private static long? Id(JsonNode node, params string[] path)

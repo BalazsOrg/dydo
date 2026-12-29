@@ -41,10 +41,9 @@ def checkout_status(root):
 
 
 def selected_models(root, names, parser):
-    # claims/statechart holds the generated machines; statechart holds the hand-written ones. A
-    # machine is the module with its own .cfg; a module beside it without one is a part it extends.
-    machines = sorted(model for folder in ('claims/statechart', 'statechart')
-                      for model in (root / folder).glob('*/*.tla') if model.with_suffix('.cfg').exists())
+    # A machine is the module with its own .cfg; a module beside it without one is a part it extends.
+    machines = sorted(model for model in (root / 'statechart').glob('*/*.tla')
+                      if model.with_suffix('.cfg').exists())
     if names:
         machines = [p for p in machines if p.parent.name in names]
         if {p.parent.name for p in machines} != set(names):

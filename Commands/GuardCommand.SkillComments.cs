@@ -56,7 +56,7 @@ public static partial class GuardCommand
 
     /// <summary>
     /// The post-write hook, built on a command of its own, outside the full command tree: it
-    /// reports on a landed write and exits 0 whatever happens, startup faults included.
+    /// reports on a landed write and, for a line that command can read, exits 0 whatever happens, startup faults included.
     /// </summary>
     public static async Task<int> RunPostWriteAsync(string[] args)
     {

@@ -1,10 +1,15 @@
 namespace DynaDocs.Tests.Docs;
 
+using System.Text.RegularExpressions;
+
 public sealed class CheckCommandTests
 {
     private const string Guide = DocsCase.Guide;
     private const string Body = "\n# Doc\n\nText.\n";
     private const string OffLimitsHead = "---\ntype: config\n---\n\n# Files Off-Limits\n\n";
+    private const string KnowledgeConfig =
+        """{"version":1,"structure":{"root":"knowledge"},"scanExclude":["_system/.local/","agents/"]}""";
+    private const string UnknownType = "---\narea: guides\ntype: runbok\n---\n" + Body;
 
     [Fact]
     [Trait("Job", "contract: dydo-commands-core.md dydo check exit 0 (a project dydo init scaffolds has no errors)")]
@@ -84,6 +89,128 @@ public sealed class CheckCommandTests
 
         if (shown is not null) Assert.Contains(shown, output, StringComparison.OrdinalIgnoreCase);
         else Assert.DoesNotContain("gone.md", output);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5068 the heading of the errors went to stderr and their files and lines to stdout, so a saved report had them apart")]
+    public void AReportOnStdout_HasEachHeadingAboveItsFilesAndLines()
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/a.md", Guide + "\n# A\n\n[gone](./gone-a.md)\n");
+        docs.Write("guides/b.md", Guide + "\n# B\n\n[gone](./gone-b.md)\n");
+
+        var (code, stdout, stderr) = DydoCli.Run("check");
+
+        Assert.Equal((1, ""), (code, stderr));
+        var lines = stdout.Split('\n').Select(line => line.Trim()).ToList();
+        int At(string text) => lines.FindIndex(line => line.Contains(text, StringComparison.Ordinal));
+        int[] order = [At("ERRORS:"), At("guides/a.md"), At("gone-a.md"), At("guides/b.md"), At("gone-b.md"), At("Found 2 errors"), At("Found errors.")];
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.Order(), order);
+    }
+
+    private static string[] Check(string? path) => path is null ? ["check"] : ["check", path];
+
+    private static void MoveToKnowledge(DocsCase docs, bool legacy)
+    {
+        Directory.Move(docs.Docs, docs.At("knowledge"));
+        docs.WriteFile("knowledge/guides/a.md", UnknownType);
+        if (legacy) docs.WriteFile("docs/index.md", DocsCase.Hub);
+    }
+
+    private static bool NamesRootIndex(string output) => Regex.IsMatch(output.Replace('\\', '/'),
+        @"(?:(?<![\w.-])knowledge/|(?<![\w./-]))index\.md(?![\w/-]|\.\w)");
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5061 a configured root without index.md was skipped, so check passed on no docs or a legacy docs/, or called the configured folder outside the docs tree")]
+    [InlineData(false, null)]
+    [InlineData(false, "knowledge/guides")]
+    [InlineData(true, null)]
+    [InlineData(true, "knowledge/guides")]
+    public void AConfiguredRootWithoutAnIndex_IsCheckedOrDiagnosed(bool legacy, string? path)
+    {
+        using var docs = new DocsCase(KnowledgeConfig);
+        MoveToKnowledge(docs, legacy);
+        File.Delete(docs.At("knowledge/index.md"));
+
+        var (code, output) = docs.Run(Check(path));
+
+        Assert.DoesNotContain("outside the docs tree", output, StringComparison.OrdinalIgnoreCase);
+        Assert.True(code != 0 && (output.Contains("runbok") || NamesRootIndex(output)),
+            $"exit {code}: neither the bad type nor the root's missing index was reported\n{output}");
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5108 a configured root that did not exist was forgotten, so check passed on nothing or on an unrelated docs/")]
+    [InlineData(false, false, null)]
+    [InlineData(true, false, null)]
+    [InlineData(true, false, "docs")]
+    [InlineData(true, false, "knowledge/guides")]
+    [InlineData(false, true, null)]
+    [InlineData(true, true, null)]
+    public void AConfiguredRootThatIsNotThere_IsNamed_AndNothingElseIsChecked(bool legacy, bool inGit, string? path)
+    {
+        using var docs = new DocsCase(KnowledgeConfig);
+        Directory.Delete(docs.Docs, recursive: true);
+        if (legacy) docs.WriteFile("docs/index.md", UnknownType);
+        if (inGit) docs.Git("init", "-q");
+
+        var (_, output) = docs.Expect(1, Check(path));
+
+        Assert.Contains("There is no folder knowledge/, so no document was checked", output);
+        Assert.DoesNotContain("runbok", output);
+        Assert.DoesNotContain("All checks passed", output);
+    }
+
+    [Theory]
+    [Trait("Job", "edge: DYD-5108 a dydo.json that names no root, in a project without dydo/, keeps the legacy discovery and gets no new error")]
+    [InlineData("")]
+    [InlineData("\"structure\":{},")]
+    [InlineData("\"structure\":{\"root\":\"\"},")]
+    public void WithoutANamedRoot_TheLegacyDocsFolderIsChecked(string structure)
+    {
+        using var docs = new DocsCase($$"""{"version":1,{{structure}}"scanExclude":["_system/.local/","agents/"]}""");
+        Directory.Delete(docs.Docs, recursive: true);
+        docs.Expect(0, "check");
+
+        docs.WriteFile("docs/index.md", UnknownType);
+        Assert.Contains("runbok", docs.Expect(1, "check").Output);
+    }
+
+    [Theory]
+    [Trait("Job", "contract: configuration.md structure.root (an indexed root is the docs tree, with or without a legacy docs/ beside it)")]
+    [InlineData(false, null)]
+    [InlineData(false, "knowledge/guides")]
+    [InlineData(true, null)]
+    [InlineData(true, "knowledge/guides")]
+    public void AnIndexedConfiguredRoot_FailsOnlyWhileItsDocIsBad(bool legacy, string? path)
+    {
+        using var docs = new DocsCase(KnowledgeConfig);
+        MoveToKnowledge(docs, legacy);
+
+        var (_, output) = docs.Expect(1, Check(path));
+        Assert.Contains("runbok", output);
+
+        docs.WriteFile("knowledge/guides/a.md", Guide + Body);
+        docs.Expect(0, Check(path));
+    }
+
+    [Theory]
+    [Trait("Job", "contract: DYD-5061 with no dydo.json at or above the project, check still discovers a legacy docs/")]
+    [InlineData(null)]
+    [InlineData("docs/guides")]
+    public void WithoutAConfig_TheLegacyDocsFolderIsChecked(string? path)
+    {
+        using var docs = new DocsCase();
+        Directory.Move(docs.Docs, docs.At("docs"));
+        File.Delete(docs.At("dydo.json"));
+        docs.WriteFile("docs/guides/a.md", UnknownType);
+
+        var (_, output) = docs.Expect(1, Check(path));
+        Assert.Contains("runbok", output);
+
+        docs.WriteFile("docs/guides/a.md", Guide + Body);
+        docs.Expect(0, Check(path));
     }
 
     [Fact]

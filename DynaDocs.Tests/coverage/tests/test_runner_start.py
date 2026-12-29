@@ -47,6 +47,22 @@ class RunnerStartTests(unittest.TestCase):
         self.assertTrue((self.facade.repo / "checks/__pycache__").is_dir(), "the start wrote no bytecode, so this shows nothing")
         self.assertEqual("", status.stdout)
 
+    def test_the_results_of_a_run_make_the_next_one_dirty_only_when_git_sees_them(self):
+        """Job: contract: testing-facade.md Manifest and adaptation, with the results folder in the root's .gitignore only an edit makes a run dirty"""
+        for ignored, second in (("/results/\n", False), ("", True)):
+            with self.subTest(ignored=ignored):
+                facade = FacadeRepository(self)
+                (facade.repo / ".gitignore").write_text(ignored, encoding="utf-8")
+                git(facade.repo, "add", ".", environment=facade.environment)
+                git(facade.repo, "commit", "--quiet", "-m", "adopted", environment=facade.environment)
+
+                runs = [facade.run("test", "--stack", "one").result["candidate"]["dirty"] for _ in range(2)]
+                child = facade.repo / "tools/child.py"
+                child.write_text(child.read_text(encoding="utf-8") + "# edited\n", encoding="utf-8")
+
+                self.assertEqual([False, second], runs)
+                self.assertTrue(facade.run("test", "--stack", "one").result["candidate"]["dirty"])
+
     def test_a_runner_with_a_module_missing_exits_2_and_says_so(self):
         """Job: contract: testing-facade.md Stable grammar, missing work exits 2: a runner copied without one of its modules never exits 1, the code of a measured failure"""
         (self.tools / "code_check_memory.py").unlink()

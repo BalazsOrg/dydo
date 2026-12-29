@@ -44,6 +44,9 @@ public static class SurveyCommand
     internal static async Task<int> RunAsync(
         string[] arguments, string? apiKey, string? endpoint, TimeProvider clock, CancellationToken ct)
     {
+        if (NetworkGate.Refuses("survey"))
+            return ExitCodes.ToolError;
+
         var board = arguments is ["board", ..];
         var projects = board ? arguments[1..] : arguments;
         if (projects is not [var argument] || ProjectReference.Parse(argument) is not { } projectId)
@@ -63,7 +66,7 @@ public static class SurveyCommand
         if (board && !TryReadShouldDays(ref shouldDays))
             return ExitCodes.ToolError;
 
-        using var http = new HttpClient();
+        using var http = NetworkGate.Client();
         var reader = new LinearReader(new LinearGraphQL(
             http, new Uri(string.IsNullOrEmpty(endpoint) ? LinearEndpoint : endpoint), apiKey));
         LinearProjectRead read;

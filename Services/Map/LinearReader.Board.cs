@@ -19,18 +19,17 @@ internal sealed partial class LinearReader
         """;
 
     // Everything LinearWork holds of an issue. A page of 55 stays under Linear's 10k points: on 2026-12-23 an issue
-    // cost about 30, plus 2.6 for each relation asked for; comments cost nothing.
+    // cost about 30, plus 2.6 for each relation asked for. The comments of a whole page cost about 200.
     private const string WorkFields = $$"""
         ...IssueFields
         {{LinkFields}}
-        updatedAt
         parent { state { type } labels(first: 10) { nodes { name color } } }
         attachments(first: 10) { nodes { {{AttachmentFields}} } pageInfo { hasNextPage endCursor } }
         comments(first: 50) { nodes { {{CommentFields}} } pageInfo { hasNextPage endCursor } }
         """;
 
-    // Filters for an `or`. Linear does the filtering, so a Project's old closed work costs nothing to read. The
-    // completed Reviews stay in, because they hold the verdicts. The inner `and` is needed: Linear reads two fields
+    // Filters for an `or`. Linear does the filtering, so a Project's old closed work is not paged. The board asks for
+    // the completed Reviews besides, because they hold the verdicts. The inner `and` is needed: Linear reads two fields
     // side by side in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
     private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
     private const string CompletedReviews =
@@ -50,7 +49,7 @@ internal sealed partial class LinearReader
         """ + IssueFields;
 
     /// <summary>
-    /// A Project's open tickets and its completed Reviews, with when each was opened and last changed, its
+    /// A Project's open tickets and its completed Reviews, with when each was opened, when a started one last changed, its
     /// attachments, comments and relations, and its parent's state and labels.
     /// </summary>
     public async Task<LinearBoardRead> ReadBoardAsync(string projectId, CancellationToken ct)
@@ -74,23 +73,32 @@ internal sealed partial class LinearReader
 
     private async Task<LinearWork> ReadWorkAsync(List<JsonElement> nodes, CancellationToken ct)
     {
-        var relations = new List<MapRelation>();
-        var details = new Dictionary<string, DetailsForIssue>();
-        nodes.RemoveAll(IsArchived);
-        foreach (var node in nodes)
+        var parts = new WorkParts();
+        await AddWorkAsync(parts, nodes, ct);
+        return await CompleteAsync(parts, ct);
+    }
+
+    private async Task AddWorkAsync(WorkParts parts, List<JsonElement> nodes, CancellationToken ct)
+    {
+        foreach (var node in nodes.Where(node => !IsArchived(node)))
         {
-            var id = Text(node, "id");
-            relations.AddRange(await RelationsAsync(node, ct));
+            parts.Issues.Add(ToIssue(node));
+            parts.Relations.AddRange(await RelationsAsync(node, ct));
             var attachments = await CollectAsync(node, "attachments", "IssueAttachmentsPage", AttachmentFields,
                 item => new Attachment(When(item, "createdAt"), Text(item, "title"), Text(item, "url")), ct);
             var comments = await CollectAsync(node, "comments", "IssueCommentsPage", CommentFields,
                 item => new Comment(When(item, "createdAt"), Text(item, "body"), Optional(item, "parent") is not null), ct);
-            details[id] = new DetailsForIssue(When(node, "createdAt"), When(node, "updatedAt"), attachments, comments,
+            parts.Details[Text(node, "id")] = new DetailsForIssue(When(node, "createdAt"), When(node, "createdAt"), attachments, comments,
                 Optional(node, "parent") is { } parent ? new(Text(parent.GetProperty("state"), "type"), Labels(parent)) : null,
                 [.. Ancestors(node)]);
         }
+    }
 
-        List<MapIssue> issues = [.. nodes.Select(ToIssue)];
+    private async Task<LinearWork> CompleteAsync(WorkParts parts, CancellationToken ct)
+    {
+        var (issues, relations, details) = parts;
+        foreach (var (id, changed) in await LastChangesAsync(issues, ct))
+            details[id] = details[id] with { Changed = changed };
         var (archived, reviews) = await ReadLinkedAsync(issues, relations, ct);
         return new LinearWork(
             issues,
@@ -98,6 +106,23 @@ internal sealed partial class LinearReader
             [.. relations.Where(relation => !archived.Contains(relation.From) && !archived.Contains(relation.To))
                 .DistinctBy(relation => relation.Id)],
             details, reviews);
+    }
+
+    // When each started ticket last changed; only those can go quiet. A comment moves Linear's updatedAt too, so this
+    // comes from the ticket's history, which records changes alone. An entry takes in later changes, so it is as new as
+    // its own updatedAt. A ticket without an entry has not changed since it was opened.
+    private async Task<List<(string Id, DateTimeOffset Changed)>> LastChangesAsync(List<MapIssue> issues, CancellationToken ct)
+    {
+        var started = issues.Where(issue => issue.State.Type == "started").Select(issue => issue.Id).ToHashSet();
+        var read = await IssuesByIdAsync("LastChanges", 50, started, "id history(first: 1, orderBy: updatedAt) { nodes { updatedAt } }", ct);
+        return [.. read.SelectMany(node => node.GetProperty("history").GetProperty("nodes").EnumerateArray()
+            .Select(entry => (Text(node, "id"), When(entry, "updatedAt"))))];
+    }
+
+    /// <summary>What is read of the tickets so far, before their links are looked up.</summary>
+    private sealed record WorkParts(List<MapIssue> Issues, List<MapRelation> Relations, Dictionary<string, DetailsForIssue> Details)
+    {
+        public WorkParts() : this([], [], []) { }
     }
 
     // A Review without a parent may be placed by its links alone, so what stands at their other end matters: an

@@ -10,29 +10,18 @@ using DynaDocs.Utils;
 /// <c>dydo code-check</c>: run the project's own check runner, the one <c>testing.runner</c> in its dydo.json
 /// names. <c>dydo gap-check</c> is its compatibility alias through 4.0.0 (DYD-1373): the same run, hidden from
 /// help and completion, whose errors keep the old name so scripts that read them still work. Program.cs runs
-/// either before the command tree parses, so every argument, <c>--help</c> included, belongs to the runner.
+/// either before the command tree parses, so every argument, <c>--help</c> included, belongs to the runner; the
+/// tree registers both names as <see cref="ForwardedCommand"/>, for help, completion and the worker lane.
 /// </summary>
 public static class CodeCheckCommand
 {
     private const string Name = "code-check";
     private const string CompatibilityAlias = "gap-check";
+    private const string Description = "Run the project's configured check runner";
 
-    public static Command Create() => Forwarding(Name);
+    public static Command Create() => new ForwardedCommand(Name, Description);
 
-    public static Command CreateAlias()
-    {
-        var command = Forwarding(CompatibilityAlias);
-        command.Hidden = true;
-        return command;
-    }
-
-    private static Command Forwarding(string spelling)
-    {
-        var command = new Command(spelling, "Run the project's configured check runner") { TreatUnmatchedTokensAsErrors = false };
-        command.SetAction((parseResult, cancellationToken) => ExecuteAsync(
-            spelling, [.. parseResult.Tokens.Skip(1).Select(token => token.Value)], Environment.CurrentDirectory, cancellationToken));
-        return command;
-    }
+    public static Command CreateAlias() => new ForwardedCommand(CompatibilityAlias, Description) { Hidden = true };
 
     /// <summary>dydo's whole command line is this command under either spelling, which Program.cs hands over unparsed.</summary>
     internal static bool IsInvocation(string[] args) => args.Length > 0 && args[0] is Name or CompatibilityAlias;

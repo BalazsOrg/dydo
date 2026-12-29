@@ -62,15 +62,13 @@ for (const [first, reason] of [
   ["start", "The regions chart starts at R0 v11, R1 v11, R2 v11, R3 v11, R4 v11, R5 v12, where the model never starts."],
   ["sync", "The regions chart lets R0 v0, R1 v0, R2 v0, R3 v0, R4 v0, R5 v0 go to R0 v11, R1 v11, R2 v11, R3 v11, R4 v11, R5 v12 by Sync, which the model never does."],
 ] as const) {
-  // Job: trap: DYD-5081. Six regions that show one version have 10^6 combinations and the model has ten.
-  test(`regions that move together from the first ${first} are refused without building their product`, async () => {
+  test(`trap: DYD-5081, six regions that show one version have 10^6 combinations and the model has ten | regions that move together from the first ${first} are refused without building their product`, async () => {
     const report = await compileInSmallHeap(first);
     assert.ok(report.includes(`${reason} So the chart draws parent states in place of regions.`), report);
   });
 }
 
-// Job: trap: DYD-5081. A check that stops early must still reach the last possible start.
-test("regions are refused when only their last start combination is not a start of the model", () => {
+test("trap: DYD-5081, a check that stops early must still reach the last possible start | regions are refused when only their last start combination is not a start of the model", () => {
   const graph: Graph = { states: new Map(), steps: [{ from: "01", to: "11", action: "SetA" }] };
   for (const id of ["00", "01", "10", "11"])
     graph.states.set(id, { vars: { a: Number(id[0]), b: Number(id[1]) }, start: id !== "11", breaks: [] });
@@ -81,8 +79,7 @@ test("regions are refused when only their last start combination is not a start 
   assert.doesNotMatch(chart, /At the same time/);
 });
 
-// Job: trap: DYD-5090. One state has one combination, however many regions the view returns.
-test("a one-state model keeps its regions chart when the view returns 4,096 regions", () => {
+test("trap: DYD-5090, one state has one combination, however many regions the view returns | a one-state model keeps its regions chart when the view returns 4,096 regions", () => {
   const graph: Graph = { states: new Map(), steps: [{ from: "0", to: "0", action: "Done" }] };
   graph.states.set("0", { vars: { v: 0 }, start: true, breaks: [] });
   const regions: { [name: string]: string } = {};
@@ -138,8 +135,7 @@ for (const [shown, source] of [
   ["B before A", "B b0"],
   ["one flat state", "a0 b0"],
 ] as const)
-  // Job: trap: DYD-5084. The loop shows a1 and it shows b1, but never the two together.
-  test(`a joint exit that no loop state can take is refused in a view that shows ${shown}`, () => {
+  test(`trap: DYD-5084, the loop shows a1 and it shows b1, but never the two together | a joint exit that no loop state can take is refused in a view that shows ${shown}`, () => {
     assert.throws(() => compiled(settles(), { state: shows[shown] }), {
       message: `The chart draws the step Finish out of ${source}, but the Settles loop cannot take it there. Show in a label what stops it.`,
     });
@@ -150,16 +146,14 @@ for (const [shown, extra] of [
   ["A before B", [{ from: "l", to: "d", action: "Finish" }]],
   ["one flat state", [{ from: "l", to: "d", action: "Finish" }]],
 ] satisfies [keyof typeof shows, Step[]][])
-  // Job: trap: DYD-5084. The twin: an exit the loop can take, or one drawn from outside it, stays.
-  test(`a joint exit stays in a view that shows ${shown} when ${extra.length ? "a loop state can take it" : "it starts outside the loop"}`, () => {
+  test(`trap: DYD-5084, the twin: an exit the loop can take, or one drawn from outside it, stays | a joint exit stays in a view that shows ${shown} when ${extra.length ? "a loop state can take it" : "it starts outside the loop"}`, () => {
     const { chart, report } = compiled(settles(...extra), { state: shows[shown] });
     assert.match(chart, /Finish/);
     assert.match(report, /^## Settles breaks$/m);
     assert.equal(chart.includes("At the same time"), shown !== "one flat state");
   });
 
-// Job: trap: DYD-5084. Loop states with the right source, step or destination, but none with all three.
-test("a loop exit needs one loop state that takes the same step to the same destination", () => {
+test("trap: DYD-5084, loop states with the right source, step or destination, but none with all three | a loop exit needs one loop state that takes the same step to the same destination", () => {
   const result = settles(
     { from: "l", to: "z", action: "Finish" },
     { from: "l", to: "d", action: "Skip" },

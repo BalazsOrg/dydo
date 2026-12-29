@@ -4,10 +4,11 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import v8 from "node:v8";
 import { packageProjects, local, packageProblem, isFile, voiceProblem } from "./packages.mjs";
 import { prepareModel } from "./model-repair.mjs";
-import { checkMedia, checkConversion } from "./media.mjs";
-import { onPath, program } from "./programs.mjs";
+import { checkMedia, checkConversion, launchForThisRun } from "./media.mjs";
+import { fillCommand, onPath, program } from "./programs.mjs";
 
 // Resolve the existing part without creating a cache on first check. Keep this
 // same physical path for module resolution, approval and the installer cwd.
@@ -25,6 +26,10 @@ function effectiveHome(dir) {
 const HOME = effectiveHome(path.resolve(process.env.ANIMATIC_HOME ?? path.join(os.homedir(), ".cache", "animatic")));
 const KOKORO_VOICE = "af_heart";
 const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
+
+// Node 26 can hang for ever in process.exit: a thread compiling baseline code waits for a garbage collection that
+// only the exiting main thread could run. So that code is compiled on the main thread.
+v8.setFlagsFromString("--no-concurrent-sparkplug");
 
 const die = (message, code = 1) => {
   console.error(`animatic: ${message}`);
@@ -130,6 +135,12 @@ function checkCommand(command) {
   const words = typeof command === "string" ? shellWords(command) : [];
   const bin = words.find(word => !word.assignment)?.value;
   if (!bin) die("missing --tts-command");
+  // Filled with nothing, a placeholder that would not be held is refused before anything is voiced.
+  try {
+    fillCommand(command, { out: "", text: "" });
+  } catch (error) {
+    die(error.message);
+  }
   const name = path.basename(bin).toLowerCase().replace(/\.(exe|cmd)$/, "");
   if (["npx", "npm", "pnpm", "yarn", "bunx", "uvx", "pipx"].includes(name)) {
     die("use an installed voice executable instead of an on-demand installer");
@@ -301,7 +312,7 @@ async function launchBrowser() {
   const launcher = chromium();
   const executablePath = launcher.executablePath();
   try {
-    return await launcher.launch({ executablePath });
+    return await launchForThisRun(env => launcher.launch({ executablePath, env }));
   } catch (error) {
     die(`Chromium failed to start at ${executablePath}: ${error.message}`);
   }

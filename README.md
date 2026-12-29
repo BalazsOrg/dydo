@@ -91,10 +91,10 @@ flowchart TD
 
   H0([user: an idea]):::human --> CT[co-thinker]:::session
   CT -->|ripe| TP([user: to-project, Project in Backlog]):::human
-  TP --> AD[map holder: the coordinator, with a captain on a Wayfinding ticket]:::officer
+  TP --> AD[map holder: the captain on the governing Wayfinding ticket]:::officer
   AD -->|Project Planning| PP[the Wayfinding captain charts with wayfinder: the map, first tickets]:::officer
   PP -->|route charted| H1([user approves, Project Planned]):::human
-  H1 --> OP[map holder commissions first captain to open feature; wires merge order]:::officer
+  H1 --> OP[coordinator commissions first captain to open feature; wires merge order]:::officer
   OP <-->|"one captain per pickable AFK ticket: commission · done &lt;key&gt;: merged"| IC[ticket-captain]:::officer
   OP -->|all merged: the coordinator opens the Inquisition ticket| IQ[ticket-captain of the inquisition: rounds from zero until one finds no blocker and no should]:::officer
   IQ --> OP
@@ -113,7 +113,7 @@ flowchart TD
   classDef subcaptain fill:#d4edda,stroke:#2e7d32,color:#000
   classDef reviewer fill:#f8d7da,stroke:#a71d2a,color:#000
 
-  AD[map holder]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
+  AD[coordinator]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
   IC <-->|"1 the change"| CW
   IC <-->|"2 a Review ticket beside the work, one per round; a FAIL's blockers become Bugs under the ticket judged"| RC
   IC -->|"3 on a PASS the captain runs dydo merge; no ticket and no review for the merge"| MG[Done on green hosted CI on the merge SHA and, for source DYTEST covers, its green receipt on the merge tree]:::officer
@@ -123,7 +123,6 @@ flowchart TD
   end
 ```
 
-here's the whole flow as statecharts, every state and arrow citing the spec: [the dydo statechart](https://github.com/bodnarbalazs/dydo/blob/master/claims/statechart/README.md)
 and here's the Linear setup dydo and the agents expect: [Linear Workspace Standard](https://github.com/bodnarbalazs/dydo/blob/master/dydo/reference/linear-workspace-standard.md)
 
 ## Installation
@@ -132,8 +131,28 @@ and here's the Linear setup dydo and the agents expect: [Linear Workspace Standa
 dotnet tool install -g dydo
 ```
 
-This needs the .NET 10 SDK and .NET runtime 10.0.16 or a later 10.x; `dotnet --list-runtimes` shows yours.
-SDK 10.0.405 and 10.0.116 are the first to bring it. Without the SDK, take the archive for your platform from the
+This needs a .NET SDK, 10 or later. What you get depends on the machine:
+
+| Machine | Program | Also needs |
+|---|---|---|
+| macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
+| Windows, Alpine Linux, and every other | runs on your .NET | a .NET 10 runtime; for the network commands, 10.0.16 or a later 10.x |
+
+**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` should show
+Microsoft.NETCore.App 10.0.16 or a later 10.x; SDK 10.0.405 and 10.0.116 are the first to bring it. An older .NET 10 has a
+hole in its certificate checks. dydo starts on it and the guard works, but dydo warns, and the commands that use the network
+refuse to run: `dydo map`, `survey`, `usage`, `merge` and `statechart resume`. With no .NET 10 runtime at all,
+`dotnet tool` reports success, but dydo does not start and the guard is off. Afterwards, `dydo version` must print the new
+version. When an update was cut off, there may be no `dydo` at all: run `dotnet tool update -g dydo` again.
+
+The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's
+`dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
+platform that it names, such as `dydo.linux-x64` or `dydo.any`.
+
+A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
+dydo when one says so. Where dydo runs on your .NET, update .NET.
+
+Without the SDK, take the archive for your platform from the
 [latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
 on your `PATH`.
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one

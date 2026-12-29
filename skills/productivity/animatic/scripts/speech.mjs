@@ -2,8 +2,8 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { pcm, SR, wavArgs, withScratch } from "./media.mjs";
-import { fillCommand, program, shellOptions } from "./programs.mjs";
-import { die, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
+import { checkPathArgument, fillCommand, program, shellOptions } from "./programs.mjs";
+import { die, verb, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
 
 // Older writers could cache a playable fragment after a failed command.
 // Leave those files intact and share only takes from the checked writer.
@@ -21,14 +21,58 @@ const voiceFile = (build, m, key) => {
   }
 };
 
-const run = (cmd, args, { input, shell = false, inherit = false } = {}) =>
+// A voice command writes its stderr to a file, not a pipe: a program it leaves running can go on writing there, and
+// the line does not wait for that program. What comes into these files is shown as it comes.
+const logs = new Map();
+const written = (file, from, most = Infinity) => {
+  if (!fs.existsSync(file)) return Buffer.alloc(0);
+  const log = fs.openSync(file);
+  try {
+    const { size } = fs.fstatSync(log);
+    const start = Math.max(from, size - most);
+    const part = Buffer.alloc(Math.max(0, size - start));
+    return part.subarray(0, fs.readSync(log, part, 0, part.length, start));
+  } finally {
+    fs.closeSync(log);
+  }
+};
+const show = () => {
+  for (const [file, shown] of logs) {
+    const more = written(file, shown);
+    if (!more.length) continue;
+    process.stderr.write(more);
+    logs.set(file, shown + more.length);
+  }
+};
+const follow = file => {
+  if (!logs.size) {
+    setInterval(show, 100).unref();
+    // Before the exit listeners that remove the takes' folders, where these files are.
+    process.prependOnceListener("exit", show);
+  }
+  if (!logs.has(file)) logs.set(file, 0);
+  return fs.openSync(file, "a");
+};
+
+// With `log`, a shell command whose stderr goes to that file. `name` is what an error calls the program.
+const run = (cmd, args, { input, shell = false, log, name = cmd } = {}) =>
   new Promise((resolve, reject) => {
-    const p = spawn(shell ? cmd : program(cmd), args, { ...(shell && shellOptions()), stdio: ["pipe", "ignore", inherit ? "inherit" : "pipe"] });
+    const to = log ? follow(log) : "pipe";
+    const from = log ? fs.fstatSync(to).size : 0;
+    const p = spawn(shell ? cmd : program(cmd), args, { ...(shell && shellOptions()), stdio: ["pipe", "ignore", to] });
+    if (log) fs.closeSync(to);
     let err = "";
     p.stderr?.on("data", (d) => (err += d));
+    // A program may end before it reads its input. How it ended says whether it failed.
+    p.stdin.on("error", () => {});
     p.stdin.end(input ?? "");
     p.on("error", reject);
-    p.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} exited ${code}: ${err.slice(0, 400)}`))));
+    p.on("close", (code) => {
+      show();
+      if (code === 0) return resolve();
+      // A shell pipeline's own error comes last.
+      reject(new Error(`${name} exited ${code}: ${log ? written(log, from, 2000).toString().trim().slice(-400) : err.slice(0, 400)}`));
+    });
   });
 
 const pool = async (items, size, fn) => {
@@ -74,9 +118,10 @@ const speakOne = async (engine, text, wav, base) => {
 // produces, and it is converted to WAV here.
 const speakCommand = async (command, text, wav, base) => {
   const cmd = fillCommand(command, { out: base, text });
-  const written = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
-  await run(cmd, [], { shell: true, input: text, inherit: true });
-  const raw = written().find((f) => fs.statSync(f).size > 0);
+  const takes = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
+  // Beside the take, not beside {out}: that folder goes with the attempt, and a helper may write on.
+  await run(cmd, [], { shell: true, input: text, log: wav + ".log", name: command });
+  const raw = takes().find((f) => fs.statSync(f).size > 0);
   if (!raw) throw new Error(`the command wrote nothing (or an empty file) at ${base}.*`);
   await toWav(raw, wav);
 };
@@ -136,12 +181,25 @@ async function synthBatch(todo, errors) {
 
 const RETRIES = 3;
 
+// The voices that get the takes' folder as an argument. The project chooses that path, so it is looked at once,
+// before any of them runs.
+const checkTakesFolder = dir => {
+  const command = flags["tts-command"];
+  if (command ? !command.includes("{out}") : !engineName().startsWith("espeak")) return;
+  try {
+    checkPathArgument(dir, verb === "say" ? "Write the sample elsewhere with -o <file>" : "Put this animatic elsewhere with --to <folder>");
+  } catch (error) {
+    die(error.message);
+  }
+};
+
 // Lines -> WAVs, through whichever voice is in force: built-in voices in
 // parallel (SAPI in one batch), Kokoro in turn. Online voices drop lines now
 // and then (edge-tts: "No audio received"), so a line that fails or comes back
 // empty is retried, with a short backoff, before the run stops.
 const synthAll = async (jobs) => {
   if (!jobs.length) return;
+  checkTakesFolder(path.dirname(jobs[0].wav));
   const errors = new Map();
   let todo = jobs;
   for (let n = 0; n <= RETRIES && todo.length; n++) {

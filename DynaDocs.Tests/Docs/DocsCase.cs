@@ -101,6 +101,31 @@ internal sealed class DocsCase : IDisposable
             .ToDictionary(path => Path.GetRelativePath(Root, path), path => Convert.ToBase64String(File.ReadAllBytes(path))),
         StringComparer.Ordinal);
 
+    public string Repository(string relative, params string[] init)
+    {
+        var folder = Directory.CreateDirectory(At(relative)).FullName;
+        GitIn(folder, ["init", "-q", .. init]);
+        GitIn(folder, "-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+            "commit", "-q", "--allow-empty", "-m", "seed");
+        return folder;
+    }
+
+    public string Submodule(string relative)
+    {
+        var source = Repository(Path.Combine(Scratch, "library"));
+        Repository(".");
+        GitIn(Root, "-c", "protocol.file.allow=always", "submodule", "add", "-q", source, relative);
+        return At(relative);
+    }
+
+    public string LinkedWorktree(string relative)
+    {
+        File.AppendAllText(At(".gitignore"), $"dydo.json\ndydo/\n{relative}/\n");
+        Repository(".");
+        Git("worktree", "add", "-q", "-b", "side", At(relative));
+        return At(relative);
+    }
+
     public void Publish() => Publish(Root, Path.Combine(Scratch, "origin.git"));
 
     public void Publish(string tree, string origin)

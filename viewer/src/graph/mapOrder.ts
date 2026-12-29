@@ -1,15 +1,12 @@
-/** A drawn link between two tickets of one level, as seen there: each end is the ticket itself or the card that holds it. */
-export interface SiblingLink {
-  from: string;
-  to: string;
-  blocks: boolean;
-}
+import { columnsOf, type SiblingLink } from './columns';
 
 /** Linked tickets of one level, or one that is linked to none. */
 export interface MapGroup {
   /** Its longest blocking chain first, then the others, oldest first. */
   ids: string[];
   chain: string[];
+  /** Each ticket's column, from the left. */
+  columns: ReadonlyMap<string, number>;
 }
 
 /** The groups of one level in map order: the mainline is the top row, the rest go below it, oldest left. */
@@ -20,16 +17,20 @@ export interface MapOrder {
 }
 
 /**
- * Orders the tickets of one level, the top one or an expanded card's (dydo 4.0.0 S20). `openedAt` gives when a ticket
- * was opened, in milliseconds; an external one has no say in its group's age and answers `Infinity`.
+ * Orders the tickets of one level, the top one or an expanded card's (dydo 4.0.0 S20). `oldestFirst` ends with the
+ * external ones, which have no say in their group's age.
  */
-export function mapOrder(ids: string[], links: SiblingLink[], openedAt: (id: string) => number): MapOrder {
-  const oldestFirst = [...ids].sort((a, b) => (openedAt(a) < openedAt(b) ? -1 : Number(openedAt(a) > openedAt(b))));
-  const chainFrom = chains(links);
+export function mapOrder(oldestFirst: string[], links: SiblingLink[]): MapOrder {
+  const age = new Map(oldestFirst.map((id, index) => [id, index]));
+  const ageOf = (id: string) => age.get(id) ?? Infinity;
+  // Of two chains as long, the one whose ticket is older where they part is the longest.
+  const chainFrom = chains([...links].sort((a, b) => ageOf(a.to) - ageOf(b.to)));
   // Each group is found at its oldest ticket, so the groups come out oldest first.
   const groups = connectedGroups(oldestFirst, links).map((group) => {
+    const members = new Set(group);
     const chain = longest(group.map(chainFrom));
-    return { ids: [...chain, ...group.filter((id) => !chain.includes(id))], chain };
+    const ids = [...chain, ...group.filter((id) => !chain.includes(id))];
+    return { ids, chain, columns: columnsOf(ids, chain, links.filter((link) => members.has(link.from))) };
   });
   const top = longest(groups.map((group) => group.chain));
   const mainline = top.length > 1 ? (groups.find((group) => group.chain === top) ?? null) : null;

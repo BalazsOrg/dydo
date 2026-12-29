@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/GuardCommand*.cs", "Models/NudgeConfig.cs", "Services/BashCommandAnalyzer.cs", "Services/InstallCommandAnalysis.cs"]
+explains: ["Commands/GuardCommand*.cs", "Models/NudgeConfig.cs", "Services/BashCommandAnalyzer.cs", "Services/BashAnalysis/*.cs", "Services/InstallCommandAnalysis.cs"]
 area: understand
 type: concept
 ---

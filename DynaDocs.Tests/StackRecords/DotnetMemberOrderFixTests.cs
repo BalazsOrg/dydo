@@ -2,235 +2,149 @@ namespace DynaDocs.Tests.StackRecords;
 
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Integration.GuardHook;
 
-/// <summary>
-/// The .NET stack record documents one command that applies SA1201 through SA1204. These tests
-/// build a project from the record's own settings and command, run it, and check what moved:
-/// every safe move is applied, and a move that would reorder field, event or auto-property
-/// initializers within the static or instance sequence is withheld with its diagnostic kept.
-/// </summary>
-[Trait("Job", "contract: DYD-3283 (the documented SA1201-SA1204 fix applies safe moves and withholds any that reorder initializers)")]
-public partial class DotnetMemberOrderFixTests
+public sealed class DotnetMemberOrderFixTests
 {
-    // A project may already set its own trait order; one without `kind` turns StyleCop's
-    // initializer guard off, so the documented settings must restore it when copied below it.
-    [Theory]
-    [InlineData("")]
-    [InlineData("stylecop.ordering.elementOrder = accessibility, constant, static, readonly")]
-    public async Task DocumentedFix_AppliesSafeMoves_AndWithholdsInitializerReorders(string existingOrder)
-    {
-        var record = File.ReadAllText(RepositoryFiles.Locate("dydo", "reference", "stacks", "dotnet.md"))
-            .ReplaceLineEndings("\n");
-        var command = DocumentedCommand(record);
-        var fixture = Path.Combine(Path.GetTempPath(), $"dydo-member-order-{Guid.NewGuid():N}");
+    [Fact]
+    [Trait("Job", "contract: dotnet.md StyleCop.Analyzers and DYD-3283, apply safe moves and leave unsafe diagnostics")]
+    public Task AdoptingTheRecordFixesOnlyMovableMembers() => CheckProject("");
 
+    [Fact]
+    [Trait("Job", "trap: DYD-3286, a prior trait order without kind disabled initializer protection")]
+    public Task RecordOverridesAnExistingUnsafeTraitOrder() =>
+        CheckProject("stylecop.ordering.elementOrder = accessibility, constant, static, readonly");
+
+    private static async Task CheckProject(string existing)
+    {
+        var root = FixtureRoot.CreateFolder("member-order-");
         try
         {
-            WriteFixture(fixture, record, existingOrder);
+            var record = File.ReadAllText(RepositoryFiles.Locate("dydo", "reference", "stacks", "dotnet.md"));
+            Assert.Equal(record, File.ReadAllText(RepositoryFiles.Locate("Scaffold", "dydo", "reference", "stacks", "dotnet.md")));
+            var command = record.ReplaceLineEndings("\n").Split('\n')
+                .Single(line => line.StartsWith("dotnet format analyzers ", StringComparison.Ordinal));
+            WriteProject(root, record, existing);
+            var examples = existing.Length == 0 ? Examples : Examples.Where(e => e.Name == "Sequence").ToArray();
+            foreach (var (name, before, _, _) in examples)
+                File.WriteAllText(Path.Combine(root, name + ".cs"), Source(name, before));
 
-            var fix = await Run(fixture, command);
-            Assert.True(fix.Exit == 0, fix.Output);
-            var result = File.ReadAllText(Path.Combine(fixture, "Types.cs")).ReplaceLineEndings("\n");
-            Assert.True(result.IndexOf("First = ", StringComparison.Ordinal) < result.IndexOf("Second = ", StringComparison.Ordinal),
-                "StaticSequence's initializers were reordered:\n" + result);
-            Assert.True(result.IndexOf("Second { get; } = ", StringComparison.Ordinal) < result.IndexOf("Third = ", StringComparison.Ordinal),
-                "InstanceSequence's initializers were reordered:\n" + result);
-            Assert.Equal(Fixed.ReplaceLineEndings("\n"), result);
+            var arguments = command.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..];
+            var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
+            var fix = await Run(root, host, arguments, TimeSpan.FromMinutes(5));
+            Assert.True(fix.Exit == 0, $"Expected a successful fix, exit {fix.Exit}: {fix.Output}");
+            Assert.All(examples, example =>
+            {
+                var actual = File.ReadAllText(Path.Combine(root, example.Name + ".cs")).ReplaceLineEndings("\n");
+                Assert.Equal(Source(example.Name, example.After), actual);
+            });
 
-            var check = await Run(fixture, [.. command, "--verify-no-changes"]);
-            var remaining = RemainingDiagnostic().Matches(check.Output).Select(match => match.Value)
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-            Assert.True(check.Exit != 0, check.Output);
-            Assert.Equal(["Types.cs(24,32): error SA1202", "Types.cs(35,5): error SA1201"], remaining);
+            var verify = await Run(root, host, [.. arguments, "--verify-no-changes"], TimeSpan.FromMinutes(5));
+            Assert.True(verify.Exit != 0, $"Expected withheld diagnostics, got exit 0: {verify.Output}");
+            var remaining = Regex.Matches(verify.Output, @"(\w+)\.cs\(\d+,\d+\): error (SA120[1-4])")
+                .Select(m => $"{m.Groups[1].Value} {m.Groups[2].Value}").Distinct().Order().ToArray();
+            var expected = examples.Where(e => e.Diagnostic != null).Select(e => $"{e.Name} {e.Diagnostic}").Order();
+            Assert.True(expected.SequenceEqual(remaining), $"Expected {string.Join(", ", expected)}, saw {verify.Output}");
         }
         finally
         {
-            TestDirectory.Delete(fixture);
+            TestDirectory.Delete(root);
         }
     }
 
-    // The two classes no safe move touches: the same before and after the fix.
-    private const string Unmoved = """
-        public class StaticSequence
-        {
-            private static readonly int First = Log("first");
+    private static readonly (string Name, string Before, string After, string? Diagnostic)[] Examples =
+    [
+        ("Kind", "public void Save() { }|private int count;", "private int count;|public void Save() { }", null),
+        ("Access", "private void Write() { }|public void Save() { }", "public void Save() { }|private void Write() { }", null),
+        ("Constant", "public int value;|public const int Max = 4;", "public const int Max = 4;|public int value;", null),
+        ("Static", "public void Save() { }|public static void Reset() { }",
+            "public static void Reset() { }|public void Save() { }", null),
+        ("Independent", "private int instance = 1;|private static int shared = 2;",
+            "private static int shared = 2;|private int instance = 1;", null),
+        ("Instance", Instance, Instance, "SA1201"),
+        ("Sequence", "private static int first = 1;|public static int second = 2;|private void Save() { }|public void Read() { }",
+            "private static int first = 1;|public static int second = 2;|public void Read() { }|private void Save() { }", "SA1202"),
+        ("Property", "public int First { get; } = 1;|public int second = 2;",
+            "public int First { get; } = 1;|public int second = 2;", "SA1201"),
+        ("Event", "public static event System.Action First = delegate { };|public static int second = 2;",
+            "public static event System.Action First = delegate { };|public static int second = 2;", "SA1201"),
+        ("Region", "private void Write() { }|#region API|public void Read() { }|#endregion",
+            "private void Write() { }|#region API|public void Read() { }|#endregion", "SA1202"),
+        ("Directive", "private void Write() { }|#if true|public void Read() { }|#endif",
+            "private void Write() { }|#if true|public void Read() { }|#endif", "SA1202"),
+    ];
 
-            public static readonly int Second = Log("second");
+    private const string Instance = "private readonly int first = Log(1);|public int Second { get; } = Log(2);" +
+        "|public event System.EventHandler Third = Handler(3);|private static int Log(int n) => n;" +
+        "|private static System.EventHandler Handler(int n) => delegate { };";
 
-            private static int Log(string name) => name.Length;
-        }
+    private static string Source(string name, string members) =>
+        $"public class {name}\n{{\n    {members.Replace("|", "\n    ", StringComparison.Ordinal)}\n}}\n";
 
-        public class InstanceSequence
-        {
-            private readonly int first = Log("first");
-
-            public int Second { get; } = Log("second");
-
-            public event EventHandler? Third = Handler("third");
-
-            private static int Log(string name) => name.Length;
-
-            private static EventHandler? Handler(string name) => null;
-        }
-
-
-        """;
-
-    private const string Original = """
-        namespace Probe;
-
-        using System;
-
-        public class Safe
-        {
-            public void Run() { }
-
-            private int count = 1;
-
-            private void Helper() { }
-
-            public static void Make() { }
-
-            private const int Limit = 2;
-
-            public int Count => count;
-        }
-
-
-        """ + Unmoved + """
-        public class AcrossSequences
-        {
-            private int instance = Log("instance");
-
-            private static int shared = Log("static");
-
-            private static int Log(string name) => name.Length;
-        }
-
-        """;
-
-    // Safe gets all four rules applied. AcrossSequences moves a static initializer ahead of an
-    // instance one, which runs in its own sequence. StaticSequence and InstanceSequence stay put.
-    private const string Fixed = """
-        namespace Probe;
-
-        using System;
-
-        public class Safe
-        {
-            private const int Limit = 2;
-
-            private int count = 1;
-
-            public int Count => count;
-
-            public static void Make() { }
-
-            public void Run() { }
-
-            private void Helper() { }
-        }
-
-
-        """ + Unmoved + """
-        public class AcrossSequences
-        {
-            private static int shared = Log("static");
-
-            private int instance = Log("instance");
-
-            private static int Log(string name) => name.Length;
-        }
-
-        """;
-
-    private static string[] DocumentedCommand(string record)
+    private static void WriteProject(string root, string record, string existing)
     {
-        var line = record.Split('\n').Select(text => text.Trim())
-            .Single(text => text.StartsWith("dotnet format analyzers ", StringComparison.Ordinal));
-        return line.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..];
-    }
-
-    // The record's ordering settings and SA1201-SA1204 severities, copied below the project's
-    // existing settings as the record says, so a later line overrides an earlier one.
-    private static void WriteFixture(string directory, string record, string existingOrder)
-    {
-        Directory.CreateDirectory(directory);
-        var settings = record.Split('\n').Select(text => text.Trim())
-            .Where(text => text.StartsWith("stylecop.ordering.", StringComparison.Ordinal)
-                || OrderingSeverity().IsMatch(text))
-            .ToArray();
-        Assert.Contains(settings, text => text.StartsWith("stylecop.ordering.memberKindOrder", StringComparison.Ordinal));
-        Assert.Equal(4, settings.Count(text => OrderingSeverity().IsMatch(text)));
-
-        File.WriteAllText(Path.Combine(directory, ".editorconfig"), string.Join("\n", ["root = true", "[*.cs]", existingOrder, .. settings, ""]));
-        File.WriteAllText(Path.Combine(directory, "Directory.Build.props"), "<Project />\n");
-        File.WriteAllText(Path.Combine(directory, "Probe.csproj"), $"""
+        var version = XDocument.Load(RepositoryFiles.Locate("Directory.Build.props")).Descendants("PackageReference")
+            .Single(p => p.Attribute("Include")?.Value == "StyleCop.Analyzers").Attribute("Version")!.Value;
+        File.WriteAllText(Path.Combine(root, "Probe.csproj"), $"""
             <Project Sdk="Microsoft.NET.Sdk">
-              <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
-                <Nullable>enable</Nullable>
-              </PropertyGroup>
-              <ItemGroup>
-                <PackageReference Include="StyleCop.Analyzers" Version="{StyleCopVersion()}" PrivateAssets="all" />
-              </ItemGroup>
+              <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+              <ItemGroup><PackageReference Include="StyleCop.Analyzers" Version="{version}" PrivateAssets="all" /></ItemGroup>
             </Project>
-
             """);
-        File.WriteAllText(Path.Combine(directory, "Types.cs"), Original);
+        foreach (var file in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
+            File.WriteAllText(Path.Combine(root, file), "<Project />");
+        File.WriteAllText(Path.Combine(root, "NuGet.Config"), """
+            <configuration>
+              <packageSources><clear/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources>
+            </configuration>
+            """);
+        var settings = record.Split('\n').Select(line => line.Trim())
+            .Where(line => line.StartsWith("stylecop.ordering.", StringComparison.Ordinal)
+                || line.StartsWith("dotnet_diagnostic.SA120", StringComparison.Ordinal)
+                || line.StartsWith("dotnet_analyzer_diagnostic.category-StyleCop.", StringComparison.Ordinal));
+        File.WriteAllLines(Path.Combine(root, ".editorconfig"), ["root = true", "[*.cs]", existing, .. settings]);
     }
 
-    // The StyleCop version this repository builds with, so the fixture restores from the same cache.
-    private static string StyleCopVersion()
+    internal static async Task<(int Exit, string Output)> Run(string root, string executable, string[] arguments, TimeSpan limit)
     {
-        var props = File.ReadAllText(RepositoryFiles.Locate("Directory.Build.props"));
-        return StyleCopReference().Match(props).Groups[1].Value;
-    }
-
-    private static Task<(int Exit, string Output)> Run(string directory, string[] arguments)
-    {
-        var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet");
-        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-        start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
-        start.Environment["UseSharedCompilation"] = "false";
-        return Run(start, directory, arguments, TimeSpan.FromMinutes(5));
-    }
-
-    // The process boundary: a run past its limit has its whole tree stopped and its output drained
-    // before the caller's cleanup deletes the folder it works in.
-    internal static async Task<(int Exit, string Output)> Run(ProcessStartInfo start, string directory, string[] arguments, TimeSpan limit)
-    {
-        start.WorkingDirectory = directory;
-        start.RedirectStandardOutput = true;
-        start.RedirectStandardError = true;
+        var start = new ProcessStartInfo(executable)
+        {
+            WorkingDirectory = root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(limit);
+        start.Environment.Clear();
+        foreach (var name in new[] { "PATH", "SystemRoot", "DOTNET_ROOT", "ProgramFiles", "ProgramFiles(x86)" })
+            if (Environment.GetEnvironmentVariable(name) is { } value)
+                start.Environment[name] = value;
+        foreach (var name in new[] { "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR", "DOTNET_CLI_HOME" })
+            start.Environment[name] = root;
+        start.Environment["NUGET_PACKAGES"] = Path.Combine(root, ".packages");
+        start.Environment["NUGET_HTTP_CACHE_PATH"] = Path.Combine(root, ".http");
+        start.Environment["NUGET_SCRATCH"] = Path.Combine(root, ".scratch");
+        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
+        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
+        start.Environment["UseSharedCompilation"] = "false";
+        using var child = Process.Start(start)!;
+        var stdout = child.StandardOutput.ReadToEndAsync();
+        var stderr = child.StandardError.ReadToEndAsync();
+        using var deadline = new CancellationTokenSource(limit);
         try
         {
-            await process.WaitForExitAsync(timeout.Token);
+            await child.WaitForExitAsync(deadline.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
         {
-            // Stop the formatter and its MSBuild children before cleanup deletes their folder.
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(CancellationToken.None);
-            throw new TimeoutException($"{Path.GetFileName(start.FileName)} {string.Join(' ', arguments)} ran past {limit}:\n{await output}{await error}");
+            if (!child.HasExited)
+                child.Kill(entireProcessTree: true);
+            await child.WaitForExitAsync();
+            throw new TimeoutException($"{executable} exceeded {limit}\n{await stdout}\n{await stderr}");
         }
-
-        return (process.ExitCode, await output + await error);
+        return (child.ExitCode, $"{await stdout}\n{await stderr}");
     }
-
-    [GeneratedRegex(@"^dotnet_diagnostic\.SA120[1-4]\.severity = error$")]
-    private static partial Regex OrderingSeverity();
-
-    [GeneratedRegex("""Include="StyleCop\.Analyzers" Version="([^"]+)" """)]
-    private static partial Regex StyleCopReference();
-
-    [GeneratedRegex(@"Types\.cs\(\d+,\d+\): error SA\d{4}")]
-    private static partial Regex RemainingDiagnostic();
 }

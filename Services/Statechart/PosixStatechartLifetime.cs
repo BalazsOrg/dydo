@@ -56,7 +56,7 @@ internal sealed class PosixStatechartLifetime : StatechartLifetime
         if (_registered || Stage.Length != 0) throw new InvalidOperationException("Statechart POSIX scratch already reserved.");
         await _channel.SendAsync("reserve:" + _nonce);
         (_stage, _temp) = StatechartCleanup.Created(await _channel.ReadAsync().WaitAsync(TimeSpan.FromSeconds(30)),
-            "Missing statechart POSIX reservations.");
+            "Could not create the working folders. Any cause is in the lines above.");
         await _channel.SendAsync("register:" + _nonce);
         await _channel.ExpectAsync("registered:" + _nonce);
         _registered = true;

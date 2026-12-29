@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/ValidateCommand.cs", "Commands/CodeCheckCommand.cs", "Commands/TestCommand.cs", "Commands/StatechartCommand.cs", "Services/Statechart/**", "Commands/CompletionsCommand.cs", "Commands/UsageCommand.cs", "Services/Usage/**", "Commands/DydoRootCommand.cs", "Commands/HelpCommand.cs"]
+explains: ["Commands/ValidateCommand.cs", "Commands/CodeCheckCommand.cs", "Commands/TestCommand.cs", "Commands/StatechartCommand.cs", "Services/Statechart/**", "Commands/CompletionsCommand.cs", "Commands/UsageCommand.cs", "Services/Usage/**", "Commands/DydoRootCommand.cs", "Commands/HelpCommand.cs", "Services/NetworkGate.cs"]
 area: reference
 type: reference
 ---
@@ -38,6 +38,9 @@ This validates dydo's local configuration. It does not validate or provision Lin
 
 ## Testing Command
 
+`dydo code-check` and `dydo test` run only when their name is the first word after `dydo`. After
+any other word they print an error and exit `2`.
+
 ### dydo code-check
 
 Run the project's own check runner, the one its `dydo.json` names.
@@ -54,7 +57,8 @@ Write a file of the project's own as a path, such as `./run.sh` for one beside `
 `dydo code-check` starts the runner directly in the configuration directory and appends every caller
 argument exactly as supplied. `--force-run` above is such an argument: dydo's example runner defines it,
 and dydo itself has no such option. The exit code is the runner's; configuration, startup, and
-cancellation failures exit `2`.
+cancellation failures exit `2`. Ctrl+C ends the runner and everything it started at once, so the runner gets no time to
+clean up; run the runner itself with Python when you need that.
 
 `dydo gap-check` is the command's old name. It stays as a compatibility alias through 4.0.0: it runs the
 same runner with the same arguments, output, exit code and cancellation. Only dydo's own error lines
@@ -94,10 +98,14 @@ dydo statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR] [--skill DIR]
 ```
 
 Runs on Windows and Linux; other platforms are refused, and the skill's own
-launchers remain available there. Captures the caller and original model inputs.
+launchers remain available there. Linux means any glibc distribution on x64 or Arm64;
+a musl system, such as Alpine, is refused. On Linux it keeps its temporary files in
+`TMPDIR`, or `/tmp` without one. Captures the caller and original model inputs.
 Missing prerequisites produce a locked JSON plan and saved request with exit `3`;
 the initial invocation starts no installer. A verified ready invocation checks the
 model without installing. Only complete checker verdicts `0` and `1` publish output.
+`dydo statechart`, `resume` and `install-skill` run only when `statechart` is the first word after
+`dydo`. After any other word they print an error and exit `2`, never a verdict.
 
 ### dydo statechart resume
 
@@ -165,14 +173,20 @@ is named by its provider and a number, never by its name or e-mail address, and 
 | `unknown` | `unknown` | The quota could not be read; the line says why |
 | `no room, …` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down |
 
-- A provider's state is its best account's. Within a state, the soonest reset comes first, then the
-  most quota left.
+- A provider's state is its best account's. Within a state, the soonest weekly reset comes first,
+  then the most quota left.
+- Accounts with no room are ordered by their return time instead, `back` or `not before`, the soonest
+  first. Those whose return is not known come last, the most weekly quota left first.
+- Providers are listed in the order of their first accounts. Among providers with no room, that can
+  differ from the order of the times on their own lines.
 - `no room` is followed by what is known of the return:
   - `back <time>`: every window is reported, and so is the end of each block. The account is back when
     the last one ends.
   - `not before <time>`: something is not reported. This is the latest reset among the spent windows;
     the account cannot be back earlier, and may be back later.
   - `return time not known`: no spent window reports a reset.
+- A cooldown whose reported end has passed is said to be past it. That time counts as no end of the
+  block, so no `back` follows from it.
 - A provider's line gives the earliest of its accounts' times, in that account's words. When the
   return of one of them is not known, only a `back` counts, because that account may be back first.
 - `expiring soon` marks weekly quota that is left and resets within 24 hours: use it or lose it.
@@ -186,8 +200,10 @@ is named by its provider and a number, never by its name or e-mail address, and 
 
 `--json` prints `checkedAt`, `error` and `providers`, each with `provider`, `state`, `backAt`,
 `notBefore` and `accounts`; an account has `account`, `state`, `backAt`, `notBefore`, `expiringSoon`,
-`coolingUntil`, `problem` and `windows`, each
-with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`.
+`cooling`, `coolingUntil`, `problem` and `windows`, each
+with `window`, `leftPercent` and `resetsAt`. Anything not reported is `null`. `cooling` says the proxy
+is cooling the account down, and `coolingUntil` is the end it gives for that, passed or not: `null`
+when it gives none, and for an account it is not cooling down.
 
 It exits `0` once the accounts are listed, even when all are `unknown`, and `2` when the proxy is
 not running, refuses the key or sends an unreadable account list, or when the key file cannot be used.
@@ -219,6 +235,24 @@ dydo version
 dydo help
 ```
 
+
+## On an Older .NET
+
+Where dydo runs on the installed .NET, it starts on any .NET 10. One older than 10.0.16 has a hole in its certificate checks
+(CVE-2026-133284). There, and on a .NET whose version dydo cannot read or does not know to have the fix, two things change:
+
+- Every command prints one `WARNING:` line on stderr. Stdout stays as it is. `dydo guard` prints none, because a host may
+  give the guard's stderr to the model as its answer. `dydo _complete`, which the shell calls for completions, prints none either.
+- The commands that use the network do nothing, say so by name with the cure, and exit `2`: `dydo map`, `dydo survey`,
+  `dydo usage`, `dydo merge` and `dydo statechart resume`. `dydo usage --json` says it in its `error`.
+
+The guard gives the same answers as on a current .NET. The cure is .NET runtime 10.0.16 or a later 10.x.
+
+This is about dydo's own process, and connections within the machine count. The server behind `dydo map` is one: it reads
+Linear for its pages, any program on the machine can reach it, and before 10.0.15 one crafted request could crash it on Linux
+and macOS (CVE-2026-109475). The pipe between a statechart run and its own child process is no network. Programs that dydo
+starts, such as `git`, `gh` and Node, bring their own TLS, and dydo starts them as always. The native programs hold a current
+.NET, so none of this happens there.
 
 ## Exit Codes
 

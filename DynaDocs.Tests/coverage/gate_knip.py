@@ -13,11 +13,15 @@ EXTENSIONS = {'.js', '.mjs', '.cjs'}
 ISSUES = ('files', 'exports', 'nsExports', 'duplicates', 'unresolved')
 # `dydo statechart --view FILE` loads a view by path, so a view is a root of the graph. It reads these exports
 # and refuses any other (VIEW_EXPORTS in the statechart package's frontends/view.ts).
-VIEW = re.compile(r'(claims/statechart/[^/]+|statechart/captain'
+VIEW = re.compile(r'(statechart/captain'
                   r'|skills/engineering/statechart/scripts/test/corpus/[^/]+)/view\.mjs')
 VIEW_EXPORTS = {'state', 'step', 'group', 'colors', 'title'}
-# The driver in tests/coverage_metric_fixtures.py requires this one by path.
-REQUIRED = {'DynaDocs.Tests/coverage/javascript_coverage.cjs': {'join'}}
+# Exports used where knip cannot follow: the driver in tests/coverage_metric_fixtures.py requires
+# javascript_coverage.cjs by path, that file takes js_metrics.cjs through loadMetrics(), and knip calls
+# the default export of the reporter it is given with --reporter.
+REQUIRED = {'DynaDocs.Tests/coverage/javascript_coverage.cjs': {'join'},
+            'DynaDocs.Tests/coverage/js_metrics.cjs': {'analyze', 'moduleMetrics'},
+            'DynaDocs.Tests/coverage/knip_reporter.mjs': {'default'}}
 HOST_ENTRIES = {'js_metrics.cjs', 'js_runtime.cjs', 'js_loader.mjs', 'test_discovery.cjs',
                 'knip_reporter.mjs', 'install.js', 'bin/dydo', 'bin/dydo.cjs', 'setup-skills.mjs',
                 'javascript_coverage.cjs',  # run by gate_adapter.py's coverage rows

@@ -66,7 +66,8 @@ export function MapCanvas({ flow, focus, fitKey, centreKey, cascade, onReady, on
           {/* Graph paper: a faint line every 24 px under a stronger one every five cells. */}
           <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="var(--grid-minor)" />
           <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="var(--grid-major)" />
-          <Controls showInteractive={false} />
+          {/* Between the legend and the minimap, which fill the two corners. */}
+          <Controls showInteractive={false} position="bottom-center" orientation="horizontal" />
           <MiniMap pannable zoomable nodeColor={(node: MapFlowNode) => statusPalette(node.data.node.issue.state.color, theme).frame} nodeStrokeWidth={0} />
           <Panel position="bottom-left">
             <Legend />

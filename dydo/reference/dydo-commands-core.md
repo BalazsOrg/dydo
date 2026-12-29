@@ -6,7 +6,6 @@ explains:
   - Commands/FixCommand.cs
   - Commands/IndexCommand.cs
   - Commands/GraphCommand.cs
-  - Commands/GuardCommand*.cs
   - Commands/StatechartCommand.cs
   - Services/Statechart/StatechartSkill.cs
   - Services/Statechart/StatechartRequest.cs
@@ -25,7 +24,7 @@ area: reference
 type: reference
 ---
 
-# CLI Commands: Setup, Documentation and Guard
+# CLI Commands: Setup and Documentation
 
 [CLI Commands Reference](./dydo-commands.md)
 
@@ -129,8 +128,7 @@ node setup-skills.mjs
 ```
 
 **Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
-and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
-and the installed files.
+and writes the receipt, and verifies both when you use the skill to check a model.
 
 - Leave an unchanged installation in place. The CLI verifies the current version or updates
   an older one whose files still match its receipt.
@@ -140,9 +138,8 @@ and the installed files.
 From the project root, pass its absolute path to the dydo CLI that matches the copied release.
 The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
 
-**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
-converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
-keep the whole path together as one argument to `--root`.
+**Windows x64 (Git Bash).** `cygpath -am` converts the physical path, such as
+`/c/Work/My Project`, to the drive-qualified `C:/Work/My Project`. Keep the quotes.
 
 ```bash
 project_root=$(pwd -P) &&
@@ -184,8 +181,14 @@ runs it once an update is proven. The value is a release like `3.5.0` or `3.5.0-
 ### dydo check
 
 Validate documentation naming, frontmatter, titles, links, and project-specific rules. It also validates
-the off-limits file, legacy FutureFeature shape under `project/future-features/`, retired v2 work records,
-uncustomized foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`.
+the off-limits file, legacy FutureFeature shape under `project/future-features/`, uncustomized
+foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`. A doc dydo
+cannot parse, such as one nested too deep, is an error, and every other doc is still checked. The folder
+that `structure.root` in `dydo.json` names must be there and have an `index.md`: otherwise `check` reads no doc, whatever path
+it was given, says which folder or file is missing and exits `1`. `fix`, `index` and `graph` then stop with exit `2` and change
+nothing, and none of them turns to another folder. A missing `index.md` alone is what `dydo index` writes. A file you give to `fix`
+and a folder you give to `index` are still used. When `dydo.json` names no root, `docs/` is the docs folder unless `dydo/` has an
+`index.md`.
 
 ```bash
 dydo check
@@ -202,18 +205,18 @@ For each decision record it checks, `check` looks up the slugs in `applies:` and
 - the second-level headings of the document titled `<name> Axioms`
 - the table in the document titled `<name> Retired Principles`
 
-An unknown slug is an error only when all three are there, dydo reads every part of them and none
-mentions the slug. Otherwise it is a warning that says what dydo could not read. In the index, dydo
-reads `## ` groups that hold nothing but `- [<slug>](resources/<slug>.md)` entries. A retired slug
-passes in `applies:` and warns in `weighed:`. The shipped `dydo Principles` reference confirms a
-`dydo-` slug but never rules one out.
+An unknown slug is an error only when all three are there, dydo reads every part of them, none
+mentions the slug and no `resources/<slug>.md` sits beside the index. Otherwise it is a warning that
+says why dydo cannot be sure. In the index, dydo reads `## ` groups that hold nothing but
+`- [<slug>](resources/<slug>.md)` entries. A retired slug passes in `applies:` and warns in
+`weighed:`. The shipped `dydo Principles` reference confirms a `dydo-` slug but never rules one out.
 
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
 and paths and do not change the exit code.
 
-Exit `0` means no errors. Exit `1` means validation errors were found. Exit `2` means a tool error,
-such as a `<path>` outside the docs tree or a `--root` in no dydo project.
+Exit `0` means no errors, `1` validation errors and `2` a tool error, such as a `<path>` outside
+the docs tree or a `--root` in no dydo project.
 
 ### dydo fix
 
@@ -224,9 +227,9 @@ dydo fix
 dydo fix <path>
 ```
 
-Repairs include filename normalization, wikilink conversion, and restoration of
-required scan exclusions. Review the Git diff afterward. Fix and index name a file they cannot decode,
-leave it alone and fail.
+Repairs include filename normalization, wikilink conversion, and restoration of required scan
+exclusions. A doc dydo cannot parse is listed and left alone. Fix and index name a file they cannot
+decode, leave it alone and fail. Review the Git diff afterward.
 
 ### dydo index
 
@@ -257,111 +260,6 @@ dydo graph stats
 dydo graph stats --top 20
 dydo graph stats --root <dir>
 ```
-
----
-
-## Guard Command
-
-### dydo guard
-
-Evaluate one tool call against the two path tiers, the dangerous-command rules, and the project's
-nudges. Runtime hooks invoke this command automatically; the argument form is for diagnostics.
-
-```bash
-# Hook mode
-echo '{"session_id":"manual","tool_name":"Edit","tool_input":{"file_path":"src/file.cs"}}' | dydo guard
-
-# Diagnostic mode
-dydo guard --action edit --path src/file.cs
-dydo guard --command "git status"
-```
-
-`--host claude` marks the Claude Code hook `dydo init` writes; it is not a diagnostic argument, so
-the call still reads its payload from stdin. The Codex hook carries no marker. An argument starting
-with `@`, such as a PowerShell here-string `--command "@'…'@"`, is text and gets a verdict; the guard
-never reads it as a response file.
-
-In hook mode (a PreToolUse payload on stdin, no arguments) exit `0` with empty stdout allows the
-action, and exit `0` with one `permissionDecision: "deny"` object on stdout blocks it; the reason
-carries the `BLOCKED:` text, which still goes to stderr too. See [Guard System](../understand/guard-system.md)
-for why a block is not exit `2`. `--post-write` marks the PostToolUse hook `dydo init` writes. That
-call never blocks, and neither does a PostToolUse payload the guard can parse. The hook exits `0`
-and writes at most one JSON object to stdout. Its `additionalContext` field can carry the
-skill-comment nudge, the token-limit nudge, or both
-([Guard System: Hook and Integration](../understand/guard-system-hook.md#after-a-write-lands)). In diagnostic mode (the examples above) exit `0`
-allows and exit `2` blocks with `BLOCKED:` on stderr. **Off-limits** paths block
-a file tool or known shell command that names them, reads too; others pass. **Protected** paths they may read, but not write until the user
-opens them with [dydo guard lift](#dydo-guard-lift). Both tiers bind on every caller; [Files Off-Limits](../files-off-limits.md) declares
-them, their glob syntax, and the whitelist that lifts off-limits patterns. Nudges are configured in
-`dydo.json` - see [DynaDocs](./about-dynadocs.md). A nudge matches shell command lines by default; one
-with `"match": "new-file"` matches the project-relative path of a file that Write, Edit, NotebookEdit
-or a Codex `apply_patch` is about to create, and never fires for a file that already exists or for a
-file a shell command creates.
-A plain `gh pr create`, `gh pr new` or `gh pr ready` is blocked while the tree fails the tree checks
-of [dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready).
-
-The merge-route hard blocks apply to every caller, top-level or sub-agent. They refuse raw
-`gh pr merge` into any base, `gh api` REST and GraphQL merge calls, and `git push` updates to
-`master`, `main` or the branch the local `origin/HEAD` names. They also refuse default-branch
-changes through `gh repo edit --default-branch` or a `gh api` PATCH of the repository with a
-`default_branch` field. Each refusal directs the caller to [dydo merge](./dydo-commands-delivery.md#dydo-merge) for a reviewed
-PR. Only that command may land one on the default branch, under
-[its own rules](./dydo-merge-into-master.md), and the guard leaves that judgement to it. These text checks
-stop accidents, not rogue agents. They read no other raw API call, so
-one that moves a branch or commits a file to it passes.
-
-### dydo guard lift
-
-Open protected files for writing for a limited time
-([DR 075 §9](../project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md)). Only
-the user runs it, from their own terminal: the guard refuses it in every agent tool call, on Claude
-and Codex shell tools and in the sub-agent lane, anywhere in a chain, pipe or subshell.
-
-```bash
-dydo guard lift 30 dydo.json   # open one path for 30 minutes
-dydo guard lift 15             # open the whole protected tier for 15 minutes
-```
-
-`<minutes>` is a positive whole number; anything else exits non-zero. The optional path is relative
-to the project root or absolute. With a path, the lift opens that one file, as the filesystem tells
-files apart: on Linux `dydo.json` does not open `DYDO.JSON`. Without one, it opens the whole
-protected tier of the repository. A path may lie outside the tier, such as a lint config: the lift
-then opens it for any hook that asks, such as DR 075 §10's lint-config check. While the lift holds,
-every write route the protected tier blocks for that path goes through: Edit, Write, NotebookEdit,
-Codex `apply_patch`, and shell writes, deletes, moves, copies and permission changes.
-
-A lift changes no tier: off-limits and protected match every path exactly as they do without one.
-It only answers, for a path the protected tier already holds, whether a lift opens it. To answer, it
-reads the path from where the call runs (Codex's `workdir`, the hook's working directory, git's
-`-C`), asks the lift of the repository holding it, and names it from that checkout's root.
-
-A lift never opens off-limits. Naming an off-limits path exits `2`, a whole lift leaves off-limits
-closed, and the lift query answers no for a path in a lift record's folder, or for one that, named
-from the root of the checkout holding it, is off-limits to the project asking, under that
-checkout's `files-off-limits.md`, or in its `dydo/_system`. A worktree nested in the main
-checkout's `dydo/_system/.local/worktrees/` is a checkout of its own, so the outer `dydo/_system`
-does not hold its files. A lift relaxes no other guard layer: dangerous commands, git safety, merge
-routes, nudges and host memory still bind. It holds from the moment the user runs it and expires on
-its own; nothing closes it.
-
-Each lift is one JSON line appended to `<git common dir>/dydo/guard-lift.log`, with its path or
-`"whole": true`, the lift time and expiry in UTC, and the working directory. The path is named from
-the root of the checkout that holds it, so one line names the same file in every worktree; a path
-outside the repository is named absolutely. The record sits in the git common dir, so one lift
-covers the main checkout and every worktree of the repository. Outside git it sits in
-`dydo/_system/.local/guard-lift/` under the project root, whatever `structure.root` names, where the
-built-in off-limits tier holds it; a whole lift there opens the project's own folder only, told
-apart as the filesystem tells folders apart. The `dydo` folder of any git dir is off-limits to every
-agent, read from where the call runs, on every route the guard reads a path through: file tools,
-`apply_patch` and search paths, every file operation the shell analyzer reads (redirects, `tee`,
-`cp`, `mv`, `rm`, `chmod`, `ln`, …), and git's path-valued options (`-f`, `--file`, an
-`include.path=` after `-c`, and the folders of `-C`, `--git-dir` and `--work-tree`). A shell copy or
-link into a git dir itself is refused too, since it can put a forged `dydo` folder there, and so is
-a move that names one, whose source the shell analyzer does not tell from its destination. Changing
-a git dir's mode, deleting it or copying from it passes. A path the shell analyzer does not read as
-a file operation, such as a `git grep` path operand, is not caught, as for every off-limits path.
-The command prints the paths it opened, the expiry in local time and UTC, and whether the lift
-covers every worktree.
 
 ---
 

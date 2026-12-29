@@ -28,6 +28,13 @@ public sealed class CompletionsCommandTests
         Assert.Contains(command, Candidates("1", "dydo"));
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-3890 completion did not offer survey board")]
+    public void Complete_AfterSurvey_OffersBoard()
+    {
+        Assert.Equal(["board"], Candidates("2", "dydo", "survey"));
+    }
+
     private static List<string> Candidates(params string[] words)
     {
         var (code, stdout, _) = DydoCli.Run(["_complete", .. words]);

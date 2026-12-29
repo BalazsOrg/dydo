@@ -30,6 +30,9 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
                 Directory.CreateSymbolicLink(Target(link.Path), link.Target);
             else
                 File.CreateSymbolicLink(Target(link.Path), link.Target);
+        // Once every file is there: an untracked .gitattributes decides whether Git finds a file changed, and Git does not look
+        // again at one it has recorded as unchanged. The exit code only says that some file differs from the index.
+        Run("update-index", "-q", "--refresh");
         Verify();
     }
 
@@ -73,8 +76,6 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
             Staged(start);
         foreach (var file in manifest.Files!.Where(file => file is { Kind: "tracked", Sha256: not null }))
             Copy(file);
-        // Its exit code only says that some file differs from the index, which is what is being rebuilt.
-        Run("update-index", "-q", "--refresh");
     }
 
     // A required filter that cannot run, such as a locked git-crypt or a missing Git LFS, ends the whole checkout. It must

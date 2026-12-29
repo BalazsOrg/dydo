@@ -13,7 +13,6 @@ const windowsArchive = Buffer.from(
   'base64'
 );
 
-// Job: contract: npm/README.md Installation and release.yml build matrix, fetch the matching dydo release.
 for (const [system, cpu, asset] of [
   ['linux', 'x64', 'dydo-linux-x64.tar.gz'],
   ['linux', 'arm64', 'dydo-linux-arm64.tar.gz'],
@@ -21,7 +20,7 @@ for (const [system, cpu, asset] of [
   ['darwin', 'arm64', 'dydo-osx-arm64.tar.gz'],
   ['win32', 'x64', 'dydo-win-x64.zip'],
 ]) {
-  test(`postinstall follows the release redirects and installs ${asset}`, t => {
+  test(`contract: npm/README.md Installation and release.yml build matrix, fetch the matching dydo release. | postinstall follows the release redirects and installs ${asset}`, t => {
     const app = installFixture(t, system, cpu);
     if (system === 'win32') {
       if (process.platform === 'win32' && /['\[\]]/.test(app.root)) {
@@ -50,8 +49,7 @@ for (const [system, cpu, asset] of [
   });
 }
 
-// Job: trap: reinstalling a current package offline must not require a second release download.
-test('a current native install is reusable without network access', t => {
+test('trap: reinstalling a current package offline must not require a second release download. | a current native install is reusable without network access', t => {
   const app = installFixture(t);
   fs.mkdirSync(app.native);
   fs.writeFileSync(app.binary, 'keep');
@@ -62,8 +60,7 @@ test('a current native install is reusable without network access', t => {
   assert.equal(fs.readFileSync(app.binary, 'utf8'), 'keep');
 });
 
-// Job: trap: a release CDN redirect loop can stall npm indefinitely.
-test('postinstall stops a redirect loop and reports the cause', t => {
+test('trap: a release CDN redirect loop can stall npm indefinitely. | postinstall stops a redirect loop and reports the cause', t => {
   const app = installFixture(t);
   const result = app.install('loop');
   assert.equal(result.status, 1, result.stderr);
@@ -72,8 +69,7 @@ test('postinstall stops a redirect loop and reports the cause', t => {
   assert.deepEqual(fs.readdirSync(app.native), []);
 });
 
-// Job: trap: losing the connection before an HTTP response must still give recovery instructions.
-test('postinstall reports a request error and the offline alternative', t => {
+test('trap: losing the connection before an HTTP response must still give recovery instructions. | postinstall reports a request error and the offline alternative', t => {
   const app = installFixture(t);
   const result = app.install('offline');
   assert.equal(result.status, 1, result.stderr);
@@ -82,8 +78,7 @@ test('postinstall reports a request error and the offline alternative', t => {
   assert.deepEqual(fs.readdirSync(app.native), []);
 });
 
-// Job: trap: a failed write leaves a partial release taking up the last disk space.
-test('postinstall removes the partial archive on a full disk', t => {
+test('trap: a failed write leaves a partial release taking up the last disk space. | postinstall removes the partial archive on a full disk', t => {
   const app = installFixture(t);
   fs.writeFileSync(path.join(app.root, 'asset'), 'binary fixture');
   const result = app.install('full disk');

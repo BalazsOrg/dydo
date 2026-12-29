@@ -8,13 +8,14 @@ public static class StatechartCommand
 {
     public static Command Create()
     {
-        var command = new Command("statechart", "Check a TLA+ model with managed prerequisites and native process ownership");
+        // Program.cs runs these and leaves only their --help to the tree.
+        var command = new ForwardedCommand("statechart", "Check a TLA+ model with managed prerequisites and native process ownership", programTakesHelp: false);
         command.Arguments.Add(new Argument<string?>("spec") { Arity = ArgumentArity.ZeroOrOne });
         foreach (var option in new[] { "--config", "--view", "--out", "--skill" }) command.Options.Add(new Option<string?>(option));
-        var resume = new Command("resume", "Install missing locked prerequisites and continue a saved request through normal host authorization");
+        var resume = new ForwardedCommand("resume", "Install missing locked prerequisites and continue a saved request through normal host authorization", programTakesHelp: false);
         resume.Options.Add(new Option<string>("--request") { Required = true });
         command.Subcommands.Add(resume);
-        var install = new Command("install-skill", "Install this release's statechart skill and both project projections");
+        var install = new ForwardedCommand("install-skill", "Install this release's statechart skill and both project projections", programTakesHelp: false);
         install.Options.Add(new Option<string>("--root") { Required = true });
         command.Subcommands.Add(install);
         var doctor = new Command("doctor", "Inspect installed statechart assets and local prerequisite candidates offline");

@@ -12,6 +12,7 @@ explains:
   - DynaDocs.Tests/coverage/.python-version
   - DynaDocs.Tests/coverage/sync_testing_example.py
   - DynaDocs.Tests/coverage/gate_inventory.py
+  - DynaDocs.Tests/coverage/release_static.py
   - DynaDocs.csproj
   - dydo/reference/code-check-example/*
 ---
@@ -30,9 +31,9 @@ does not construct a shell command, infer an omitted gate, or turn missing assur
 
 Run this repository's facade with the pinned local interpreter, because the `dotnet` static row
 measures the caller's own package identities. The assurance environment uses CPython 3.14.4,
-Node 26.13.0 and .NET SDK 10.0.303. Framework-dependent dydo and its test children
-also require shared runtime Microsoft.NETCore.App 10.0.16 or later, matching the
-patched AOT/runtime minimum in `DynaDocs.csproj`. Package restore alone does not
+Node 26.13.0 and .NET SDK 10.0.303. The tests of dydo's network commands
+also require shared runtime Microsoft.NETCore.App 10.0.16 or later: on an older one
+these commands refuse to run. Package restore alone does not
 provision that shared runtime. The pinned interpreter lives in the repo-root, gitignored
 `.static-gates/python`, which an agent provisions without user action: on Linux,
 `python3.14 -m venv .static-gates/python` then
@@ -142,6 +143,11 @@ adapt; the four Python files run as they are. A project that already has a `code
 The `.gitignore` keeps the bytecode Python writes there out of the tree the runner records. If the folder
 already has a `.gitignore`, keep it and add the line `__pycache__/` instead of copying the example's.
 
+**Ignore the results before the first run.** The runner writes them to the manifest's `artifactRoot`, counted from the
+repository root. For the example that is `results`, so add the line `/results/` to the `.gitignore` in the repository root.
+Without it, the next run finds the old results as untracked files and records `candidate.dirty` as true although no source
+changed. With another `artifactRoot`, ignore that folder instead, and choose one that holds nothing you keep in Git.
+
 The runner discovers the enclosing Git root; paths in the manifest resolve from that root. Outside
 Git, they resolve from the runner's folder.
 
@@ -180,6 +186,9 @@ records exit 130. Adapters
 own cleanup; the router does not invent worktree or artifact isolation. DynaDocs' real cancellation
 probe uses a safe filtered test and verifies its newly observed worktree directory and Git
 registration have disappeared before the result is reported.
+
+This holds when you start the runner with Python yourself. Through `dydo code-check`, Ctrl+C ends the runner and everything
+it started at once and exits 2. The adapter then gets no time to clean up, and the result of that run may be missing.
 
 ## Related
 

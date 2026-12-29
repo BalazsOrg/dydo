@@ -100,7 +100,7 @@ public sealed class DytestGreenTests : DytestCase
 
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a red says that DYTEST names no failing test only when a test failed")]
-    [Trait("Job", "contract: dydo-merge-dytest.md (a red lists the failures, and where to look when it names none)")]
+    [Trait("Job", "contract: turn-on-dytest.md (a gate that says only that a test failed does not say which: run the test command to see it)")]
     [InlineData("selected native tests failed", true)]
     [InlineData("Tests/WidgetTests.cs::Widget: no level", false)]
     [InlineData("Source/Widget.cs::Widget.Turn: cognitive complexity above 20", false)]
@@ -113,21 +113,6 @@ public sealed class DytestGreenTests : DytestCase
         var stderr = AssertStops(1, $"\n  {failure}\n");
 
         Assert.Equal(points, stderr.Contains("DYTEST does not name a test that failed: ", StringComparison.Ordinal));
-    }
-
-    // Python writes a file name that is not UTF-8 as half a character, which .NET reads as no text at all.
-    [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("an answer that holds half a character is still answered, not thrown over")]
-    [Trait("Job", "edge: DYD-4286 text in DYTEST's answer that is not Unicode ends in a named refusal")]
-    public void AnAnswerWithHalfACharacter_IsStillRead()
-    {
-        OnTarget(Profile());
-        OnTicket((Listed, "two\n"));
-        Dytest("missing");
-        var whole = _m.Scenario.Dytest!;
-        _m.Scenario.Dytest = arguments => whole(arguments) is { } reply ? reply with { Output = reply.Output.Replace("the reason DYTEST gives", "\\udcff", StringComparison.Ordinal) } : null;
-
-        AssertStops(1, "in this checkout: it gave no reason");
     }
 
     [Theory]

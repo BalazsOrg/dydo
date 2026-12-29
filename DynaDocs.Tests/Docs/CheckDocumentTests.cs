@@ -29,7 +29,19 @@ public sealed class CheckDocumentTests
     [InlineData("project/decisions/001-one.md", Decision + "date: 2025-01-15\n---\n" + Body, 1, "status")]
     [InlineData("project/decisions/001-one.md", Decision + "status: pondering\ndate: 2025-01-15\n---\n" + Body, 1, "pondering")]
     [InlineData("project/decisions/001-one.md", Decision + "status: accepted\n---\n" + Body, 1, "date")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 15/01/2025\n---\n" + Body, 1, "15/01/2025")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 2025-02-30\n---\n" + Body, 1, "2025-02-30")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15\"\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 2025-01-15 # approved\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15\" # c\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15 # c\"\n---\n" + Body, 1, "2025-01-15 # c")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15'\n---\n" + Body, 1, "Invalid date value")]
+    [InlineData("project/decisions/001-one.md", "---\narea: project # a\ntype: decision # t\nstatus: accepted # s\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", "---\narea: \"project\"\ntype: 'decision' # t\nstatus: \"accepted\"\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", "---\narea: project\ntype: \"decision\"\nstatus: 'pondering'\ndate: 2025-01-15\n---\n" + Body, 1, "pondering")]
+    [InlineData("guides/doc.md", "---\narea: guides#a\ntype: guide\n---\n" + Body, 1, "guides#a")]
     [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\ndate: 2025-1-5\n---\n" + Body, 1, "2025-1-5")]
     [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\n---\n" + Body, 1, "date")]
     [InlineData("guides/doc.md", "---\r\narea: guides\r\ntype: guide\r\n---\r\n\r\n# Doc\r\n\r\nText.\r\n", 0, null)]
     public void Frontmatter_NamesTheFieldItNeeds(string path, string text, int exit, string? word) =>
@@ -46,6 +58,41 @@ public sealed class CheckDocumentTests
     [InlineData("guides/My Folder/doc.md", 1)]
     public void Naming_IsKebabCase(string path, int exit) =>
         Checked(path, Guide + Body, exit, exit == 0 ? null : "kebab-case");
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5001 check discarded a folder's last dotted part or exempted it as a filename")]
+    [InlineData("1. Getting Started", "1. Getting Started")]
+    [InlineData("api.V2_Draft", "api.V2_Draft -> api.v2-draft")]
+    [InlineData("CLAUDE.md", "CLAUDE.md -> claude.md")]
+    public void CheckFile_ReportsTheWholeFolderName(string folder, string finding)
+    {
+        using var docs = new DocsCase();
+        var file = docs.Write($"guides/{folder}/doc.md", Guide + Body);
+
+        var (_, output) = docs.Expect(1, "check", file);
+
+        Assert.Contains($"Folder name should be kebab-case: {finding}{Environment.NewLine}", output);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5001 check suggested an invalid, unchanged or empty folder name")]
+    [InlineData("Q&A")]
+    [InlineData("q&a")]
+    [InlineData("---")]
+    public void Check_OmitsUnusableFolderSuggestions(string folder)
+    {
+        using var docs = new DocsCase();
+        docs.Write($"guides/{folder}/doc.md", Guide + Body);
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains($"Folder name should be kebab-case: {folder}{Environment.NewLine}", output);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5001 rejecting all dotted folders or dropping the CLAUDE.md file exemption would reject a valid guide")]
+    public void Check_AllowsAVersionedFolderAndAnExemptFile() =>
+        Checked("guides/_v1.2.3/CLAUDE.md", Guide + Body, 0, null);
 
     [Theory]
     [Trait("Job", "contract: writing-docs.md Title and Optional Summary (an H1 is required; a summary, section or list may follow it)")]
@@ -154,6 +201,19 @@ public sealed class CheckDocumentTests
     [InlineData(Promoted + "linear-reference: https://linear.app/acme/project/dydo-30-0123456789AB\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
     [InlineData(Promoted + "linear-reference: https://example.com/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
     [InlineData(Promoted + "linear-reference: https://linear.app/acme/issue/DYD-34\nlinear-reference: https://linear.app/acme/issue/DYD-35\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData(Promoted + "linear-reference: https://linear.app/acme/issue/DYD-34 # c\n---\n\n# Idea\n" + Sections, 0, null)]
+    [InlineData(Promoted + "linear-reference: \"https://linear.app/acme/issue/DYD-34\"\n---\n\n# Idea\n" + Sections, 0, null)]
+    [InlineData(Promoted + "linear-reference: https://linear.app/acme/issue/DYD-34#comment\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData(Promoted + "linear-reference: # none yet\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference: # none yet\n---\n\n# Idea\n" + Sections, 0, null)]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference: https://linear.app/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference:\n  - https://linear.app/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference:\n- https://linear.app/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference:\n  https://linear.app/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference: # later\n\n  # c\n  https://linear.app/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference: \"\"\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
+    [InlineData("---\narea: project\ntype: concept\nstatus: idea\nlinear-reference:\n  # later\nowner: someone\n---\n\n# Idea\n" + Sections, 0, null)]
+    [InlineData(Promoted + "linear-reference: https://linear.app/acme/issue/DYD-34\nlinear-reference:\n  - https://linear.app/acme/issue/DYD-34\n---\n\n# Idea\n" + Sections, 1, "linear-reference")]
     [InlineData("---\narea: project\ntype: concept\nstatus: backlog\n---\n\n# Idea\n" + Sections, 1, "status")]
     [InlineData("---\narea: project\ntype: guide\nstatus: idea\n---\n\n# Idea\n" + Sections, 1, "concept")]
     [InlineData("---\narea: project\ntype: concept\nstatus: idea\npriority: high\n---\n\n# Idea\n" + Sections, 1, "priority")]

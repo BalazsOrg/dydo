@@ -12,7 +12,7 @@ type: reference
 
 `.static-gates/` is git-ignored and no gate installs anything, so every machine creates its own
 measurement environment before any operation below can run. `.github/workflows/release.yml` runs
-these same steps, except the AltCover restore only coverage needs, before it invokes the facade. There the whole-tree static run is a report: `release_static.py` then fails the release only for findings in files changed since the last published release. They are grouped here by toolchain rather than given
+these same steps, except the AltCover restore only coverage needs, before it invokes the facade. There the whole-tree static run is a report, and `release_static.py` judges it, by the rules in [Testing Facade](../guides/testing-facade.md#stable-grammar). They are grouped here by toolchain rather than given
 in the workflow's order, because the three toolchains are independent of each other: the only step
 that must precede another is creating the virtual environment its Python packages then install into.
 
@@ -64,33 +64,42 @@ CPython 3.14.4 from the same `requirements.lock`:
 mkdir -p .static-gates && ln -s /absolute/path/to/prepared/.static-gates/python .static-gates/python
 ```
 
-The SDK pin is 10.0.303. `DynaDocs.csproj` separately requires runtime 10.0.16 or
-later and resolves its AOT compiler at 10.0.16, .NET 10's newest security release on 25 December 2026.
+The SDK pin is 10.0.303. `DynaDocs.csproj` separately resolves its AOT compiler and the runtime that the native
+programs hold at 10.0.16, .NET 10's newest security release on 25 December 2026.
 It is the first with the fix for CVE-2026-133284: before it, TLS certificate checks could be bypassed on Linux.
-An SDK 10.0.303 installation with only shared runtime 10.0.11 can build but cannot
-launch framework-dependent dydo or the dydo children used by tests. Check
+An SDK 10.0.303 installation with only shared runtime 10.0.11 can build and start framework-dependent dydo, but dydo's
+network commands refuse to run there, so their tests fail. `OldRuntimeProcessTests` starts dydo on that older
+runtime on purpose, and is skipped where none is installed. Check
 `dotnet --list-runtimes` before these gates; package restore does not install the
 shared runtime. Provisioning a newer runtime requires the host owner's authorization.
 CI installs SDK 10.0.303 into a job-local directory, then runs
 `.github/workflows/provision-dotnet-runtime.ps1` to add only Microsoft.NETCore.App
 10.0.16 with Microsoft's installer. It preserves the SDK/host files and verifies
 both the selected SDK and the installed shared runtime before any .NET consumer.
+After a failed download or install it removes what that try added and tries again, up to three
+times with a pause; then it fails and names the address and the reason.
 The script selects the Windows or Unix installer for the runner's host architecture;
 the release matrix's cross-compilation RID does not select the host runtime.
 
 ### Distribution runtime requirements
 
-`PackAsTool` packages a framework-dependent CLI. The NuGet/.NET tool and direct
-`dotnet dydo.dll` launches (including CLI children of tests) require
-Microsoft.NETCore.App 10.0.16 or later in a compatible 10.x version. The generated
-runtimeconfig retains `LatestMinor` roll-forward; it does not permit an earlier
-patch or a different major version. A host with only 10.0.0–10.0.15 cannot launch it.
+`dotnet pack` makes one framework-dependent package. The release packs with
+`-p:PlatformPackages=true` instead: `ToolPackages.targets` names the platforms, and on Linux and
+macOS, x64 and arm64, the .NET tool is then the NativeAOT program, with the patched runtime embedded.
+The .NET tool on Windows, Alpine and any other platform, and direct
+`dotnet dydo.dll` launches (including CLI children of tests), start on any
+Microsoft.NETCore.App 10.x. The generated runtimeconfig asks for 10.0.0 with `LatestMinor` roll-forward, so .NET takes the
+newest 10.x it has and no other major version. On 10.0.0–10.0.15 dydo warns and
+[keeps off the network](./dydo-commands-utilities.md#on-an-older-net).
 The SDK version alone does not establish this runtime prerequisite.
 
 The release workflow publishes self-contained NativeAOT archives for win-x64,
 linux-x64, linux-arm64, osx-x64 and osx-arm64. The patched runtime is embedded in
 them, so no separate .NET shared runtime is needed. On any other platform the .NET
-tool is the way, with its runtime minimum. Local `dotnet run` and ordinary build outputs are framework-dependent;
+tool is the way, on the installed .NET. The release and CI build the NativeAOT
+programs for Linux with `lint/linux-dotnet.sh`, in the image .NET 10 itself is built in, so they need
+no glibc after 2.27, .NET 10's own minimum. The package check refuses one that does, and one for
+another system or processor. `lint/start-tool.sh` starts every package and archive before it is published, and those for the installed .NET also on the older runtime of SDK 10.0.303. Local `dotnet run` and ordinary build outputs are framework-dependent;
 local NativeAOT `dotnet publish` outputs follow the self-contained route. The
 viewer bundle is embedded in the CLI, not another .NET distribution.
 

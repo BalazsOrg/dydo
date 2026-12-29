@@ -6,6 +6,7 @@ function renderToolbar(overrides: Partial<Parameters<typeof Toolbar>[0]> = {}) {
   const props = {
     teams: [{ id: 't', key: 'T', name: 'Team' }],
     projects: [{ id: 'p', name: 'Map', url: 'u', status: { name: 'In Progress', type: 'started' }, targetDate: null, completedAt: null, canceledAt: null }],
+    projectList: 'ready' as const,
     team: 't',
     project: null,
     hasPlates: true,

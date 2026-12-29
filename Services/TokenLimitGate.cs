@@ -1,5 +1,6 @@
 namespace DynaDocs.Services;
 
+using DynaDocs.Models;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -44,8 +45,32 @@ internal static class TokenLimitGate
         if (!git.Ok)
             throw new InvalidOperationException(git.Started ? $"{directory} is not inside a git work tree" : git.Unchecked);
         var gitRoot = git.Text.Trim();
-        var projectRoot = PathUtils.FindProjectRoot(directory) ?? gitRoot;
-        return (gitRoot, TokenLimit.Load(projectRoot, new ConfigService().LoadConfig(directory)));
+        List<string> passedOver = [];
+        var (projectRoot, config) = NearestConfig(directory, passedOver);
+        var limit = TokenLimit.Load(projectRoot ?? gitRoot, config);
+        limit.Warnings.AddRange(passedOver);
+        return (gitRoot, limit);
+    }
+
+    private static (string? ProjectRoot, DydoConfig? Config) NearestConfig(string directory, List<string> passedOver)
+    {
+        for (var folder = new DirectoryInfo(directory); folder != null; folder = folder.Parent)
+        {
+            var path = Path.Combine(folder.FullName, ConfigService.ConfigFileName);
+            if (!File.Exists(path))
+                continue;
+            try
+            {
+                return (folder.FullName, ConfigService.ReadFile(path));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                if (ConfigService.SameRepository(folder.FullName, directory))
+                    throw;
+                passedOver.Add($"the token limit ignores {path}, which is outside this repository and cannot be read: {ex.Message}");
+            }
+        }
+        return (null, null);
     }
 
     private static string? BaseError(string gitRoot, string? baseRef, string target, out string fork)

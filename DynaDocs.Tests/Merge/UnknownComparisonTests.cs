@@ -55,7 +55,7 @@ public sealed class UnknownComparisonTests : IDisposable
         var (exit, _, stderr) = _s.Merge(sha: Stale);
 
         Assert.Equal(1, exit);
-        Assert.StartsWith("refused: PR #7 head is 0123456789ab, not the reviewed 666666666666", stderr, StringComparison.Ordinal);
+        Assert.StartsWith("refused: PR #7 head is 0123456789ab, not the pinned 666666666666", stderr, StringComparison.Ordinal);
         Assert.Empty(_s.GitHub.Writes);
     }
 
@@ -119,8 +119,10 @@ public sealed class UnknownComparisonTests : IDisposable
         var (exit, stdout, stderr) = _s.Merge();
 
         Assert.True(exit == 2, $"exit {exit}: {stdout}{stderr}");
-        Assert.Equal(["error: GitHub says PR #7 is merged, but could not compare its reviewed head 0123456789ab with feature/x at 111111111111 (HTTP 404), "
-            + "so whether it landed is unknown; rerun in a minute, and if that says the same, what landed needs merge review"], Lines(stderr));
+        var said = afterTheAttempt ? "GitHub answered a moment ago that feature/x already holds PR #7" : "GitHub says PR #7 is merged";
+        Assert.Equal([$"error: {said}, but could not compare its reviewed head 0123456789ab with feature/x at 111111111111 (HTTP 404), "
+            + "so whether it landed is unknown; rerun in a minute, and if that says the same, compare what landed with the reviewed head and get a Review of any difference"],
+            Lines(stderr));
         Assert.Equal(3, _s.Waits.Count);
     }
 
