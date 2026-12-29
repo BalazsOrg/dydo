@@ -20,9 +20,12 @@ public class IndexGenerator : IIndexGenerator
         sb.AppendLine();
         sb.AppendLine("## How to Navigate");
         sb.AppendLine();
-        sb.AppendLine("1. Start with [About This Project](./understand/about.md) if you're new");
-        sb.AppendLine("2. Browse by purpose below");
-        sb.AppendLine("3. For term definitions, start at the root [Glossary](./glossary.md), then read only the area glossaries it lists that your work touches, by the `domain-modeling` skill's \"Which glossaries to read\"");
+        var step = 1;
+        if (docs.Any(d => d.RelativePath == "understand/about.md"))
+            sb.AppendLine($"{step++}. Start with [About This Project](./understand/about.md) if you're new");
+        sb.AppendLine($"{step++}. Browse by purpose below");
+        if (docs.Any(d => d.RelativePath == "glossary.md"))
+            sb.AppendLine($"{step}. For term definitions, start at the root [Glossary](./glossary.md), then read only the area glossaries it lists that your work touches, by the `domain-modeling` skill's \"Which glossaries to read\"");
         sb.AppendLine();
         sb.AppendLine("## Documentation Sections");
         sb.AppendLine();
@@ -38,7 +41,7 @@ public class IndexGenerator : IIndexGenerator
         foreach (var (folder, heading, linkText, description) in topLevelHubs)
         {
             var sectionPath = $"./{folder}/_{folder}.md";
-            var sectionExists = docs.Any(d => d.RelativePath.Equals($"{folder}/_{folder}.md", StringComparison.OrdinalIgnoreCase));
+            var sectionExists = docs.Any(d => d.RelativePath == $"{folder}/_{folder}.md");
             var folderExists = docs.Any(d => d.RelativePath.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
 
             sb.AppendLine($"### {heading}");

@@ -1,0 +1,122 @@
+namespace DynaDocs.Tests.Docs;
+
+public sealed class DocsSafetyTests
+{
+    [Fact, Trait("Job", "contract: DYD-5240 docs writers stay inside the docs folder")]
+    public void MissingExclusionsDoNotAuthorizeConfigEdits()
+    {
+        using var d = new DocsCase("""{"scanExclude":[]}""");
+        var before = d.Snapshot();
+        d.Expect(0, "fix");
+        Assert.Equal(before, d.Snapshot());
+    }
+
+    [Fact, Trait("Job", "trap: DYD-4409 a linked folder led fix out of the docs")]
+    public void LinkedFolderIsSkipped()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        using var d = new DocsCase();
+        var outside = d.WriteFile("outside/Other File.md", DocsCase.Hub);
+        Directory.CreateSymbolicLink(d.Doc("shared"), d.At("outside"));
+        d.Expect(0, "fix");
+        Assert.True(File.Exists(outside));
+    }
+
+    [Fact, Trait("Job", "contract: DYD-5240 index cannot write outside the selected tree")]
+    public void OutsideIndexIsRefused()
+    {
+        using var d = new DocsCase();
+        var other = d.WriteFile("outside/index.md", DocsCase.Hub);
+        d.Expect(2, "index", d.At("outside"));
+        Assert.Equal(DocsCase.Hub, File.ReadAllText(other));
+    }
+
+    [Fact, Trait("Job", "trap: DYD-5235 nested docs repository lost the project exclusions")]
+    public void ExcludedDraftInLegacyRepositoryStaysPut()
+    {
+        using var d = new DocsCase("""{"scanExclude":["drafts/","agents/","_system/.local/"]}""");
+        Directory.Move(d.Docs, d.At("docs"));
+        d.Repository("docs");
+        var draft = d.WriteFile("docs/drafts/My Draft.md", DocsCase.Hub);
+        d.Expect(2, "fix", draft);
+        Assert.True(File.Exists(draft));
+    }
+
+    [Fact, Trait("Job", "trap: DYD-5237 subfolder docs shadowed the project")]
+    public void LegacyRootBelongsToProject()
+    {
+        using var d = new DocsCase("""{"scanExclude":["agents/","_system/.local/"]}""");
+        Directory.Move(d.Docs, d.At("docs"));
+        d.WriteFile("sub/docs/index.md", DocsCase.Hub);
+        d.WriteFile("sub/docs/Other File.md", DocsCase.Hub);
+        d.WriteFile("docs/My Page.md", DocsCase.Hub);
+        Environment.CurrentDirectory = d.At("sub");
+        d.Expect(0, "fix");
+        Assert.True(File.Exists(d.At("docs/my-page.md")));
+        Assert.True(File.Exists(d.At("sub/docs/Other File.md")));
+    }
+
+    [Fact, Trait("Job", "trap: DYD-4409 a named outside file was renamed")]
+    public void OutsideFileIsRefused()
+    {
+        using var d = new DocsCase();
+        var path = d.WriteFile("README.md", DocsCase.Hub);
+        d.Expect(2, "fix", path);
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact, Trait("Job", "trap: DYD-4411 a rename broke inbound links outside docs")]
+    public void LinkedFileKeepsItsName()
+    {
+        using var d = new DocsCase();
+        d.Write("My Page.md", DocsCase.Hub);
+        d.WriteFile("README.md", "[Page](./dydo/My%20Page.md#part)");
+        Assert.Contains("README.md", d.Expect(1, "fix").Output);
+        Assert.True(d.Exists("My Page.md"));
+    }
+
+    [Fact, Trait("Job", "trap: DYD-5238 generated navigation pointed at absent pages")]
+    public void SmallIndexOnlyLinksExistingPages()
+    {
+        using var d = new DocsCase();
+        File.Delete(d.Doc("index.md"));
+        d.Expect(0, "index");
+        d.Expect(0, "check");
+    }
+
+    [Theory, Trait("Job", "trap: DYD-5239 existing evidence failed the extension check")]
+    [InlineData("notes")]
+    [InlineData("run.log")]
+    public void EvidenceCanHaveAnyExtension(string name)
+    {
+        using var d = new DocsCase();
+        d.Write("index.md", DocsCase.Hub + $"\n[Log](<./{name}>)\n");
+        var log = d.Write(name, "OK");
+        d.Expect(0, "check");
+        File.Delete(log);
+        Assert.Contains("Broken link", d.Expect(1, "check").Output);
+    }
+
+    [Fact, Trait("Job", "trap: DYD-4405 graph chose a root namesake instead of the local page")]
+    public void GraphUsesLocalPathFirst()
+    {
+        using var d = new DocsCase();
+        d.Write("page.md", DocsCase.Hub);
+        d.Write("guides/page.md", DocsCase.Hub);
+        d.Write("guides/source.md", DocsCase.Hub + "\n[Here](./page.md)\n");
+        Environment.CurrentDirectory = d.Doc("guides");
+        Assert.Contains("source.md", d.Expect(0, "graph", "./page.md", "--incoming").Output);
+    }
+
+    [Fact, Trait("Job", "trap: DYD-5236 index erased authored navigation")]
+    public void AdditionsToGeneratedIndexSurvive()
+    {
+        using var d = new DocsCase();
+        File.Delete(d.Doc("index.md"));
+        d.Expect(0, "index");
+        File.AppendAllText(d.Doc("index.md"), "Owner note.");
+        var before = d.Snapshot();
+        d.Expect(2, "index");
+        Assert.Equal(before, d.Snapshot());
+    }
+}

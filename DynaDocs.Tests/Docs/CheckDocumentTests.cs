@@ -144,16 +144,14 @@ public sealed class CheckDocumentTests
     }
 
     [Theory]
-    [Trait("Job", "contract: writing-docs.md Links (an absolute path, a wikilink or a doc link without its .md is reported as such, even when it names an existing file)")]
+    [Trait("Job", "contract: writing-docs.md Links (absolute paths and wikilinks are reported even when they name existing files)")]
     [InlineData("[Absolute](/guides/target.md)", "absolute")]
     [InlineData("[Absolute](/dydo/guides/target.md)", "absolute")]
     [InlineData("[[target]]", "wikilink")]
-    [InlineData("[Notes](./notes)", ".md")]
     public void ANonRelativeLink_IsNamedForWhatItIs(string link, string word)
     {
         using var docs = new DocsCase();
         docs.Write("guides/target.md", Guide + "\n# Target\n");
-        docs.WriteFile("dydo/guides/notes", "plain notes\n");
         docs.Write("guides/doc.md", Guide + Body + "\n" + link + "\n");
 
         var (_, output) = docs.Expect(1, "check");

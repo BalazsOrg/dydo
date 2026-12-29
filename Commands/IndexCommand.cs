@@ -38,8 +38,13 @@ public static class IndexCommand
                 return ExitCodes.ToolError;
             }
 
+            DocsFolder.RequireWritableRoot(basePath);
+            var scanner = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(Environment.CurrentDirectory));
             var indexPath = Path.Combine(basePath, "index.md");
-            if (StoredText.Read(indexPath) is { Exact: false } stored)
+            if (scanner.Excluded(basePath, indexPath) || new FileInfo(indexPath).LinkTarget != null)
+                throw new InvalidDataException($"Refusing excluded or linked index: {indexPath}");
+            var previous = StoredText.Read(indexPath);
+            if (previous is { Exact: false } stored)
             {
                 ConsoleOutput.WriteError($"{indexPath} was left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8 or move it away, then run 'dydo index' again.");
                 return ExitCodes.ToolError;
@@ -48,15 +53,19 @@ public static class IndexCommand
             Console.WriteLine("Generating index.md...");
             Console.WriteLine();
 
-            var parser = new MarkdownParser();
-            var config = string.IsNullOrEmpty(path) ? ConfigService.WithinRepositoryOf(Environment.CurrentDirectory) : new ConfigService();
-            var scanner = new DocScanner(parser, config);
             var generator = new IndexGenerator();
 
             var docs = scanner.ScanDirectory(basePath);
             var content = generator.Generate(docs, basePath);
 
-            File.WriteAllText(indexPath, content);
+            var generated = Stamp(content);
+            if (previous != null && previous.Text != content && !IsGenerated(previous.Text))
+            {
+                ConsoleOutput.WriteError($"Kept authored {indexPath}. Move it aside to generate a new index.");
+                return ExitCodes.ToolError;
+            }
+            if (previous?.Text != generated)
+                StoredText.Replace(indexPath, previous, generated);
 
             var sections = new[] { "understand", "guides", "reference", "project" };
             Console.WriteLine("Scanned documentation sections:");
@@ -79,14 +88,23 @@ public static class IndexCommand
         }
     }
 
+    private const string Marker = "<!-- dydo index ";
+
+    private static string Stamp(string body) =>
+        body + Marker + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body))) + " -->\n";
+
+    private static bool IsGenerated(string text)
+    {
+        var marker = text.LastIndexOf(Marker, StringComparison.Ordinal);
+        return marker >= 0 && text == Stamp(text[..marker]);
+    }
+
     private static string? ResolvePath(string? path)
     {
-        if (!string.IsNullOrEmpty(path))
-        {
-            if (Directory.Exists(path))
-                return Path.GetFullPath(path);
-            return null;
-        }
-        return DocsFolder.Find(Environment.CurrentDirectory) ?? DocsFolder.WithoutIndex(Environment.CurrentDirectory);
+        var start = Environment.CurrentDirectory;
+        var root = DocsFolder.Find(start) ?? DocsFolder.WithoutIndex(start);
+        if (root != null && !string.IsNullOrEmpty(path) && !PathContainment.Same(root, path))
+            throw new InvalidDataException($"Index path must be the project's docs folder {root}: {path}");
+        return root;
     }
 }

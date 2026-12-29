@@ -15,11 +15,16 @@ internal static class DocsFolder
     /// </summary>
     public static string? Find(string startPath)
     {
-        if (ConfigFile(startPath) is not { } config)
-            return FindLegacy(startPath);
-        if (File.Exists(IndexOf(Root(config))))
-            return Root(config);
-        return Missing(config) == null ? FindLegacy(startPath) : null;
+        if (ConfigFile(startPath) is { } config)
+            return FindInProject(Path.GetDirectoryName(config)!, Structure(config));
+        return FindInProject(ProjectDirectory(startPath), new StructureConfig());
+    }
+
+    internal static string? FindInProject(string project, StructureConfig structure)
+    {
+        var root = Path.Combine(project, ConfigFileLocator.RootFolder(structure.Root));
+        if (File.Exists(IndexOf(root))) return root;
+        return structure.NamesRoot ? null : FindLegacy(project);
     }
 
     /// <summary>The docs folder dydo.json names, when it is there and has no index.md yet.</summary>
@@ -58,6 +63,23 @@ internal static class DocsFolder
 
     private static string IndexOf(string root) => Path.Combine(root, "index.md");
 
+    internal static void RequireWritableRoot(string root)
+    {
+        var project = ProjectDirectory(Environment.CurrentDirectory);
+        var relative = Path.GetRelativePath(project, root);
+        if (!PathContainment.Within(root, project) ||
+            !PathContainment.Same(PathContainment.Real(root), Path.Combine(PathContainment.Real(project), relative)))
+            throw new InvalidDataException($"Refusing to write through a link or outside {project}: {root}");
+    }
+
+    internal static string ProjectDirectory(string start)
+    {
+        if (ConfigFile(start) is { } config) return Path.GetDirectoryName(config)!;
+        for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
+            if (ConfigService.IsIndependentRepository(dir.FullName)) return dir.FullName;
+        return start;
+    }
+
     private static string? FindLegacy(string startPath)
     {
         var docsPath = Path.Combine(startPath, "docs");
@@ -67,13 +89,9 @@ internal static class DocsFolder
             .FirstOrDefault();
         if (indexPath != null) return docsPath;
 
-        foreach (var subDir in Directory.GetDirectories(docsPath))
-        {
-            indexPath = Directory.GetFiles(subDir, "index.md", SearchOption.TopDirectoryOnly)
-                .FirstOrDefault();
-            if (indexPath != null) return subDir;
-        }
-
-        return null;
+        var roots = Directory.GetDirectories(docsPath).Where(dir => File.Exists(IndexOf(dir))).ToArray();
+        if (roots.Length > 1)
+            throw new InvalidDataException($"Ambiguous docs folders: {string.Join(", ", roots)}. Set structure.root in dydo.json.");
+        return roots.SingleOrDefault();
     }
 }
