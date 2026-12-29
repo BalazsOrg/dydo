@@ -32,9 +32,10 @@ type: reference
 
 ## Tickets
 
-- **The top level of a Project holds only its outcomes,** a dozen at most, in the order they build on each other, the landing last. One captain holds each as a small project of its own; the coordinator holds the landing. The work is always a ticket below it, even when it is a single change.
-- **Every other ticket has a parent in the same Project from the moment it is created:** the outcome it serves, or a ticket below that. What serves the whole Project, such as the map holder's ticket, an Inquisition or the landing's Walkthrough, goes under the landing, which is therefore made first. A Milestone marks a checkpoint and is no parent. The continuous pair are plain lists without outcomes.
-- **A ticket that moves to another Project gets a parent there in the same step,** one of that Project's outcomes, and a `related` link to the ticket it was found under. If none fits, one new outcome takes all that move.
+- **The top level of a Project holds only its outcomes,** a dozen at most, in the order they build on each other. The work is always a ticket below one, even when it is a single change. A captain holds an outcome with several parts, as a small project of its own. The coordinator holds the landing and any outcome with one part. Whoever holds an outcome closes it once every part below it is Done. A later part reopens it; an open should does not keep it open.
+- **The landing is the last outcome and the first ticket:** whoever creates a Project's first ticket creates the landing before it, with the landing's Walkthrough below it. Every other outcome blocks the landing, so it stands last on the map.
+- **Every other ticket has a parent in the same Project from the moment it is created:** the outcome it serves, or a ticket below that. What serves the whole Project, such as the map holder's ticket or an Inquisition, goes under the landing. A Milestone groups outcomes with their parts and is no parent; its Walkthrough goes under its last outcome. The continuous pair are plain lists without outcomes.
+- **A ticket that moves to another Project gets a parent there in the same step,** the outcome it serves or else the landing, and a `related` link to the parent it leaves.
 - A ticket exists only when someone other than its asker uses what the work leaves; a native helper, a lookup, a native seat among several, a command or a file stays off the record.
 - One agent holds one ticket, and several steps given to one agent are wrapped in one ticket; sub-tickets may nest.
 - A leaf lane or a batch of shoulds is one ticket.
@@ -54,7 +55,7 @@ type: reference
 ## Shoulds
 
 - A should is registered as a child of the ticket where it was found, the ticket a Review judged and never the Review, after the round holder checks the open shoulds under that ticket and its ancestors for a duplicate. The should carries Type `Bug` and Severity `should`.
-- A should stays under that ticket for good, also when the ticket closes Done before it.
+- While it stays in its Project, a should keeps that parent, also when the ticket closes Done before it.
 - A batch is one ticket below an outcome, for one captain, that names the shoulds it fixes. They keep their parents. Its captain closes each one it fixes and marks a duplicate Duplicate.
 
 ## Spec and contract

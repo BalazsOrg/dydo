@@ -291,9 +291,9 @@ Charting starts from a Linear Project and a loose destination.
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
    other fog.
-4. **Create the tickets you can specify now** (at level 0 use Ask): the outcomes first, a dozen at
-   most, walking skeleton first and landing last, then the contracts below them, by “Tickets”.
-   Wire blocking edges in a **second pass** once tickets have keys. A Milestone is no parent.
+4. **Create the tickets you can specify now** (at level 0 use Ask) by “Tickets” in the standard: the
+   outcomes, then the contracts below them. Group the outcomes into a few Milestones, walking skeleton
+   first and landing last, each with its Walkthrough. Wire blocking edges in a **second pass**.
 5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
    on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
    parallel by `delegate_task`. Each records its cited answer on its ticket.

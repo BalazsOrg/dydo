@@ -37,7 +37,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   code first; file only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
   **answer** on the ticket. Whoever receives a passed-up need opens it: a Sub-ticket under a
-  captain, a Project ticket under the coordinator. A fresh captain holds it and researches first,
+  captain, a ticket under the outcome it serves for the coordinator. A fresh captain holds it and researches first,
   then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
   worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
 - **Council** - a mode of operation, the `council` skill: fresh judges from different model families,

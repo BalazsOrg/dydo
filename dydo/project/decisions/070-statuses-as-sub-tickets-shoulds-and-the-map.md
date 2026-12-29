@@ -167,7 +167,9 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
       meaningful parts … each ticket is basically a project of its own". A batch is a ticket below one
       of the Project's outcomes that names the shoulds it fixes, and they keep their parents. This rule
       used to cut a "Shoulds batch N" root ticket and re-parent them
-      ([DYD-5218](https://linear.app/bodnar-balazs/issue/DYD-5218)). No standing collection ticket.
+      ([DYD-5218](https://linear.app/bodnar-balazs/issue/DYD-5218)). The rest stands: one captain, who
+      marks duplicates; cut when a lane is free, before an inquisition round, or at the landing; a cheap
+      should is fixed before its parent merges; no standing collection ticket.
     - At the landing every should is Done, Canceled with a reason ("accepted as is"), or moved to
       another Project by his call. **R4** ([note](https://linear.app/bodnar-balazs/issue/DYD-1086#comment-29607e5e-2e01-4534-9532-92ef2b8a8cd9)):
       this rule lives in the admiral's landing step, not in the Linear workspace standard.
@@ -206,8 +208,7 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
 15. **The lane ledger retires (C13's flag, settled 2026-11-18).** Balazs:
     "I don't even know what the lane ledger is, sure. Retire it."
     ([DYD-1195 DECIDED](https://linear.app/bodnar-balazs/issue/DYD-1195#comment-53a8d802-6590-4a65-9318-8ce9617830c4);
-    [envoy 1 on PR 358](https://github.com/BalazsOrg/dydo/pull/358#issuecomment-6982020734)). C13 flagged
-    that with the top-level tickets as the roadmap, the ledger and its findings may be redundant.
+    [envoy 1 on PR 358](https://github.com/BalazsOrg/dydo/pull/358#issuecomment-6982020734)).
     Every ledger column has a home on the ticket: the lane is the top-level ticket (decision 12);
     Owner is its thread link (decision 9); State and Next action are its status and current hop
     (decisions 2, 3, 12); Order is the computed layout (decision 12); the Filler row's shoulds are
@@ -231,8 +232,7 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
   its reference and the glossary's Lane entry.
 - **The spec move,** follow-up: the pages that name the old place, and the glossary's Feature spec
   entry; retire the 3.6.0 spec. Lost: `dydo check` validates no links inside the spec.
-- **Open:** "Contract" also names the working-tree and architecture contracts; whether DYTEST changes
-  the CI findings Project is the admiral's to route.
+- **Open:** whether DYTEST changes the CI findings Project is the admiral's to route.
 
 ## Supersedes and amends
 
