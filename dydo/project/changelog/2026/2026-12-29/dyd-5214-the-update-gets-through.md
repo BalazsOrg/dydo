@@ -12,7 +12,13 @@ date: 2026-12-29
   after an update was refused for files it had only copied. `dydo pr-ready` and `dydo token-limit` now know the files of
   `skills/`, `third-party-notices/` and `setup-skills.mjs` by their content. One that a project holds as dydo ships it needs no
   entry in `token-limit.ignore`. Once the project edits it, it counts. (DYD-4364)
-- **`/update-dydo` says how it ends when a file stays over the limit:** the file is listed with the user's answer. (DYD-3814)
+- **`/update-dydo` decides more by itself.** Where a safe way exists, it takes it and says so: it keeps the project's edited text, files,
+  folders and settings. It asks only about protected files, changed hooks, ticket statuses in Linear and anything outside the project.
+- **It gets past the token limit.** A file that holds the project's own text goes into `token-limit.ignore` with its reason. (DYD-3814)
+- **It recognises dydo's own text from between two releases,** and no longer takes such a page for the project's.
+- **Links survive the update.** The 4.0.0 upgrade steps name the new target for each page that is gone, and two shipped pages no longer
+  link a heading that a project's own version of a page may lack.
+- **A `dydo init` that stopped partway can run again** and finishes. `dydo.json` is written last. (DYD-4360)
 - **It leaves deleted files deleted.** Its check of modes and contents covers the files the update wrote and those the project never
   edited. What the project deleted, or what is left to the user, is listed and not put back. (DYD-3813)
 - **It compares only what the Linear standard holds:** statuses and the four label groups. The standard has had no colours, ticket templates or
@@ -27,7 +33,8 @@ date: 2026-12-29
 
 - `Services/ShippedFiles.cs` and `ShippedFiles.targets` (new), `Services/TokenLimitGate.cs`, `DynaDocs.csproj` and `.gitattributes`
 - `setup-skills.mjs`, with its pins in `Resources/Statechart/`
-- `skills/productivity/update-dydo/SKILL.md`, `dydo/guides/getting-started.md` and the reference pages of `pr-ready`, with the `Scaffold/` copy
+- `Commands/InitCommand.cs` and `DynaDocs.Tests/Integration/Setup/InitScaffoldTests.cs`
+- `skills/productivity/update-dydo/SKILL.md` and `resources/what-to-compare.md` (new, moved out of it), `dydo/guides/getting-started.md` and the reference pages of `pr-ready`, with the `Scaffold/` copy
 - `dydo/project/changelog/2026/2026-12-23/dydo-4-0-0-captains-and-one-way-of-working.md`: the upgrade step on large files
 - `README.md`, `npm/` and both copies of `about-dynadocs.md` and `dydo-commands-core.md`: the address
 - `DynaDocs.Tests/Integration/TokenLimitShippedFilesTests.cs` (new) and `DynaDocs.Tests/coverage/tests/setup-skills.test.cjs`

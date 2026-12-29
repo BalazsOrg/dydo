@@ -17,6 +17,12 @@ user to handle, like protected files, and continue.
 Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
 `dydo adopt`, and the CLI install and protected-file merges need the user.
 
+**Choose the safe way yourself.** Where a step leaves a choice, keep what the project has: its edited
+text, its files and folders, its settings. Say so in the report and go on; the user can change it any
+time. Ask only for what is theirs: applying a change to a protected file, the entry file and
+`dydo.json` included, trusting changed hooks, ticket statuses in Linear, and a change outside the
+project, such as a shared host profile. Ask for these together, in as few turns as the steps allow.
+
 Report to the user even if you stop early. In every report, including step 4's "current" message,
 name the comparison release or explain why you couldn't identify it. Use only the evidence you
 have so far. For each skill file with upstream changes, project edits or exceptions, give
@@ -57,7 +63,9 @@ changes as outstanding. Limit "current" to files you proved current against that
    Each file's base is the upstream text it derives from: match each revision in
    its project history (`git log --follow`), line endings normalised, against that upstream file
    at each tag, moves followed, templates rendered as `init` does. An exact match proves its tag;
-   similarity is not ancestry.
+   similarity is not ancestry. A revision no tag holds may still be upstream's: match it against every
+   commit of the clone that touched the file or its source (`git log --all -- <path>`). A match is a
+   proven base too, and the file is no text of the project's own.
 
    A **recorded update** to tag T is the commit setting `dydoVersion` to T, the commits its record
    names with it, and that record (commit messages, PR).
@@ -90,12 +98,9 @@ changes as outstanding. Limit "current" to files you proved current against that
    neither a proven base nor a record of how the user chose to handle the two versions at
    that path and how the update applied that choice.
    Include collisions still unresolved from earlier updates.
-   Name the path and ask the user how to handle the two versions.
-   Leave the project file untouched until they decide. A skill collides as a whole folder: hold back
-   upstream's other files for it too.
-   In step 9, record each resolved path, how the user chose to handle the two versions there
-   and the actual outcome (kept, merged or taken from upstream, for example).
-   List unresolved paths as left to the user.
+   Keep the project's file. A skill collides as a whole folder: hold back upstream's other files for
+   it too. In step 9 list each path with both versions, as kept until the user chooses. Where they have
+   chosen, record how and the actual outcome (kept, merged or taken from upstream, for example).
 
    Leave any other project file with no proven ancestor alone and list it for manual
    reconciliation, base unknown. If every base is new and there are no additions or collisions,
@@ -108,8 +113,7 @@ changes as outstanding. Limit "current" to files you proved current against that
    activation, adopt; and any step that fetches an older copy of this skill. Where the steps of two
    releases disagree, the newer release wins. Run each other step where its text puts it: acting on
    merge results, after step 6; on `init` output or the new wiring, after step 7; else before step 6.
-6. **Merge** file by file. For each step 4 collision, follow only the user's decision about
-   the two versions at that path. Skip the path while they decide.
+6. **Merge** file by file. Skip each step 4 collision the user has not decided.
 
    Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
    and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
@@ -128,14 +132,13 @@ changes as outstanding. Limit "current" to files you proved current against that
      unrelated skills; a pair neither test confirms is a deletion plus an addition. Rename each
      live reference (instructions, skill text, entry file); keep historical records and quotations.
    - Add files step 4 classified as new upstream.
-   - Upstream deleted it: remove it if the project never edited it; otherwise ask the user.
-   - Project deleted a file upstream changed: ask the user.
+   - Upstream deleted it: remove it if the project never edited it; otherwise keep it and list it.
+   - Project deleted a file upstream changed: leave it deleted and list it.
    - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
-     or deletes the file): follow the step instead of asking, and list it.
+     or deletes the file): follow the step instead, and list it.
    - Test tree files (step 4) the project tracks: compare each with every version dydo's tags hold
      at its path, line endings aside. `git rm` one that equals any of them, and list it. Any other
-     holds the project's text: keep it, report it and ask the user, unless the last recorded update
-     says they kept it. Record their answer in step 9's report.
+     holds the project's text: keep it and list it.
    - Remove directories the deletions leave empty.
    - A skill, or a doc under the docs root, that only the project has: leave it alone.
 
@@ -150,7 +153,7 @@ changes as outstanding. Limit "current" to files you proved current against that
    path first, then the others' edits into that. None derives: render the new one fresh. Write the
    result where the reference writes the entry point. A non-derived file there is the user's: put
    the result at its top, keep their text below and list it; when their text already covers the
-   entry point, ask the user instead. Render the base and new entry points as `init` does, trailing
+   entry point, leave theirs and list it. Render the base and new entry points as `init` does, trailing
    newlines trimmed, naming the project from ours' first heading (init wrote the folder name
    there; the folder may since be renamed or cloned), or the folder name with no ours.
 
@@ -184,15 +187,16 @@ changes as outstanding. Limit "current" to files you proved current against that
      the clone, each file paired as in step 4. Report every mismatch with both sides, then repair
      it; a blob that differs only in line endings stays. List, never repair, a path the project
      deleted, a file with base unknown, a protected file not applied and a path left to the user;
-   - `dydo token-limit --base <the branch the update merges into>` exits 0, or each file it still
-     names is listed with the user's answer. It passes over a skill file held as dydo ships it, so
-     what it names holds the project's own text. The user shortens or splits it, or has you list its
-     exact path in `token-limit.ignore`, under a `#` line with the reason. Say that `dydo pr-ready`
-     refuses the pull request while one is left. Move or drop an entry whose file the update moved
-     or removed;
+   - `dydo token-limit --base <the branch the update merges into>` exits 0. It passes over a skill
+     file held as dydo ships it, so what it names holds the project's own text. List that file's exact
+     path in the project's `token-limit.ignore`, under a `#` line with the reason: over the limit
+     before the update, or holding the project's own rules. The user can shorten it another day. Move
+     or drop an entry whose file the update moved or removed;
    - every Upgrade step step 5 kept is applied or listed for the user;
-   - `dydo check` exits 0; warnings are fine;
-   - every What to compare category is walked, each finding resolved or listed for the user;
+   - `dydo check` exits 0; warnings are fine. Where the update removed or moved the target of a
+     link, put in the new target the Upgrade steps name and leave the words, in old records too;
+   - every category of [What to compare](resources/what-to-compare.md), read at new, is walked, each
+     finding resolved or listed for the user;
    - in each checkout step 7 activated, `git status --short` lists only the update's changes;
      each untracked leftover of a path upstream removed is listed for the user to delete.
 
@@ -201,7 +205,7 @@ changes as outstanding. Limit "current" to files you proved current against that
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;
    files left for them to decide; leftovers to delete; test trees removed; mode and blob mismatches;
-   files over the token limit, each with the user's answer; upgrade steps applied; project tweaks kept;
+   `token-limit.ignore` entries added; choices you made for them; upgrade steps applied; project tweaks kept;
    checkouts step 7 deferred, each with what to run there; dydo defects found; the step 8 output.
    Name the machine-local files, the git-ignored ones `init` and `setup-skills.mjs` write
    (`.gitignore`, the reference install): after pulling, each teammate needs a CLI at new or
@@ -210,59 +214,4 @@ changes as outstanding. Limit "current" to files you proved current against that
    The commit is the user's: hand them a commit message and PR text holding the report's file
    lists, exceptions included (skipped, base unknown, left to them, protected not applied), the
    record the next update's step 4 reads. Once they have committed and pushed it, run
-   `dydo pr-ready <the tree the PR comes from>` and fix what it lists until it prints `ready:`, or
-   lists only files the user chose to leave over the token limit.
-
-## What to compare
-
-The reference is step 3's install. Per category, find what is there and compare it with the
-reference or the new tag. A difference is upstream's, to take, or a project tweak, to keep and list.
-
-**Host configs**, memory settings included. Find every host config folder and profile: the
-project's own (the folders the reference writes), the hosts' config-dir env vars
-(`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) and the home folders (`ls -d ~/.claude* ~/.codex*`); ask the
-user which are in use. Compare each setting the reference writes with the project's and each
-profile's. A setting only the project or a profile has is a tweak: keep and list it. A profile
-value contradicting what the reference writes in the project (turning back on what the project
-turns off, say): show both and ask the user. List each host memory folder holding notes for this
-project, found from the host's settings and docs; the release entries say what to do with them.
-
-**Hooks.** Per host, list every hook in every file it reads hooks from, in the project and each
-profile, found from the host's docs and those folders (committed and local settings, say). Each host
-runs each dydo hook once, where the reference `init` wires it. A copy runs a command the reference
-or a base's tag wires, elsewhere: remove and list it, or in a shared profile, show the user and ask.
-Any other hook running a dydo command is a tweak: keep and list it. Remove only one whose subcommand
-`dydo --help` does not list, or passing an option `dydo <cmd> --help` does not list, an option
-without its value, or more positional arguments than that help documents, or missing a required one.
-
-Name every other project hook or tool and what it does. One overlapping a dydo command (see
-`dydo --help`): run both on the project tool's own tests or recorded inputs. dydo covers every
-case: ask the user whether to drop it. dydo covers less or behaves differently: keep it without
-asking, and report each such case as a dydo defect with its repro.
-
-**Tooling.**
-- Adaptations of dydo's own tooling: project files, beyond the skills and docs it took, derived
-  from a dydo repo file at a tag up to new (a copy of `code_check.py` or `run_tests.py`, say),
-  whatever their name. Follow that file from each one's base (step 4) to new (`git log --follow`,
-  `git diff --find-renames <base> <new>`); list upstream's edits, rename or deletion to carry over.
-  Upstream split the file, leaving a forwarder or nothing at its path: keep the project's copy
-  whole, with its edits. `git show --stat` on the commit that shrank the file names the split
-  files; compare the copy with them together, and list their changes.
-- CLI: `dydo version` equals new.
-- Skill projection: step 8's link lines.
-- Entry file: where the reference writes it; step 7's `init` warnings name others for the user.
-- Codex hook trust: the user confirms Codex trusted the changed hooks.
-
-**Skills.** In the clone,
-`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"`
-lists added and removed files, test trees and `dydo-principles` left out; step 6's rename rule says which are moves. `skills/` at new
-against the project's shows the project-local ones.
-
-**Linear workspace.** Through whatever Linear connection the session has, read the team's ticket
-statuses, label groups and labels, and compare them with the Linear Workspace Standard the reference
-writes (`reference/linear-workspace-standard.md` in its docs root): the names and order of its
-statuses, and its Type, Scope, Mode and Severity labels. It sets no colours, ticket templates or
-Project statuses. List each difference. Create missing label groups and labels only with the user's
-OK; list missing or misordered ticket statuses for the user's clicks. A team value only the project
-has is a tweak: keep and list it. A project that keeps no work in Linear has nothing to compare; with
-no Linear connection in the session, list the category for the user and skip it.
+   `dydo pr-ready <the tree the PR comes from>` and fix what it lists until it prints `ready:`.
