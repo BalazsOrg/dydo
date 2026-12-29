@@ -185,7 +185,10 @@ the off-limits file, legacy FutureFeature shape under `project/future-features/`
 foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`. A doc dydo
 cannot parse, such as one nested too deep, is an error, and every other doc is still checked. The folder
 that `structure.root` in `dydo.json` names must be there and have an `index.md`: otherwise `check` reads no doc, whatever path
-it was given, says which folder or file is missing and exits `1`.
+it was given, says which folder or file is missing and exits `1`. `fix`, `index` and `graph` then stop with exit `2` and change
+nothing, and none of them turns to another folder. A missing `index.md` alone is what `dydo index` writes. A file you give to `fix`
+and a folder you give to `index` are still used. When `dydo.json` names no root, `docs/` is the docs folder unless `dydo/` has an
+`index.md`.
 
 ```bash
 dydo check

@@ -179,7 +179,7 @@ public static class GraphCommand
         var basePath = DocsFolder.Find(projectRoot);
         if (basePath == null)
         {
-            ConsoleOutput.WriteError("Could not find docs folder. Ensure a 'docs' folder with index.md exists.");
+            ConsoleOutput.WriteError(DocsFolder.Problem(projectRoot, "there is no graph") ?? "Could not find docs folder. Ensure a 'docs' folder with index.md exists.");
             return null;
         }
 
