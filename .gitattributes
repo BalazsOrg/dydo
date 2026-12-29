@@ -3,6 +3,10 @@ skills/**/*.md text eol=lf
 skills/**/agents/openai.yaml text eol=lf
 setup-skills.mjs text eol=lf
 
+# dydo knows the files it ships by their hashes, wherever it is built.
+skills/** text=auto eol=lf
+third-party-notices/** text=auto eol=lf
+
 # The chart files stay LF on every platform.
 claims/statechart/** text eol=lf
 

@@ -168,5 +168,5 @@ code that deletes files or ends processes can do just that. So:
 ## Related
 
 - [What dydo merge asks DYTEST](../reference/dydo-merge-dytest.md)
-- [`dydo test`](../reference/dydo-commands-utilities.md#dydo-test)
+- [`dydo test`](../reference/dydo-commands-utilities.md)
 - [Testing Strategy](./testing-strategy.md)

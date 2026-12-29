@@ -14,7 +14,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **No npm.** npm stays at 3.5.1. Install dydo with `dotnet tool install -g dydo`, or take the archive
   for your platform from the GitHub release, which needs no .NET. Both now carry dydo's licence and the
   notices for all third-party code in them.
-- **.NET 10.0.16.** dydo now needs it, because it fixes a hole in how .NET checks certificates on Linux.
+- **.NET 10.0.16.** Where dydo runs on your .NET, the commands that use the network need it, because it fixes a
+  hole in how .NET checks certificates. The guard works on any .NET 10.
   [Check yours before you update](./dydo-4-0-0-captains-and-one-way-of-working.md#upgrade-steps).
   The archives have it built in. For later .NET fixes there, install a newer dydo.
 - `eslint-plugin-dydo` is a file on the GitHub release too. `dydo/reference/stacks/typescript.md` has

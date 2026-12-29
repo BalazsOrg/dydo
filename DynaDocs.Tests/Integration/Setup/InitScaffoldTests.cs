@@ -220,4 +220,24 @@ public sealed class InitScaffoldTests : SetupCaseBase
             && System.Text.Encoding.UTF8.GetString(f.Value).Contains("dydo-principles.md")).Select(f => f.Key).ToList();
         Assert.True(pointers.Count == 0, $"Scaffolded files pointing at the principles reference: {string.Join(", ", pointers)}");
     }
+
+    [Theory]
+    [InlineData("claude")]
+    [InlineData("all")]
+    [Trait("Job", "trap: DYD-4360, an init that stopped partway had already written dydo.json, so the rerun was refused and --join left the docs missing")]
+    public async Task AnInitThatStoppedPartway_IsFinishedByTheRerun(string integration)
+    {
+        await InitAsync(integration);
+        var whole = Snapshot();
+        foreach (var entry in new DirectoryInfo(TestDir).EnumerateFileSystemInfos())
+            if (entry is DirectoryInfo folder) folder.Delete(recursive: true); else entry.Delete();
+        WriteText("dydo", "a file where the docs folder goes");
+
+        var stopped = await DydoAsync("init", integration);
+
+        Assert.NotEqual(0, stopped.ExitCode);
+        Assert.False(Exists("dydo.json"), $"init stopped, yet dydo.json says the project is set up:\n{stopped.Stdout}");
+        File.Delete(PathOf("dydo"));
+        AssertUnchanged(whole, await InitAsync(integration));
+    }
 }

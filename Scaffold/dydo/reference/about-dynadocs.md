@@ -78,7 +78,7 @@ repository cloned outside the project, run from the project root, `<tag>` being 
 install:
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
+git clone https://github.com/BalazsOrg/dydo <clone>
 git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
 tar -xf <clone>/dydo-skills.tar
 ```
