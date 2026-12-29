@@ -32,22 +32,20 @@ You never author: captains do.
 1. Reconcile these by “One dispatcher” in `/wayfinder`. Handle held returns before ordinary handbacks, including after release. Follow “Recover a ticket” for unfinished recovery.
 1. Apply “Holds” in `/wayfinder` at selection and before any dispatch or resume. Check readiness even for `pickable` side work. Skip held or blocked work and fill lanes with other eligible tickets.
 1. Whenever a route calls for a fresh captain, check the ticket's Type, Mode and stage. Route all envoy jobs through the HITL queue in “4. Route out every judgement”, including replacements. Exclude them from ordinary lane dispatch.
-1. Start ready mainline tickets the plan names, unblocked and contracted, oldest first. Filler targets never cap mainline work.
+1. Start the ready outcomes the plan names, unblocked and contracted, oldest first. Put a captain at level 1 or more on an outcome with several parts, and dispatch a single part yourself. Filler never caps them.
+1. Give each ticket you open its parent at once, by “Tickets” in `dydo/reference/linear-workspace-standard.md`.
 1. Below four active lanes, top up toward a soft four from the whole board. Take open shoulds first, then other `pickable` side tickets, then continuous tickets (those blocking your Project first), then other eligible unblocked tickets. Take the oldest first within each group.
 1. Route CI findings by “3. Watch”. Include eligible unrated findings you can dispatch even outside `pickable`.
 1. Pull only unblocked AFK filler. Its labels must show a Bug or Feature at Severity should or lower, or an unrated CI finding. Flag filler in the brief so its captain checks it is small, two-way and free of design calls.
-1. Leave each should under the ticket where it was found. Look for it as `pickable` even after that parent closes.
+1. In this Project a should stays under the ticket where it was found. It shows as `pickable` even after that ticket closes. A batch goes below an outcome and names the shoulds it fixes.
 1. Brief ticket captains to top up toward a soft two active lanes only from open shoulds under their own ticket. Their dispatch level and the same eligibility checks still apply.
 1. A continuous ticket you pull follows your chain from then on.
 1. Brief each captain from the ticket-captain dispatch template and name every skill its role requires with a slash: the template carries the default set, and you add the ticket's own skills.
-1. A Linear unit goes out by `delegate_task`; a native sub-agent never gets one, shares your checkout, and you commit its work.
+1. A Linear unit goes out by `delegate_task`, never to a native sub-agent.
 1. Use a native foreground sub-agent only for a result you wait on within your turn, and stay in your turn until it arrives; start no native background sub-agent.
 1. Before dispatch and on every resume, apply “One dispatcher” in `/wayfinder`. On a captain's `parent_not_active`, dispatch for it only if you own the action, have authority and the work is still missing.
 1. A brief that sends out Codex agents names a cap: about 8 at once, toward 16 only while runs stay clean, fewer on `429 turn_rate_limit_exceeded`, which means retry in a few minutes, never a blocker.
-1. The model roster is his to write: `skills/roles/officers/ticket-captain/resources/roster.md`. It also says which family reviews.
-1. Use the strong tier for Wayfinding captains, Question captains and envoys, the normal tier for other captains. Honour a seat the Wayfinding captain recorded instead.
-1. Keep to his roster, the capability the work needs and review independence.
-1. Among eligible models, favour spare quota expiring soon when `dydo usage` reports it. Low remaining quota alone never rules out a capable model.
+1. The model roster is his to write: `skills/roles/officers/ticket-captain/resources/roster.md`. Keep to it, the capability the work needs and review independence. Honour a seat a Wayfinding captain recorded.
 
 Resources:
 
@@ -146,9 +144,9 @@ Resources:
 1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy that feature SHA as the intended tree. Prefer master when it matches. Honour an explicit feature pin. A skip lets that Milestone proceed.
 1. Open a ticket for each mistake found after landing and put a captain on it.
 1. Check open shoulds before each inquisition round and at landing. A should can outlive its parent. Any open should in the Project blocks landing, even one found after review. Recheck immediately before landing.
-1. Account for each should as Done, Canceled with a reason, or moved out of the Project only on his call.
+1. Account for each should as Done, Canceled with a reason, or, only on his call, moved to another Project.
 1. Give main-bound merges their turn one at a time by blocking relations, then oldest ready PR first. On that turn the writer's officer follows “Land and close” in [A writer's handoff](resources/writer-handoff.md). The Project landing also requires the gates below.
-1. Once every delivery ticket is merged, open the Inquisition ticket for a fresh root inquisition captain.
+1. Once every delivery ticket is merged, open the root Review at Inquisition scope, under the landing, for a fresh captain.
 1. The Project lands only after an inquisition round that finds no blocker and no should.
 1. If mutation testing ran, post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with current master merged in, the exact tree master would get.
@@ -161,6 +159,7 @@ Resources:
 1. Stop on missing, ambiguous or superseded evidence. A skip, silence or no findings cannot accept a landing. Never combine an earlier verdict with later pins.
 1. On its turn the accepted candidate lands by “Land and close”.
 1. Only after verified acceptance, open a Wayfinding ticket to move lasting knowledge from the Project and linked feature specs, then retire those Linear documents and the plan.
+1. Close each outcome you hold once its parts are Done, the landing last.
 1. The release tag is his to push.
 
 ## When things go wrong

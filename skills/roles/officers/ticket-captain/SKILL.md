@@ -46,7 +46,7 @@ The ticket fits one agent when the reading, work and proof fit in about 100k tok
 | an answer | [Answer](resources/answer.md) |
 | a route, or a session with the user | the skill your brief names for it |
 
-**It needs more than one agent.** If you have already started, commit completed work or record it on the ticket. At level 0, hand it back with `needs level 1`. Otherwise split the remaining work by [Cut](resources/cut.md). From then on you only orchestrate.
+**It needs more than one agent, or its parts already stand below it.** If you have already started, commit completed work or record it on the ticket. At level 0, hand it back with `needs level 1`. Otherwise split the remaining work by [Cut](resources/cut.md). From then on you only orchestrate.
 
 ## While you work
 
@@ -59,7 +59,7 @@ The ticket fits one agent when the reading, work and proof fit in about 100k tok
 ## Finish
 
 - **Your result is a change.** Follow [Change](resources/change.md). End with `ready <KEY>: <head SHA>` and leave the ticket open. The officer overseeing the merge closes it once that merge is green.
-- **Any other result, with the contract met.** Put the result on the ticket and set it Done. End with `done <KEY>: <the result in a few words>`.
+- **Any other result, or parts that each merged on their own, with the contract met.** Put the result on the ticket and set it Done. An open should below it does not hold it. End with `done <KEY>: <the result in a few words>`.
 - **The work cannot be done inside your ticket.** Leave the ticket open, and write on it what is done and what is left. End with `handed back <KEY>: <reason>`.
 
 Send your last line to your officer's thread with `t3_thread_send`. A ticket set Done tells nobody.
