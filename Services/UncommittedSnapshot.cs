@@ -180,8 +180,7 @@ internal sealed class UncommittedSnapshot : IDisposable
         return changed.Ok ? changed.Entries : throw new InvalidDataException($"git could not list its changes: {changed.Error}");
     }
 
-    // A file marked assume-unchanged or skip-worktree hides its edits from git status and git add. A
-    // skip-worktree file that is absent stays marked: a sparse checkout never wrote it.
+    // QUIRK(Git): status and add pass over a file marked assume-unchanged or skip-worktree, whatever was edited in it.
     private void ShowHiddenFiles(string index)
     {
         var listed = Run(index, "ls-files", "-v", "-z");
@@ -200,7 +199,7 @@ internal sealed class UncommittedSnapshot : IDisposable
         }
     }
 
-    // The copy keeps the original's time: git trusts a file's cached state only when the index is newer than the file.
+    // QUIRK(Git): it trusts a file's cached state only when the index is newer than the file.
     private string CopyOf(string index)
     {
         var copy = NewIndex();

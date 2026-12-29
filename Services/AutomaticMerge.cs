@@ -111,23 +111,7 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         };
     }
 
-    // git merge-tree in a scratch bare repository that borrows the real object store as an alternate, so
-    // the objects it writes go with the scratch directory, and no config or attributes but its own reach it:
-    // a merge driver, even a builtin one such as union that needs no config, cannot resolve the changes away.
-    // The scratch repository takes the real one's object format, or a SHA-1 scratch could not read SHA-256 objects.
-    // Every source git consults, and how it is shut:
-    // - environment: every inherited GIT_* is dropped (GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT command-line
-    //   config, GIT_CONFIG, GIT_CONFIG_SYSTEM, GIT_ATTR_SOURCE, GIT_TEMPLATE_DIR, GIT_DIR and the like); no -c is passed.
-    // - system config ($(prefix)/etc/gitconfig, and Git for Windows' ProgramData config): GIT_CONFIG_NOSYSTEM=1.
-    // - system attributes ($(prefix)/etc/gitattributes): GIT_ATTR_NOSYSTEM=1.
-    // - global config (~/.gitconfig, $XDG_CONFIG_HOME/git/config): GIT_CONFIG_GLOBAL names an empty file in scratch.
-    // - core.attributesFile: no config read sets it, and its default $XDG_CONFIG_HOME/git/attributes is in scratch,
-    //   where no git directory exists.
-    // - local config: only what git init writes into the scratch repository; worktree config is never read, as
-    //   extensions.worktreeConfig is unset; includes come only from config files, and every one read is empty or init's.
-    // - templates: --template= copies none, so no hooks, info/exclude or info/attributes land in $GIT_DIR/info.
-    // - in-tree .gitattributes: the repository is bare with an unborn HEAD and no index, and attr.tree is unset,
-    //   so no tree, index or worktree supplies attributes.
+    // QUIRK(Git): a union driver needs no config, so attributes read from any place can resolve a change away.
     private static GitResult Isolated(string scratch, string store, string objectFormat, Func<Func<string, string[], GitResult>, GitResult> ask)
     {
         var bare = Path.Combine(scratch, "repo.git");

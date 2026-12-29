@@ -145,9 +145,7 @@ public partial class BashCommandAnalyzer
         return new DataBodyCut(new CodePiece(code, hereString.Groups[1].Value == "\"" ? text[start..pieceEnd] : code), resume);
     }
 
-    // pwsh 7.6.9 ends a here-string at the first line break, a bare carriage return among them, that a
-    // quote of the opener's family and @ follow (DYD-641); HereStringRegex takes a line feed and the
-    // opener's own quote only, so a body pwsh ends sooner holds code it runs.
+    // QUIRK(PowerShell 7.6.9): a bare carriage return counts as a line break, so a closing mark right after one ends a here-string, and what follows is code.
     private static bool PwshEndsSooner(Match hereString) =>
         (hereString.Groups[1].Value == "'" ? PwshSingleTerminatorRegex() : PwshDoubleTerminatorRegex())
             .IsMatch(hereString.ValueSpan[..^2]);

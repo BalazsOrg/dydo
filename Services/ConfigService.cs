@@ -205,7 +205,7 @@ public class ConfigService : IConfigService
     public void SaveConfig(DydoConfig config, string path)
         => SaveConfig(config, path, ConfigSaveOperations.Default);
 
-    // Beside the target on purpose: File.Move is an atomic rename only within one filesystem.
+    // QUIRK(.NET): File.Move is an atomic rename only within one file system.
     internal static string TemporarySiblingPath(string target) => $"{target}.{Guid.NewGuid():N}.tmp";
 
     // CreateNew refuses an existing name, so a colliding sibling is never opened or overwritten.

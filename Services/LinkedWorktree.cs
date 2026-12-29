@@ -153,7 +153,7 @@ internal static class LinkedWorktree
             // After a success, whatever is at the path is new.
             if (removal.Ok || !Directory.Exists(path))
                 return null;
-            // Git for Windows drops the registration and then stops at a path past 260 characters. Nowhere else can dydo delete what git could not.
+            // QUIRK(Git for Windows): by default it stops at a path past 260 characters, and by then the registration is gone.
             if (identity == null || SafeDeleteWindowsMetadata.Identity(path) != identity)
                 return partly + removal.ErrorLine;
             LinkSafeDelete.DeleteTree(path);

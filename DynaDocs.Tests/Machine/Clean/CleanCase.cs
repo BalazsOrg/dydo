@@ -248,7 +248,7 @@ internal sealed class CleanCase : IDisposable
         Directory.CreateDirectory(Main);
         Git(Root, "init", "-q", "--bare", "-b", "master", $"--object-format={objectFormat}", Origin);
         Git(Main, "init", "-q", "-b", "master", $"--object-format={objectFormat}");
-        // No auto maintenance: on Linux it detaches and holds objects/maintenance.lock after the command returns.
+        // QUIRK(Git): auto maintenance detaches and holds a lock after the command has returned.
         Git(Origin, "config", "gc.auto", "0");
         Configure(Main);
         File.WriteAllText(Path.Combine(Main, ".gitignore"), ".claude/worktrees/\n.claude/skills/\nnode_modules/\nbin/\ndydo/agents/\n");
