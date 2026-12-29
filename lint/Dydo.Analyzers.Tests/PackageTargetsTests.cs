@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security;
 using System.Text.Json;
 
 namespace Dydo.Analyzers.Tests;
@@ -48,12 +49,32 @@ public sealed class PackageTargetsTests
         Assert.Equal((string.Empty, string.Empty), Evaluate(setIn, cleared + Replaced));
     }
 
-    private static (string IsPackable, string PackageId) Evaluate(string? setIn, string buildTargets = "", string values = Values)
+    [Fact]
+    [Trait("Job", "trap: DYD-4977 - in a checkout whose path holds an &, the consumer's import was no XML and every one of these tests failed")]
+    public void The_analyzer_is_read_from_a_folder_with_an_ampersand()
+    {
+        var folder = Directory.CreateTempSubdirectory("dydo-analyzers-R&D-");
+        try
+        {
+            foreach (var targets in Directory.GetFiles(AppContext.BaseDirectory, "Dydo.Analyzers*.targets"))
+            {
+                File.Copy(targets, Path.Combine(folder.FullName, Path.GetFileName(targets)));
+            }
+
+            Assert.Equal(("true", "Acme.Widgets"), Evaluate("Consumer.csproj", shippedIn: folder.FullName));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static (string IsPackable, string PackageId) Evaluate(string? setIn, string buildTargets = "", string values = Values, string? shippedIn = null)
     {
         var root = Directory.CreateTempSubdirectory("dydo-analyzers-consumer-");
         try
         {
-            var shipped = Path.Combine(AppContext.BaseDirectory, "Dydo.Analyzers.targets");
+            var shipped = SecurityElement.Escape(Path.Combine(shippedIn ?? AppContext.BaseDirectory, "Dydo.Analyzers.targets"));
             Write(root, "Other.targets", string.Empty);
             Write(root, "Directory.Build.props", setIn == "Directory.Build.props" ? values : string.Empty);
             Write(root, "Directory.Build.targets", (setIn == "Directory.Build.targets" ? values : string.Empty) + buildTargets);

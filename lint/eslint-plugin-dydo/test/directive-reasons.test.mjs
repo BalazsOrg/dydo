@@ -72,7 +72,7 @@ verify('contract: DYD-2458 and DR 074 §7, a content ban still fails when the re
   fail('a time word in an inline config option', above('/* eslint no-restricted-syntax: [2, "new"] -- the vendor selector */'), 'time-word'),
 ]);
 
-verify('dyd-2571: a separator counts only after the directive and its arguments', [
+verify('trap: DYD-2571, a separator counts only after the directive and its arguments', [
   fail('a separator inside an amd-module name', leading('/// <amd-module name="widget -- compatibility" />'), 'reason', { line: 1 }),
   fail('a separator inside a reference to types', leading('/// <reference types="node -- vendor" />'), 'reason', { line: 1 }),
   fail('a separator in prose before a jsx pragma', leading('/* Vendor note -- retained @jsx h */'), 'reason', { line: 1, ...typescriptEmitter }),
@@ -85,7 +85,7 @@ verify('dyd-2571: a separator counts only after the directive and its arguments'
 
 const babelEmitter = { options: [{ jsxEmitter: 'babel' }] };
 
-verify('dyd-2581: a leading JSX pragma follows the declared emitter, never the extension or the parser', [
+verify('trap: DYD-2581, a leading JSX pragma follows the declared emitter, never the extension or the parser', [
   fail('a reasoned jsx doc pragma at the head of a .jsx file, no emitter declared', leading('/** @jsx h -- Preact supplies the factory */'), 'jsx-pragma', { line: 1, filename: 'view.jsx' }),
   fail('a reasoned jsx pragma at the head of a .tsx file, no emitter declared', leading('/** @jsx h -- Preact supplies the factory */'), 'jsx-pragma', { line: 1, filename: 'view.tsx', parsers: ['ts'] }),
   fail('a reasoned jsxRuntime pragma at the head of a .mjs file, no emitter declared', leading('/* @jsxRuntime classic -- Preact supplies the factory */'), 'jsx-pragma', { line: 1, filename: 'module.mjs', parsers: ['js'] }),

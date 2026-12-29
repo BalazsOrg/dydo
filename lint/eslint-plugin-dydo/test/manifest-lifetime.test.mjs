@@ -14,7 +14,7 @@ const project = (t) => {
 
 const manifest = (folder, target) => writeFileSync(join(folder, 'package.json'), JSON.stringify({ exports: { '.': target } }));
 
-test('published surface: an edited package.json counts once the file system lifetime has passed', (t) => {
+test('contract: DR 074 §6, an edited package.json counts once the file system lifetime has passed', (t) => {
   const root = project(t);
   const file = join(root, 'index.js');
   manifest(root, './index.js');
@@ -27,7 +27,7 @@ test('published surface: an edited package.json counts once the file system life
   assert.equal(isPublishedFile(file), false);
 });
 
-test('published surface: a nearer package.json counts once the file system lifetime has passed', (t) => {
+test('contract: DR 074 §6, a nearer package.json counts once the file system lifetime has passed', (t) => {
   const root = project(t);
   const nested = join(root, 'nested');
   const file = join(nested, 'index.js');
