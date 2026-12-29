@@ -46,6 +46,26 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     expect([path(), at()]).toEqual([['Project One'], null]);
   });
 
+  // Job: trap: DYD-5280, an address copied after a refresh still named tickets that had left the Project
+  it('drops from the address what a fresh read no longer has, and nothing else', async () => {
+    const wide = makeGraph([...deep.issues, makeIssue('Q'), makeIssue('q', { parentId: 'Q' }), makeIssue('A2', { parentId: 'P' })], [...deep.relations, blocks('E', 'D')], [makeIssue('E', { project: null })]);
+    served.graph = () => json(wide);
+    open('?team=team-1&project=project-1&at=P&focus=A2&expanded=A&expanded=Q');
+    await waitFor(() => expect(card('T-A2')).not.toBeNull());
+    expect(window.location.search).toBe('?team=team-1&project=project-1&at=P&focus=A2&expanded=A&expanded=Q');
+
+    served.graph = () => json({ ...wide, issues: wide.issues.filter(({ id }) => !['A2', 'Q', 'q'].includes(id)) });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(window.location.search).toBe('?team=team-1&project=project-1&at=P&expanded=A'));
+  });
+
+  it('keeps the focus on a ticket outside the Project through a fresh read', async () => {
+    served.graph = () => json(makeGraph([makeIssue('X')], [blocks('E', 'X')], [makeIssue('E', { project: null })]));
+    open('?team=team-1&project=project-1&focus=E');
+    await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
+    expect(window.location.search).toBe('?team=team-1&project=project-1&focus=E');
+  });
+
   it('goes to an outside ticket where its card stands in the Project', async () => {
     open('?team=team-1&project=project-1&at=D');
     await waitFor(() => expect(card('T-L')).not.toBeNull());

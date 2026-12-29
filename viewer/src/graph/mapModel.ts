@@ -300,7 +300,7 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] 
 const FIRST: Stage[] = ['running', 'review', 'waiting', 'closed'];
 
 /** The reader's own day a ticket was opened on, or null when its time cannot be read. */
-export function dayOf(issue: Issue): string | null {
+function dayOf(issue: Issue): string | null {
   const opened = new Date(issue.createdAt);
   return Number.isNaN(opened.getTime()) ? null : opened.toDateString();
 }

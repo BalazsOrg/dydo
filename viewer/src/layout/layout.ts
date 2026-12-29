@@ -9,7 +9,7 @@ import { cardSize } from './cardSize';
 import { edgeOf } from './chainRow';
 import { Crossings } from './crossings';
 import { elkLevel } from './elkLevel';
-import { toFlow, type MapFlow } from './toFlow';
+import { toFlow, type Dated, type MapFlow } from './toFlow';
 
 /** Around the sub-issues of an expanded plate, whose header is above them. */
 const PLATE_PADDING = { top: 14, side: 18 } as const;
@@ -19,12 +19,6 @@ const DAY = 26;
 /** ELK runs in a Web Worker so a large layout never blocks the page. */
 export function createElk(): Elk {
   return new ELK({ workerFactory: () => new Worker(elkWorkerUrl) });
-}
-
-/** Where one day's loose tickets have been put, from their plate's corner, and one of them, which knows the day. */
-export interface Dated extends XYPosition {
-  ticket: string;
-  plate: string | null;
 }
 
 /** A group with its cards and lines placed from its own corner. */

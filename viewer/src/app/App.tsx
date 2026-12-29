@@ -94,9 +94,8 @@ export function App({ elk }: { elk: ELK }) {
     const currentVisit = new ProjectVisit(url.project, (state) => {
       setView((current) => current.visit === visit ? { ...current, ...state } : current);
       const shown = valueOf(state.graph);
-      const { at: opened } = readUrlState(window.location.search);
       // Only a fresh read says that a ticket has left the map; a saved one may be older than the ticket.
-      if (shown !== null && state.savedAt === null && opened !== null && pathTo(shown, opened).length === 0) navigate((current) => ({ ...current, at: null }), 'replace');
+      if (shown !== null && state.savedAt === null && namesTheGone(shown, readUrlState(window.location.search))) navigate((current) => withoutTheGone(shown, current), 'replace');
       if (revealed || requested === null || shown === null || !shown.issues.some((issue) => issue.id === requested)) return;
       revealed = true;
       navigate((current) => (current.focus === requested && !isDrawn(shown, current) ? { ...current, at: homeOf(shown, requested) } : current), 'replace');
@@ -248,6 +247,19 @@ function settle<T>(request: Promise<T>, done: (loaded: Loaded<T>) => void): () =
   );
   return () => {
     live = false;
+  };
+}
+
+const namesTheGone = (graph: Graph, url: UrlState) => toSearch(withoutTheGone(graph, url)) !== toSearch(url);
+
+/** The view without the tickets that are neither on the Project's maps nor beside them. */
+function withoutTheGone(graph: Graph, url: UrlState): UrlState {
+  const known = new Set([...graph.issues, ...graph.external].map((issue) => issue.id));
+  return {
+    ...url,
+    at: pathTo(graph, url.at).length === 0 ? null : url.at,
+    focus: url.focus !== null && known.has(url.focus) ? url.focus : null,
+    expanded: url.expanded.filter((id) => known.has(id)),
   };
 }
 

@@ -1,7 +1,6 @@
 import { MarkerType, type Edge, type Node, type XYPosition } from '@xyflow/react';
 import type { MapEdge, MapModel, MapNode, MapNodeKind } from '../graph/mapModel';
 import type { Box } from './arrange';
-import type { Dated } from './layout';
 
 // Each theme sets these in styles.css, so the edges, their arrowheads and the legend follow it.
 export const EDGE_COLORS = { blocks: 'var(--edge-blocks)', muted: 'var(--edge-muted)', related: 'var(--edge-related)' } as const;
@@ -20,6 +19,12 @@ export interface Day extends XYPosition {
   key: string;
   /** ISO timestamp. */
   opened: string;
+}
+
+/** Where one day's loose tickets have been put, from their plate's corner, and one of them, which knows the day. */
+export interface Dated extends XYPosition {
+  ticket: string;
+  plate: string | null;
 }
 
 /** The model as React Flow draws it, each node in its box and each routed edge through its points. */
