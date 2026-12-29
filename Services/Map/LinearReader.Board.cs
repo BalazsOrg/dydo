@@ -41,7 +41,7 @@ internal sealed partial class LinearReader
           project(id: $projectId) {
             id name status { type }
             documents(first: 10, filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
-            issues(first: 55, after: $after, filter: { or: [{{OpenTickets}} {{CompletedReviews}}] }) {
+            issues(first: 55, after: $after, filter: { or: [{{MapWindow}} {{CompletedReviews}}] }) {
               pageInfo { hasNextPage endCursor }
               nodes { {{WorkFields}} }
             }
@@ -50,7 +50,7 @@ internal sealed partial class LinearReader
         """ + IssueFields;
 
     /// <summary>
-    /// A Project's open tickets and its completed Reviews, with when each was opened, when a started one last changed, its
+    /// A Project's open and recently closed tickets and its completed Reviews, with when each was opened, when a started one last changed, its
     /// attachments, comments and relations, and its parent's state and labels.
     /// </summary>
     public async Task<LinearBoardRead> ReadBoardAsync(string projectId, CancellationToken ct)

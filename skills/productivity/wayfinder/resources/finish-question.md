@@ -24,7 +24,7 @@ For a Question assigned to a researcher continue below.
 4. Trace each unfinished step to its starter by thread link and send missing evidence.
    If the researcher handed back or stopped, follow the original assignment. Resume
    its holder for the missing record or closure only by “One dispatcher”. If unavailable,
-   follow “Recover a ticket” in `/coordinator` where applicable. Keep closure pending
+   follow “Recover a ticket” in `skills/roles/officers/coordinator/SKILL.md` from the repository root where applicable. Keep closure pending
    if ownership or authority is unclear. Never take over just because the answer arrived.
 5. Check any council record on the convening captain's ticket. If the user
    answered a prepared choice, have whoever took the answer update each prediction

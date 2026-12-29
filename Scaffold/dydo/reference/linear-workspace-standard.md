@@ -16,7 +16,7 @@ type: reference
 
 - Whoever starts a step sets it In Progress and attaches the holder's T3 thread link, titled `T3 · <role> · <model>`; neither the assignee nor Linear's `delegate` carries identity.
 - Whoever started a step closes it; a parent's In Progress means its officer holds it.
-- `liveness` fires on a sub-ticket In Progress and quiet for 2 hours, or a ticket In Progress with no open sub-ticket for 2 hours, counted from the later of its last change and its latest `liveness <UTC time>: <outcome>` comment.
+- `liveness` fires after 2 quiet hours In Progress without an open Review. A top-level ticket also waits for its direct children, except shoulds and nits. Count from the latest of the ticket's last change, its latest `liveness <UTC time>: <outcome>` comment and the closure of any part it waited for.
 - A change whose merge is reverted goes back to its writer, and its ticket records `reverted: <gate> red on <merge SHA>`.
 - On a re-plan, dead sub-tickets go Canceled with a one-line reason.
 

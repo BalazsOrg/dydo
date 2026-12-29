@@ -28,6 +28,6 @@ Give the review at least the level its Scope requires. No reviewer may have writ
 
 **Dispatch**
 
-- Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow “Recover a ticket” in `/coordinator`.
+- Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow “Recover a ticket” in `skills/roles/officers/coordinator/SKILL.md` from the repository root.
 - Before asking permission, dispatching or resuming, follow “One dispatcher” in `/wayfinder`. Include its recipient instructions in every brief and wake, including a level raise. Only the authorised dispatcher sends work that is still needed.
 - Pick the model by [Roster](roster.md). Send a new captain's brief with `delegate_task`. Give each writer its own worktree (`isolation: "worktree"`).
