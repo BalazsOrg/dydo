@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Services;
 using DynaDocs.Services.Usage;
 using DynaDocs.Utils;
 
@@ -27,6 +28,8 @@ public static class UsageCommand
     {
         try
         {
+            if (NetworkGate.Refusal is { } refusal)
+                throw new UsageUnavailableException(refusal);
             var report = new UsageReport(await UsageReader.ReadAsync(source, now, ct), now);
             Console.Write(json ? report.Json() + "\n" : report.Text());
             return ExitCodes.Success;

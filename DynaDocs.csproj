@@ -29,7 +29,7 @@
         <!-- Keep the AOT compiler and runtime at .NET 10's newest security release: the release archives and the
              native packages have this runtime compiled in. 10.0.16 is the first with the fix for CVE-2026-133284, by which TLS
              certificate checks could be bypassed on Linux; dydo's calls to Linear rely on them.
-             Framework-dependent tools also require this runtime minimum. The image digests in
+             On an installed .NET older than this, dydo starts all the same (StartOnEveryNet10). The image digests in
              lint/linux-dotnet.sh and the sums in lint/dotnet-notices.sha256 go with it. -->
         <RollForward>LatestMinor</RollForward>
         <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
@@ -39,6 +39,18 @@
         <OptimizationPreference>Size</OptimizationPreference>
         <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     </PropertyGroup>
+
+    <!-- Without this, .NET refuses to start dydo on a .NET 10 older than RuntimeFrameworkVersion, and a guard that does not
+         start stops nothing. NetworkGate then keeps dydo off the network there (DYD-4953). -->
+    <Target Name="StartOnEveryNet10" BeforeTargets="GenerateBuildRuntimeConfigurationFiles" Condition="'$(SelfContained)' != 'true'">
+        <ItemGroup>
+            <RuntimeFramework Condition="'%(Identity)' == 'Microsoft.NETCore.App'"><Version>10.0.0</Version></RuntimeFramework>
+        </ItemGroup>
+    </Target>
+    <ItemGroup>
+        <!-- An edit of this file writes dydo.runtimeconfig.json anew in a checkout that was built before. -->
+        <GenerateRuntimeConfigurationFilesInputs Include="$(MSBuildProjectFullPath)" />
+    </ItemGroup>
 
     <!-- The commit the build came from, which dydo merge records with the version and the build's own id. -->
     <Target Name="StampSourceCommit" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">

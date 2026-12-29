@@ -1,9 +1,12 @@
 using DynaDocs.Commands;
+using DynaDocs.Services;
 
 internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        NetworkGate.WarnOnOldRuntime(args);
+
         if (args.Length > 0 && args[0] is "__statechart-cleanup" or "__statechart-probe" or
             "__statechart-posix-owner" or "__statechart-posix-anchor" or "__statechart-posix-child")
         {

@@ -19,9 +19,12 @@ has not started on this machine, and remove no old copy before this session find
    <temp folder>/dydo version
    ```
 
-   Go on only when it prints new. Otherwise stop, tell the user, and leave the working copy alone:
+   Go on only when it prints new. When it also prints a `WARNING` that names the machine's .NET, go on all the same: the
+   guard works there. Tell the user that `dydo map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run until
+   they install .NET runtime 10.0.16 or a later 10.x. When it does not print new, stop, tell the user, and leave the working
+   copy alone:
    - `You must install or update .NET`: on Windows, on Alpine Linux, and on any processor but x64 and arm64, dydo
-     runs on the machine's .NET. It needs runtime 10.0.16 or a later 10.x, which the user installs. Then try again.
+     runs on the machine's .NET, and this one has no .NET 10 runtime. The user installs 10.0.16 or a later 10.x. Then try again.
    - A package such as `dydo.linux-x64` is not found: the NuGet source is a mirror without it, or the release is
      still being published. The mirror needs `dydo` and the package for each platform, all of new's version.
 3. **Replace the old one.** `dotnet tool update -g dydo --version <new, without its v>` when `dotnet tool list -g`

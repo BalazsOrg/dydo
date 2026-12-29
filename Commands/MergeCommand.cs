@@ -1,7 +1,9 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Services;
 using DynaDocs.Services.Merge;
+using DynaDocs.Utils;
 
 /// <summary>
 /// <c>dydo merge</c>: merge a reviewed PR into its base with a merge commit. The rules
@@ -34,7 +36,7 @@ public static class MergeCommand
         command.Options.Add(headOption);
         command.Options.Add(baseOption);
         command.Options.Add(dryRunOption);
-        command.SetAction(parseResult => PullRequestMerge.Run(Environment.CurrentDirectory,
+        command.SetAction(parseResult => NetworkGate.Refuses("merge") ? ExitCodes.ToolError : PullRequestMerge.Run(Environment.CurrentDirectory,
             new MergeRequest(parseResult.GetValue(prArgument), parseResult.GetValue(headOption), parseResult.GetValue(baseOption), parseResult.GetValue(dryRunOption)),
             sources));
         return command;

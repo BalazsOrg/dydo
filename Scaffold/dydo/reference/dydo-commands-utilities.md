@@ -174,6 +174,24 @@ dydo help
 ```
 
 
+## On an Older .NET
+
+Where dydo runs on the installed .NET, it starts on any .NET 10. One older than 10.0.16 has a hole in its certificate checks
+(CVE-2026-133284). There, and on a .NET whose version dydo cannot read or does not know to have the fix, two things change:
+
+- Every command prints one `WARNING:` line on stderr. Stdout stays as it is. `dydo guard` prints none, because a host may
+  give the guard's stderr to the model as its answer. `dydo _complete`, which the shell calls for completions, prints none either.
+- The commands that use the network do nothing, say so by name with the cure, and exit `2`: `dydo map`, `dydo survey`,
+  `dydo usage`, `dydo merge` and `dydo statechart resume`.
+
+The guard gives the same answers as on a current .NET. The cure is .NET runtime 10.0.16 or a later 10.x.
+
+This is about dydo's own process, and connections within the machine count. The server behind `dydo map` is one: it reads
+Linear for its pages, any program on the machine can reach it, and before 10.0.15 one crafted request could crash it on Linux
+and macOS (CVE-2026-109475). The pipe between a statechart run and its own child process is no network. Programs that dydo
+starts, such as `git`, `gh` and Node, bring their own TLS, and dydo starts them as always. The native programs hold a current
+.NET, so none of this happens there.
+
 ## Exit Codes
 
 | Code | Meaning |

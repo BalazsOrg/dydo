@@ -31,9 +31,9 @@ does not construct a shell command, infer an omitted gate, or turn missing assur
 
 Run this repository's facade with the pinned local interpreter, because the `dotnet` static row
 measures the caller's own package identities. The assurance environment uses CPython 3.14.4,
-Node 26.13.0 and .NET SDK 10.0.303. Framework-dependent dydo and its test children
-also require shared runtime Microsoft.NETCore.App 10.0.16 or later, matching the
-patched AOT/runtime minimum in `DynaDocs.csproj`. Package restore alone does not
+Node 26.13.0 and .NET SDK 10.0.303. The tests of dydo's network commands
+also require shared runtime Microsoft.NETCore.App 10.0.16 or later: on an older one
+these commands refuse to run. Package restore alone does not
 provision that shared runtime. The pinned interpreter lives in the repo-root, gitignored
 `.static-gates/python`, which an agent provisions without user action: on Linux,
 `python3.14 -m venv .static-gates/python` then

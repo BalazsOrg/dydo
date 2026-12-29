@@ -19,11 +19,9 @@ internal sealed class UsageProxyClient : IDisposable
     {
         _source = source;
         var key = source.ReadKey();
-        _http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false })
-        {
-            BaseAddress = new Uri($"http://127.0.0.1:{source.Port}/v0/management/"),
-            Timeout = Timeout.InfiniteTimeSpan, // SendAsync limits each call.
-        };
+        _http = NetworkGate.Client(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false });
+        _http.BaseAddress = new Uri($"http://127.0.0.1:{source.Port}/v0/management/");
+        _http.Timeout = Timeout.InfiniteTimeSpan; // SendAsync limits each call.
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
     }
 

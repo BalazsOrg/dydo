@@ -1,7 +1,6 @@
 namespace DynaDocs.Services.Map;
 
 using System.Net;
-using System.Net.Sockets;
 
 /// <summary>
 /// The loopback HTTP server behind `dydo map`: `http://localhost:&lt;free port&gt;/`, GET only, the
@@ -15,7 +14,7 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
 
     // Test seam: the bind-retry test holds a port occupied so the first attempt fails, then hands
     // back a free one to prove the retry binds with a fresh listener.
-    private readonly Func<int> nextPort = portSource ?? FreePort;
+    private readonly Func<int> nextPort = portSource ?? NetworkGate.FreeLoopbackPort;
 
     private HttpListener listener = null!;
 
@@ -26,7 +25,7 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
         {
             var url = $"http://localhost:{nextPort()}/";
             // A failed Start() disposes the HttpListener instance, so each attempt needs its own.
-            var candidate = new HttpListener();
+            var candidate = NetworkGate.Listener();
             candidate.Prefixes.Add(url);
             try
             {
@@ -104,14 +103,5 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
         return viewer.Find(path) is { } file
             ? (200, file.ContentType, file.Body)
             : (404, Json, MapApiException.NotFound($"No file {path}.").Envelope());
-    }
-
-    private static int FreePort()
-    {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        return port;
     }
 }

@@ -52,7 +52,7 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
 
     private async Task<ReviewTicket> ReadAsync(string key, string authorization)
     {
-        using var http = handler == null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        using var http = NetworkGate.Client(handler, disposeHandler: false);
         http.Timeout = Patience;
         var linear = new LinearGraphQL(http, Endpoint, authorization);
         List<ReviewComment> comments = [];
