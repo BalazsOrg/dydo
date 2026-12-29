@@ -63,18 +63,18 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         AssertDangerousDeny(result, $"{culture} let `{command}` through");
     }
 
-    // B20: a rule past its budget refuses the call as too complex to verify, on every try. No
+    // B20: a rule past its budget refuses the call on every try. No
     // command can time a linear rule out on demand (DYD-610), so the hook makes one rule throw the
     // timeout a Regex throws: the first rule, or the last, which the guard reaches only after every
     // other rule has read the command (the old trap faulted that late Python fallback). The marker
     // shows the selected rule ran and threw. The command is harmless, so only the timeout refuses it.
     [Theory]
-    [Trait("Job", "trap: DYD-723 a rule that times out, first or after every other rule, must fail closed as too complex to verify on every attempt")]
+    [Trait("Job", "trap: DYD-4850 a timed-out rule must refuse every attempt with retry advice")]
     [InlineData("first", "echo ready")]
     [InlineData("first", "git status --short")]
     [InlineData("last", "echo ready")]
     [InlineData("last", "git status --short")]
-    public async Task RuleTimeout_RefusesAsTooComplexOnEveryAttempt(string rule, string command)
+    public async Task RuleTimeout_RefusesWithRetryAdviceOnEveryAttempt(string rule, string command)
     {
         await InitProjectAsync();
 
@@ -89,7 +89,9 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
             Assert.True(fired.Count == 1 && fired[0][0] == (rule == "first" ? 0 : fired[0][1] - 1) && fired[0][1] > 1,
                 $"the {rule} rule's fault did not fire exactly once: {string.Join(" | ", marks)}\n{result.Stderr}");
             var reason = AssertDangerousDeny(result, $"a timed-out {rule} rule let `{command}` through on try {attempt + 1}");
-            Assert.Contains("too complex to verify", reason, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("timed out", reason);
+            Assert.Contains("again", reason);
+            Assert.DoesNotContain("pattern detected", reason);
         }
     }
 

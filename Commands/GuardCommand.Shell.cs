@@ -72,6 +72,12 @@ public static partial class GuardCommand
         if (!isDangerous)
             return null;
 
+        if (dangerReason == BashCommandAnalyzer.CheckTimeout)
+        {
+            Console.Error.WriteLine($"BLOCKED: {dangerReason}");
+            return ExitCodes.ToolError;
+        }
+
         Console.Error.WriteLine("BLOCKED: Dangerous command pattern detected.");
         Console.Error.WriteLine($"  Reason: {BashCommandAnalyzer.RefusalText(command, dangerReason)}");
         Console.Error.WriteLine($"  Command: {TruncateCommand(command)}");
@@ -107,9 +113,13 @@ public static partial class GuardCommand
             or FileOperationType.Move or FileOperationType.Copy
             or FileOperationType.PermissionChange))
         {
-            Console.Error.WriteLine("BLOCKED: Command contains bypass patterns (command substitution or variable expansion) "
-                + "that make file operation analysis unreliable.");
-            Console.Error.WriteLine("  Write operations cannot be verified. Use literal paths instead.");
+            Console.Error.WriteLine("BLOCKED: The guard cannot verify writes with the bypass patterns listed above.");
+            if (analysis.HasCommandLineBreak)
+                Console.Error.WriteLine("  Submit each line separately or join dependent commands with && on one line. Use the editor for multiline scripts.");
+            if (!analysis.HasCommandLineBreak || analysis.Warnings.Count > 1)
+                Console.Error.WriteLine("  Use literal paths for writes and separate them from expansions.");
+            if (command.Contains('>'))
+                Console.Error.WriteLine("  The guard treats > as a possible redirection, even in a comparison.");
             return ExitCodes.ToolError;
         }
 
@@ -182,9 +192,10 @@ public static partial class GuardCommand
         return command[..maxLength] + "...";
     }
 
-    private static bool TryReadStdinJson(TimeSpan wait, out string? json)
+    private static bool TryReadStdinJson(TimeSpan wait, out string? json, out bool timedOut)
     {
         json = null;
+        timedOut = false;
         try
         {
             // KeyAvailable throws InvalidOperationException when stdin is redirected.
@@ -201,6 +212,7 @@ public static partial class GuardCommand
                 json = readTask.Result;
                 return !string.IsNullOrWhiteSpace(json);
             }
+            timedOut = true;
             return false;
         }
     }

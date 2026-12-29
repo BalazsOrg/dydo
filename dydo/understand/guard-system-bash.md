@@ -1,5 +1,5 @@
 ---
-explains: ["Services/BashCommandAnalyzer*.cs", "Services/BashAnalysis/*.cs", "Services/ShellReader.cs"]
+explains: ["Services/BashCommandAnalyzer*.cs", "Services/BashAnalysis/*.cs", "Services/BashAnalysisResult.cs", "Services/ShellReader.cs"]
 area: understand
 type: concept
 ---
@@ -9,6 +9,11 @@ type: concept
 [Guard System](./guard-system.md)
 
 ## Layer 2: Bash Command Analysis
+
+A literal `>/dev/null` in Bash discards output. A redirection to a file still counts as a write.
+The guard can read `>` inside `[[ ... ]]` as a possible redirection and refuse it beside a variable.
+When line breaks prevent checking a write, submit the commands separately or join dependent
+commands on one line with `&&`. Use the file editor for multiline script content.
 
 Bash commands get deeper treatment than direct tool calls:
 

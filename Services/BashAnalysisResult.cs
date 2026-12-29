@@ -11,4 +11,5 @@ public class BashAnalysisResult
     /// make the file operation analysis unreliable.
     /// </summary>
     public bool HasBypassAttempt { get; set; }
+    internal bool HasCommandLineBreak { get; set; }
 }

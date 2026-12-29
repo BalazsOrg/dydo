@@ -18,6 +18,11 @@ type: reference
 Evaluate one tool call against the two path tiers, the dangerous-command rules, and the project's
 nudges. Runtime hooks invoke this command automatically; the argument form is for diagnostics.
 
+If a check times out, the call is refused. Submit the same call again for a fresh check.
+For a multiline write, submit each command separately and use literal paths. In Bash, join
+dependent commands with `&&`. See [restore options and project references](../understand/guard-system-nudges.md)
+before dropping a lock or script restriction in response to an install warning.
+
 ```bash
 # Hook mode
 echo '{"session_id":"manual","tool_name":"Edit","tool_input":{"file_path":"src/file.cs"}}' | dydo guard
