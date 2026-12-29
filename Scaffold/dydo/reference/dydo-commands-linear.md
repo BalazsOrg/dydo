@@ -121,16 +121,21 @@ dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by P
 dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
-`dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
+`dydo survey` reads one Project with the user's `LINEAR_API_KEY` and prints plain text. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it. Without a key it prints
 the same key help as [dydo map](#dydo-map) and exits `2` before any request.
+
+Survey, board and map restart the whole read once if Linear repeats a ticket in a paged list or
+omits a started ticket from a history lookup. If the second read is also incomplete, survey and
+board print only an error and exit `2`. The map returns a Linear error and keeps the last saved map.
+A ticket returned with empty history still counts as unchanged since creation.
 
 #### Board
 
 `dydo survey board <project>` prints a Project's open tickets. It repeats what Linear records and
 proves none of it: who wrote a comment, whether a holder is still at work and whether a PR is safe to
-merge all stay unchecked. Linear filters the read to open tickets and completed Reviews, so no other
-closed ticket is paged. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
+merge all stay unchecked. Linear sends open tickets, tickets closed in the last three days and older completed
+Reviews. Closing times tell the board when a parent lost its last open part. The first line is `dydo survey board <Project name> <UTC ISO time>: <n> open`.
 A read that fails part way exits `2` and prints no board. Treat the output as private, because it
 can hold thread links.
 
@@ -142,14 +147,15 @@ line each: the count, the oldest five, and a mark on the row of every ticket the
 
 | Kind | Finding |
 |---|---|
-| `liveness` | A sub-ticket in progress and quiet for 2 hours, or a top-level ticket in progress and quiet for 2 hours with no open part. Its row says `quiet <time>`. |
+| `liveness` | A ticket in progress has been quiet for 2 hours without an open part. This applies at every depth. Its row says `quiet <time>`. |
 | `old-should` | An open should past 7 days old whose parent is Done. `survey.shouldDays` in `dydo.json` changes the days. Its line in the list of shoulds says `parent Done`. |
 | `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
 | `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
 
 Quiet time runs from the last change in the ticket's Linear history, or from its newest `liveness <UTC time>: <outcome>` comment when that
 is later ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 14).
-So such a comment silences the finding for 2 hours. No other comment does, nor a reply, unless
+Closing a Review restarts the clock for the ticket it judged, even a sub-ticket. Closing a direct child also
+restarts its parent's clock, except for a should or nit. No other comment does, nor a reply, unless
 Linear records a change with it, such as the link it adds to a ticket the comment names.
 Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
 stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
@@ -163,7 +169,9 @@ form one group, the oldest first. A row reads:
 ```
 
 - `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled
-  `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means no link is recorded.
+  `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means there is no single started holder to show.
+  The ticket may have left In Progress or distinct links may tie for newest. Handover prose is history.
+  The `shared-thread` check still considers the newest unambiguous record on each open ticket.
 - `now` names each started sub-ticket, and each started Review of the ticket.
 - `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
   last verdict up.
@@ -179,10 +187,12 @@ When the title does not open with a ticket, it is the Review's parent, or, with 
 ticket. So a Review that sits beside its ticket names it in its title. A Review under another Review is a
 seat of it and gives no verdict.
 
-**What the verdict is.** A line of a top-level comment on the Review that opens with `PASS` or `FAIL`,
-such as `PASS - rubric/type: …`, `## FAIL — 1 blocker` or `## Round 1 · PASS with one should`. It
-reads `unknown` when no line does, when lines disagree, or when the newest round fits several tickets.
-An older verdict never stands in for it.
+**What the verdict is.** The board and map read verdicts from top-level comments on the Review.
+Start a line with `PASS` or `FAIL`, as in `PASS - rubric/type: …` or `FAIL - 1 blocker`. You can wrap
+that whole line in backticks. Headings such as `## FAIL — 1 blocker`, `## Verdict, round 2: FAIL`
+and `## Round 1 · PASS with one should` also count. Replies do not count.
+The verdict reads `unknown` when no line declares one, when declarations disagree, or when the newest
+round fits several tickets. An older verdict never stands in for it.
 
 **Open shoulds and nits.** Each open `should` with its age, even under a closed parent, then each open `nit`.
 
@@ -206,19 +216,25 @@ and the open, unassigned issues outside it that its issues block. Closed means a
 `duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
 closed work costs nothing; a closed blocker is looked up by its id.
 
-The survey applies a label filter only to `pickable` and `uncontracted`. It checks the label names
+`FutureFeature` stays out of `unblocked`, `pickable` and `uncontracted` until the user promotes it.
+The survey applies a Type filter only to `pickable` and `uncontracted`. It checks the label names
 it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
 `Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches, and so does
-having no parent for a ticket labelled both `Review` and `Inquisition`. `unblocked` still reports either.
+a ticket labelled both `Review` and `Inquisition` unless its parent is itself a `Review`. This keeps the
+Project's Inquisition off the list even under a landing, while its seats stay eligible. `unblocked` still reports either.
 These checks ignore case. Neither finding authorizes dispatch.
 
-The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
+Above 12 open tickets at the top of the Project, the survey adds one finding after the ticket lines.
+It gives the count and asks that only outcomes stay there. A ticket counts if it has no parent in this
+Project. A closed parent in this Project still counts as a parent.
+
+The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each ticket finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 
 | Kind | Finding |
 |---|---|
 | `pickable` | An unstarted, unassigned Project issue that passes the label filter, has no open blocker and is not already `unblocked`. |
-| `question-no-priority` | An open Project issue labelled `Question` with no priority. |
+| `question-no-priority` | An open Project issue labelled `Question` with no priority, unless it carries `AFK`. |
 | `unblocked` | An open, unassigned issue in the Project, or outside it and blocked from it, with at least one `blocks` relation into it and every blocker closed. For an issue outside, only the blockers in the Project are seen. |
 | `uncontracted` | An unassigned Backlog Project issue that passes the label filter and has no open blocker. It is waiting to be contracted to `Todo`. |
 

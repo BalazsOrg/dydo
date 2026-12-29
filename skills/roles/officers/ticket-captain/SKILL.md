@@ -14,7 +14,7 @@ You own one ticket until its contract is met. The agent who dispatched you is yo
    - The ticket is closed.
    - Another agent holds it, and your brief does not say that you take it over.
    - Your brief calls it filler, and it is not small, easy to undo and free of design calls.
-3. When you take the ticket, set it In Progress.
+3. When you take the ticket, set it In Progress and attach your T3 thread link titled `T3 · <role> · <model>`. If Linear cannot attach it, put that link alone in a top-level comment.
 
 ## Your level
 

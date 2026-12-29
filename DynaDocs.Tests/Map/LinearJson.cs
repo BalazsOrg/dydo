@@ -22,7 +22,9 @@ internal static class LinearJson
         ["completed"] = "Done", ["canceled"] = "Canceled", ["duplicate"] = "Duplicate",
     };
 
-    public static string State(string type) => $$"""{"name":"{{States[type]}}","type":"{{type}}","color":"#5e6ad2"}""";
+    public static string State(string type) => type == "FutureFeature"
+        ? """{"name":"FutureFeature","type":"backlog","color":"#5e6ad2"}"""
+        : $$"""{"name":"{{States[type]}}","type":"{{type}}","color":"#5e6ad2"}""";
 
     public static string Issue(
         int number,
