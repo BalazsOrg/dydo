@@ -128,7 +128,7 @@ public static class FixCommand
 
         var full = Path.GetFullPath(path);
         var project = DocsFolder.ProjectDirectory(start);
-        if (!PathContainment.ScopeWithin(full, project))
+        if (!PathContainment.ScopeWithin(full, root))
         {
             var real = PathContainment.Real(path, start);
             var realProject = PathContainment.Real(project);
