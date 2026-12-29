@@ -8,7 +8,7 @@ using Integration.GuardHook;
 public sealed class DotnetMemberOrderFixTests
 {
     [Fact]
-    [Trait("Job", "contract: dotnet.md StyleCop.Analyzers and DYD-3283, apply safe moves and leave unsafe diagnostics")]
+    [Trait("Job", "contract: dotnet.md StyleCop.Analyzers, DYD-3283 and DYD-5222, apply safe moves, leave unsafe diagnostics and keep a layout")]
     public Task AdoptingTheRecordFixesOnlyMovableMembers() => CheckProject("");
 
     [Fact]
@@ -29,6 +29,11 @@ public sealed class DotnetMemberOrderFixTests
             var examples = existing.Length == 0 ? Examples : Examples.Where(e => e.Name == "Sequence").ToArray();
             foreach (var (name, before, _, _) in examples)
                 File.WriteAllText(Path.Combine(root, name + ".cs"), Source(name, before));
+            var layout = Path.Combine(root, "Layout.cs");
+            var kept = string.Join('\n', record.ReplaceLineEndings("\n").Split('\n')
+                .Where(line => line.StartsWith("#pragma warning disable SA120", StringComparison.Ordinal))
+                .Append("public struct Layout\n{\n    private byte tag;\n    public int Length;\n}\n"));
+            File.WriteAllText(layout, kept);
 
             var arguments = command.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1..];
             var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
@@ -39,6 +44,7 @@ public sealed class DotnetMemberOrderFixTests
                 var actual = File.ReadAllText(Path.Combine(root, example.Name + ".cs")).ReplaceLineEndings("\n");
                 Assert.Equal(Source(example.Name, example.After), actual);
             });
+            Assert.Equal(kept, File.ReadAllText(layout).ReplaceLineEndings("\n"));
 
             var verify = await Run(root, host, [.. arguments, "--verify-no-changes"], TimeSpan.FromMinutes(5));
             Assert.True(verify.Exit != 0, $"Expected withheld diagnostics, got exit 0: {verify.Output}");

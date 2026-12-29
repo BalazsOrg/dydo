@@ -61,6 +61,16 @@ withholds any such move, and moves across preprocessor directives or regions, an
 diagnostics in place. Other moves in the same type still apply. Without them, the fix checks
 only direct field dependencies and can reorder initializers.
 
+The fix does move fields without an initializer, properties and methods, and it says nothing when
+something reads them in their order. Before you run it, look for such types: a struct, or a class
+with `LayoutKind.Sequential`, whose bytes native code or a cast reads; a `[ComImport]` interface;
+and a type whose members reflection reads in order, as `System.Text.Json` does when it writes one.
+Put this line above each, with your own reason, and the fix leaves the type alone:
+
+```cs
+#pragma warning disable SA1201, SA1202, SA1203, SA1204 // Native code reads the fields in this order.
+```
+
 Move a withheld member by hand, keeping the relative order within each initializer sequence.
 For example, a public static field moved ahead of a private field it reads can capture the
 private field's default value. If the required order conflicts with a dependency, resolve it
