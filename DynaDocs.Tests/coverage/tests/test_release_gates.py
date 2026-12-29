@@ -36,9 +36,11 @@ class PinsTests(unittest.TestCase):
         self.root = Path(folder.name)
         repository = {"url": f"git+https://github.com/{OWNER}.git"}
         self.files = {
-            "DynaDocs.csproj": "<Version>4.0.0</Version><InformationalVersion>4.0.0</InformationalVersion>"
-                               f"<PackageReleaseNotes>{NOTES.format('4.0.0')}</PackageReleaseNotes>",
-            "lint/Dydo.Analyzers/Dydo.Analyzers.csproj": "<Version>4.0.0</Version>",
+            # The real project names the oldest .NET it starts on in a target, in an element that is also called Version.
+            "DynaDocs.csproj": "<Project><PropertyGroup><Version>4.0.0</Version><InformationalVersion>4.0.0</InformationalVersion>"
+                               f"<PackageReleaseNotes>{NOTES.format('4.0.0')}</PackageReleaseNotes></PropertyGroup><Target><ItemGroup>"
+                               "<RuntimeFramework><Version>10.0.0</Version></RuntimeFramework></ItemGroup></Target></Project>",
+            "lint/Dydo.Analyzers/Dydo.Analyzers.csproj": "<Project><PropertyGroup><Version>4.0.0</Version></PropertyGroup></Project>",
             "npm/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
             "lint/eslint-plugin-dydo/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
             "Resources/Statechart/payload.json": json.dumps({"release": "4.0.0"}),
@@ -52,7 +54,8 @@ class PinsTests(unittest.TestCase):
         return quiet(lambda: release_pins.main(["--repository", OWNER, *(["--tag", tag] if tag else [])], self.root))
 
     def test_a_tag_every_pin_matches_passes(self):
-        """Job: contract: release.yml checklist step 1, a tag whose version every pin carries may publish."""
+        """Job: contract: release.yml checklist step 1, a tag whose version every pin carries may publish; trap: DYD-5208, the
+        version of .NET in the same project was taken for a second one of dydo's, and no release would have passed."""
         self.assertEqual(0, self.check()[0])
         self.assertEqual(0, self.check(tag=None)[0])
 
