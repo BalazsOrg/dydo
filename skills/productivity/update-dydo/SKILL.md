@@ -64,8 +64,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    its project history (`git log --follow`), line endings normalised, against that upstream file
    at each tag, moves followed, templates rendered as `init` does. An exact match proves its tag;
    similarity is not ancestry. A revision no tag holds may still be upstream's: match it against every
-   commit of the clone that touched the file or its source (`git log --all -- <path>`). A match is a
-   proven base too, and the file is no text of the project's own.
+   commit of the clone that touched the file or its source (`git log --all -- <path>`). A match
+   proves that commit as the base, and the page is dydo's, not the project's own.
 
    A **recorded update** to tag T is the commit setting `dydoVersion` to T, the commits its record
    names with it, and that record (commit messages, PR).
@@ -86,8 +86,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    A folder listed merged proves nothing alone. None holds for a file the record lists, by name or
    by a folder holding it, as skipped, base unknown or left to the user. A revision an update's
    commits wrote that none proves, the record missing or contradicting itself or the history,
-   leaves the base unknown whatever older revisions match. Base = the newest proven tag, not after
-   new.
+   leaves the base unknown whatever older revisions match. Base = the newest proven tag or commit,
+   not after new.
 
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
    else skip it.

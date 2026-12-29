@@ -8,17 +8,18 @@ date: 2026-12-23
 
 ## Summary
 
-**Check .NET before you update dydo with `dotnet tool`.** `dotnet --list-runtimes` must list
-`Microsoft.NETCore.App` 10.0.16 or a later 10.x. Without it the update reports success, but dydo can't
-start, and Claude Code then lets every call through: no running session has a guard. See step 1.
+**Check .NET before you update dydo with `dotnet tool`.** `dotnet --list-runtimes` should list
+`Microsoft.NETCore.App` 10.0.16 or a later 10.x. Where dydo runs on your .NET, an older .NET 10 is enough
+for the guard, but some commands refuse. With no .NET 10 there, dydo can't start, and Claude Code then
+lets every call through. See step 1.
 
 In 4.0.0 every agent that holds a ticket is that ticket's captain. The separate crew skills, such as
 `code-writer` and `reviewer`, are gone, and their work is described in skills any captain can use. One
 command, `dydo archive`, removes branches and worktrees and keeps a copy. dydo no longer comes from npm.
 
-Most of the upgrade runs by itself. It keeps what you wrote, and asks before it removes or replaces any
-of it. These parts are yours: update dydo on every machine, trust the changed Codex hooks, list the
-models your agents may use, and approve a few changes in Linear and `dydo.json`.
+Most of the upgrade runs by itself. It keeps what you wrote and lists every choice it made for you.
+These parts are yours: update dydo on every machine, trust the changed Codex hooks, apply the changes to
+`AGENTS.md`, `dydo.json` and other protected files, and change the ticket statuses in Linear.
 
 [What changed](./dydo-4-0-0-what-changed.md) tells you what is different afterwards. Read
 [what the guard still misses](./dydo-4-0-0-what-changed.md#what-the-guard-still-misses) before you rely
@@ -212,7 +213,7 @@ on it.
     to the `Type` group. Add a `Scope` group with `Leaf evidence check`, `Ticket review`,
     `Feature / Milestone` and `Inquisition`. Put `Merge` and the old `Inquisition` Type on no new ticket.
     Old tickets keep them. After the first manual rename below, create whichever of the Linear projects
-    `Papercuts` and `CI findings` the team still lacks, also with the user's OK. Create no `Papercuts`
+    `Papercuts` and `CI findings` the team still lacks, and list them. Create no `Papercuts`
     while an `Agent friction` project still waits for its rename.
 21. **After the update has landed on the default branch, retire three statuses in Linear.** Until then,
     list this step for the user as pending. Ask the workspace owner to delete the ticket statuses
