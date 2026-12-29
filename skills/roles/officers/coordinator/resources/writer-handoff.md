@@ -26,7 +26,7 @@ Follow active work and completed results. Stop on uncertainty. Resume at the fir
    | A whole integrating parts | `Ticket review` | 0 |
    | One agent's leaf change | `Leaf evidence check` | 0 |
 
-3. Open a fresh sibling Review each round, under the same parent or both at the root.
+3. Open a fresh Review each round beside the change, under the same parent.
    Set one Scope label. Record the judged ticket, round, Scope, level, target, head and base in the assignment.
    Dispatch a fresh independent reviewer. Choose its model family by “Reviews” in
    `skills/roles/officers/ticket-captain/resources/roster.md` from the repository root.
