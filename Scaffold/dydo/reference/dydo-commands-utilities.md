@@ -56,7 +56,8 @@ Write a file of the project's own as a path, such as `./run.sh` for one beside `
 `dydo code-check` starts the runner directly in the configuration directory and appends every caller
 argument exactly as supplied. `--force-run` above is such an argument: dydo's example runner defines it,
 and dydo itself has no such option. The exit code is the runner's; configuration, startup, and
-cancellation failures exit `2`.
+cancellation failures exit `2`. Ctrl+C ends the runner and everything it started at once, so the runner gets no time to
+clean up; run the runner itself with Python when you need that.
 
 `dydo gap-check` is the command's old name. It stays as a compatibility alias through 4.0.0: it runs the
 same runner with the same arguments, output, exit code and cancellation. Only dydo's own error lines

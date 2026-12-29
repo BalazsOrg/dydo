@@ -143,6 +143,11 @@ adapt; the four Python files run as they are. A project that already has a `code
 The `.gitignore` keeps the bytecode Python writes there out of the tree the runner records. If the folder
 already has a `.gitignore`, keep it and add the line `__pycache__/` instead of copying the example's.
 
+**Ignore the results before the first run.** The runner writes them to the manifest's `artifactRoot`, counted from the
+repository root. For the example that is `results`, so add the line `/results/` to the `.gitignore` in the repository root.
+Without it, the next run finds the old results as untracked files and records `candidate.dirty` as true although no source
+changed. With another `artifactRoot`, ignore that folder instead, and choose one that holds nothing you keep in Git.
+
 The runner discovers the enclosing Git root; paths in the manifest resolve from that root. Outside
 Git, they resolve from the runner's folder.
 
@@ -181,6 +186,9 @@ records exit 130. Adapters
 own cleanup; the router does not invent worktree or artifact isolation. DynaDocs' real cancellation
 probe uses a safe filtered test and verifies its newly observed worktree directory and Git
 registration have disappeared before the result is reported.
+
+This holds when you start the runner with Python yourself. Through `dydo code-check`, Ctrl+C ends the runner and everything
+it started at once and exits 2. The adapter then gets no time to clean up, and the result of that run may be missing.
 
 ## Related
 

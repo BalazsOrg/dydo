@@ -40,7 +40,7 @@ named in a warning, the limit is taken as if it were not there, and `pr-ready`'s
 are skipped if they needed it. Inside the repository, it is an error. The guard and the other commands also read the nearest `dydo.json` above.
 
 An empty `structure.root` is not malformed: it means the default root, `dydo`, everywhere. Nor is
-a well-formed root whose folder does not exist. A root whose folder holds no `files-off-limits.md`
+a well-formed root whose folder does not exist, though `dydo check` reports that folder. A root whose folder holds no `files-off-limits.md`
 gives no project off-limits patterns.
 
 ### Active schema

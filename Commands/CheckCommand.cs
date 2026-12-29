@@ -84,6 +84,12 @@ public static class CheckCommand
 
     private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
     {
+        if (DocsFolder.Missing(projectRoot) is { } missing)
+        {
+            ConsoleOutput.WriteError(MissingDocs(PathUtils.NormalizePath(Path.GetRelativePath(projectRoot, missing))));
+            return new DocsOutcome(false, true, false);
+        }
+
         var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
@@ -114,6 +120,11 @@ public static class CheckCommand
         ConsoleOutput.WriteViolations(result);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }
+
+    private static string MissingDocs(string path) => path.EndsWith("index.md", StringComparison.Ordinal)
+        ? $"{path} is missing, so no document was checked: dydo.json names that folder for the docs. Add the file and check again."
+        : $"There is no folder {path}/, so no document was checked: dydo.json names it for the docs. "
+            + "Create it with an index.md, or correct structure.root in dydo.json, and check again.";
 
     private static int WriteSummary(bool hasErrors, bool hasWarnings)
     {
