@@ -66,7 +66,7 @@ that candidate's merge-review PASS together in one comment. Keep earlier verdict
 their own pins. Only explicit acceptance counts. Leave acceptance open on doubt, a skip
 or silence, even when there are no findings.
 
-File Milestone and landing findings in the same Project as they arrive. Report them
+File Milestone and landing findings as they arrive, below the outcome each concerns. Report them
 to the coordinator for fixes and another landing review and Walkthrough where needed.
 Route other findings through ordinary tickets. Leave Project closure to the coordinator.
 
