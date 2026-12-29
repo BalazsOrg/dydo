@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
 using System.Globalization;
+using DynaDocs.Commands;
 using DynaDocs.Services;
 
 /// <summary>
@@ -139,6 +140,95 @@ internal sealed class CleanCase : IDisposable
         Configure(Path.Combine(tree, "lib"));
         Commit(tree, "add the library");
         return Path.Combine(tree, "lib");
+    }
+
+    /// <summary>What somebody else can do to the worktree of the branch that <paramref name="tree"/>'s folder is named after while dydo is busy with it.</summary>
+    public void Change(string tree, string change)
+    {
+        var branch = Path.GetFileName(tree);
+        // What takes its place looks just like it, so only knowing which worktree it is can tell.
+        var draft = File.Exists(Path.Combine(tree, "draft.txt")) ? File.ReadAllText(Path.Combine(tree, "draft.txt")) : null;
+        switch (change)
+        {
+            case "given a file":
+                Write(tree, "notes/important.txt", "only here\n");
+                break;
+            case "removed and added again":
+                Git(Main, "worktree", "remove", "--force", tree);
+                Git(Main, "worktree", "add", "-q", tree, branch);
+                break;
+            case "locked":
+                Git(Main, "worktree", "lock", "--reason", "editing", tree);
+                break;
+            case "given a worktree inside":
+                Git(Main, "worktree", "add", "-q", "-b", "inner", Path.Combine(tree, ".claude", "worktrees", "inner"));
+                break;
+            case "given a clone inside":
+                Git(Root, "clone", "-q", Origin, Path.Combine(tree, "inside"));
+                Write(tree, "inside/important.txt", "only here\n");
+                break;
+            case "moved away":
+                Directory.Move(tree, tree + "-moved");
+                break;
+            case "replaced by a clone":
+                Directory.Move(tree, tree + "-moved");
+                Git(Root, "clone", "-q", "-b", branch, Main, tree);
+                break;
+            case "replaced by another worktree on its branch":
+                Git(Main, "worktree", "move", tree, tree + "-moved");
+                Git(Main, "worktree", "add", "-q", "--force", tree, branch);
+                break;
+            default:
+                throw new ArgumentException(change);
+        }
+        if (draft != null && Directory.Exists(tree))
+            Write(tree, "draft.txt", draft);
+    }
+
+    /// <summary>What must not change: the files at <paramref name="path"/>, git's inner ones included, the registrations and the branches.</summary>
+    public string State(string path, string refs = "refs/heads") => string.Join("\n--\n", Files(path),
+        string.Join("\n", Git(Main, "worktree", "list", "--porcelain").Text.Split("\n\n").Where(entry => refs == "refs/heads" || entry.Contains(refs, StringComparison.Ordinal))),
+        Git(Main, "for-each-ref", refs).Text);
+
+    public static string Files(string path)
+    {
+        if (!Directory.Exists(path))
+            return File.Exists(path) ? File.ReadAllText(path) : "nothing there";
+        return new DirectoryInfo(path).LinkTarget + "\n" + string.Join("\n", Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).Select(file => $"{file} {Convert.ToBase64String(File.ReadAllBytes(file))}"));
+    }
+
+    /// <summary>Runs <c>dydo archive</c> and, once, <paramref name="action"/> when it reaches <paramref name="step"/>.</summary>
+    public (int Code, string Stdout) RunAt(string step, string[] args, Action action)
+    {
+        var done = false;
+        var dependencies = new SafeDeleteDependencies
+        {
+            Checkpoint = name =>
+            {
+                if (name != step || done)
+                    return;
+                done = true;
+                action();
+            },
+        };
+        var (code, stdout, _) = ConsoleCapture.All(() => CliParsing.Parse(ArchiveCommand.Create(Main, dependencies, Console.Out), args).Invoke());
+        Assert.True(done, $"the run never reached {step}: {stdout}");
+        return (code, stdout);
+    }
+
+    /// <summary>
+    /// Puts a git on PATH that runs <paramref name="action"/> once, before the first call whose arguments match the shell pattern
+    /// <paramref name="call"/>, and otherwise is the machine's own, which the action can call as <c>"$real"</c>.
+    /// </summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void WhenGitRuns(string call, string action)
+    {
+        var bin = Machine.Folder("bin");
+        var script = Path.Combine(bin, "git");
+        File.WriteAllText(script, $"#!/bin/sh\nreal='{Utils.InstalledProgram.Require("git")}'\ncase \" $* \" in {call}) [ -e '{script}.ran' ] || {{ touch '{script}.ran'; {action}; }} ;; esac\nexec \"$real\" \"$@\"\n");
+        File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        Machine.Set("PATH", bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
     }
 
     /// <summary>Every object in the store, one "id type size" line each, sorted; packing changes no line.</summary>

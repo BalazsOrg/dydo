@@ -1,6 +1,6 @@
 namespace DynaDocs.Tests.Merge;
 
-using DynaDocs.Commands;
+using DynaDocs.Services.Merge;
 using DynaDocs.Utils;
 using Dytest.TestTags;
 using static FakeGitHub;
@@ -10,7 +10,7 @@ using static MergeScenario;
 public sealed class SecondParentTests
 {
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a pinned first parent hides a different second parent")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a pinned first parent hides a different second parent")]
     [Trait("Job", "trap: DYD-903 a pinned first parent hides a different second parent")]
     public void WrongSecondParent_ReportsTheLandedMergeAsAnError()
     {
@@ -27,7 +27,7 @@ public sealed class SecondParentTests
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("rejecting the reviewed head as the second parent")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("rejecting the reviewed head as the second parent")]
     [Trait("Job", "trap: DYD-903 rejecting the reviewed head as the second parent")]
     public void ReviewedHeadAsSecondParent_ReportsSuccess()
     {

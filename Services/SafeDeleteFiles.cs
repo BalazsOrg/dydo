@@ -203,18 +203,33 @@ internal static class SafeDeleteFiles
         if (!OperatingSystem.IsLinux()) return;
         var data = new byte[256];
         if (Statx(-100, path, 0x100, 0x7ff, data) != 0) throw new IOException($"Cannot read filesystem metadata: {path}");
-        if (BitConverter.ToUInt32(data, 20) != GetEuid() || BitConverter.ToUInt32(data, 24) != GetEgid() || ListXattr(path, IntPtr.Zero, 0) != 0)
+        if (BitConverter.ToUInt32(data, 20) != GetEuid() || BitConverter.ToUInt32(data, 24) != GetEgid() || !HasOnlySystemLabels(path))
             throw new InvalidDataException($"Foreign ownership or extended metadata requires independent preservation and is unsupported: {path}");
         var kind = BitConverter.ToUInt16(data, 28) & 0xf000;
         if (kind is not (0x8000 or 0x4000 or 0xa000) || (!link && kind == 0x8000 && BitConverter.ToUInt32(data, 16) != 1))
             throw new InvalidDataException($"Special files and hard links require independent preservation and are unsupported: {path}");
     }
 
+    private static bool HasOnlySystemLabels(string path)
+    {
+        var length = ListXattr(path, null, 0);
+        if (length <= 0) return length == 0;
+        var names = new byte[length];
+        return ListXattr(path, names, (ulong)length) == length && OnlySystemLabels(names);
+    }
+
+    /// <summary>
+    /// Whether the attribute names, each ended by a zero byte, are only labels the system gives a file by its own policy, as SELinux
+    /// does to every file and will again to a restored one. Any other name is somebody's metadata.
+    /// </summary>
+    internal static bool OnlySystemLabels(byte[] names) =>
+        System.Text.Encoding.UTF8.GetString(names).Split('\0', StringSplitOptions.RemoveEmptyEntries).All(name => name == "security.selinux");
+
     [DllImport("libc", EntryPoint = "statx", SetLastError = true)]
     private static extern int Statx(int directory, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, uint mask, [Out] byte[] data);
 
     [DllImport("libc", EntryPoint = "llistxattr", SetLastError = true)]
-    private static extern long ListXattr([MarshalAs(UnmanagedType.LPUTF8Str)] string path, IntPtr list, ulong size);
+    private static extern long ListXattr([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[]? list, ulong size);
 
     [DllImport("libc", EntryPoint = "geteuid")]
     private static extern uint GetEuid();

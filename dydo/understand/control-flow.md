@@ -5,9 +5,9 @@ type: hub
 
 # Control Flow
 
-This page described the dydo 3 operating model and is retired. The dydo 4.0.0 flow (who acts, every
-state and every arrow, each citing the spec rules it rests on) is the statechart, at
-`claims/statechart/README.md` from the repository root.
+This page described the dydo 3 operating model and is retired. The role skills describe the dydo 4.0.0
+flow. The captain's chart, `statechart/captain/chart.mmd` from the repository root, draws a ticket
+captain's part.
 
 Cut by the 2026-11-19 walkthrough (DYD-1082 1bc04dce change 13; Q19 in 1b6b6a5d).
 

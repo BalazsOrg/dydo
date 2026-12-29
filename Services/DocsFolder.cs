@@ -2,12 +2,6 @@ namespace DynaDocs.Services;
 
 using DynaDocs.Utils;
 
-/// <summary>
-/// Where a project's documentation lives: the folder its dydo.json's <c>structure.root</c> names,
-/// or a legacy <c>docs/</c> folder when there is no dydo.json. Reading the root goes through
-/// <see cref="ConfigService.ReadFile"/>, so a dydo.json that is malformed throws rather than
-/// falling back to the default root.
-/// </summary>
 internal static class DocsFolder
 {
     /// <summary>The documentation root the dydo.json in <paramref name="projectRoot"/> names.</summary>
@@ -17,11 +11,11 @@ internal static class DocsFolder
 
     public static string? Find(string startPath)
     {
-        var projectRoot = ConfigFileLocator.FindProjectRoot(startPath);
+        var config = ConfigService.WithinRepositoryOf(startPath).FindConfigFile();
 
-        if (projectRoot != null)
+        if (config != null)
         {
-            var dydoRoot = RootOf(projectRoot);
+            var dydoRoot = RootOf(Path.GetDirectoryName(config)!);
             if (Directory.Exists(dydoRoot) && File.Exists(Path.Combine(dydoRoot, "index.md")))
                 return dydoRoot;
         }

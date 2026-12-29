@@ -21,7 +21,7 @@ public sealed class CleanBranchTests : IDisposable
     [InlineData("rebase merged", "")]
     [InlineData("squash merged past an undefined merge driver", "")]
     [InlineData("squash merged", "odd; pa:th with space")]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, through git branch -d or the verified update-ref; trap: an object store path holding a separator broke the squash check")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, whatever the main checkout has merged; trap: an object store path holding a separator broke the squash check")]
     public void ABranchOriginHolds_IsDeleted(string landing, string folder)
     {
         var reason = landing.StartsWith("merged", StringComparison.Ordinal) ? "merged into" : "no changes left to merge into";
@@ -65,10 +65,10 @@ public sealed class CleanBranchTests : IDisposable
         Assert.False(GitRunner.Run(main, "rev-parse", "--verify", "--quiet", "refs/heads/feature").Ok);
     }
 
-    // git branch -d runs first; it takes the branch's config section with it, which update-ref does not.
+    // git update-ref, which deletes the branch, leaves the config section.
     [Fact]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, git branch -d runs first, so a deleted branch leaves no branch.<name> config behind")]
-    public void ABranchDeletedByBranchD_TakesItsConfigWithIt()
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a deleted branch's settings go with it, so it leaves no branch.<name> config behind, and the lost description is named")]
+    public void ADeletedBranch_TakesItsConfigWithIt()
     {
         var tree = _case.AddWorktree("feature");
         Git(_case.Main, "config", "branch.feature.description", "old work");
@@ -144,14 +144,13 @@ public sealed class CleanBranchTests : IDisposable
             Assert.Equal("origin/master", Git(_case.Main, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").Text.Trim());
     }
 
-    // origin cannot answer, so the dry run judges by the stand-ins in order: the local origin/HEAD,
-    // then origin/main, then origin/master. origin/main lacks the branch; origin/master holds it.
+    // origin/master holds the branch and origin/main lacks it, but only origin/HEAD says which one is the default.
     [Theory]
-    [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted")]
-    [InlineData("no origin/HEAD, origin/main and origin/master", "would be kept")]
-    [InlineData("no origin/HEAD, origin/master only", "would be deleted")]
-    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, only when origin cannot answer do the local origin/HEAD, then origin/main or origin/master, stand in")]
-    public void WhenOriginCannotAnswer_TheLocalStandInsDecideInOrder(string refs, string verdict)
+    [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted (merged into origin/master")]
+    [InlineData("no origin/HEAD, origin/main and origin/master", "and no origin/HEAD here says which branch is its default)")]
+    [InlineData("no origin/HEAD, origin/master only", "and no origin/HEAD here says which branch is its default)")]
+    [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, only when origin cannot answer does the local origin/HEAD stand in, and without one the branch stays")]
+    public void WhenOriginCannotAnswer_OnlyOriginHeadStandsIn(string refs, string verdict)
     {
         var tree = _case.AddWorktree("feature");
         CommitFile(tree, "one.txt", "first\n");
@@ -165,7 +164,7 @@ public sealed class CleanBranchTests : IDisposable
         var (code, stdout, _) = _case.Clean("--dry-run", "feature");
 
         Assert.Equal(0, code);
-        Assert.Contains($"; branch feature {verdict} (", LineFor(stdout, tree));
+        Assert.Contains(verdict, LineFor(stdout, tree));
     }
 
     // A hook moves the branch while clean fetches, after clean read the tip it judges.

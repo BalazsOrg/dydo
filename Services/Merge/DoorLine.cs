@@ -1,39 +1,56 @@
 namespace DynaDocs.Services.Merge;
 
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 /// <summary>
 /// The <c>**Door:**</c> line a PR's body opens with. It declares the PR two-way only when it is the body's first line
-/// and says <c>two-way</c> alone or as a sentence of its own, and the body has the words one-way nowhere, two-way
-/// nowhere else and door in no later line. A body can change after its review, so a doubt refuses; one put in other
-/// words is the reviewer's to catch.
+/// and says <c>two-way</c> alone or as a sentence of its own, and the body has the words one-way nowhere, and door and
+/// two-way nowhere else. A body can change after its review, so a doubt refuses; one put in other words is the
+/// reviewer's to catch.
 /// </summary>
 internal static partial class DoorLine
 {
     private const int Shown = 100;
 
-    public static bool OpensTwoWay(string body) => TwoWayRegex().IsMatch(LineAt(body, body.Length - body.TrimStart('\n', '\r', ' ', '\t').Length));
+    public static bool OpensTwoWay(string body) => Declares(body, body.Length - body.TrimStart('\n', '\r', ' ', '\t').Length);
 
-    /// <summary>The line that says one-way, or null.</summary>
-    public static string? OneWay(string body) => Line(body, OneWayRegex().Matches(body), 0);
+    /// <summary>The words that say one-way, in their line, or null.</summary>
+    public static string? OneWay(string body) => OneWayRegex().Matches(body).Select(said => Quoted(body, said)).FirstOrDefault();
 
-    /// <summary>The line that speaks of the door again after the one that declares it, or null.</summary>
-    public static string? Again(string body) => Line(body, TwoWayWordsRegex().Matches(body), 1) ?? Line(body, DoorRegex().Matches(body), 1);
+    /// <summary>The words that speak of the door beside the line that declares it, in their line, or null.</summary>
+    public static string? Again(string body) => Beside(body, TwoWayWordsRegex().Matches(body)) ?? Beside(body, DoorRegex().Matches(body));
 
-    private static string? Line(string body, MatchCollection said, int after) => said.Count <= after ? null : Quoted(LineAt(body, said[after].Index));
-
-    private static string LineAt(string body, int index)
+    // One match is the declaration's own: the one in a line that declares, else the first.
+    private static string? Beside(string body, IReadOnlyList<Match> said)
     {
-        var start = index == 0 ? 0 : body.LastIndexOfAny(['\n', '\r'], index - 1) + 1;
-        var end = body.IndexOfAny(['\n', '\r'], index);
-        return body[start..(end < 0 ? body.Length : end)].TrimEnd();
+        var own = said.FirstOrDefault(one => Declares(body, one.Index)) ?? said.FirstOrDefault();
+        return said.Where(one => one != own).Select(one => Quoted(body, one)).FirstOrDefault();
     }
 
-    private static string Quoted(string line)
+    private static bool Declares(string body, int index) => TwoWayRegex().IsMatch(body[LineStart(body, index)..LineEnd(body, index)].TrimEnd());
+
+    private static int LineStart(string body, int index) => index == 0 ? 0 : body.LastIndexOfAny(['\n', '\r'], index - 1) + 1;
+
+    private static int LineEnd(string body, int index) => body.IndexOfAny(['\n', '\r'], index) is >= 0 and var end ? end : body.Length;
+
+    // The words may cross a line end, and their line may be long: what is shown always holds all of them.
+    private static string Quoted(string body, Match said)
     {
-        var plain = string.Concat(line.Select(one => char.IsControl(one) ? ' ' : one)).Trim();
-        return plain.Length > Shown ? plain[..Shown] + "..." : plain;
+        var (from, to) = (LineStart(body, said.Index), LineEnd(body, said.Index + said.Length));
+        var start = Math.Clamp(said.Index - ((Shown - said.Length) / 2), from, Math.Max(from, to - Shown));
+        var end = Math.Min(to, start + Shown);
+        // A cut through a character that is written as two keeps all of it.
+        start -= start > from && char.IsLowSurrogate(body[start]) ? 1 : 0;
+        end += end < to && char.IsLowSurrogate(body[end]) ? 1 : 0;
+        var plain = string.Concat(body[start..end].EnumerateRunes().Select(one => Disguises(one) ? " " : one.ToString())).Trim();
+        return (start > from ? "..." : "") + plain + (end < to ? "..." : "");
     }
+
+    // What breaks the refusal's line, reverses it or hides in it.
+    private static bool Disguises(Rune one) => Disguise.IsInvisible(one)
+        || Rune.GetUnicodeCategory(one) is UnicodeCategory.Control or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     [GeneratedRegex(@"\A\*\*Door:\*\*[ \t]+two-way(?:\.(?:[ \t].*)?)?\z", RegexOptions.IgnoreCase)]
     private static partial Regex TwoWayRegex();

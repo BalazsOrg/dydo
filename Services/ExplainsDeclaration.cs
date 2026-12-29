@@ -22,12 +22,12 @@ internal sealed record ExplainsDeclaration(List<string> Patterns, string? Error 
 
         try
         {
-            var value = WithoutComment(lines[index][(lines[index].IndexOf(':') + 1)..]).Trim();
+            var value = FrontmatterParser.WithoutComment(lines[index][(lines[index].IndexOf(':') + 1)..]).Trim();
             var continuation = lines.Skip(index + 1).TakeWhile(line =>
                 string.IsNullOrWhiteSpace(line) || char.IsWhiteSpace(line[0]) || line.StartsWith('-') ||
                 line.StartsWith('#')).ToList();
             var items = value.Length == 0 ? BlockItems(continuation) : InlineItems(value);
-            if (value.Length > 0 && continuation.Any(line => WithoutComment(line).Trim().Length > 0))
+            if (value.Length > 0 && continuation.Any(line => FrontmatterParser.WithoutComment(line).Trim().Length > 0))
                 throw new FormatException();
             var patterns = items.Select(ReadPattern).ToList();
             if (patterns.Count == 0) throw new FormatException();
@@ -44,7 +44,7 @@ internal sealed record ExplainsDeclaration(List<string> Patterns, string? Error 
     {
         foreach (var line in lines)
         {
-            var item = WithoutComment(line).Trim();
+            var item = FrontmatterParser.WithoutComment(line).Trim();
             if (item.Length == 0) continue;
             if (!item.StartsWith("- ", StringComparison.Ordinal)) throw new FormatException();
             yield return item[2..].Trim();
@@ -76,23 +76,6 @@ internal sealed record ExplainsDeclaration(List<string> Patterns, string? Error 
         if (quote != '\0') throw new FormatException();
         items.Add(value[start..^1].Trim());
         return items;
-    }
-
-    private static string WithoutComment(string value)
-    {
-        char quote = '\0';
-        for (var i = 0; i < value.Length; i++)
-        {
-            var c = value[i];
-            if (quote != '\0')
-            {
-                if (c == '\\' && quote == '"') i++;
-                else if (c == quote) quote = '\0';
-            }
-            else if (c is '\'' or '"') quote = c;
-            else if (c == '#' && (i == 0 || char.IsWhiteSpace(value[i - 1]))) return value[..i];
-        }
-        return value;
     }
 
     private static string ReadPattern(string value)

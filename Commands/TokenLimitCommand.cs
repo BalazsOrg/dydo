@@ -45,11 +45,14 @@ public static class TokenLimitCommand
         {
             report = baseRef == null ? TokenLimitGate.WholeTree(directory) : TokenLimitGate.Changed(directory, baseRef);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException)
+        catch (Exception ex) when (ex is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             Console.Error.WriteLine($"token-limit: {ex.Message}");
             return ExitCodes.ToolError;
         }
+
+        foreach (var warning in report.Limit.Warnings)
+            Console.Error.WriteLine($"warning: {warning}");
 
         var problems = report.Problems();
         if (json)

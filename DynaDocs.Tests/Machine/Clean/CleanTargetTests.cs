@@ -75,6 +75,9 @@ public sealed class CleanTargetTests : IDisposable
     [InlineData("busy", "running process")]
     [InlineData("dydo.json at HEAD", "dydo.json")]
     [InlineData("dydo.json in the tree", "dydo.json")]
+    [InlineData("a null entry at HEAD", "dydo.json")]
+    [InlineData("a null entry in the tree", "dydo.json")]
+    [InlineData("not UTF-8 at HEAD", "dydo.json")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: DYD-362 (locked trees, detached ones included)")]
     public void AWorktreeItNeverTouches_IsSkippedWithItsReason_AndKeepsItsBranch(string kind, string reason)
     {
@@ -114,6 +117,19 @@ public sealed class CleanTargetTests : IDisposable
                 break;
             case "dydo.json in the tree":
                 Write(tree, "dydo.json", "{ not json");
+                break;
+            case "a null entry at HEAD":
+                Write(tree, "dydo.json", """{"nudges":[null]}""");
+                Commit(tree, "a null nudge");
+                Write(tree, "dydo.json", """{"structure":{"root":"dydo"}}""");
+                break;
+            case "a null entry in the tree":
+                Write(tree, "dydo.json", """{"scanExclude":[null]}""");
+                break;
+            case "not UTF-8 at HEAD":
+                WriteBytes(tree, "dydo.json", [.. "{\"structure\":{\"root\":\"caf"u8, 0xE9, .. "\"}}"u8]);
+                Commit(tree, "a root saved as Windows-1252");
+                Write(tree, "dydo.json", """{"structure":{"root":"dydo"}}""");
                 break;
         }
 

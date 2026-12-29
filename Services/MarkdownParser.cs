@@ -34,8 +34,14 @@ public partial class MarkdownParser : IMarkdownParser
         docFile.HasFrontmatter = docFile.Frontmatter != null;
         docFile.Title = ExtractTitle(content);
         docFile.SummaryParagraph = ExtractSummaryParagraph(content);
-        docFile.Links = ExtractLinks(content);
-        docFile.Anchors = ExtractAnchors(content);
+        try
+        {
+            (docFile.Links, docFile.Anchors) = (ExtractLinks(content), ExtractAnchors(content));
+        }
+        catch (ArgumentException error)
+        {
+            docFile.ParseError = $"dydo cannot parse this file, so it does not know its links: {error.Message}";
+        }
 
         return docFile;
     }

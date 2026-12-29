@@ -81,13 +81,21 @@ cannot promise rollback of an earlier remote deletion.
 Main/current/locked/missing/in-use worktrees, checked-out branches and the default branch are
 protected. The repository's own `init.defaultBranch`, a bare repository's HEAD and its remotes' HEADs as last fetched each name a default. When none of them does, the user's
 `init.defaultBranch`, `main` and `master` are all protected. Besides, every remote is asked which branch is its default now, whichever one the run goes to, and
-that branch is protected. A remote that does not answer protects what it was known to have: the branch when it had it at the last fetch, and every branch when it was never fetched or
-its fetch setting takes only some. One that names no default protects the branch when it
+that branch is protected. A remote that does not answer protects what it was known to have: the branch when it had it at the last fetch, and every branch when its default was never known here
+(`refs/remotes/<remote>/HEAD` is unset, as before the first fetch or after a fetch of single branches) or its fetch setting takes only some. A default it has changed to since then is not known. Where the fetch setting
+takes every branch and the default has a copy here, `git remote set-head <remote> <branch>` names that default without asking the remote; a Git older than 2.48 never sets that ref on a fetch. One that names no default protects the branch when it
 had it and the repository's own `init.defaultBranch` does not settle it. When nothing at all tells, `branch` and `worktree` refuse every branch.
-Each refusal says what names the branch and how to change that. In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
+Each refusal says what names the branch and how to change that.
+
+No call to a remote asks anything at the terminal: Git's prompt is off, and OpenSSH runs with `BatchMode=yes` added to your own ssh command, so load a key that has a passphrase into an agent first.
+An askpass program or credential helper of yours can still ask, until the limit ends the call.
+A command of your own that is not named `ssh` runs as it is, unless `ssh.variant` is `ssh`. A question to a remote ends after 30 seconds and a fetch after 10 minutes. What it was to
+check then stays, with that reason. A push has no limit, since one stopped half way would leave open what the remote did.
+
+In-progress Git operations, shallow/partial/borrowed history, LFS/gitlink dependencies,
 initialized nested repositories and unsupported file metadata refuse before deletion. Unix symbolic
 links are recorded without traversal; special files, hard links, extended metadata and foreign
-ownership refuse. Unsupported Windows reparse points, alternate streams, hard links and filesystem
+ownership refuse. SELinux's label is no such metadata: it is not recorded, and the system labels a restored file by its own policy. Unsupported Windows reparse points, alternate streams, hard links and filesystem
 metadata also refuse. Files retain Unix modes or Windows security descriptors. Worktree restoration
 requires the original platform's metadata support.
 
@@ -108,6 +116,8 @@ existing recovery refs are accepted. `--branch` renames only the primary branch.
 republishes the original same-name remote tip, even when it diverged from the local tip, using a
 create-only lease; an existing remote ref refuses. Archives remain after restoration and failures.
 A refused restore leaves nothing behind: whatever it had created, a branch, recovery refs, a worktree or a folder, is removed again.
+A worktree that somebody locked or replaced meanwhile stays, with its branch, and so does one that holds a file the restore did not write, or a branch another worktree has checked out by then; the output names each.
+Do not let anything else write into the worktree while it is being restored: if the restore is then refused, what was written can go with it.
 
 Retention is 30 calendar days for `branch` and `worktree` entries, with explicit UTC creation/expiry timestamps, and 90 days for
 uncommitted-work entries. There is one cleanup: every actual `archive branch`, `archive worktree` or `archive clean` run removes

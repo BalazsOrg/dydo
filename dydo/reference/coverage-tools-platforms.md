@@ -9,7 +9,7 @@ type: reference
 [Coverage and Assurance Tools](./coverage-tools.md)
 
 Python platform measurement is configured in `DynaDocs.Tests/coverage/python-platforms.json`.
-Its explicit neutral rule assigns all ordinary inventory targets to Linux. Its three mixed-source
+Its explicit neutral rule assigns all ordinary inventory targets to Linux. Its mixed-source
 entries name Windows-native callables and pin the normalized source bytes; every unnamed point
 in those modules stays Linux-owned. Review those entries whenever their source changes. Coverage
 is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) and its 2026-12-09 amendment): platform ownership places each

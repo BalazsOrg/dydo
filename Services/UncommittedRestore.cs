@@ -28,11 +28,21 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
             .Where(kept => SafeDeleteGit.Ref(_directory, kept.Item2) == null).ToList();
         dependencies.Checkpoint("before-restore");
         var rebuild = new UncommittedRebuild(entry, manifest, trees.Strip, path, SafeDeleteGit.Environment);
+        // What the rebuild writes at a name. Where a tracked link leads stands only in the working tree's blob.
+        (string? Copy, string? Link) Written(string name)
+        {
+            var copy = manifest.Files!.Where(file => file.Path == name).Select(file => UncommittedArchive.CopyOf(entry, file)).FirstOrDefault(File.Exists);
+            var link = manifest.Links?.FirstOrDefault(link => link.Path == name)?.Target;
+            if (copy == null && link == null && SafeDeleteGit.Read(_directory, "cat-file", "blob", $"{manifest.WorkingTree}:{name}") is { Ok: true } blob)
+                link = blob.Text;
+            return (copy, link);
+        }
+
         RestoreUndo.Guard(_directory, output, undo =>
         {
             if (create)
                 undo.CreateRef("refs/heads/" + branch, head);
-            undo.AddWorktree(path, branch ?? head);
+            undo.AddWorktree(path, branch ?? head, Written);
             dependencies.Checkpoint("before-reconstruct");
             rebuild.Fill(head);
             foreach (var (commit, name) in commits)

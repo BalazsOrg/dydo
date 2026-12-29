@@ -11,7 +11,8 @@ Live work is managed in Linear through its official surfaces; no dydo command cr
 polls, or mirrors a Linear object; `dydo map` and `dydo survey` read Linear on demand, and only `dydo map` keeps disposable saved maps. FutureFeatures live in Linear and are promoted by the user; historical repository records remain
 durable evidence rather than a second work board.
 
-Commands find the project by walking up to the nearest `dydo.json`; `dydo validate` is the exception
+Commands find the project by walking up to the nearest `dydo.json`; the docs commands stop at a
+nested repository of its own. `dydo validate` is another exception
 and reads it from the current directory. `dydo check`, `dydo graph` and `dydo validate` take
 `--root <dir>` to work on another project: `<dir>` is a directory, or a file inside the project (the
 walk starts at its folder). They walk up to the nearest `dydo.json`, read
@@ -60,11 +61,11 @@ or is a path to it, runs nothing and exits `2`.
 
 ## Guard Command
 
-[Guard Command](./dydo-commands-core.md#guard-command)
+[Guard Command](./dydo-commands-guard.md#guard-command)
 
 ### dydo guard
 
-[dydo guard](./dydo-commands-core.md#dydo-guard)
+[dydo guard](./dydo-commands-guard.md#dydo-guard)
 
 ## Linear Commands
 
@@ -120,7 +121,7 @@ or is a path to it, runs nothing and exits `2`.
 
 ### dydo pr-ready
 
-[dydo pr-ready](./dydo-commands-delivery.md#dydo-pr-ready)
+[dydo pr-ready](./dydo-commands-pr-ready.md#dydo-pr-ready)
 
 ### dydo merge
 

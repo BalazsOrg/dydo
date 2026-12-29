@@ -45,7 +45,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             {
                 dependencies.Checkpoint("before-fetch");
                 CheckSpace(repository.Common, Estimate(cwd, manifest), config);
-                SafeDeleteGit.Require(directory, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-recurse-submodules", "--", remote!, $"refs/heads/{branch}:{fetchedRef}");
+                RemoteGit.Require(RemoteGit.Fetch(directory, isolated: true, "-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "--no-recurse-submodules", "--", remote!, $"refs/heads/{branch}:{fetchedRef}"), $"git fetch {remote} failed");
                 if (SafeDeleteGit.Ref(directory, fetchedRef) != remoteOid) throw new InvalidDataException("Remote moved during fetch; retained");
                 CheckSpace(repository.Common, Estimate(cwd, manifest), config);
             }
@@ -187,7 +187,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
                 Recheck(repository, manifest, tree, dependencies);
                 if (!SafeDeleteHistory.Copies(directory, manifest.Remote!, manifest.Branch!).SequenceEqual(manifest.Copies))
                     throw new InvalidDataException("The copy of the remote branch changed; target retained");
-                SafeDeleteGit.Require(directory, "push", $"--force-with-lease=refs/heads/{manifest.Branch}:{manifest.RemoteOid}", "--", manifest.Remote!, $":refs/heads/{manifest.Branch}");
+                RemoteGit.Require(RemoteGit.Push(directory, isolated: true, "push", $"--force-with-lease=refs/heads/{manifest.Branch}:{manifest.RemoteOid}", "--", manifest.Remote!, $":refs/heads/{manifest.Branch}"), $"git push {manifest.Remote} failed");
                 _gitHubTarget!.DeletedByInvocation = true;
                 manifest.DeleteOutcome = "remote deleted; worktree/local branch retained"; store.Save(entry, manifest);
             }
@@ -211,7 +211,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
                 if (tree == null) Recheck(repository, manifest, null, dependencies);
                 else CheckBranchReflog(repository.Directory, manifest);
                 manifest.DeleteOutcome += "; local deletion pending"; store.Save(entry, manifest);
-                SafeDeleteGit.Require(directory, "update-ref", "--no-deref", "-d", "refs/heads/" + manifest.Branch, manifest.LocalOid);
+                if (LinkedWorktree.DeleteBranch(directory, manifest.Branch!, manifest.LocalOid) is { } kept) throw new InvalidDataException($"Local branch retained: {kept}");
             }
             manifest.DeleteOutcome = "complete: captured remote/worktree/local targets removed (absent components required no deletion)";
             store.Save(entry, manifest);
@@ -286,6 +286,7 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
 
     private int Execute(Action action, string? advice = null)
     {
+        GitRunner.ForgetTheCallersRepository();
         try { action(); return 0; }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
         {

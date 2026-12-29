@@ -6,8 +6,9 @@ using DynaDocs.Utils;
 /// What removing a worktree would lose now: its files (<see cref="Plan"/>), its tracked work as trees
 /// (<see cref="Snapshot"/>) and the commits nothing else holds (<see cref="Commits"/>). A tree whose folder is gone
 /// has no files, but git's record of it (<see cref="Directory"/>) still names commits and can hold staged work.
+/// <see cref="Nested"/> is the state of the repositories inside, which are not archived but have to be the ones that were judged.
 /// </summary>
-internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, UncommittedSnapshot Snapshot, ArchivePlan Plan, IReadOnlyList<string> Commits) : IDisposable
+internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, UncommittedSnapshot Snapshot, ArchivePlan Plan, IReadOnlyList<string> Commits, IReadOnlyList<string> Nested) : IDisposable
 {
     public bool IsEmpty => Plan.IsEmpty && Commits.Count == 0;
 
@@ -24,13 +25,14 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
                 ? SafeDeleteGit.Require(directory, "rev-parse", "--verify", "HEAD") != tree.Head
                 : SafeDeleteGit.Read(directory, "symbolic-ref", "-q", "HEAD").Text.Trim() != "refs/heads/" + tree.Branch)
             throw new InvalidDataException("its HEAD moved while it was being read; run this again");
+        // First, so that the worktree's own contents are read last.
+        var (onlyLogged, nested) = NestedRepositories.Read(folder ? tree.Path : null, SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir"));
         var snapshot = folder ? UncommittedSnapshot.Take(directory, tree.Head!) : UncommittedSnapshot.Staged(directory, tree.Head!);
         try
         {
             var plan = folder ? ArchivePlan.Collect(directory, snapshot.Tracked, evidenceRoots) : new ArchivePlan(snapshot.Tracked, [], [], [], [], [], 0, []);
-            plan = plan with { LeftOut = [.. plan.LeftOut, .. NestedRepositories.OnlyLogged(folder ? tree.Path : null, SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir")),
-                .. branchGoes ? Description(directory, tree.Branch!) : []] };
-            return new WorktreeWork(tree, directory, snapshot, plan, holders.Unheld(Own(tree, directory, branchGoes)));
+            plan = plan with { LeftOut = [.. plan.LeftOut, .. onlyLogged, .. branchGoes ? Description(directory, tree.Branch!) : []] };
+            return new WorktreeWork(tree, directory, snapshot, plan, holders.Unheld(Own(tree, directory, branchGoes)), nested);
         }
         catch
         {
@@ -40,21 +42,14 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
     }
 
     /// <summary>The folder git keeps for a linked worktree, found without the worktree's own folder.</summary>
-    public static string Record(WorktreeEntry tree, string gitCommonDirectory)
-    {
-        var records = Path.Combine(gitCommonDirectory, "worktrees");
-        return (System.IO.Directory.Exists(records) ? System.IO.Directory.EnumerateDirectories(records) : []).FirstOrDefault(record =>
-        {
-            var pointer = Path.Combine(record, "gitdir");
-            return File.Exists(pointer)
-                && PathContainment.Same(Path.GetFullPath(File.ReadAllText(pointer).Trim(), record), Path.Combine(tree.Path, ".git"));
-        }) ?? throw new InvalidDataException("git's own record of it cannot be found, so what it holds is unknown");
-    }
+    private static string Record(WorktreeEntry tree, string gitCommonDirectory) =>
+        LinkedWorktree.Registered(gitCommonDirectory).FirstOrDefault(other => PathContainment.Same(other.Folder, PathContainment.Real(tree.Path))).Record
+            ?? throw new InvalidDataException("git's own record of it cannot be found, so what it holds is unknown");
 
     /// <summary>Whether the tree still holds exactly what <paramref name="before"/> read and <paramref name="entry"/> archived.</summary>
     public bool Matches(WorktreeWork before, string? entry)
     {
-        if (Directory != before.Directory || !Commits.SequenceEqual(before.Commits) || !Snapshot.SameTrees(before.Snapshot) || !Plan.Matches(before.Plan))
+        if (Directory != before.Directory || !Nested.SequenceEqual(before.Nested) || !Commits.SequenceEqual(before.Commits) || !Snapshot.SameTrees(before.Snapshot) || !Plan.Matches(before.Plan))
             return false;
         // The copied files are compared with what the entry recorded.
         return entry == null || UncommittedArchive.Read(entry).Files!.Where(file => file.Sha256 != null)

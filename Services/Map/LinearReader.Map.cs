@@ -1,6 +1,5 @@
 namespace DynaDocs.Services.Map;
 
-using System.Globalization;
 using System.Text.Json;
 using DynaDocs.Services.Map.Contract;
 
@@ -9,13 +8,15 @@ internal sealed partial class LinearReader
     // What the map shows (dydo 4.0.0 S19, S21): open tickets, and those closed in the last 3 days by Linear's own
     // clock. Linear stamps a duplicate as canceled.
     private const string MapWindow = $$"""{{OpenTickets}} { completedAt: { gte: "-P3D" } } { canceledAt: { gte: "-P3D" } }""";
-    private static readonly TimeSpan Window = TimeSpan.FromDays(3);
+
+    // How many tickets one read of older Reviews asks about. Each adds its key to the filter.
+    private const int ReviewedAtOnce = 100;
 
     private const string MapIssuesQuery = $$"""
         query MapIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
             id name url
-            issues(first: 55, after: $after, filter: { or: [{{MapWindow}} {{CompletedReviews}}] }) {
+            issues(first: 55, after: $after, filter: { or: [{{MapWindow}}] }) {
               pageInfo { hasNextPage endCursor }
               nodes { {{WorkFields}} }
             }
@@ -39,12 +40,13 @@ internal sealed partial class LinearReader
                 return project.GetProperty("issues");
             },
             nodes.Add, ct);
-        // Older Reviews come for their verdicts alone; the map draws them no more than any other ticket closed long ago.
-        var byAge = nodes.ToLookup(node => ToIssue(node) is { State.Type: "completed", ClosedAt: { } closed }
-            && now - DateTimeOffset.Parse(closed, CultureInfo.InvariantCulture) > Window);
-        var drawn = await WithAncestorsAsync(Text(project, "id"), [.. byAge[false]], ct);
+        var drawn = await WithAncestorsAsync(Text(project, "id"), nodes, ct);
         var shown = drawn.Select(node => Text(node, "id")).ToHashSet();
-        var work = await ReadWorkAsync([.. drawn, .. byAge[true].Where(review => !shown.Contains(Text(review, "id")))], ct);
+        var parts = new WorkParts();
+        await AddWorkAsync(parts, drawn, ct);
+        // Older Reviews come for their verdicts alone; the map draws them no more than any other ticket closed long ago.
+        await AddWorkAsync(parts, await OlderReviewsAsync(Text(project, "id"), drawn, parts.Relations, ct), ct);
+        var work = await CompleteAsync(parts, ct);
 
         var running = new RunningWork(work, now);
         var issues = work.Issues.Where(issue => shown.Contains(issue.Id)).Select(issue => issue with { Work = WorkOn(issue, running) }).ToList();
@@ -66,6 +68,43 @@ internal sealed partial class LinearReader
             running.Rounds.Verdicts.GetValueOrDefault(issue.Id),
             running.IsQuiet(issue));
         return work is { Now.Count: 0, Verdict: null, Quiet: false } ? null : work;
+    }
+
+    // The Reviews closed before the window that judge a drawn ticket, found from that ticket the three ways ReviewRounds
+    // places one: its key in their title, it above them, or a link. A key is also found inside a longer one and where a
+    // title only mentions it, so titles are read first, and in full only the Reviews that pass the same rule.
+    private async Task<List<JsonElement>> OlderReviewsAsync(
+        string projectId, List<JsonElement> drawn, List<MapRelation> relations, CancellationToken ct)
+    {
+        var issues = drawn.ConvertAll(ToIssue);
+        var keys = issues.Select(issue => issue.Identifier).ToHashSet();
+        var judging = new HashSet<string>();
+        foreach (var asked in issues.Chunk(ReviewedAtOnce))
+        {
+            // A Review under or beside another Review is no round of it.
+            var work = asked.Where(issue => !issue.HasLabel("Review")).Select(issue => issue.Id).ToHashSet();
+            var linked = relations.Where(relation => work.Contains(relation.From) || work.Contains(relation.To))
+                .SelectMany(relation => new[] { relation.From, relation.To }).ToHashSet();
+            var places = asked.Select(issue => $$"""{ title: { contains: "{{issue.Identifier}}" } }""").ToList();
+            if (work.Count > 0)
+                places.Add($$"""{ parent: { id: { in: [{{Quoted(work)}}] } } }""");
+            if (linked.Count > 0)
+                places.Add($$"""{ id: { in: [{{Quoted(linked)}}] } }""");
+            var found = await IssuesAsync("MapReviewsOf", 250, $$"""
+                { project: { id: { eq: "{{projectId}}" } } }, {{CompletedReviews}}, { completedAt: { lt: "-P3D" } },
+                { or: [{{string.Join(", ", places)}}] }
+                """, "id identifier title parent { id }", ct);
+            judging.UnionWith(found.Where(review =>
+            {
+                var named = ReviewRounds.KeysNamed(Text(review, "identifier"), Text(review, "title"));
+                if (named.Count > 0)
+                    return named.Overlaps(keys);
+                return Optional(review, "parent") is { } parent ? work.Contains(Text(parent, "id")) : linked.Contains(Text(review, "id"));
+            }).Select(review => Text(review, "id")));
+        }
+
+        judging.ExceptWith(issues.Select(issue => issue.Id));
+        return await IssuesByIdAsync("MapOlderReviews", 50, judging, WorkFields, ct);
     }
 
     // A ticket closed long ago stays while something under it is shown, or that work could not be reached (DYD-3248).
@@ -100,14 +139,22 @@ internal sealed partial class LinearReader
     private async Task<List<JsonElement>> IssuesByIdAsync(
         string operation, int first, HashSet<string> ids, string fields, CancellationToken ct, string? filter = null)
     {
-        var found = new List<JsonElement>();
         if (ids.Count == 0)
-            return found;
+            return [];
 
-        var only = $$"""{ id: { in: [{{string.Join(", ", ids.Select(id => $"\"{id}\""))}}] } }""";
+        var only = $$"""{ id: { in: [{{Quoted(ids)}}] } }""";
+        return await IssuesAsync(operation, first, only + (filter is null ? "" : $", {{ {filter} }}"), fields, ct);
+    }
+
+    private static string Quoted(IEnumerable<string> ids) => string.Join(", ", ids.Select(id => $"\"{id}\""));
+
+    /// <summary>The tickets that every one of <paramref name="filters"/> lets through.</summary>
+    private async Task<List<JsonElement>> IssuesAsync(string operation, int first, string filters, string fields, CancellationToken ct)
+    {
+        var found = new List<JsonElement>();
         var query = $$"""
             query {{operation}}($after: String) {
-              issues(first: {{first}}, after: $after, filter: { and: [{{only}}{{(filter is null ? "" : $", {{ {filter} }}")}}] }) {
+              issues(first: {{first}}, after: $after, filter: { and: [{{filters}}] }) {
                 nodes { {{fields}} }
                 pageInfo { hasNextPage endCursor }
               }

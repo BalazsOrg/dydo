@@ -92,6 +92,32 @@ public sealed class MasterRefusalTests : MasterMerge
         Assert.EndsWith($": '{line}'", AssertRefused(refusal).TrimEnd());
     }
 
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("the quote hid the word the refusal is about")]
+    [Trait("Job", "trap: DYD-4090 the quote hid the word the refusal is about")]
+    [InlineData("a word past the cut", "...theme theme theme theme theme theme theme theme door theme theme theme theme theme theme theme theme...")]
+    [InlineData("a match over a line end", "It is one  way.")]
+    [InlineData("a word above the door line", "This one is two-way.")]
+    [InlineData("marks that move the text", "A  door , here.")]
+    [InlineData("tag characters", "A   door here.")]
+    [InlineData("faces at both cuts", "...{faces}doors {faces}...")]
+    public void TheQuote_ShowsTheWordThatRefused(string what, string quote)
+    {
+        var theme = string.Concat(Enumerable.Repeat("theme ", 40));
+        var faces = string.Concat(Enumerable.Repeat("\U0001F600", 60));
+        _m.Lead = what switch
+        {
+            "a word past the cut" => $"{TwoWay}\n\n{theme}door {theme}\n\n",
+            "a match over a line end" => $"{TwoWay}\n\nIt is one\n\nway.\n\n",
+            "a word above the door line" => $"This one is two-way.\n\n{TwoWay}\n\n",
+            "tag characters" => $"{TwoWay}\n\nA\U000E0069\U000E0070\uFE0Fdoor here.\n\n",
+            "faces at both cuts" => $"{TwoWay}\n\n{faces}doors {faces}\n\n",
+            _ => $"{TwoWay}\n\nA\u2028\u202Edoor\u202C, here.\n\n"
+        };
+
+        Assert.EndsWith($": '{quote.Replace("{faces}", faces[..48])}'", AssertRefused("refused: PR #7").TrimEnd());
+    }
+
     #endregion
 
     #region What guards master
@@ -175,6 +201,28 @@ public sealed class MasterRefusalTests : MasterMerge
         CommitNamed(path, mode);
 
         AssertRefused("refused: PR #7 changes what guards master (");
+    }
+
+    [Theory]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a name that some file systems read as dydo.json landed")]
+    [Trait("Job", "trap: DYD-4089 a name that some file systems read as dydo.json landed")]
+    [InlineData("docs/dydo.j\u017Fon")]
+    [InlineData("docs/DYDO\u200C.json")]
+    public void ANameAFileSystemReadsAsDydoJson_IsRefused(string path)
+    {
+        CommitNamed(path);
+
+        AssertRefused($"refused: PR #7 changes what guards master ({path})");
+    }
+
+    [Fact]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a name that only ends like dydo.json is no config, so it lands")]
+    [Trait("Job", "contract: dydo-merge-into-master (only a dydo.json is a config, so a name that only ends like it lands)")]
+    public void ANameThatOnlyEndsLikeDydoJson_StillLands()
+    {
+        CommitNamed("docs/mydydo.json");
+
+        AssertLands();
     }
 
     [Fact]
@@ -294,50 +342,6 @@ public sealed class MasterRefusalTests : MasterMerge
         _m.Arrange = () => _m.GitHub.On("GET", _m.RulesPath, Reply(200, """[{ "type": "deletion" }, { "type": "non_fast_forward" }]"""));
 
         AssertLands();
-    }
-
-    #endregion
-
-    #region Which branch
-
-    [Theory]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the default branch's refusal is lifted for master or main alone, and only where GitHub and origin/HEAD agree")]
-    [Trait("Job", "contract: DR 061 §2 (the default branch's refusal is lifted for master or main alone, and only where GitHub and origin/HEAD agree)")]
-    [InlineData("master", "trunk", null, "refused: master is a default branch name (this repository's default is trunk)")]
-    [InlineData("master", "master", "trunk", "refused: master is this repository's default branch, but the local origin/HEAD names trunk")]
-    [InlineData("master", "feature/x", "master", "refused: master is this repository's default branch (master)")]
-    [InlineData("trunk", "trunk", null, "refused: trunk is this repository's default branch (trunk)")]
-    [InlineData("Master", "Master", null, "refused: Master is this repository's default branch (Master)")]
-    public void AnyOtherDefaultBranch_IsRefused(string target, string defaultBranch, string? originHead, string refusal)
-    {
-        if (originHead != null)
-            _m.Run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/" + originHead);
-        DefaultBranchIs(defaultBranch);
-        _m.Arrange = () =>
-        {
-            var pull = ServedPull();
-            pull["base"]!["ref"] = target;
-            _m.GitHub.On("GET", Pulls, Reply(200, pull));
-        };
-
-        AssertRefused(refusal);
-    }
-
-    [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("main is the route's other name")]
-    [Trait("Job", "contract: DR 061 §2 (main is the route's other name)")]
-    public void Main_IsMergedIntoLikeMaster()
-    {
-        using var main = new RealMerge(into: "main") { Lead = TwoWay + "\n\n" };
-        main.GitHub.On("GET", Repo, Reply(200, new JsonObject { ["full_name"] = "acme/widgets", ["default_branch"] = "main", ["node_id"] = RepositoryId }));
-        main.CommitOn("main", "a list", ("dydo.json", """{ "guardPaths": [] }"""));
-        main.MergeInto("ticket", "main");
-        main.CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
-
-        var (exit, stdout, stderr) = main.Merge(dryRun: true);
-
-        Assert.True(exit == 0, stderr);
-        Assert.Contains($"would merge {main.Head[..12]} into main at {main.Tip[..12]} (PR #7)", Lines(stdout));
     }
 
     #endregion

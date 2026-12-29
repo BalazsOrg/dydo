@@ -29,8 +29,7 @@ internal static class SurveyRules
                 .Select(issue => Finding("pickable", issue, "unstarted, unassigned, no open blocker")),
             .. offerable.Where(issue => issue.State.Type == "backlog" && issue.Assignee is null && blockers[issue.Id].All(IsClosed))
                 .Select(issue => Finding("uncontracted", issue, "Backlog, unassigned, no open blocker")),
-            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0
-                    && issue.Labels.Any(label => label.Name.Equals("Question", StringComparison.OrdinalIgnoreCase)))
+            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0 && issue.HasLabel("Question"))
                 .Select(issue => Finding("question-no-priority", issue, "an open Question with no priority")),
         ];
 
@@ -53,11 +52,8 @@ internal static class SurveyRules
 
     private static bool CanOffer(MapIssue issue)
     {
-        bool HasLabel(string name) =>
-            issue.Labels.Any(label => label.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-
-        var rootInquisition = issue.ParentId is null && HasLabel("Review") && HasLabel("Inquisition");
-        return !rootInquisition && !HasLabel("nit") && issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name));
+        var rootInquisition = issue.ParentId is null && issue.HasLabel("Review") && issue.HasLabel("Inquisition");
+        return !rootInquisition && !issue.HasLabel("nit") && issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name));
     }
 
     private static string KeyPrefix(string key) => key[..(key.LastIndexOf('-') + 1)];

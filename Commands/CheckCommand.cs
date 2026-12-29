@@ -46,14 +46,14 @@ public static class CheckCommand
             if (projectRoot == null)
                 return ExitCodes.ToolError;
 
-            var configService = new ConfigService();
+            var configService = ConfigService.WithinRepositoryOf(projectRoot);
             var config = configService.LoadConfigStrict(projectRoot);
             var configHasErrors = ValidateConfig(config);
             var evidenceProblems = PrReadyCheck.EvidenceProblems(projectRoot);
             foreach (var problem in evidenceProblems)
                 ConsoleOutput.WriteError(problem);
 
-            var docsOutcome = ValidateDocs(path, projectRoot, baseRef);
+            var docsOutcome = ValidateDocs(path, projectRoot, baseRef, configService);
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
@@ -82,7 +82,7 @@ public static class CheckCommand
 
     private record DocsOutcome(bool IsToolError, bool HasErrors, bool HasWarnings);
 
-    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef)
+    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
     {
         var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
@@ -110,7 +110,7 @@ public static class CheckCommand
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
-        var result = CheckDocValidator.Validate(basePath, reportScope, baseRef);
+        var result = CheckDocValidator.Validate(basePath, config, reportScope, baseRef);
         ConsoleOutput.WriteViolations(result);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }

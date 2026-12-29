@@ -25,9 +25,35 @@ internal static class ExplainsCheck
 
     public static List<string> Warnings(string directory, string? baseRef)
     {
-        var docsRoot = DocsFolder.Find(directory);
-        if (docsRoot == null) return [];
-        return Warnings(new DocScanner(new MarkdownParser()).ScanDirectory(docsRoot), docsRoot, baseRef);
+        try
+        {
+            var docsRoot = DocsFolder.Find(directory);
+            if (docsRoot == null) return [];
+            var scanner = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(directory));
+            return Warnings(scanner.ScanDirectory(docsRoot), docsRoot, baseRef);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
+            && ReadsAnotherRepositorysBrokenConfig(directory))
+        {
+            return [$"explains comparison unavailable, a dydo.json of another repository cannot be read: {ex.Message}"];
+        }
+    }
+
+    // Found as the scan finds it: a nested repository's scan never reads the file above, so that one explains no failure of it.
+    private static bool ReadsAnotherRepositorysBrokenConfig(string directory)
+    {
+        var project = ConfigService.WithinRepositoryOf(directory).GetProjectRoot();
+        if (project == null || !GitRunner.Run(directory, "rev-parse", "--git-dir").Ok || ConfigService.SameRepository(project, directory))
+            return false;
+        try
+        {
+            ConfigService.ReadFile(Path.Combine(project, ConfigService.ConfigFileName));
+            return false;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     public static List<string> Warnings(List<DocFile> docs, string docsRoot, string? baseRef)

@@ -4,7 +4,7 @@ using DynaDocs.Services;
 using DynaDocs.Tests.Docs;
 
 /// <summary>
-/// One <c>dydo pr-ready</c> row (dydo/reference/dydo-commands-delivery.md): a dydo project of its own,
+/// One <c>dydo pr-ready</c> row (dydo/reference/dydo-commands-pr-ready.md): a dydo project of its own,
 /// committed on <c>feature</c> and pushed with <c>-u</c> to a local bare origin, with the working
 /// directory at the project. The command runs through the registered command tree, as an agent's
 /// <c>dydo pr-ready</c> does. <see cref="DocsCase"/> allocates it under the clean fixture root and swaps

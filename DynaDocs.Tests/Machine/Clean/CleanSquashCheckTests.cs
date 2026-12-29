@@ -39,6 +39,44 @@ public sealed class CleanSquashCheckTests : IDisposable
             Assert.Equal(tip, sha256.Tip("refs/heads/feature"));
     }
 
+    [Theory]
+    [InlineData("squash", "deleted (no changes left to merge into origin/master)")]
+    [InlineData("rebase", "deleted (no changes left to merge into origin/master)")]
+    [InlineData("squash, then a commit", "kept (not merged into origin/master)")]
+    [Trait("Job", "trap: DYD-4670, in a shallow clone the squash check walked past the end of the history and kept every squash-merged branch; twin: work after the squash stays")]
+    public void InAShallowClone_TheSquashCheckDecides(string landing, string outcome)
+    {
+        CommitFile(_case.Main, "older.txt", "older\n");
+        Git(_case.Main, "push", "-q", "origin", "master");
+        var shallow = Path.Combine(_case.Root, "shallow");
+        Git(_case.Root, "clone", "-q", "--depth=1", "file://" + _case.Origin, shallow);
+        foreach (var (key, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false") })
+            Git(shallow, "config", key, value);
+        var tree = Path.Combine(_case.Root, "on-feature");
+        Git(shallow, "worktree", "add", "-q", "-b", "feature", tree);
+        CommitFile(tree, "one.txt", "first\n");
+        CommitFile(tree, "two.txt", "second\n");
+        Git(_case.Main, "fetch", "-q", tree, "feature:feature");
+        CommitFile(_case.Main, "other.txt", "master moved on\n");
+        if (landing == "rebase")
+        {
+            Git(_case.Main, "cherry-pick", "feature~1", "feature");
+            Git(_case.Main, "push", "-q", "origin", "master");
+        }
+        else
+        {
+            _case.SquashIntoOriginMaster("feature");
+        }
+        if (landing.EndsWith("a commit", StringComparison.Ordinal))
+            CommitFile(tree, "after.txt", "not on origin\n");
+        Environment.CurrentDirectory = shallow;
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0, stdout + stderr);
+        Assert.Contains($"; branch feature {outcome}", LineFor(stdout, tree));
+    }
+
     // Each source sets a "keep mine" driver that would resolve the branch's edit away and make the
     // merge look empty. The scratch merge reads none of them.
     [Theory]

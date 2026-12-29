@@ -19,7 +19,7 @@
   },
   "native": {
     "Commands/StatechartCommand.cs": {
-      "sha256": "2d0a57797eed08347f2587c914eb34bbb42c325f8a2cc9f898c591ad283df9fa",
+      "sha256": "231c6c59b20b5160c9efabad4feb18f621a1e76c332d3ef55c1cc600ff18e1e1",
       "windows": [
         "DiagnoseAsync",
         "VersionAsync"
@@ -78,9 +78,10 @@
       ]
     },
     "Services/SafeDeleteWindowsMetadata.cs": {
-      "sha256": "f9a3c95bb2bcf8e3bbec4a337aefec7358684fa15f5e782cd2f10c52b06ab90e",
+      "sha256": "c8778beb25409bc5d7e4135d5dc5a9906fc854cf03dee9428cef72ce838e6e4b",
       "windows": [
         "Read",
+        "Identity",
         "Apply",
         "CheckStreams"
       ]

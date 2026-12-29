@@ -49,7 +49,8 @@ public static class IndexCommand
             Console.WriteLine();
 
             var parser = new MarkdownParser();
-            var scanner = new DocScanner(parser);
+            var config = string.IsNullOrEmpty(path) ? ConfigService.WithinRepositoryOf(Environment.CurrentDirectory) : new ConfigService();
+            var scanner = new DocScanner(parser, config);
             var generator = new IndexGenerator();
 
             var docs = scanner.ScanDirectory(basePath);

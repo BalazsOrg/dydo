@@ -64,6 +64,18 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.True(silent is { ExitCode: 0, Stdout: "", Stderr: "" }, $"exit {silent.ExitCode}\n{silent.Stdout}{silent.Stderr}");
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-4723 the post-write hook parsed with the whole guard command again would take that command's options, and its subcommands with them, and no test told")]
+    public void ThePostWriteHook_RefusesAnOptionOfTheGuardCommand()
+    {
+        var project = Project();
+        var plain = Write(project, "skills/tdd/SKILL.md", "# TDD\n");
+
+        var result = RunIn(project, PostWrite("Write", plain, project), TimeSpan.Zero, "dotnet", Dydo([.. Codex, "--action", "read"]));
+
+        Assert.True(result.ExitCode != 0 && result.Stderr.Contains("'--action'"), $"exit {result.ExitCode}\n{result.Stdout}{result.Stderr}");
+    }
+
     // sh enters the folder, deletes it, and execs the hook with the host's own argv.
     [SkippableTheory]
     [Trait("Job", "trap: DYD-1898 the wired hook aborted at CLI startup when its working directory had been deleted; on Claude's and Codex's argv it must exit 0 and still nudge")]

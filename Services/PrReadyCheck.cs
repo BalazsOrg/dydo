@@ -134,9 +134,10 @@ internal static class PrReadyCheck
         var docs = DocsFolder.RootOf(project);
         // Git resolves symlinked ancestors before reporting a repository-relative prefix.
         var location = GitRunner.Run(docs, "rev-parse", "--show-toplevel", "--show-prefix");
-        var lines = location.Text.Replace("\r\n", "\n").Split('\n');
-        return location.Ok && lines.Length >= 2 && lines[0] == gitRoot
-            ? lines[1] + "project/changelog/"
+        var answer = location.Text.Replace("\r\n", "\n");
+        var toplevel = gitRoot + "\n";
+        return location.Ok && answer.StartsWith(toplevel, StringComparison.Ordinal) && answer.EndsWith('\n')
+            ? answer[toplevel.Length..^1] + "project/changelog/"
             : null;
     }
 

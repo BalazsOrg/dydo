@@ -12,6 +12,7 @@ explains:
   - DynaDocs.Tests/coverage/.python-version
   - DynaDocs.Tests/coverage/sync_testing_example.py
   - DynaDocs.Tests/coverage/gate_inventory.py
+  - DynaDocs.Tests/coverage/release_static.py
   - DynaDocs.csproj
   - dydo/reference/code-check-example/*
 ---

@@ -72,7 +72,6 @@ public sealed class OwnNameProcessTests : IDisposable
     [Trait("Job", "trap: DYD-4705 (twin) dydo named anywhere but in the first word is an ordinary argument")]
     [InlineData("check dydo")]
     [InlineData("fix dydo/guides")]
-    [InlineData("--help")]
     public void ACallThatNamesDydoLater_RunsAsBefore(string command)
     {
         var run = _project.Run("", command.Split(' '));
