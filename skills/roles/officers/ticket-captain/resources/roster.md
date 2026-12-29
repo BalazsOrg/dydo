@@ -18,4 +18,4 @@ Choose among available models that can do the work and meet the independence rul
 
 **A model at its limit**
 
-Switch to another eligible model and record the switch on the ticket. If you cannot make the switch, tell your officer. Never ask the user to choose a model because of a usage limit.
+Low remaining quota alone rules out no model. At the limit, switch to another eligible model and record the switch on the ticket. If you cannot make the switch, tell your officer. Never ask the user to choose a model because of a usage limit.

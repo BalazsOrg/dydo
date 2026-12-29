@@ -4,6 +4,7 @@ Your ticket needs more than one agent. Cut it into sub-tickets, one for each par
 
 **Cut the parts in sight**
 
+- Parts that already stand below your ticket are cut. Check their contracts and go on to “Dispatch”.
 - Cut only the parts whose contract you can write now. What a part finds shows you the next parts. Never cut the whole at once.
 - Cut along understanding. Each part fits one agent. Work that requires the same understanding stays together.
 - A part waits only on what it really needs. Everything else runs at once.
