@@ -44,6 +44,15 @@ Local changes:
   the first one the model lacks; upstream builds the whole product first. The loop check
   compares an exit's label and whole destination with the steps of the loop's own states;
   upstream compares each region alone. `test/regions.test.ts` covers both.
+- `passes/step-notes.ts` and `passes/path-evidence.ts`, called from `pipeline.ts`, make the
+  report's sentences from what was observed and leave upstream's `label.ts`, `mermaid.ts`
+  and `report.ts` whole. A step's note names every change it was seen to make: regions
+  together, one alone, none. On a chart of bug paths the notes speak of these paths, the
+  legend says "in at least one case" where no state behind the mark is known to pass, and
+  the report says when a state may break a rule that the chart does not mark there. Seven
+  recorded reports (`LoginGuarded`, `LoginParallel`, `MediaPlayer`, `MediaPlayerFixed`,
+  `MediaPlayerProps`, `TwoPhase`, `TwoPhaseFixed`) changed in their step notes only.
+  `test/wording.test.ts` covers both.
 - CLI output validation, worker launch and publication are local functions
   to meet the cognitive-complexity limit; verdict classification avoids a nested ternary.
   Native lifecycle tests retain real tool execution with absolute, relative, bare and
