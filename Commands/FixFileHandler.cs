@@ -66,11 +66,10 @@ internal static class FixFileHandler
     {
         var project = DocsFolder.ProjectDirectory(Environment.CurrentDirectory);
         var links = new List<(string Target, string Source)>();
-        foreach (var file in Directory.EnumerateFiles(project, "*.md", DocScanner.ScanOptions))
+        foreach (var file in ProjectMarkdown(project))
         {
             var relative = Path.GetRelativePath(project, file);
-            if (relative.Split(Path.DirectorySeparatorChar).Contains(".git")) continue;
-            foreach (var link in LinkExtractor.Extract(File.ReadAllText(file), includeReferences: true))
+            foreach (var link in ReadLinks(file))
             {
                 if (link.Type == LinkType.External || link.Target.Length == 0) continue;
                 var target = link.Type == LinkType.Wikilink
@@ -80,6 +79,39 @@ internal static class FixFileHandler
             }
         }
         return links.ToLookup(pair => pair.Target, pair => pair.Source, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> ProjectMarkdown(string project)
+    {
+        var pending = new Stack<string>();
+        pending.Push(project);
+        while (pending.TryPop(out var folder))
+        {
+            FileSystemInfo[] entries;
+            try { entries = new DirectoryInfo(folder).GetFileSystemInfos(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ConsoleOutput.WriteWarning($"Could not check incoming links in {folder}: {ex.Message}");
+                continue;
+            }
+
+            foreach (var entry in entries)
+            {
+                if (entry.Name == ".git" || entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (entry is DirectoryInfo) pending.Push(entry.FullName);
+                else if (entry.Extension.Equals(".md", StringComparison.OrdinalIgnoreCase)) yield return entry.FullName;
+            }
+        }
+    }
+
+    private static List<LinkInfo> ReadLinks(string file)
+    {
+        try { return LinkExtractor.Extract(File.ReadAllText(file), includeReferences: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            ConsoleOutput.WriteWarning($"Could not check incoming links in {file}: {ex.Message}");
+            return [];
+        }
     }
 
     private static string WikiName(string target) =>

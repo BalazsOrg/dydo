@@ -7,8 +7,19 @@ public sealed class DocsSafetyTests
     {
         using var d = new DocsCase("""{"scanExclude":[]}""");
         var before = d.Snapshot();
-        d.Expect(0, "fix");
+        Assert.Contains("_system/.local/", d.Expect(0, "fix").Output);
         Assert.Equal(before, d.Snapshot());
+    }
+
+    [Fact, Trait("Job", "trap: DYD-5267 fix refused the project folder containing its docs")]
+    public void ProjectScopeOnlyRepairsDocs()
+    {
+        using var d = new DocsCase();
+        d.Write("My Page.md", DocsCase.Hub);
+        var outside = d.WriteFile("Other Page.md", DocsCase.Hub);
+        d.Expect(0, "fix", ".");
+        Assert.True(d.Exists("my-page.md"));
+        Assert.True(File.Exists(outside));
     }
 
     [Fact, Trait("Job", "trap: DYD-4409 a linked folder led fix out of the docs")]

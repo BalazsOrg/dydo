@@ -57,6 +57,10 @@ public static class FixCommand
             if (docs == null)
                 return ExitCodes.ToolError;
 
+            if (configService.LoadConfig(scope.CorpusRoot) is { } config)
+                foreach (var problem in CheckConfigValidator.Validate(config))
+                    ConsoleOutput.WriteWarning(problem);
+
             Console.WriteLine("FIXED:");
 
             var renamedFilePath = scope.FilePath == null ? null : GetKebabDestination(scope.FilePath);
@@ -123,7 +127,15 @@ public static class FixCommand
         if (string.IsNullOrEmpty(path)) return new FixScope(root, null, null);
 
         var full = Path.GetFullPath(path);
-        if (Directory.Exists(full) && PathContainment.ScopeSame(root, full))
+        var project = DocsFolder.ProjectDirectory(start);
+        if (!PathContainment.ScopeWithin(full, project))
+        {
+            var real = PathContainment.Real(path, start);
+            var realProject = PathContainment.Real(project);
+            if (PathContainment.Within(real, realProject))
+                full = Path.Combine(project, Path.GetRelativePath(realProject, real));
+        }
+        if (Directory.Exists(full) && PathContainment.ScopeWithin(full, project) && PathContainment.ScopeWithin(root, full))
             return new FixScope(root, null, null);
         if (!PathContainment.ScopeWithin(full, root))
             error = $"Path is outside the docs tree: {path}";
