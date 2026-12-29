@@ -120,16 +120,22 @@ jobs:
           - os: windows-latest
             name: windows
             platforms: win-x64
+            archives: dydo-win-x64.zip
           - os: ubuntu-latest
             name: linux-x64
             platforms: linux-x64
+            archives: dydo-linux-x64.tar.gz
           - os: ubuntu-latest
             name: linux-arm64
             platforms: linux-arm64
-          # One Mac builds both programs, because GitHub seldom has one free.
+            archives: dydo-linux-arm64.tar.gz
+          # One Mac builds both: GitHub seldom has one free.
           - os: macos-latest
             name: macos
             platforms: osx-arm64 osx-x64
+            archives: |
+              dydo-osx-arm64.tar.gz
+              dydo-osx-x64.tar.gz
 
     runs-on: ${{ matrix.os }}
 
@@ -169,14 +175,12 @@ jobs:
         if: matrix.os != 'windows-latest'
         run: bash lint/build-programs.sh ${{ matrix.platforms }}
 
-      # A repeated job replaces what its last try uploaded.
+      # By name: `release` publishes whatever is in here. A repeated job replaces its last upload.
       - name: Upload the archives
         uses: actions/upload-artifact@v4
         with:
           name: dydo-program-${{ matrix.name }}
-          path: |
-            dydo-*.tar.gz
-            dydo-*.zip
+          path: ${{ matrix.archives }}
           if-no-files-found: error
           overwrite: true
 
@@ -189,7 +193,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # Not after `build`: it uses none of the programs, and it takes nearly two hours. The jobs that publish need both.
+  # Not after `build`: it uses none of the programs and takes nearly two hours. What publishes needs both.
   validation:
     needs: viewer
     runs-on: windows-latest
@@ -302,7 +306,7 @@ jobs:
           released=$(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName')
           .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/release_static.py --released $released
 
-      # A report, not a gate: most of these tests run on Windows nowhere else.
+      # A report: most of these tests run on Windows nowhere else.
       - name: Report the full .NET suite on Windows
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -313,7 +317,7 @@ jobs:
           --logger 'trx;LogFileName=windows-full.trx'
           --results-directory '${{ github.workspace }}/DynaDocs.Tests/TestResults/windows-full'
 
-      # The facade's per-row results and command logs, so a failed row carries its detail.
+      # The facade's results and command logs, so a failed row carries its detail.
       - name: Upload validation evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -372,7 +376,7 @@ jobs:
           pattern: tool-*
           merge-multiple: true
 
-      # dydo's licence and the third-party notices are part of what it checks.
+      # It also checks dydo's licence and the third-party notices.
       - name: Check package contents
         run: >-
           bash lint/check-packages.sh
@@ -388,7 +392,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      # Each archive is named, so a missing one fails the check too.
+      # Each archive is named, so a missing one fails too.
       - name: Download the release archives
         uses: actions/download-artifact@v4
         with:
@@ -402,7 +406,7 @@ jobs:
           '${{ runner.temp }}'/archives/dydo-{linux-x64,linux-arm64,osx-x64,osx-arm64}.tar.gz
           '${{ runner.temp }}'/archives/dydo-win-x64.zip
 
-      # Projects install the plugin from the GitHub release; the stack records give its address.
+      # Projects install it from the GitHub release; the stack records give its address.
       - name: Upload eslint-plugin-dydo
         uses: actions/upload-artifact@v4
         with:
@@ -411,7 +415,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # What is published has been started: every package and archive, from the very files that go out.
+  # Every package and archive is started, from the very files that go out.
   start-packages:
     needs: lint-packages
     strategy:
@@ -480,7 +484,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          # The binaries and the ESLint plugin; the viewer-dist bundle is already embedded in the binaries.
+          # The binaries and the ESLint plugin; the binaries hold the viewer.
           pattern: dydo-*
           merge-multiple: true
 
@@ -520,7 +524,7 @@ jobs:
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      # The very files lint-packages checked and start-packages started; the pins job made their version the tag's.
+      # The very files that were checked and started. The pins job made their version the tag's.
       - name: Download the checked NuGet packages
         uses: actions/download-artifact@v4
         with:

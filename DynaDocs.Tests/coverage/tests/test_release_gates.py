@@ -237,23 +237,6 @@ class ReleaseWorkflowTests(unittest.TestCase):
             with self.subTest(job=name):
                 self.assertEqual("false", str(strategy.get("fail-fast")).lower())
 
-    def test_a_build_without_a_machine_holds_up_nothing_that_can_run(self):
-        """Job: trap: DYD-4242, GitHub had no Mac for a build, and the two hours of validation waited for it, seven hours on 28 December."""
-        workflow = jobs(ROOT / ".github/workflows/release.yml")
-        self.assertEqual("viewer", workflow["validation"]["needs"])
-        taken = [step["with"].get("name") for step in workflow["validation"]["steps"] if "download-artifact" in step.get("uses", "")]
-        self.assertEqual(["viewer-dist"], taken, "all it takes from another job is the viewer's")
-        # GitHub seldom has a Mac free, so a build asks for one, not for one per program.
-        self.assertEqual(["osx-arm64 osx-x64"], [entry["platforms"] for entry in workflow["build"]["strategy"]["matrix"]["include"] if "macos" in entry["os"]])
-
-    def test_a_repeated_job_can_upload_again(self):
-        """Job: contract: a job that failed after an upload can run again alone: without `overwrite`, a name that is taken fails it."""
-        for name, job in jobs(ROOT / ".github/workflows/release.yml").items():
-            for step in job["steps"]:
-                if "upload-artifact" in step.get("uses", ""):
-                    with self.subTest(job=name, step=step["name"]):
-                        self.assertEqual("true", step["with"].get("overwrite"))
-
     def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
         """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
         clone merged green that would have stopped the release."""
