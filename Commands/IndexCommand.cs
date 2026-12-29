@@ -59,9 +59,11 @@ public static class IndexCommand
             var content = generator.Generate(docs, basePath);
 
             var generated = Stamp(content);
-            if (previous != null && previous.Text != content && !IsGenerated(previous.Text))
+            if (previous != null && previous.Text != content && !IsGenerated(previous.Text) && !IndexGenerator.IsLegacyIndex(previous.Text))
             {
-                ConsoleOutput.WriteError($"Kept authored {indexPath}. Move it aside to generate a new index.");
+                ConsoleOutput.WriteError($"Kept {indexPath}. Ask the owner to review the navigation.");
+                foreach (var link in LinkExtractor.Extract(content).Where(link => !previous.Text.Contains(link.Target, StringComparison.Ordinal)))
+                    ConsoleOutput.WriteError($"Suggested addition: {link.RawText}");
                 return ExitCodes.ToolError;
             }
             if (previous?.Text != generated)
@@ -91,12 +93,12 @@ public static class IndexCommand
     private const string Marker = "<!-- dydo index ";
 
     private static string Stamp(string body) =>
-        body + Marker + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body))) + " -->\n";
+        body + Marker + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body.ReplaceLineEndings("\n")))) + " -->\n";
 
     private static bool IsGenerated(string text)
     {
         var marker = text.LastIndexOf(Marker, StringComparison.Ordinal);
-        return marker >= 0 && text == Stamp(text[..marker]);
+        return marker >= 0 && text.ReplaceLineEndings("\n") == Stamp(text[..marker].ReplaceLineEndings("\n"));
     }
 
     private static string? ResolvePath(string? path)

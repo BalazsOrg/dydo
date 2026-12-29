@@ -119,4 +119,49 @@ public sealed class DocsSafetyTests
         d.Expect(2, "index");
         Assert.Equal(before, d.Snapshot());
     }
+
+    [Fact, Trait("Job", "trap: DYD-5266 the unchanged output of the 3.6.0 package stopped refreshing")]
+    public void OnlyAnUneditedLegacyPageCanBeRenewed()
+    {
+        using var d = new DocsCase();
+        const string legacy = """
+        ---
+        area: general
+        type: hub
+        ---
+
+        # DynaDocs Index
+
+        This is the entry point for AI agents and humans exploring the DynaDocs documentation.
+
+        ## How to Navigate
+
+        1. Start with [About This Project](./understand/about.md) if you're new
+        2. Browse by purpose below
+        3. Use the [Glossary](./glossary.md) for term definitions
+
+        ## Documentation Sections
+
+        ### Understand - What Things Are
+        Core concepts, domain knowledge, architecture
+
+        ### Guides - How to Do Things
+        [Development Guides](./guides/_guides.md) - Task-oriented guides for backend, frontend, microservices
+
+        ### Reference - Specs and Lookups
+        *reference/ folder not found*
+
+        ### Project - How We Work
+        *project/ folder not found*
+        """ + "\n\n";
+        d.Write("project/_project.md", DocsCase.Hub);
+        var edited = legacy + "Owner note.";
+        d.Write("index.md", edited);
+        Assert.Contains("./project/_project.md", d.Expect(2, "index").Output);
+        Assert.Equal(edited, d.Read("index.md"));
+
+        d.Write("index.md", legacy);
+        d.Expect(0, "index");
+        Assert.Contains("./project/_project.md", d.Read("index.md"));
+    }
 }
