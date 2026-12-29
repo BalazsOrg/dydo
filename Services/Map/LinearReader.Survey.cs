@@ -43,7 +43,10 @@ internal sealed partial class LinearReader
     /// and what blocks each. Linear filters both, and a closed blocker is looked up by its id, so the Project's
     /// closed tickets are never paged.
     /// </summary>
-    public async Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct)
+    public Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct) =>
+        ReadConsistentlyAsync(() => ReadProjectOnceAsync(projectId, ct));
+
+    private async Task<LinearProjectRead> ReadProjectOnceAsync(string projectId, CancellationToken ct)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
@@ -53,7 +56,7 @@ internal sealed partial class LinearReader
                 project = Found(data, "project", $"Linear has no project {projectId}.");
                 return project.GetProperty("issues");
             },
-            nodes.Add, ct);
+            UniqueTickets(nodes.Add), ct);
         nodes.RemoveAll(IsArchived);
         var open = nodes.Select(ToIssue).ToList();
 
@@ -87,11 +90,11 @@ internal sealed partial class LinearReader
     {
         var free = new List<JsonElement>();
         await PageAsync(FreeLinkedIssuesQuery, [], data => data.GetProperty("issues"),
-            node =>
+            UniqueTickets(node =>
             {
                 if (ProjectOf(node) != projectId)
                     free.Add(node);
-            }, ct);
+            }), ct);
         var byLength = free.ToLookup(node => PageState(node.GetProperty("inverseRelations")).More);
         var longer = await IssuesByIdAsync("LongLinkedIssues", 25, [.. byLength[true].Select(node => Text(node, "id"))],
             $"id inverseRelations(first: 100) {BlockersPage}", ct);

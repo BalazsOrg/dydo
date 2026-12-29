@@ -60,6 +60,34 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         return [.. projects.OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
+    // A repeated ticket may have displaced another, so start over with fresh pages and lookups.
+    private static async Task<T> ReadConsistentlyAsync<T>(Func<Task<T>> read)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return await read(); }
+            catch (IncompleteReadException ex)
+            {
+                if (attempt == 2)
+                    throw MapApiException.LinearError($"Incomplete Linear read after one retry: {ex.Message} Please retry.");
+            }
+        }
+    }
+
+    private sealed class IncompleteReadException(string message) : Exception(message);
+
+    // IDs must be unique within one issue connection, not across independent queries.
+    private static Action<JsonElement> UniqueTickets(Action<JsonElement> accept)
+    {
+        var seen = new HashSet<string>();
+        return node =>
+        {
+            if (!seen.Add(Text(node, "id")))
+                throw new IncompleteReadException("Linear repeated a ticket while paging.");
+            accept(node);
+        };
+    }
+
     private async Task PageAsync(
         string query,
         Dictionary<string, string?> variables,

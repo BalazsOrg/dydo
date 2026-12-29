@@ -121,9 +121,14 @@ dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by P
 dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
-`dydo survey` reads one Project once, with the user's `LINEAR_API_KEY`, and prints plain text. It
+`dydo survey` reads one Project with the user's `LINEAR_API_KEY` and prints plain text. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it. Without a key it prints
 the same key help as [dydo map](#dydo-map) and exits `2` before any request.
+
+Survey, board and map restart the whole read once if Linear repeats a ticket in a paged list or
+omits a started ticket from a history lookup. If the second read is also incomplete, survey and
+board print only an error and exit `2`. The map returns a Linear error and keeps the last saved map.
+A ticket returned with empty history still counts as unchanged since creation.
 
 #### Board
 
