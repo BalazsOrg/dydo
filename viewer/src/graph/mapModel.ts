@@ -32,15 +32,17 @@ export interface MapNode {
 export interface Signals {
   /** How many open shoulds sit under it, at any depth. */
   shoulds: number;
-  /** The open blockers that are in no group with it: they sit outside the card that holds it. */
+  /** The open blockers no arrow comes from: outside the card that holds it, inside the ticket itself, or a ticket around it. */
   blockers: Issue[];
+  /** The open tickets around it that it blocks, to which no arrow goes either. */
+  blocks: Issue[];
   /** The ticket's own closed blockers that are not on this map. */
   passed: Part[];
   /** The quiet ones among it and its sub-issues. */
   quiet: Issue[];
 }
 
-export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], passed: [], quiet: [] };
+export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], blocks: [], passed: [], quiet: [] };
 
 export interface MapEdge {
   id: string;
@@ -99,6 +101,7 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
   const cards = new Cards(tree, view.expanded);
   const edges = visibleEdges(graph, view, cards);
   const blockers = blockersElsewhere(graph, cards);
+  const around = linksAround(whole, everywhere, cards);
   const linkedExternal = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
 
   const shown = (issue: Issue): Issue => ({ ...issue, state: inside.get(issue.id)?.state ?? issue.state });
@@ -120,7 +123,8 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
       linearState: drawn.state.name === issue.state.name ? null : issue.state.name,
       signals: {
         shoulds: under.filter((one) => !isClosed(one) && isShould(one)).length,
-        blockers: blockers.get(issue.id) ?? [],
+        blockers: [...(blockers.get(issue.id) ?? []), ...(around.blockers.get(issue.id) ?? [])],
+        blocks: around.blocks.get(issue.id) ?? [],
         passed: [...(issue.closedBlockers ?? []), ...(passed.get(issue.id) ?? [])],
         quiet: [issue, ...under].filter((one) => one.work?.quiet === true),
       },
@@ -155,12 +159,13 @@ export function platesOn(graph: Graph, at: string | null): string[] {
   return cards.filter((issue) => tree.children(issue.id).length > 0).map((issue) => issue.id);
 }
 
-/** The open tickets elsewhere that block this one or a ticket above it, and so hold up all of its map. */
+/** The open tickets this one waits for, inside it too, and those that hold up a ticket above it from outside that one. */
 export function waitsFor(graph: Graph, at: string): Issue[] {
   const tree = new IssueTree(graph.issues);
-  const [frame, held] = [new Set(tree.path(at)), new Set(tree.descendants(at).map((issue) => issue.id))];
-  const blockers = new Set(graph.relations.filter(({ type, to }) => type === 'blocks' && frame.has(to)).map(({ from }) => from));
-  return [...graph.issues, ...graph.external].filter(({ id, state }) => blockers.has(id) && !held.has(id) && !frame.has(id) && !isClosed({ state }));
+  const frame = new Set(tree.path(at));
+  const holdsUp = ({ type, from, to }: Relation) => type === 'blocks' && (to === at || (frame.has(to) && !tree.path(from).includes(to)));
+  const blockers = new Set(graph.relations.filter(holdsUp).map(({ from }) => from));
+  return [...graph.issues, ...graph.external].filter((issue) => blockers.has(issue.id) && !isClosed(issue));
 }
 
 /** The tickets from the Project down to this one, itself last; none for one that is not on the map. */
@@ -195,7 +200,7 @@ function withoutClosedOutside(level: Graph): { graph: Graph; passed: Map<string,
 
 /**
  * One ticket's map as a graph of its own: what it holds is all there is, and every ticket elsewhere that one of those is
- * linked to stands outside. The ticket itself and those above it are the map's frame, so no link to them is drawn.
+ * linked to stands outside. The ticket itself and those above it are the map's frame: `linksAround` names a link to them.
  */
 function levelOf(graph: Graph, at: string | null): Graph {
   if (at === null) return graph;
@@ -214,7 +219,7 @@ function visibleEdges(graph: Graph, view: ViewOptions, cards: Cards): MapEdge[] 
   for (const relation of graph.relations) {
     if (relation.type === 'related' && !view.showRelated) continue;
     const [source, target] = [cards.cardOf(relation.from), cards.cardOf(relation.to)];
-    // Between a plate and what it holds nothing is drawn, folded or not: the plate around it says that already.
+    // Between a plate and what it holds there is no way for an arrow to go; `linksAround` names such a link instead.
     if (source === target || cards.plateOf(source) === target || cards.plateOf(target) === source) continue;
     const blocker = byId.get(relation.from);
     const muted = relation.type === 'blocks' && blocker !== undefined && isClosed(blocker);
@@ -239,6 +244,23 @@ function blockersElsewhere(graph: Graph, cards: Cards): Map<string, Issue[]> {
     const card = cards.cardOf(to);
     const plate = cards.plateOf(card);
     if (plate !== null && cards.topOf(from) !== plate) found.set(card, [...new Set([...(found.get(card) ?? []), blocker])]);
+  }
+  return found;
+}
+
+/** The open blocking links between a ticket and one around it, at any depth, by the cards here that have to name them. */
+function linksAround(whole: Graph, tree: IssueTree, cards: Cards): Record<'blockers' | 'blocks', Map<string, Issue[]>> {
+  const open = new Map(whole.issues.filter((issue) => !isClosed(issue)).map((issue) => [issue.id, issue]));
+  const found = { blockers: new Map<string, Issue[]>(), blocks: new Map<string, Issue[]>() };
+  const name = (sign: keyof typeof found, card: string, issue: Issue) => found[sign].set(card, [...new Set([...(found[sign].get(card) ?? []), issue])]);
+  const isAround = (id: string, inner: string) => id !== inner && tree.path(inner).includes(id);
+  for (const { type, from, to } of whole.relations) {
+    const [blocker, blocked] = [open.get(from), open.get(to)];
+    if (type !== 'blocks' || blocker === undefined || blocked === undefined) continue;
+    if (isAround(to, from)) {
+      name('blockers', to, blocker);
+      if (isAround(to, cards.cardOf(from))) name('blocks', cards.cardOf(from), blocked);
+    } else if (isAround(from, to) && isAround(from, cards.cardOf(to))) name('blockers', cards.cardOf(to), blocker);
   }
   return found;
 }

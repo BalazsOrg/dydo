@@ -55,12 +55,12 @@ describe('map nodes', () => {
   it('says what runs now, the latest verdict and what asks for a look, on a card and on a plate', () => {
     const work = { now: [{ identifier: 'T-2', title: 'Build it' }, { identifier: 'T-3', title: 'Review r2: T-a' }], verdict: 'FAIL T-9', quiet: true };
     const issue = makeIssue('a', { work });
-    const signals = { shoulds: 2, blockers: [makeIssue('x')], passed: [makeIssue('y'), makeIssue('z')], quiet: [issue] };
+    const signals = { shoulds: 2, blockers: [makeIssue('x')], blocks: [makeIssue('p')], passed: [makeIssue('y'), makeIssue('z')], quiet: [issue] };
     draw({ ...base, issue, signals });
     draw({ ...base, ...holding, issue, signals });
     for (const card of ['.issue-card', '.plate']) {
       expect(document.querySelector(`${card} .card-now`)?.textContent).toBe('now: T-2 Build it+1');
-      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['FAIL', 'liveness', '⛓ T-x', '✓ T-y +1', '2 shoulds']);
+      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['FAIL', 'liveness', '⛓ T-x', 'blocks T-p', '✓ T-y +1', '2 shoulds']);
     }
     expect(screen.getAllByTitle('Latest Review: FAIL T-9')).toHaveLength(2);
   });

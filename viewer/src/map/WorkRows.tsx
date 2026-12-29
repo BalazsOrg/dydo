@@ -31,9 +31,15 @@ export function WorkRows({ node }: { node: MapNode }) {
             </span>
           )}
           {signals.blockers.length > 0 && (
-            <span className="work-chip outside" title={`Open blockers outside this card's group:\n${signals.blockers.map(named).join('\n')}`}>
+            <span className="work-chip outside" title={`Open blockers no arrow comes from:\n${signals.blockers.map(named).join('\n')}`}>
               ⛓ {signals.blockers[0]?.identifier}
               {signals.blockers.length > 1 && ` +${String(signals.blockers.length - 1)}`}
+            </span>
+          )}
+          {signals.blocks.length > 0 && (
+            <span className="work-chip outside passed" title={`It blocks a ticket it is inside of:\n${signals.blocks.map(named).join('\n')}`}>
+              blocks {signals.blocks[0]?.identifier}
+              {signals.blocks.length > 1 && ` +${String(signals.blocks.length - 1)}`}
             </span>
           )}
           {signals.passed.length > 0 && (

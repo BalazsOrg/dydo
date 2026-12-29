@@ -8,6 +8,9 @@ import { LinearLink } from '../map/IssueSummary';
 import { StatusIcon } from '../map/StatusIcon';
 import { useTheme } from '../theme/useTheme';
 
+/** So many of the tickets a map waits for are named; hovering names them all. */
+const NAMED = 3;
+
 interface MapPathProps {
   graph: Graph;
   at: string | null;
@@ -69,7 +72,8 @@ function Standing({ graph, issue }: { graph: Graph; issue: Issue }) {
       {inside !== undefined && <InsideBar inside={inside} open={!isClosed({ state })} />}
       {blockers.length > 0 && (
         <span className="work-chip outside" title={blockers.map(({ identifier, title }) => `${identifier} ${title}`).join('\n')}>
-          waits for {blockers.map(({ identifier }) => identifier).join(', ')}
+          waits for {blockers.slice(0, NAMED).map(({ identifier }) => identifier).join(', ')}
+          {blockers.length > NAMED && ` +${String(blockers.length - NAMED)}`}
         </span>
       )}
     </div>

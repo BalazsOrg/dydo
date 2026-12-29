@@ -27,5 +27,5 @@ export function isRunning({ issue }: MapNode): boolean {
 }
 
 export function hasChips({ issue, signals }: MapNode): boolean {
-  return (issue.work?.verdict ?? null) !== null || signals.shoulds > 0 || signals.blockers.length > 0 || signals.passed.length > 0 || signals.quiet.length > 0;
+  return (issue.work?.verdict ?? null) !== null || signals.shoulds > 0 || signals.blockers.length > 0 || signals.blocks.length > 0 || signals.passed.length > 0 || signals.quiet.length > 0;
 }

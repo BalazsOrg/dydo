@@ -95,13 +95,13 @@ the two agree:
 - **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not
   plain.
 - **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
-- **`⛓ <KEY>`** is an open blocker in another group: one outside the expanded card that holds the ticket.
-  `+<n>` counts the others.
+- **`⛓ <KEY>`** is an open blocker without an arrow: one outside the expanded card that holds the ticket, or
+  one inside or around the ticket itself. `+<n>` counts the others.
+- **`blocks <KEY>`** names a ticket around it that it blocks.
 - **`✓ <KEY>`** is a closed blocker of the ticket that is not on this map; one inside the ticket is only in its bar.
 - **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
 
-A card without any of these stays short, and a closed ticket with nothing inside is smaller still. Hovering
-names every ticket behind the line, `liveness`, `⛓` and `✓`, and the Review behind the verdict.
+A closed ticket with nothing inside is smaller. Hovering names every ticket and Review behind these signs.
 
 The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
 for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so

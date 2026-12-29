@@ -29,7 +29,7 @@ export function Legend() {
         <span className="legend-swatch external-swatch" /> ticket outside this map
       </div>
       <div className="legend-row">
-        <span className="legend-swatch chain-swatch">⛓</span> blocked from outside its group
+        <span className="legend-swatch chain-swatch">⛓</span> open blocker without an arrow
       </div>
       <div className="legend-row">
         <span className="legend-swatch chain-swatch">✓</span> its blocker is closed and off this map

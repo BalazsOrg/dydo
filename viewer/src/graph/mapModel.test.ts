@@ -54,9 +54,19 @@ describe('buildMapModel levels (DYD-5204, points 3 and 4)', () => {
     expect(kinds(buildMapModel(makeGraph([makeIssue('A', { parentId: 'elsewhere' })]), topOnly))).toEqual({ A: 'issue' });
   });
 
-  it('draws no link between a plate and what it holds, as the plate says that already', () => {
-    const graph = makeGraph(tree, [blocks('P', 'A'), blocks('C', 'P'), related('B', 'C')]);
-    expect(buildMapModel(graph, { ...expanded, showRelated: true }).edges).toEqual([]);
+  // Job: trap: DYD-5262, a blocking link between a ticket and one inside it was on no map at all
+  it('draws no arrow between a ticket and one inside it, but names each blocking link where either stands', () => {
+    // C, in B in P, and B itself block P; P blocks A2, which blocks it back. X is linked to nothing.
+    const open = [...tree, makeIssue('A2', { parentId: 'P' })];
+    const graph = makeGraph(open, [blocks('C', 'P'), blocks('B', 'P'), blocks('P', 'A2'), blocks('A2', 'P'), blocks('P', 'A')]);
+    const signs = (view: ViewOptions) =>
+      Object.fromEntries(buildMapModel(graph, view).nodes.map(({ id, signals }) => [id, [signals.blockers, signals.blocks].map((named) => named.map((issue) => issue.id).sort().join())]));
+    const inP = { A: ['', ''], A2: ['P', 'P'], B: ['', 'P'] };
+    expect(signs(topOnly)).toEqual({ P: ['A2,B,C', ''], X: ['', ''] });
+    expect(signs(expanded)).toEqual({ P: ['A2,B,C', ''], ...inP, X: ['', ''] });
+    expect(signs({ ...topOnly, at: 'P' })).toEqual(inP);
+    expect(signs({ ...topOnly, at: 'B' })).toEqual({ C: ['', 'P'] });
+    expect([topOnly, expanded, { ...topOnly, at: 'P' }].flatMap((view) => buildMapModel(graph, view).edges)).toEqual([]);
   });
 
   it('carries the pickable and closed flags', () => {
@@ -76,9 +86,12 @@ describe('the order within a day (DYD-5204, point 2)', () => {
 });
 
 describe('waitsFor', () => {
-  it('names the open tickets elsewhere that hold up all of a map: those that block its ticket or one above it', () => {
+  it('names the open tickets a map waits for: those that block its ticket, and those outside that block one above it', () => {
     const graph = makeGraph([...tree, makeIssue('D', { type: 'completed' })], [blocks('X', 'P'), blocks('E', 'B'), blocks('D', 'B'), blocks('C', 'B'), blocks('A', 'C')], [makeIssue('E', { project: null })]);
-    expect(waitsFor(graph, 'B').map(({ id }) => id)).toEqual(['X', 'E']);
+    expect(waitsFor(graph, 'B').map(({ id }) => id)).toEqual(['C', 'X', 'E']);
+    // What blocks P from inside holds up P alone, and a ticket can wait for the one around it.
+    const inside = makeGraph(tree, [blocks('C', 'P'), blocks('P', 'B')]);
+    expect([waitsFor(inside, 'P'), waitsFor(inside, 'B')].map((named) => named.map(({ id }) => id))).toEqual([['C'], ['P']]);
   });
 });
 
@@ -111,7 +124,7 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
       [makeIssue('E', { project: null })],
     );
     const none = [0, '', ''];
-    expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E', ''], C: none, X: none, D: none, S: none, E: none });
+    expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E', ''], C: [0, 'P', ''], X: none, D: none, S: none, E: none });
     // Collapsed into P, that same block joins P with X on the top level: one group.
     expect(signals(graph, topOnly)).toMatchObject({ P: none });
   });

@@ -402,6 +402,16 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     expect(window.location.search).toBe('?team=team-1&project=project-1&focus=X');
   });
 
+  // Job: trap: DYD-5262, the head of a ticket's own map kept quiet about what blocks the ticket from inside
+  it('names in the head what the ticket waits for, inside it too, three by name and the rest as a number', async () => {
+    const inside = ['A', 'B', 'C', 'D'].map((id) => makeIssue(id, { parentId: 'P' }));
+    served.graph = () => json(makeGraph([makeIssue('P'), ...inside, makeIssue('X')], inside.map(({ id }) => blocks(id, 'P'))));
+    open('?team=team-1&project=project-1&at=P');
+    await waitFor(() => expect(card('T-A')).not.toBeNull());
+    expect(screen.getByText('waits for T-A, T-B, T-C +1').getAttribute('title')).toContain('T-D Issue D');
+    expect(card('T-A')?.textContent).toContain('blocks T-P');
+  });
+
   it('says why a map is empty when all of its work closed long ago', async () => {
     served.graph = () => json(makeGraph([makeIssue('P', { closedInside: 2 }), makeIssue('X')]));
     open('?team=team-1&project=project-1');
