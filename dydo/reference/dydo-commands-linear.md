@@ -168,7 +168,7 @@ line each: the count, the oldest five, and a mark on the row of every ticket the
 
 | Kind | Finding |
 |---|---|
-| `liveness` | A ticket in progress has been quiet for 2 hours without an open Review. A top-level ticket must also have no open part for those 2 hours. Its row says `quiet <time>`. |
+| `liveness` | A ticket in progress has been quiet for 2 hours without an open part. This applies at every depth. Its row says `quiet <time>`. |
 | `old-should` | An open should past 7 days old whose parent is Done. `survey.shouldDays` in [dydo.json](./configuration.md#fields) changes the days. Its line in the list of shoulds says `parent Done`. |
 | `shared-thread` | One thread link is the newest recorded on two or more open tickets, and none of them is part of another. A link on a ticket no longer in progress may only be history. |
 | `spec-left` | The Project's status type is `completed` and a document titled `Spec: …` is still on it. |
@@ -176,7 +176,7 @@ line each: the count, the oldest five, and a mark on the row of every ticket the
 Quiet time runs from the last change in the ticket's Linear history, or from its newest `liveness <UTC time>: <outcome>` comment when that
 is later ([DR 070](../project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 14).
 Closing a Review restarts the clock for the ticket it judged, even a sub-ticket. Closing a direct child also
-restarts its top-level parent's clock, except for a should or nit. No other comment does, nor a reply, unless
+restarts its parent's clock, except for a should or nit. No other comment does, nor a reply, unless
 Linear records a change with it, such as the link it adds to a ticket the comment names.
 Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
 stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the

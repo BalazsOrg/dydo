@@ -20,14 +20,12 @@ internal sealed class RunningWork
             .OrderBy(issue => work.Details[issue.Id].Created).ThenBy(issue => issue.Identifier, StringComparer.Ordinal).ToList();
         _startedUnder = started.ToLookup(issue => issue.ParentId);
 
-        // Every ticket waits for its Reviews. Only top-level tickets also wait for ordinary children.
+        // Shoulds and nits wait by design and do not keep their parent active.
         var children = work.Issues.Where(issue => issue.ParentId is not null && !issue.HasLabel("should") && !issue.HasLabel("nit"))
             .ToLookup(issue => issue.ParentId);
         foreach (var issue in started)
         {
-            var parts = Rounds.Closed[issue.Id];
-            if (issue.ParentId is null)
-                parts = parts.Concat(children[issue.Id]);
+            var parts = Rounds.Closed[issue.Id].Concat(children[issue.Id]);
             if (Rounds.Open.Contains(issue.Id) || parts.Any(part => part.IsOpen()))
                 continue;
 

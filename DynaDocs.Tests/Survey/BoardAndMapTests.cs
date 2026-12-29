@@ -69,7 +69,7 @@ public sealed class BoardAndMapTests : IDisposable
             .TakeWhile(line => !line.StartsWith("Open shoulds", StringComparison.Ordinal)).Where(line => line.StartsWith("  DYD-", StringComparison.Ordinal))
             .ToDictionary(line => line.Trim().Split(' ')[0], line => string.Join(" | ", line.Split(" | ").Skip(4).Where(OnTheCard).Select(part => part.StartsWith("quiet ", StringComparison.Ordinal) ? "quiet" : part)));
         Assert.Equal(6, board.Count);
-        Assert.Contains(board.Values, said => said.Contains("quiet", StringComparison.Ordinal) && said.Contains("now:", StringComparison.Ordinal));
+        Assert.Equal("now: DYD-3 Issue 3", board["DYD-2"]);
         Assert.DoesNotContain("quiet", board["DYD-5"]);
         Assert.All(board, row => Assert.Equal(row.Value, map[row.Key]));
 
