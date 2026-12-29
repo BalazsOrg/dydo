@@ -346,7 +346,7 @@ selector.
 - **Tool** eslint-plugin-dydo.
 - **Why** Modules read top down, with callers above shared helpers and recursive groups together.
 - **Turn it on** with the config in [eslint-plugin-dydo](#eslint-plugin-dydo). It works without Perfectionist.
-- **Notes** If moving a binding risks an early read, ESLint reports the risk without a fix.
+- **Notes** ESLint offers no fix if a move risks an early read or reorders CommonJS exports.
 
 ### perfectionist/sort-classes: group class members
 
