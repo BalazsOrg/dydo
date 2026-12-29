@@ -34,7 +34,7 @@ export interface Signals {
   shoulds: number;
   /** The open blockers that are in no group with it: they sit outside the card that holds it. */
   blockers: Issue[];
-  /** The closed blockers of what the card stands for that are not on this map. */
+  /** The ticket's own closed blockers that are not on this map. */
   passed: Part[];
   /** The quiet ones among it and its sub-issues. */
   quiet: Issue[];
@@ -121,7 +121,7 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
       signals: {
         shoulds: under.filter((one) => !isClosed(one) && isShould(one)).length,
         blockers: blockers.get(issue.id) ?? [],
-        passed: byKey([issue, ...(expanded === true ? [] : under)].flatMap((one) => [...(one.closedBlockers ?? []), ...(passed.get(one.id) ?? [])])),
+        passed: [...(issue.closedBlockers ?? []), ...(passed.get(issue.id) ?? [])],
         quiet: [issue, ...under].filter((one) => one.work?.quiet === true),
       },
     };
@@ -241,10 +241,6 @@ function blockersElsewhere(graph: Graph, cards: Cards): Map<string, Issue[]> {
     if (plate !== null && cards.topOf(from) !== plate) found.set(card, [...new Set([...(found.get(card) ?? []), blocker])]);
   }
   return found;
-}
-
-function byKey(parts: Part[]): Part[] {
-  return [...new Map(parts.map((part) => [part.identifier, part])).values()];
 }
 
 /** The level itself and that of each expanded plate, all ordered by the same rule. */

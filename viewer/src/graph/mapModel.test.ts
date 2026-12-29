@@ -164,10 +164,11 @@ describe('buildMapModel edges', () => {
   it('names a closed blocker from outside on the card it blocked, and does not draw it', () => {
     const outside = makeIssue('E', { type: 'completed', project: null });
     const old = { identifier: 'T-9', title: 'Closed long ago' };
-    const issues = tree.map((issue) => (issue.id === 'C' ? { ...issue, closedBlockers: [old] } : issue));
-    const graph = makeGraph(issues, [blocks('E', 'X'), blocks('E', 'C'), blocks('X', 'E')], [outside]);
+    const issues = tree.map((issue) => (issue.id === 'B' ? { ...issue, closedBlockers: [old] } : issue));
+    const graph = makeGraph(issues, [blocks('E', 'X'), blocks('E', 'B'), blocks('X', 'E')], [outside]);
     const signs = (view: ViewOptions) => Object.fromEntries(buildMapModel(graph, view).nodes.map(({ id, signals }) => [id, signals.passed.map(({ identifier }) => identifier).join()]));
-    expect(signs(topOnly)).toEqual({ P: 'T-9,T-E', X: 'T-E' });
+    // A folded card keeps what its sub-tickets waited for to itself.
+    expect(signs(topOnly)).toEqual({ P: '', X: 'T-E' });
     expect(signs(expanded)).toEqual({ P: '', A: '', B: 'T-9,T-E', X: 'T-E' });
     expect(buildMapModel(graph, topOnly).edges).toEqual([]);
     // On a ticket's own map a closed ticket of the same Project is as much outside.

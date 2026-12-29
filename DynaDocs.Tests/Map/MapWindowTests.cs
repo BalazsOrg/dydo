@@ -27,6 +27,10 @@ public sealed class MapWindowTests : IDisposable
     private static List<string> Keys(JsonElement graph, string list = "issues") =>
         [.. graph.GetProperty(list).EnumerateArray().Select(issue => issue.GetProperty("identifier").GetString()!).Order()];
 
+    private static string Blockers(JsonElement issue) => issue.GetProperty("closedBlockers") is { ValueKind: JsonValueKind.Array } blockers
+        ? string.Join(" ", blockers.EnumerateArray().Select(blocker => blocker.GetProperty("identifier").GetString()))
+        : "";
+
     private static List<string> Links(JsonElement graph) =>
         [.. graph.GetProperty("relations").EnumerateArray().Select(r => $"{r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
@@ -86,12 +90,16 @@ public sealed class MapWindowTests : IDisposable
         foreach (var (parent, number) in new[] { (1, 2), (2, 3), (3, 4), (5, 6), (1, 7), (1, 8) })
             _board.Add(number, number == 3 ? "canceled" : "completed", project: number == 7 ? LinearJson.InOther : LinearJson.InMap, archived: number == 8)
                 .Closed(number, hours: 1000).Under(parent, number);
-        _board.Add(5, "completed").Closed(5, hours: 2).Under(1, 5).Add(9, "completed").Closed(9, hours: 1000);
+        _board.Add(5, "completed").Closed(5, hours: 2).Under(1, 5).Add(9, "completed").Closed(9, hours: 1000)
+            .Blocks(2, 1).Blocks(4, 1).Blocks(6, 1).Blocks(4, 5).Blocks(9, 1);
 
         var graph = await Graph();
 
         Assert.Equal(["DYD-1: 3", "DYD-5: 1"],
             graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {issue.GetProperty("closedInside")}").Order());
+        // What a ticket holds is no blocker to name on it: only DYD-9 is, and on DYD-5 its sister's DYD-4.
+        Assert.Equal(["DYD-1: DYD-9", "DYD-5: DYD-4"],
+            graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {Blockers(issue)}").Order());
     }
 
     [Theory]
@@ -126,9 +134,5 @@ public sealed class MapWindowTests : IDisposable
         // DYD-5204, point 7: a closed blocker the map leaves out is still named on what it blocked.
         Assert.Equal(["DYD-1: DYD-3 DYD-7", "DYD-2: ", "DYD-5: DYD-3"],
             graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {Blockers(issue)}").Order());
-
-        static string Blockers(JsonElement issue) => issue.GetProperty("closedBlockers") is { ValueKind: JsonValueKind.Array } blockers
-            ? string.Join(" ", blockers.EnumerateArray().Select(blocker => blocker.GetProperty("identifier").GetString()))
-            : "";
     }
 }

@@ -137,14 +137,10 @@ internal sealed class LinearBoard
             return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && LinearQueries.AsksForTheReview(call, issue.Number, issue.Title ?? "", issue.Parent)
                 && OnBoard(issue) && !OnMap(issue)));
 
-        if (call.Operation == "ClosedInside")
-            return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && !IsOpen(issue)
-                && issue.Parent is { } parent && LinearQueries.AsksForClosedUnder(call, parent)));
+        if (NotShown(call) is { } issues)
+            return Whole(issues);
 
-        if (call.Operation == "BoardBlockers")
-            return Whole(Named(call.Query).Where(IsOpen));
-
-        if (call.Operation is "MapAncestors" or "MapOlderReviews" or "MapClosedBlockers" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
+        if (call.Operation is "MapAncestors" or "MapOlderReviews" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
             return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));
 
         if (call.Operation == "FreeLinkedIssues")
@@ -159,6 +155,16 @@ internal sealed class LinearBoard
         var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
         return board ? answer.Replace("\"issues\":", ProjectFields() + "\"issues\":", StringComparison.Ordinal) : answer;
     }
+
+    // What the map and the board count or name without showing it (DYD-5204).
+    private IEnumerable<Item>? NotShown(LinearCall call) => call.Operation switch
+    {
+        "ClosedInside" => _issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && !IsOpen(issue)
+            && issue.Parent is { } parent && LinearQueries.AsksForClosedUnder(call, parent)),
+        "BoardBlockers" => Named(call.Query).Where(IsOpen),
+        "MapClosedBlockers" => Named(call.Query),
+        _ => null,
+    };
 
     private string Whole(IEnumerable<Item> issues, int links = int.MaxValue) =>
         LinkedPage([.. issues.Select(issue => NodeOf(issue, links).Trim()[1..^1])]);

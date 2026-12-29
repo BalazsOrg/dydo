@@ -108,7 +108,7 @@ the two agree:
 - **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
 - **`⛓ <KEY>`** is an open blocker in another group: one outside the expanded card that holds the ticket.
   `+<n>` counts the others.
-- **`✓ <KEY>`** is a closed blocker that is not on this map.
+- **`✓ <KEY>`** is a closed blocker of the ticket that is not on this map; one inside the ticket is only in its bar.
 - **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
 
 A card without any of these stays short, and a closed ticket with nothing inside is smaller still. Hovering

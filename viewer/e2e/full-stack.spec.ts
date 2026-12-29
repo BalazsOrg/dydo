@@ -168,7 +168,8 @@ test('a blocker in another Project links to Linear and opens its Project, focuse
 
 test('a reload shows what Linear answers now (AC5)', async ({ page, map, linear }) => {
   await openProjectMap(page, map);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   const drawTheMap = linear.workspace.issues.find((issue) => issue.identifier === 'DYD-1');
   if (drawTheMap === undefined) throw new Error('no DYD-1 in the fake workspace');
   drawTheMap.assignee = 'Grace';
@@ -203,7 +204,8 @@ test('actual process restart on a different port retains the saved map while fre
   try {
     const first = await servingUrl(map);
     await openProjectMap(page, first);
-    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+    await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
     map.kill(); await exited;
     const issue = linear.workspace.issues.find((item) => item.identifier === 'DYD-1');
     if (issue === undefined) throw new Error('missing DYD-1');
@@ -216,7 +218,8 @@ test('actual process restart on a different port retains the saved map while fre
     await page.route('**/api/graph?*', async (route) => { await held; await route.continue(); });
     await page.goto(`${second}?team=team-dyd&project=project-map`);
     await expect(page.getByText(/Saved map/)).toBeVisible();
-    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+    await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
     resume();
     await expect(node(page, 'DYD-1').locator('.assignee').first()).toHaveText('After restart');
     await expect(page.getByText(/Saved map/)).toHaveCount(0);
@@ -229,7 +232,8 @@ test('actual process restart on a different port retains the saved map while fre
 
 test('saved lookup captures the old server snapshot before a fast fresh fetch replaces it', async ({ page, map, linear }) => {
   await openProjectMap(page, map);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   const previous = await (await page.request.get(`${map}api/saved?project=project-map`)).json() as { snapshot: { fetchedAt: string } };
   const issue = linear.workspace.issues.find((item) => item.identifier === 'DYD-1');
   if (issue === undefined) throw new Error('missing DYD-1');
@@ -252,10 +256,12 @@ test('saved lookup captures the old server snapshot before a fast fresh fetch re
     await page.clock.runFor(16);
     return node(page, 'DYD-1').isVisible();
   }).toBe(true);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   await expect(page.getByText(/Saved map/)).toContainText(previous.snapshot.fetchedAt);
   await page.clock.runFor(1900);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeDisabled();
   await page.clock.runFor(600);
   await page.clock.resume();
