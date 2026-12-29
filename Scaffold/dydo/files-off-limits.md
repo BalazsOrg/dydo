@@ -136,9 +136,8 @@ with its own file operations unchecked, so the tier stops accidents, not a delib
 around it. These are
 dydo's own system files: agents read them to orient themselves and never write them directly,
 and the user owns their content. dydo's own commands still rewrite what they manage -
-`dydo index` overwrites `dydo/index.md` with a fixed navigation page, and `dydo init`,
-`dydo fix` and `dydo adopt` write `dydo.json` - so the tier stops hand edits, not dydo's
-tooling. Whitelist entries do not apply to this section.
+`dydo index` refreshes unedited generated navigation and keeps authored pages. `dydo init` and
+`dydo adopt` write `dydo.json`. `dydo fix` reports missing scan exclusions and leaves the configuration alone. Whitelist entries do not apply to this section.
 
 ```
 # DynaDocs entry point - every entry prompt tells agents to read it
