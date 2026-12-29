@@ -1,6 +1,7 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Models;
 using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
@@ -61,9 +62,7 @@ public static class IndexCommand
             var generated = Stamp(content);
             if (previous != null && previous.Text != content && !IsGenerated(previous.Text) && !IndexGenerator.IsLegacyIndex(previous.Text))
             {
-                ConsoleOutput.WriteError($"Kept {indexPath}. Ask the owner to review the navigation.");
-                foreach (var link in LinkExtractor.Extract(content).Where(link => !previous.Text.Contains(link.Target, StringComparison.Ordinal)))
-                    ConsoleOutput.WriteError($"Suggested addition: {link.RawText}");
+                ReportNavigation(indexPath, content, docs, basePath);
                 return ExitCodes.ToolError;
             }
             if (previous?.Text != generated)
@@ -88,6 +87,30 @@ public static class IndexCommand
             ConsoleOutput.WriteError($"Error: {ex.Message}");
             return ExitCodes.ToolError;
         }
+    }
+
+    private static void ReportNavigation(string indexPath, string content, List<DocFile> docs, string basePath)
+    {
+        var index = new DocumentLookup(docs, basePath).Find("index.md");
+        if (index == null || index.ParseError != null)
+        {
+            ConsoleOutput.WriteError($"Kept {indexPath}. Could not read its navigation.");
+            return;
+        }
+
+        var resolver = new LinkResolver();
+        DocFile? Destination(LinkInfo link) => resolver.ResolveDocument(index, link, docs, basePath);
+        var linked = index.Links.Where(link => link.Type == LinkType.Markdown && !Path.IsPathRooted(link.Target))
+            .Select(Destination).OfType<DocFile>().ToHashSet();
+        var missing = LinkExtractor.Extract(content).Where(link => !linked.Contains(Destination(link)!)).ToList();
+        if (missing.Count == 0)
+        {
+            ConsoleOutput.WriteError($"Kept {indexPath}. No missing navigation links.");
+            return;
+        }
+        ConsoleOutput.WriteError($"Kept {indexPath}. Ask the owner to review the navigation.");
+        foreach (var link in missing)
+            ConsoleOutput.WriteError($"Suggested addition: {link.RawText}");
     }
 
     private const string Marker = "<!-- dydo index ";

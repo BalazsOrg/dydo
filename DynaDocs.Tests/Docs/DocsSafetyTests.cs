@@ -2,12 +2,39 @@ namespace DynaDocs.Tests.Docs;
 
 public sealed class DocsSafetyTests
 {
+    [Fact, Trait("Job", "trap: DYD-5274 index suggested all six links on the page init wrote")]
+    public void InitialNavigationIsComplete()
+    {
+        using var d = DocsCase.Initialised();
+        var before = d.Read("index.md");
+        var output = d.Expect(2, "index").Output;
+        Assert.DoesNotContain("Suggested addition", output);
+        Assert.Contains("No missing navigation links", output);
+        Assert.Equal(before, d.Read("index.md"));
+    }
+
+    [Fact, Trait("Job", "trap: DYD-5274 index counted text instead of working links")]
+    public void OnlyWorkingLinksCountTowardsNavigation()
+    {
+        using var d = new DocsCase();
+        d.Write("glossary.md", DocsCase.Hub);
+        d.Write("understand/about.md", DocsCase.Hub);
+        d.Write("guides/_guides.md", DocsCase.Hub);
+        d.Write("index.md", DocsCase.Hub +
+            "\n[Terms](guides/../glossary.md#index) [About](./understand/about.md#absent) " +
+            "[Guides](guides/_guides) `./guides/_guides.md`\n");
+        var output = d.Expect(2, "index").Output;
+        Assert.DoesNotContain("Glossary", output);
+        Assert.Contains("./understand/about.md", output);
+        Assert.Contains("./guides/_guides.md", output);
+    }
+
     [Fact, Trait("Job", "contract: DYD-5240 docs writers stay inside the docs folder")]
     public void MissingExclusionsDoNotAuthorizeConfigEdits()
     {
         using var d = new DocsCase("""{"scanExclude":[]}""");
         var before = d.Snapshot();
-        Assert.Contains("_system/.local/", d.Expect(0, "fix").Output);
+        Assert.Contains("Ask the owner to add '_system/.local/'", d.Expect(0, "fix").Output);
         Assert.Equal(before, d.Snapshot());
     }
 

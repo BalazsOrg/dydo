@@ -17,7 +17,7 @@ internal static class CheckConfigValidator
         foreach (var entry in missing)
         {
             errors.Add(
-                $"dydo.json scanExclude is missing required entry '{entry}'. Add it to scanExclude.");
+                $"Ask the owner to add '{entry}' to scanExclude in dydo.json.");
         }
 
         return errors;
