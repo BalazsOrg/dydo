@@ -96,8 +96,9 @@ internal static partial class SurveyBoard
 
     // The URL bare, in angle brackets, after "T3 · <role> · <model>", or as that text's Markdown link.
     private const string Url = @"(?<url>t3-thread://[^\s<>()\[\]]+)";
+    private const string Destination = "(?:" + Url + "|<" + Url + ">)";
     private const string Title = @"T3 · [^\s\[\]()<>]+ · [^\s\[\]()<>]+";
 
-    [GeneratedRegex(@"\A(?:\[T3 · [^\[\]()\r\n]+ · [^\[\]()\r\n]+\]\(" + Url + @"\)|(?:" + Title + @"[ \t]+)?(?:" + Url + "|<" + Url + @">))\z")]
+    [GeneratedRegex(@"\A(?:\[T3 · [^\[\]()\r\n]+ · [^\[\]()\r\n]+\]\(" + Destination + @"\)|(?:" + Title + @"[ \t]+)?" + Destination + @")\z")]
     private static partial Regex ThreadLink();
 }

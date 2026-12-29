@@ -37,7 +37,8 @@ public sealed class BoardFindingsTests : IDisposable
         const string title = "T3 · writer · model";
         const string current = "t3-thread://here/new";
         _board.Add(1, "started").Add(2, "started").Attach(2, title, Thread)
-            .Comment(1, $"[{title}]({current}) replaces [{title}]({Thread})", minute: 5);
+            .Comment(1, $"[{title}]({current}) replaces [{title}]({Thread})", minute: 5)
+            .Comment(1, $"[{title}](<{current}>) replaces [{title}](<{Thread}>)", minute: 6);
         if (attached)
             _board.Attach(1, title, current);
 
@@ -53,7 +54,8 @@ public sealed class BoardFindingsTests : IDisposable
     [InlineData("a quiet ticket with an open part", false)]
     [InlineData("a quiet ticket with an open Review", false)]
     [InlineData("a quiet ticket with only a should and a nit under it", true)]
-    [InlineData("a quiet sub-ticket with an open part of its own", true)]
+    [InlineData("a quiet sub-ticket with an open part of its own", false)]
+    [InlineData("a sub-ticket whose part just closed", false)]
     [InlineData("a quiet ticket with a liveness comment ten minutes ago", false)]
     [InlineData("a quiet ticket with a liveness comment as officers write it", false)]
     [InlineData("a quiet ticket whose liveness comment is older than its last change", true)]
@@ -68,6 +70,7 @@ public sealed class BoardFindingsTests : IDisposable
         _board.Add(1, "started").Quiet(1, of.Contains("119", StringComparison.Ordinal) ? 119 : 121);
         switch (of)
         {
+            case "a sub-ticket whose part just closed": _board.Add(2).Under(2, 1).Add(3, "completed").Under(1, 3).Closed(3, 1); break;
             case "a sub-ticket under review": _board.Add(3).Under(3, 1).Review(2, "Review DYD-1", "started"); break;
             case "a Review finished an hour ago": _board.Review(2, "Review DYD-1").Closed(2, 1); break;
             case "a child finished an hour ago": _board.Add(2, "completed").Under(1, 2).Closed(2, 1); break;
@@ -77,7 +80,7 @@ public sealed class BoardFindingsTests : IDisposable
             case "a quiet ticket with only a should and a nit under it":
                 _board.Add(2, labels: "Bug,should").Under(1, 2).Add(3, labels: "nit").Under(1, 3);
                 break;
-            case "a quiet sub-ticket with an open part of its own": _board.Add(2, "completed").Under(2, 1).Add(3).Under(1, 3); break;
+            case "a quiet sub-ticket with an open part of its own": _board.Add(2, "completed").Under(2, 1).Add(3, "started").Under(1, 3); break;
             case "a quiet ticket with a liveness comment ten minutes ago":
                 _board.Comment(1, "liveness 2026-12-23T12:00:00Z: alive", minute: 110);
                 break;
@@ -176,6 +179,18 @@ public sealed class BoardFindingsTests : IDisposable
         Assert.Contains("dydo.json", run.Stderr);
         Assert.Empty(run.Stdout);
         Assert.Empty(_case.Linear.Calls);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5248 Linear wraps the destination of a titled holder link in angle brackets")]
+    public void LinearFormattedHolderComment_IdentifiesTheSameThreadAsAnAttachment()
+    {
+        _board.Add(1, "started").Comment(1, $"[T3 · ticket-captain · model](<{Thread}>)")
+            .Add(2, "started").Attach(2, "T3 · writer · model", Thread);
+
+        Assert.Contains(Board(), line => line.StartsWith("  DYD-1 ", StringComparison.Ordinal)
+            && line.Contains($"recorded holder: {Thread}", StringComparison.Ordinal));
+        Assert.Contains(Findings(), line => line.StartsWith($"shared-thread {Thread} is recorded on DYD-1, DYD-2", StringComparison.Ordinal));
     }
 
     [Fact]

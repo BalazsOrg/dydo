@@ -11,7 +11,8 @@ date: 2026-12-29
 - In 4.0.0, captains record their T3 link when starting work. A handover mentioning two threads cannot replace the holder. Recovery instructions point to the section a captain can read.
 - Survey leaves AFK Questions without a priority and keeps FutureFeature out of the work queues until the user promotes it.
 - Board and map recognise verdicts set as code and round headings. Reviewers have a line to use for FAIL.
-- An open Review covers a sub-ticket too. Closing a Review or the last ordinary part of a top-level ticket starts a fresh two hours before a quiet alert.
+- Titled holder comments work with or without the angle brackets Linear adds around the address.
+- At every depth, closing a Review or the last ordinary child starts a fresh two hours before a quiet alert.
 
 ## Files Changed
 
