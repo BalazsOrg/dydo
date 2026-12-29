@@ -99,8 +99,11 @@ internal static partial class LinearQueries
             query MapOlderReviews($after: String) { issues(after: $after) { nodes { {{Work}} } {{PageInfo}} } }
             """,
         // The map names and counts the closed tickets it leaves out, and reads no more of them (DYD-5204).
-        ["MapClosedInside"] = $$"""
-            query MapClosedInside($after: String) { issues(after: $after) { nodes { id parent { id } } {{PageInfo}} } }
+        ["ClosedInside"] = $$"""
+            query ClosedInside($after: String) { issues(after: $after) { nodes { id parent { id } } {{PageInfo}} } }
+            """,
+        ["BoardBlockers"] = $$"""
+            query BoardBlockers($after: String) { issues(after: $after) { nodes { id identifier } {{PageInfo}} } }
             """,
         ["MapClosedBlockers"] = $$"""
             query MapClosedBlockers($after: String) { issues(after: $after) { nodes { id identifier title } {{PageInfo}} } }
@@ -117,7 +120,7 @@ internal static partial class LinearQueries
         // The board asks Linear for open work and completed Reviews only (dydo 4.0.0 S21, S22).
         ["BoardIssues"] = $$"""
             query BoardIssues($projectId: String!, $after: String) {
-              project(id: $projectId) { name status { type }
+              project(id: $projectId) { id name status { type }
               documents(filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
               issues(after: $after, filter: { or: [
                 { state: { type: { nin: ["completed", "canceled", "duplicate"] } } }

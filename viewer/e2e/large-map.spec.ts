@@ -44,7 +44,7 @@ test.describe('large Project map', () => {
     await expect(page.locator('.issue-card.closed')).toHaveCount(closed.length);
     await expect(page.locator('.react-flow__node-issue .status-icon, .react-flow__node-plate .plate-header .status-icon')).toHaveCount(drawnIssues.length);
     await expect(node(page, 'DYD-217').locator('.state-name')).toHaveText('In Progress');
-    await expect(node(page, 'DYD-11').locator('.state-name')).toHaveText('Done');
+    await expect(node(page, 'DYD-11').locator('.status-icon')).toHaveAttribute('data-state-type', 'completed');
     await page.screenshot({ path: `${SHOTS}/large-overview.png` });
   });
 

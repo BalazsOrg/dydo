@@ -20,6 +20,7 @@ internal static partial class SurveyBoard
             .ThenBy(issue => issue.Identifier, StringComparer.Ordinal).ToList();
         var work = new RunningWork(read.Work, now);
         var findings = new BoardFindings(read, work, shouldDays, now);
+        var inside = new WorkInside(read);
         var time = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
         var output = new StringBuilder($"dydo survey board {read.Project.Name} {time}: {open.Count} open");
         Section("Findings", findings.Lines().DefaultIfEmpty("none"));
@@ -35,6 +36,10 @@ internal static partial class SurveyBoard
                     output.Append($" | now: {part.Identifier} {part.Title}");
                 if (work.Rounds.Verdicts.TryGetValue(issue.Id, out var verdict))
                     output.Append($" | review: {verdict}");
+                if (inside.Of(issue) is { } held)
+                    output.Append($" | inside: {held}");
+                if (read.OpenBlockers[issue.Id].Distinct().Order(StringComparer.Ordinal).ToList() is { Count: > 0 } blockers)
+                    output.Append($" | waits for: {string.Join(", ", blockers)}");
             }
         }
 

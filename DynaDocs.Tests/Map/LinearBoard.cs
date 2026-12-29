@@ -137,9 +137,12 @@ internal sealed class LinearBoard
             return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && LinearQueries.AsksForTheReview(call, issue.Number, issue.Title ?? "", issue.Parent)
                 && OnBoard(issue) && !OnMap(issue)));
 
-        if (call.Operation == "MapClosedInside")
+        if (call.Operation == "ClosedInside")
             return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && !IsOpen(issue)
                 && issue.Parent is { } parent && LinearQueries.AsksForClosedUnder(call, parent)));
+
+        if (call.Operation == "BoardBlockers")
+            return Whole(Named(call.Query).Where(IsOpen));
 
         if (call.Operation is "MapAncestors" or "MapOlderReviews" or "MapClosedBlockers" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
             return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));

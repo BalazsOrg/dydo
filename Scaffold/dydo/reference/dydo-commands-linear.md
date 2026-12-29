@@ -63,40 +63,62 @@ The map shows a Project's open tickets and those completed, canceled or marked d
 3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
 shown sits under it. Linear filters the read on state and closing time, so older closed tickets are not
 paged ([DR 070](https://github.com/BalazsOrg/dydo/blob/8ee12c3ec54c06054d93e668261111eb0874743d/dydo/project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 12).
-Of those, only what a ticket shown needs is read: each closed ticket above it, by id, and the completed
-Reviews that judge it, for the verdict. A blocker or related ticket in another Project follows the same
+Of those, only what a ticket shown needs is read: each closed ticket above it, by id, the completed
+Reviews that judge it, for the verdict, the number of closed tickets inside it, and the names of its closed blockers. A blocker or related ticket in another Project follows the same
 3 days, and a relation is drawn only when both its ends are. Archived tickets are never shown.
 
-One order lays out the top level and the inside of every expanded card. Tickets joined by the links drawn
-between them form a group, and in a group a blocker sits left of what it blocks. The one exception is a blocking
-loop, such as two cards that block each other: one of its links has to go back to the left. Of two related tickets
-the older sits left, unless blocking links put it right. Along the top of each group runs its longest blocking
-chain: the chain's cards share one top edge, and no other card of the group rises above them. The group with the
-longest chain of all stands above the other groups. Those go below it, oldest left: a group is as old as the
-Project's first ticket in it, and never stands right of a newer one. When the row grows too wide, neighbours in that
-order share a column, the older on top. The order comes from the links and from when each ticket was opened, on every
-drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
+**Levels.** A ticket with sub-tickets is a small project with a map of its own. A Project opens on its
+top-level tickets; a click on such a ticket, or Enter on its title, opens its map, and so on at any depth. A
+line at the top names the way there, with a step back to each map above, and says of the open ticket what its
+card says: its status, its bar and the open tickets it waits for. A linked ticket that stands elsewhere is
+drawn dashed, with the ticket or the Project it is in; a click goes there. Once closed it is not drawn.
 
-A card also says what Linear records of the work on its ticket, by the same rules as the
-[board](#board), so the two agree:
+**Expand** on a card shows its sub-tickets in place, as the same drawing inside the big one, one level only: a
+sub-ticket with sub-tickets of its own opens its own map instead. Expand all does the same for every card on
+the map. No line is drawn between a ticket and what it holds.
 
-- **The `now:` line** names the first started sub-ticket or started Review of the ticket, and how many more there are.
-- **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not plain.
+**Order.** The same rules lay out every map and the inside of every expanded card. Tickets joined by the links
+drawn between them form a group, and in a group a blocker sits left of what it blocks. The one exception is a
+blocking loop, such as two cards that block each other: one of its links has to go back to the left. Of two
+related tickets the older sits left, unless blocking links put it right. Along the top of each group runs its
+longest blocking chain: the chain's cards share one top edge, and no other card of the group rises above them.
+The group with the longest chain of all stands above everything else. Below it, left to right is time: a group
+is as old as its first ticket and never stands right of a newer one, and the tickets linked to nothing stand
+in one block for each day they were opened, four wide, under that day. In a block, what is in progress comes
+first, then what is in review, what waits and what is closed. When the row grows too wide, neighbours share a
+column, the older on top; past the height of a screen the map only grows to the right. A map too big to read
+whole opens at its newest end. The order comes from the links, the statuses and when each ticket was opened,
+on every drawing; nothing stores a position. Tickets opened at the same moment go by their Linear id.
+
+A card also says what Linear records of the work on its ticket, by the same rules as the [board](#board), so
+the two agree:
+
+- **The bar** of a ticket with sub-tickets says how much inside it is closed, in review, in progress and not
+  started, at any depth, with the numbers. It counts the closed tickets the map leaves out too. When all of
+  them are closed and the ticket is open, a green `all <n> closed` asks for a look.
+- **The status** is Linear's, except that work inside moves it: `In Progress` when anything inside is in
+  progress, whatever Linear says of the ticket, and `In Review` when something inside is in review and the
+  ticket is neither in progress nor in review itself. Hovering says what Linear has. A closed ticket with open
+  work inside keeps its status and is not faded. The map writes nothing to Linear.
+- **The `now:` line** names the first started sub-ticket or started Review of the ticket, and how many more
+  there are.
+- **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not
+  plain.
 - **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
 - **`⛓ <KEY>`** is an open blocker in another group: one outside the expanded card that holds the ticket.
   `+<n>` counts the others.
+- **`✓ <KEY>`** is a closed blocker that is not on this map.
 - **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
 
-A card without any of these stays short. Hovering names every ticket behind the line, `liveness` and `⛓`, and
-the Review behind the verdict.
+A card without any of these stays short, and a closed ticket with nothing inside is smaller still. Hovering
+names every ticket behind the line, `liveness`, `⛓` and `✓`, and the Review behind the verdict.
 
-A Project opens on its top-level tickets: every card with children starts collapsed, on every
-visit and on every switch of Project or team. The URL holds the view: besides `team`, `project`
-and `focus`, it names each expanded card as one `expanded=<issueId>` parameter. Expanding or
-collapsing a card, or pressing Expand all or Collapse all, rewrites the URL in place, so a reload
-or a shared link opens the same cards expanded. An id in the URL that is not a card with children
-on the map is ignored. When the `focus` of a visit, such as an external blocker's jump, sits inside
-collapsed cards, its map opens those cards once, adds them to the URL and centres the focused card.
+The URL holds the view: besides `team`, `project` and `focus`, `at=<issueId>` names the ticket whose map is
+open, and each expanded card is one `expanded=<issueId>` parameter. Opening a map adds a step to the browser's
+history, so Back returns to the last one. Expanding or collapsing rewrites the URL in place, so a reload or a
+shared link opens the same view. An id in the URL that the map does not have is ignored. When the `focus` of a
+visit, such as an external blocker's jump, is not on the map the URL names, the map that holds its card opens
+instead.
 
 The server stores only the latest successful map for each opened Project under the OS user's local
 application data `dydo/map` directory, outside repositories. Opaque endpoint/key partitions isolate
@@ -159,7 +181,7 @@ ticket. A should or a nit is no part, because it waits by design.
 form one group, the oldest first. A row reads:
 
 ```text
-  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY>
+  <KEY> <title> | <state> [<labels>] | <age>d | recorded holder: <link> | quiet <time> | now: <KEY> <title> | review: <verdict> <Review KEY> | inside: <n> (<how many are closed, in review, in progress, not started>) | waits for: <KEYs>
 ```
 
 - `recorded holder` is the newest `t3-thread://` link on a started ticket, from an attachment titled
@@ -167,6 +189,8 @@ form one group, the oldest first. A row reads:
 - `now` names each started sub-ticket, and each started Review of the ticket.
 - `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
   last verdict up.
+- `inside` counts the sub-tickets at any depth, as the bar on the [map](#dydo-map) does.
+- `waits for` names the open tickets that block it, in the Project or outside.
 
 **Which ticket a Review judged.** Its title decides when it opens with a ticket: `Review DYD-1 …`,
 `Review r2: DYD-1 …`. Every ticket from there to the explanation counts, whatever joins them:

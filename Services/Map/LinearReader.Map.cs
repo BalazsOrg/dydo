@@ -97,7 +97,7 @@ internal sealed partial class LinearReader
             var inside = new HashSet<string>();
             foreach (var asked in parents.Chunk(250))
             {
-                var closed = await IssuesAsync("MapClosedInside", 250, $$"""
+                var closed = await IssuesAsync("ClosedInside", 250, $$"""
                     { project: { id: { eq: "{{projectId}}" } } }, {{ClosedTickets}}, { parent: { id: { in: [{{Quoted(asked)}}] } } }
                     """, "id parent { id }", ct);
                 foreach (var issue in closed.Where(issue => !drawnAbove.ContainsKey(Text(issue, "id"))))

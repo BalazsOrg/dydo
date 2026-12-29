@@ -177,12 +177,18 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
     within individual tickets when I expand them they should be their own little roadmap and that's
     recursive" … "there should be the opportunity to dig as deep as the work needs it to be."
     - It opens on the top-level tickets: open ones plus those closed in the last 3 days, faded, the
-      view held in the URL. Expanding a card lays out its children the same way, at any depth. A card
-      shows its current hop ("now: Review r2") and chips: open shoulds, a blocker in another group,
-      liveness. The visual design stays open.
+      view held in the URL. A card shows its current hop ("now: Review r2") and chips: open shoulds, a
+      blocker in another group, liveness.
+    - **As amended by Balazs on 2026-12-29**
+      ([DYD-5204](https://linear.app/bodnar-balazs/issue/DYD-5204)), after 4.0.0 unfolded cards inside
+      cards: "I do want the map to be a useful tool for me and also for the agents so that I can
+      actually see what's going on and where are we going." A ticket with sub-tickets opens its own
+      map, the same drawing at any depth, with a path back. A small button also expands it in place,
+      one level only. Its card carries a bar of how much inside is closed, in review, in progress and
+      not started, and shows it as in progress when work inside moves, whatever Linear says.
     - Order, computed and never stored ("I like this."): within a connected group a blocker sits
       left of what it blocks; groups are ordered by their first ticket's createdAt, oldest left; the
-      longest chain is the top row.
+      longest chain is the top row. Tickets without links stand in blocks by the day they were opened (2026-12-29).
     - Continuous Projects are never rotated: "old tickets should be hidden from the view." Reads
       filter server-side on state and completedAt, never fetch-all-then-filter.
 13. **The board is `dydo survey board <project>` (C13).** "we already have a command called … dydo

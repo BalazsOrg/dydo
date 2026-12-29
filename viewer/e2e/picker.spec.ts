@@ -11,7 +11,7 @@ async function openTeam(page: Page) {
   await expect(trigger(page)).toBeEnabled();
 }
 
-const trigger = (page: Page) => page.getByRole('button', { name: /^Project / });
+const trigger = (page: Page) => page.locator('.toolbar').getByRole('button', { name: /^Project / });
 const search = (page: Page) => page.getByRole('combobox', { name: 'Search Projects' });
 const optionTexts = (page: Page, name: string) => group(page, name).getByRole('option').allTextContents();
 const group = (page: Page, name: string) => listbox(page).getByRole('group', { name, exact: true });

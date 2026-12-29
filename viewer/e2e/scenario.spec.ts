@@ -65,6 +65,36 @@ test('a Project opens on its top-level tickets, and a reload keeps the plates ex
   await expect(node(page, 'DYD-269')).toHaveCount(0);
 });
 
+test('a ticket with sub-tickets opens its own map, by mouse and by keyboard, and Back, the path and a reload keep the place (DYD-5204)', async ({ page }) => {
+  await serveFixtures(page);
+  await page.goto(mapUrl(SCENARIO_PROJECT));
+  await node(page, 'DYD-263').locator('.card-bottom').click();
+  await expect(node(page, 'DYD-268')).toBeVisible();
+  await expect(node(page, 'DYD-263')).toHaveCount(0);
+  const [first, second] = [issueId(scenario, 'DYD-263'), issueId(scenario, 'DYD-264')];
+  expect(search(page).get('at')).toBe(first);
+
+  // DYD-268 blocks DYD-269, which stands on DYD-264's map: outside here, and a click goes there.
+  await expect(node(page, 'DYD-269').locator('.external-project')).toContainText('DYD-264');
+  await node(page, 'DYD-269').locator('.title').click();
+  await expect(node(page, 'DYD-269').locator('.issue-card')).toBeVisible();
+  expect(search(page).get('at')).toBe(second);
+  await page.reload();
+  await expect(node(page, 'DYD-269').locator('.issue-card')).toBeVisible();
+
+  await page.goBack();
+  await expect(node(page, 'DYD-268').locator('.issue-card')).toBeVisible();
+  expect(search(page).get('at')).toBe(first);
+  await page.getByRole('navigation', { name: 'Path' }).getByRole('button').first().click();
+  await expect(node(page, 'DYD-263')).toHaveClass(/selected/);
+  expect(search(page).get('at')).toBeNull();
+
+  await node(page, 'DYD-264').locator('button.title').focus();
+  await page.keyboard.press('Enter');
+  await expect(node(page, 'DYD-269').locator('.issue-card')).toBeVisible();
+  expect(search(page).get('at')).toBe(second);
+});
+
 test.describe('pickable marker (AC2)', () => {
   test('marks the unassigned, unblocked Todo only', async ({ page }) => {
     await openScenario(page);
@@ -103,14 +133,10 @@ test.describe('external blockers (AC3)', () => {
     await expectCentred(page, 'DYD-217');
   });
 
-  test('an external issue without a Project only takes the focus', async ({ page }) => {
+  test('a closed ticket outside is not drawn, only named on the card it blocked', async ({ page }) => {
     await openScenario(page);
-    const before = new URL(page.url());
-    await node(page, 'DYD-198').locator('.title').click();
-    await expect.poll(() => search(page).get('focus')).toBe(issueId(scenario, 'DYD-198'));
-    expect(search(page).get('project')).toBe(before.searchParams.get('project'));
-    await expect(node(page, 'DYD-198')).toHaveClass(/selected/);
-    await expect(node(page, 'DYD-198').locator('.external-project')).toHaveText('No project');
+    await expect(node(page, 'DYD-198')).toHaveCount(0);
+    await expect(page.locator('.work-chip.passed', { hasText: 'DYD-198' }).first()).toBeVisible();
   });
 });
 
@@ -118,14 +144,14 @@ test.describe('staying in the map (AC4)', () => {
   test('clicking a card body selects and centres it without leaving the page', async ({ page, context }) => {
     await openScenario(page);
     const origin = new URL(page.url()).origin;
-    await node(page, 'DYD-266').locator('.title').click();
-    await expect.poll(() => search(page).get('focus')).toBe(issueId(scenario, 'DYD-266'));
+    await node(page, 'DYD-262').locator('.title').click();
+    await expect.poll(() => search(page).get('focus')).toBe(issueId(scenario, 'DYD-262'));
     expect(new URL(page.url()).origin).toBe(origin);
     expect(context.pages()).toHaveLength(1);
-    await expect(node(page, 'DYD-266')).toHaveClass(/selected/);
+    await expect(node(page, 'DYD-262')).toHaveClass(/selected/);
     await expect.poll(async () => {
       try {
-        await expectCentred(page, 'DYD-266');
+        await expectCentred(page, 'DYD-262');
         return true;
       } catch {
         return false;
