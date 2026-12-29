@@ -17,3 +17,4 @@ date: 2026-12-29
 
 - `Services/Survey/`, `Services/Map/` and their fake Linear command tests in `DynaDocs.Tests/`
 - The ticket-captain and wayfinder skills, the Linear command reference and workspace standard, including the scaffold copies
+- Survey reserves the Project's Inquisition for commissioning even under a landing. It gives one warning when more than twelve open tickets stand at the top of the Project.

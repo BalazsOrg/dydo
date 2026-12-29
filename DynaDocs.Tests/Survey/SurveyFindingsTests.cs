@@ -177,9 +177,27 @@ public sealed class SurveyFindingsTests : IDisposable
             .Add(3, labels: round).Add(4, "backlog", labels: "inquisition,review")
             .Add(5, "completed").Blocks(5, 3).Blocks(5, 4)
             .Add(6, labels: "Bug").Related(6, 1)
-            .Add(7, assignee: "Ada", labels: "Bug").Related(7, 1);
+            .Add(7, assignee: "Ada", labels: "Bug").Related(7, 1)
+            .Add(8, labels: round).Under(7, 8).Add(9, "backlog", labels: round).Under(7, 9);
 
         Assert.Equal(["pickable DYD-6", "unblocked DYD-3", "unblocked DYD-4"], Survey().Keys);
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-5215 only a dozen outcomes at the top of a Project")]
+    public void TheThirteenthTopLevelTicket_RaisesOneProjectFinding()
+    {
+        _board.PageSize = 5;
+        for (var n = 1; n <= 12; n++)
+            _board.Add(n, "started", "Ada");
+        _board.Add(13, "completed").Add(14, "started", "Ada").Under(13, 14)
+            .Add(15, "started", "Ada").Under(1, 15).Add(16, project: InOther);
+        Assert.Empty(Survey().Findings);
+
+        _board.Add(17, "started", "Ada").Under(16, 17);
+        var run = Survey();
+        Assert.EndsWith("1 findings", run.Lines[0]);
+        Assert.Equal(["13 tickets stand at the top of this Project. Only its outcomes belong there, a dozen at most: put the others below the outcome they serve."], run.Findings);
     }
 
     [Theory]

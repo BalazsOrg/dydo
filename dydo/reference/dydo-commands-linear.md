@@ -217,10 +217,15 @@ closed work costs nothing; a closed blocker is looked up by its id.
 The survey applies a Type filter only to `pickable` and `uncontracted`. It checks the label names
 it reads for each issue. At least one must match one of the five Type names `Feature`, `Bug`, `Review`,
 `Enablement` or `Prototype`. A `nit` label rules out both findings even if a Type matches, and so does
-having no parent for a ticket labelled both `Review` and `Inquisition`. `unblocked` still reports either.
+a ticket labelled both `Review` and `Inquisition` unless its parent is itself a `Review`. This keeps the
+Project's Inquisition off the list even under a landing, while its seats stay eligible. `unblocked` still reports either.
 These checks ignore case. Neither finding authorizes dispatch.
 
-The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each finding follows on
+Above 12 open tickets at the top of the Project, the survey adds one finding after the ticket lines.
+It gives the count and asks that only outcomes stay there. A ticket counts if it has no parent in this
+Project. A closed parent in this Project still counts as a parent.
+
+The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each ticket finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
 
 | Kind | Finding |

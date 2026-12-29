@@ -26,7 +26,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
         {
             var details = read.Details[review.Id];
             // A Review under a Review is one seat of it: it hands in findings and gives no verdict.
-            if (details.Parent?.Labels.Any(IsReviewLabel) == true)
+            if (details.Parent?.Labels.Any(IssueRules.IsReviewLabel) == true)
                 continue;
             var judged = Judged(review, read.Issues, [.. links[review.Id]]);
             rounds.AddRange(judged.Ids.Select(id => new Round(id, review, details, judged.Certain)));
@@ -69,9 +69,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
         return declared is [var verdict] ? verdict : Unknown;
     }
 
-    private static bool IsReview(MapIssue issue) => issue.Labels.Any(IsReviewLabel);
-
-    private static bool IsReviewLabel(MapLabel label) => label.Name.Equals("Review", StringComparison.OrdinalIgnoreCase);
+    private static bool IsReview(MapIssue issue) => issue.HasLabel("Review");
 
     private const string Separator = @"(?:[-–—·:,.;(]|with\b)";
 

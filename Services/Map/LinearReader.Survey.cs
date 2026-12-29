@@ -16,7 +16,11 @@ internal sealed partial class LinearReader
             id name
             issues(first: 80, after: $after, filter: {{OpenTickets}}) {
               pageInfo { hasNextPage endCursor }
-              nodes { ...IssueFields inverseRelations(first: 25) {{BlockersPage}} }
+              nodes {
+                ...IssueFields
+                parent { project { id } labels(first: 10) { nodes { name color } } }
+                inverseRelations(first: 25) {{BlockersPage}}
+              }
             }
           }
         }
@@ -71,7 +75,10 @@ internal sealed partial class LinearReader
             [.. outside.Where(issues.ContainsKey).Select(id => issues[id])],
             // Linear leaves an archived ticket out of the answer, and its link goes with it.
             blocks.Where(block => issues.ContainsKey(block.Blocker)).ToLookup(block => block.Blocked, block => issues[block.Blocker]),
-            nodes.ToDictionary(node => Text(node, "id"), Priority));
+            nodes.ToDictionary(node => Text(node, "id"), Priority),
+            nodes.Select(node => Optional(node, "parent")).OfType<JsonElement>()
+                .DistinctBy(parent => Text(parent, "id")).ToDictionary(parent => Text(parent, "id"),
+                    parent => new LinearProjectRead.Parent(ProjectOf(parent) == Text(project, "id"), Labels(parent).Any(IssueRules.IsReviewLabel))));
     }
 
     // The Project's tickets that block a free ticket outside it. Few tickets have more than ten links into them; those

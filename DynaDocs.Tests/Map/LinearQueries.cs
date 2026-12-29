@@ -63,7 +63,7 @@ internal static partial class LinearQueries
         ["ProjectIssues"] = $$"""
             query ProjectIssues($projectId: String!, $after: String) {
               project(id: $projectId) { id name issues(after: $after, filter: {{OpenTickets}}) { {{PageInfo}} nodes {
-                {{Issue}} {{Blockers}} } } }
+                {{Issue}} parent { project { id } labels(first: 10) { nodes { name color } } } {{Blockers}} } } }
             }
             """,
         // Linear's hasBlockedByRelations misses a ticket whose blockers are all closed (DYD-4189).
