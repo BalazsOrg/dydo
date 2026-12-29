@@ -68,7 +68,7 @@ public sealed class MapWorkTests : IDisposable
             _board.Review(n, "Review DYD-2").Closed(n, hours: 700).Review(n + 300, $"Review DYD-{n}").Closed(n + 300, hours: 700).Comment(n + 300, "FAIL");
         Assert.Equal("review: PASS DYD-3", (await Work())["DYD-1"]);
 
-        Assert.Equal(["MapIssues", "MapReviewsOf", "MapOlderReviews"], _case.Linear.Calls.Skip(few).Select(call => call.Operation));
+        Assert.Equal(["MapIssues", "MapReviewsOf", "MapOlderReviews", "ClosedInside"], _case.Linear.Calls.Skip(few).Select(call => call.Operation));
         Assert.All(_case.Linear.Calls.Where(call => call.Operation == "MapOlderReviews"), call => Assert.Contains("""{ id: { in: ["id-3"] } }""", call.Query, StringComparison.Ordinal));
     }
 
@@ -89,8 +89,8 @@ public sealed class MapWorkTests : IDisposable
 
     [Theory]
     [Trait("Job", "trap: a Project without links, or of Reviews alone, sent Linear an empty id list, which Linear may refuse (DYD-4604)")]
-    [InlineData("tickets without links", "MapIssues MapReviewsOf")]
-    [InlineData("Reviews alone", "MapIssues MapReviewsOf")]
+    [InlineData("tickets without links", "MapIssues MapReviewsOf ClosedInside")]
+    [InlineData("Reviews alone", "MapIssues MapReviewsOf ClosedInside")]
     [InlineData("nothing", "MapIssues")]
     public async Task AnEmptyList_IsNeverSent(string shown, string expected)
     {

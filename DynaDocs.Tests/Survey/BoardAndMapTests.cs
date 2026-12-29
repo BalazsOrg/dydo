@@ -63,9 +63,13 @@ public sealed class BoardAndMapTests : IDisposable
 
         var board = SurveyRun.Run("board", "25acbbb9a90b").Lines.SkipWhile(line => !line.StartsWith("Group", StringComparison.Ordinal))
             .TakeWhile(line => !line.StartsWith("Open shoulds", StringComparison.Ordinal)).Where(line => line.StartsWith("  DYD-", StringComparison.Ordinal))
-            .ToDictionary(line => line.Trim().Split(' ')[0], line => string.Join(" | ", line.Split(" | ").Skip(4).Select(part => part.StartsWith("quiet ", StringComparison.Ordinal) ? "quiet" : part)));
+            .ToDictionary(line => line.Trim().Split(' ')[0], line => string.Join(" | ", line.Split(" | ").Skip(4).Where(OnTheCard).Select(part => part.StartsWith("quiet ", StringComparison.Ordinal) ? "quiet" : part)));
         Assert.Equal(6, board.Count);
         Assert.Contains(board.Values, said => said.Contains("quiet", StringComparison.Ordinal) && said.Contains("now:", StringComparison.Ordinal));
         Assert.All(board, row => Assert.Equal(row.Value, map[row.Key]));
+
+        // The map draws what is inside a ticket and what it waits for from the tickets themselves (DYD-5204).
+        static bool OnTheCard(string part) =>
+            !part.StartsWith("inside: ", StringComparison.Ordinal) && !part.StartsWith("waits for: ", StringComparison.Ordinal);
     }
 }
