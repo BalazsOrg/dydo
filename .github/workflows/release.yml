@@ -114,6 +114,7 @@ jobs:
     permissions:
       contents: read
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -413,6 +414,7 @@ jobs:
   start-packages:
     needs: lint-packages
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
