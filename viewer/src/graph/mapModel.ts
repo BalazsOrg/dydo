@@ -159,13 +159,13 @@ export function platesOn(graph: Graph, at: string | null): string[] {
   return cards.filter((issue) => tree.children(issue.id).length > 0).map((issue) => issue.id);
 }
 
-/** The open tickets this one waits for, inside it too, and those that hold up a ticket above it from outside that one. */
+/** The open tickets this one waits for, inside it too, and those that hold up a ticket above it from outside that one, oldest first. */
 export function waitsFor(graph: Graph, at: string): Issue[] {
   const tree = new IssueTree(graph.issues);
   const frame = new Set(tree.path(at));
   const holdsUp = ({ type, from, to }: Relation) => type === 'blocks' && (to === at || (frame.has(to) && !tree.path(from).includes(to)));
   const blockers = new Set(graph.relations.filter(holdsUp).map(({ from }) => from));
-  return [...graph.issues, ...graph.external].filter((issue) => blockers.has(issue.id) && !isClosed(issue));
+  return oldestFirst([...graph.issues, ...graph.external].filter((issue) => blockers.has(issue.id) && !isClosed(issue)));
 }
 
 /** The tickets from the Project down to this one, itself last; none for one that is not on the map. */

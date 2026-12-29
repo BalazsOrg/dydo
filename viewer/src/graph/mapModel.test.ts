@@ -88,7 +88,7 @@ describe('the order within a day (DYD-5204, point 2)', () => {
 describe('waitsFor', () => {
   it('names the open tickets a map waits for: those that block its ticket, and those outside that block one above it', () => {
     const graph = makeGraph([...tree, makeIssue('D', { type: 'completed' })], [blocks('X', 'P'), blocks('E', 'B'), blocks('D', 'B'), blocks('C', 'B'), blocks('A', 'C')], [makeIssue('E', { project: null })]);
-    expect(waitsFor(graph, 'B').map(({ id }) => id)).toEqual(['C', 'X', 'E']);
+    expect(waitsFor(graph, 'B').map(({ id }) => id)).toEqual(['C', 'E', 'X']);
     // What blocks P from inside holds up P alone, and a ticket can wait for the one around it.
     const inside = makeGraph(tree, [blocks('C', 'P'), blocks('P', 'B')]);
     expect([waitsFor(inside, 'P'), waitsFor(inside, 'B')].map((named) => named.map(({ id }) => id))).toEqual([['C'], ['P']]);
