@@ -36,9 +36,11 @@ class PinsTests(unittest.TestCase):
         self.root = Path(folder.name)
         repository = {"url": f"git+https://github.com/{OWNER}.git"}
         self.files = {
-            "DynaDocs.csproj": "<Version>4.0.0</Version><InformationalVersion>4.0.0</InformationalVersion>"
-                               f"<PackageReleaseNotes>{NOTES.format('4.0.0')}</PackageReleaseNotes>",
-            "lint/Dydo.Analyzers/Dydo.Analyzers.csproj": "<Version>4.0.0</Version>",
+            # The real project names the oldest .NET it starts on in a target, in an element that is also called Version.
+            "DynaDocs.csproj": "<Project><PropertyGroup><Version>4.0.0</Version><InformationalVersion>4.0.0</InformationalVersion>"
+                               f"<PackageReleaseNotes>{NOTES.format('4.0.0')}</PackageReleaseNotes></PropertyGroup><Target><ItemGroup>"
+                               "<RuntimeFramework><Version>10.0.0</Version></RuntimeFramework></ItemGroup></Target></Project>",
+            "lint/Dydo.Analyzers/Dydo.Analyzers.csproj": "<Project><PropertyGroup><Version>4.0.0</Version></PropertyGroup></Project>",
             "npm/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
             "lint/eslint-plugin-dydo/package.json": json.dumps({"version": "4.0.0", "repository": repository}),
             "Resources/Statechart/payload.json": json.dumps({"release": "4.0.0"}),
@@ -52,7 +54,8 @@ class PinsTests(unittest.TestCase):
         return quiet(lambda: release_pins.main(["--repository", OWNER, *(["--tag", tag] if tag else [])], self.root))
 
     def test_a_tag_every_pin_matches_passes(self):
-        """Job: contract: release.yml checklist step 1, a tag whose version every pin carries may publish."""
+        """Job: contract: release.yml checklist step 1, a tag whose version every pin carries may publish; trap: DYD-5208, the
+        version of .NET in the same project was taken for a second one of dydo's, and no release would have passed."""
         self.assertEqual(0, self.check()[0])
         self.assertEqual(0, self.check(tag=None)[0])
 
@@ -80,6 +83,12 @@ class PinsTests(unittest.TestCase):
                     self.assertEqual(1, code, output)
                 self.assertIn("release notes page" if old == PAGE else path, output)
                 (self.root / path).write_text(self.files[path], encoding="utf-8")
+
+    def test_the_check_reads_every_pin_of_this_checkout(self):
+        """Job: trap: DYD-5208, only a release ran the check on the real files, so a pin it could no longer read showed on release day."""
+        for name, value in release_pins.pins(ROOT).items():
+            with self.subTest(pin=name):
+                self.assertRegex(str(value), r"^\d+\.\d+\.\d+$")
 
     def test_a_tag_no_pin_carries_stops_the_release(self):
         """Job: trap: DYD-3706, a stray v* tag."""
@@ -208,7 +217,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         checked = next(step["with"]["name"] for step in steps["lint-packages"] if step.get("name") == "Upload the checked NuGet packages")
         self.assertEqual([checked], [taken["name"] for taken in downloads["nuget"]])
         self.assertNotIn("pack", " ".join(step.get("run", "") for step in steps["nuget"]).split())
-        self.assertEqual([{"name": checked, "path": "published"}, {"name": "${{ matrix.archive }}", "path": "published"}], downloads["start-packages"])
+        programs = {"path": "published", "pattern": "dydo-program-*", "merge-multiple": "true"}
+        self.assertEqual([{"name": checked, "path": "published"}, programs], downloads["start-packages"])
         self.assertEqual(["bash lint/start-tool.sh published published/${{ matrix.archive }}", "bash lint/update-tool.sh published"],
                          [step["run"] for step in steps["start-packages"][-2:]])
         self.assertFalse([step for step in steps["start-packages"] if "if" in step or "continue-on-error" in step])
@@ -216,7 +226,8 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertEqual({("ubuntu-latest", "dydo-linux-x64.tar.gz"), ("ubuntu-24.04-arm", "dydo-linux-arm64.tar.gz"),
                           ("macos-15-intel", "dydo-osx-x64.tar.gz"), ("macos-latest", "dydo-osx-arm64.tar.gz"),
                           ("windows-latest", "dydo-win-x64.zip")}, started)
-        self.assertEqual({archive for _, archive in started}, {entry["artifact"] for entry in workflow["build"]["strategy"]["matrix"]["include"]})
+        built = [platform for entry in workflow["build"]["strategy"]["matrix"]["include"] for platform in entry["platforms"].split()]
+        self.assertEqual(sorted(archive.removeprefix("dydo-").split(".")[0] for _, archive in started), sorted(built))
 
     def test_no_machine_of_a_release_stops_the_others(self):
         """Job: trap: DYD-5171, one connection reset on one machine cancelled the start checks on both Macs, which GitHub seldom has free."""
@@ -225,6 +236,23 @@ class ReleaseWorkflowTests(unittest.TestCase):
         for name, strategy in matrices.items():
             with self.subTest(job=name):
                 self.assertEqual("false", str(strategy.get("fail-fast")).lower())
+
+    def test_a_build_without_a_machine_holds_up_nothing_that_can_run(self):
+        """Job: trap: DYD-4242, GitHub had no Mac for a build, and the two hours of validation waited for it, seven hours on 28 December."""
+        workflow = jobs(ROOT / ".github/workflows/release.yml")
+        self.assertEqual("viewer", workflow["validation"]["needs"])
+        taken = [step["with"].get("name") for step in workflow["validation"]["steps"] if "download-artifact" in step.get("uses", "")]
+        self.assertEqual(["viewer-dist"], taken, "all it takes from another job is the viewer's")
+        # GitHub seldom has a Mac free, so a build asks for one, not for one per program.
+        self.assertEqual(["osx-arm64 osx-x64"], [entry["platforms"] for entry in workflow["build"]["strategy"]["matrix"]["include"] if "macos" in entry["os"]])
+
+    def test_a_repeated_job_can_upload_again(self):
+        """Job: contract: a job that failed after an upload can run again alone: without `overwrite`, a name that is taken fails it."""
+        for name, job in jobs(ROOT / ".github/workflows/release.yml").items():
+            for step in job["steps"]:
+                if "upload-artifact" in step.get("uses", ""):
+                    with self.subTest(job=name, step=step["name"]):
+                        self.assertEqual("true", step["with"].get("overwrite"))
 
     def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
         """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
