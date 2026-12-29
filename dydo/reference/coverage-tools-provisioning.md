@@ -75,6 +75,8 @@ CI installs SDK 10.0.303 into a job-local directory, then runs
 `.github/workflows/provision-dotnet-runtime.ps1` to add only Microsoft.NETCore.App
 10.0.16 with Microsoft's installer. It preserves the SDK/host files and verifies
 both the selected SDK and the installed shared runtime before any .NET consumer.
+After a failed download or install it removes what that try added and tries again, up to three
+times with a pause; then it fails and names the address and the reason.
 The script selects the Windows or Unix installer for the runner's host architecture;
 the release matrix's cross-compilation RID does not select the host runtime.
 

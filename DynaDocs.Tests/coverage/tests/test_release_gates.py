@@ -218,6 +218,14 @@ class ReleaseWorkflowTests(unittest.TestCase):
                           ("windows-latest", "dydo-win-x64.zip")}, started)
         self.assertEqual({archive for _, archive in started}, {entry["artifact"] for entry in workflow["build"]["strategy"]["matrix"]["include"]})
 
+    def test_no_machine_of_a_release_stops_the_others(self):
+        """Job: trap: DYD-5171, one connection reset on one machine cancelled the start checks on both Macs, which GitHub seldom has free."""
+        matrices = {name: job["strategy"] for name, job in jobs(ROOT / ".github/workflows/release.yml").items() if "strategy" in job}
+        self.assertEqual({"build", "start-packages"}, set(matrices))
+        for name, strategy in matrices.items():
+            with self.subTest(job=name):
+                self.assertEqual("false", str(strategy.get("fail-fast")).lower())
+
     def test_a_pull_request_meets_the_static_gate_the_release_runs(self):
         """Job: trap: DYD-4390, pull request CI gated three of the five stacks by the pull request's own files, so a
         clone merged green that would have stopped the release."""
