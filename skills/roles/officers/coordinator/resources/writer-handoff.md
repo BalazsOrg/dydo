@@ -83,19 +83,20 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
    For Project landing also apply “5. Pace merges and the landing”. Check for a revert, including on restart.
    After a revert, stop and keep the change open unless an authorised route can undo the revert and
    restore the original change with the reviewed repair on the original target.
-2. Repeat “Resolve the current Review”. Require PASS on the exact PR head. Stop on a later pending round or FAIL.
+2. Repeat “Resolve the current Review”. Require PASS on the PR head, or on an earlier commit that only clean syncs follow. Stop on a later pending round or FAIL.
    Then follow “Settle every finding”. Stop while any ruling is missing.
    Match the sole `## Independent review` PASS and Review link to that verdict, including rubric, head and base.
 3. Read the target branch ref. Require its tip to contain the assigned base named in the verdict.
-   Run all required gates on the exact combined tree for the reviewed head and that tip, including any restoration.
+   Run all required gates on the exact combined tree for the PR head and that tip, including any restoration.
    Require green combined gates and PR CI. Recheck verdict, head, target and tip immediately before landing.
-   Stop on mismatch. If only the tip moved, repeat from step 1 and rerun combined gates with the same reviewed head.
+   Stop on mismatch. If only the tip moved, repeat from step 1 and rerun combined gates with the same PR head.
 4. On conflict or a failed gate, stop and return to the writer. Any repair or head change, even a should, needs proof and fresh review.
    Use a `Leaf evidence check` for a small conflict resolution or a `Ticket review` to judge changes together.
-5. Pin the full reviewed head and checked target tip SHAs. After a revert use only the restoration route in step 1.
+5. Pin the full PR head and checked target tip SHAs. After a revert use only the restoration route in step 1.
    On any target, only the user merges a one-way PR or one they've reserved. Ask by [His click](click-request.md) and resume at step 6 once it lands.
-   For an authorised two-way merge use `dydo merge <pr> --match-head-commit <reviewed-head> --match-base-commit <checked-tip>`.
+   For an authorised two-way merge use `dydo merge <pr> --match-head-commit <pr-head> --match-base-commit <checked-tip>`.
    It cannot undo a revert. Into master it asks for more, as `dydo/reference/dydo-merge-into-master.md` says. Stop if it refuses.
+   If it says the merge may have landed, run the same command again. It says whether it did.
 6. Verify the commit on the intended target against both pins and the checked tree. After a revert, even on restart,
    verify that commit restores the original change with the reviewed repair on the original target. Keep open on mismatch or doubt.
    Watch hosted CI on that SHA. Only you mark the change Done once all required checks there are green. On red follow “Red after landing”.
@@ -105,7 +106,7 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 Keep the change open. A landed click request stays ended throughout recovery.
 Rerun the failed check once on the same merge SHA under the same conditions.
 
-- If it passes, count the flake in DYTEST. File a CI finding if it repeats. Return to step 6.
+- If it passes, note the flake in one line on the change ticket. File a CI finding if the same check has flaked before. Return to step 6.
 - If something else failed or changed, establish what failed and which change caused it before acting.
 - If the merge caused a reproducible failure, file a CI finding. Immediately revert a two-way change
   or follow the one-way recovery plan. Only then return the change for writer repair, proof and fresh review.

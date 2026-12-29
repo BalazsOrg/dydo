@@ -14,7 +14,7 @@ cases. No case sends Codex's `unified_exec`.
 The worker lane is for a native in-process sub-agent only (Claude's `Agent` tool, Codex's
 `spawn_agent`), the caller whose hook payload carries `agent_id`. A T3 `delegate_task` child is not
 one: its calls reach the guard as a top-level session's (DYD-1072: a delegated child ran
-`dydo survey --help`, which is not worker-allowed in the base tree, and nothing refused it). So a
+`dydo survey --help`, which the lane did not allow at the time, and nothing refused it). So a
 delegated thread's allowed or refused dydo command says nothing about this lane, and this journey
 never uses one as proof, either way. It proves the lane only with a synthetic payload carrying
 `agent_id`.
