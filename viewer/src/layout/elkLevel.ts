@@ -1,9 +1,9 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api';
 import type { LevelLink, MapLevel } from '../graph/mapModel';
 import type { MapGroup } from '../graph/mapOrder';
-import type { Box } from './arrange';
+import type { Box, PlateLine } from './arrange';
 import { chainRow } from './chainRow';
-import type { Crossings, Line } from './crossings';
+import type { Crossings } from './crossings';
 import { portsOf, type Joint } from './ports';
 
 const LAYERED: Record<string, string> = {
@@ -27,7 +27,7 @@ const LAYERED: Record<string, string> = {
 
 /** One level as it is laid out: its lines to the plate's sides, the boxes known by now, and where lines come out of the plates in it. */
 interface Level extends MapLevel {
-  lines: Line[];
+  lines: PlateLine[];
   boxes: ReadonlyMap<string, Box>;
   crossings: Crossings;
 }
@@ -43,7 +43,7 @@ export function elkLevel(level: Level, groups: MapGroup[]): ElkNode {
  */
 function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGroup): Required<Pick<ElkNode, 'children' | 'edges'>> {
   const { ids, chain, columns } = group;
-  // ELK tells the columns apart by where their cards lie, so no card may reach into the next one, however wide it is.
+  // QUIRK(ELK): it tells the columns apart by where their cards lie, so no card may reach into the next one.
   const widest = Math.max(...ids.map((id) => boxes.get(id)?.width ?? 0));
   const startOf = (column: number) => column * 2 * widest;
   const ownLinks = links.filter((link) => ids.includes(link.from));

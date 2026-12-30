@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readUrlState, toSearch } from './urlState';
 
-const none = { team: null, project: null, focus: null, expanded: [] };
+const none = { team: null, project: null, at: null, focus: null, expanded: [] };
 
 describe('url state', () => {
-  it('reads team, project, focus and the expanded plates', () => {
-    expect(readUrlState('?team=t&project=p&focus=f&expanded=a&expanded=b')).toEqual({ team: 't', project: 'p', focus: 'f', expanded: ['a', 'b'] });
+  it('reads team, project, the open map, focus and the expanded plates', () => {
+    expect(readUrlState('?team=t&project=p&at=m&focus=f&expanded=a&expanded=b')).toEqual({ team: 't', project: 'p', at: 'm', focus: 'f', expanded: ['a', 'b'] });
   });
 
   it('reads missing keys as null, and no expanded plate as none', () => {
@@ -23,7 +23,7 @@ describe('url state', () => {
   });
 
   it('round-trips', () => {
-    const state = { team: 'a b', project: 'p&q', focus: 'x', expanded: ['c,d', 'e'] };
+    const state = { team: 'a b', project: 'p&q', at: 'm', focus: 'x', expanded: ['c,d', 'e'] };
     expect(readUrlState(toSearch(state))).toEqual(state);
   });
 });

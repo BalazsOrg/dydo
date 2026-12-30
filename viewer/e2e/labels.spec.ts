@@ -35,14 +35,15 @@ function topRow(card: Locator): Promise<TopRow> {
     const viewport = top.closest('.react-flow__viewport');
     if (row === null || link === null || viewport === null) throw new Error('no label row, link or map viewport');
     const scale = new DOMMatrix(getComputedStyle(viewport).transform).a;
+    // The descenders of g, p and y reach out of the name's box: neither it nor the row may cut them.
+    const cutsBelow = (name: Element) => getComputedStyle(name).overflowY !== 'visible' || box(name).top + name.scrollHeight * scale > box(row).bottom;
     return { row: box(row), link: box(link), scale, chips: [...row.querySelectorAll('.label-chip')].map((chip) => {
         const name = chip.querySelector('.label-name');
         return {
           text: chip.textContent,
           box: box(chip),
           truncated: name !== null && name.scrollWidth > name.clientWidth,
-          // A name box shorter than its glyphs cuts the descenders of g, p and y.
-          clippedBelow: name !== null && name.scrollHeight > name.clientHeight,
+          clippedBelow: name !== null && cutsBelow(name),
         };
       }) };
   });
@@ -83,7 +84,7 @@ test.describe('label chips (DYD-303)', () => {
     await openScenario(page);
     const card = node(page, 'DYD-271');
     await expect(card.locator('.label-chip')).toHaveText(['AFK', 'Bug', 'HITL']);
-    await expect(card.locator('.labels')).toHaveAttribute('title', 'AFK, Bug, HITL, Merge, Walkthrough');
+    await expect(card.locator('.labels')).toHaveAttribute('data-tip', 'AFK, Bug, HITL, Merge, Walkthrough');
     const { row, chips } = await topRow(card);
     expect(chips.map((chip) => inside(chip.box, row))).toEqual([true, true, true]);
   });

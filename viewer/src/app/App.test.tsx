@@ -23,7 +23,7 @@ describe('App selectors and URL state', () => {
     chooseProject('Project One');
     expect(window.location.search).toBe('?team=team-1&project=project-1');
     await mapShown();
-    expect(screen.getByText('Project One: 4 tickets, 1 plate')).toBeTruthy();
+    expect(screen.getByText('1 in progress, 2 not started')).toBeTruthy();
   });
 
   it('prompts for a Project once a team is chosen', async () => {
@@ -49,10 +49,10 @@ describe('App map', () => {
     expect(document.querySelectorAll('.react-flow__node-plate')).toHaveLength(1);
     expect(card('T-X')?.textContent).toContain('Ada');
     expect(card('T-A')?.textContent).toContain('Pickable');
-    expect(card('T-B')?.textContent).toContain('unassigned');
     expect(card('T-B')?.className).toContain('closed');
     expect(card('T-E')?.className).toContain('external-card');
-    expect(card('T-N')?.textContent).toContain('No project');
+    expect([card('T-N'), card('T-P')?.querySelector('.work-chip')]).toEqual([null, null]);
+    expect(card('T-A')?.textContent).toContain('✓ T-N');
   });
 
   it('marks only the pickable issue', async () => {
@@ -84,10 +84,11 @@ describe('App map', () => {
     await mapShown();
     fireEvent.click(card('T-E')!);
     expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E');
-    await waitFor(() => expect(screen.getByText('Project Two: 1 ticket, 0 plates')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('1 not started')).toBeTruthy());
   });
 
   it('only focuses an external issue without a Project', async () => {
+    served.graph = () => json({ ...graphOne, external: graphOne.external.map((issue) => (issue.id === 'N' ? makeIssue('N', { project: null }) : issue)) });
     open('?team=team-1&project=project-1');
     await mapShown();
     fireEvent.click(card('T-N')!);
@@ -276,7 +277,7 @@ describe('App navigation and fitting', () => {
     );
     await waitFor(() => expect(card('T-E')).not.toBeNull());
     expect(card('T-X')).toBeNull();
-    expect(scale()).toBeGreaterThan(1);
+    expect(scale()).toBe(1);
   });
 
   /** Where a card's centre sits on screen, from the map's transform and the card's place on it. */
@@ -288,35 +289,30 @@ describe('App navigation and fitting', () => {
     return { x: x! + (left! + half(shown?.style.width)) * zoom!, y: y! + (top! + half(shown?.style.height)) * zoom! };
   }
 
-  it('keeps a toggled plate centred where its new layout puts it', async () => {
+  it('centres a toggled plate where its new layout puts it', async () => {
     await fitBy(() => open('?team=team-1&project=project-1&focus=P&expanded=P'));
     await mapShown();
-    const centre = onScreen('T-P');
     fireEvent.click(screen.getByRole('button', { name: 'Collapse T-P' }));
     await waitFor(() => expect(card('T-A')).toBeNull());
     await waitFor(() => {
       runFrames();
       const plate = onScreen('T-P');
-      expect(plate.x).toBeCloseTo(centre.x);
-      expect(plate.y).toBeCloseTo(centre.y);
+      const { width, height } = flow.store!.getState();
+      expect(plate.x).toBeCloseTo(width / 2);
+      expect(plate.y).toBeCloseTo(height / 2);
     });
   });
 
-  it('expands the plates above the hidden card an external jump lands on, in the URL too, and centres the card', async () => {
+  it('opens the map that holds the ticket an external jump lands on, in the URL too', async () => {
     served.graphTwo = () => json(graphTwoNested);
     open('?team=team-1&project=project-1');
     await mapShown();
     fireEvent.click(card('T-E')!);
     await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
-    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
-    await waitFor(() => {
-      runFrames();
-      const { width, height } = flow.store!.getState();
-      expect(onScreen('T-E').x).toBeCloseTo(width / 2);
-      expect(onScreen('T-E').y).toBeCloseTo(height / 2);
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse T-Q' }));
-    await waitFor(() => expect(card('T-E')).toBeNull());
+    expect(window.location.search).toBe('?team=team-2&project=project-2&at=Q&focus=E');
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Path' })).getByRole('button', { name: 'Project Two' }));
+    await waitFor(() => expect(card('T-Q')?.className).toContain('selected'));
+    expect(card('T-E')).toBeNull();
     expect(window.location.search).toBe('?team=team-2&project=project-2&focus=Q');
   });
 
@@ -352,11 +348,10 @@ describe('App navigation and fitting', () => {
     expect(window.location.search).toBe('?team=team-1&project=project-1&focus=X');
   });
 
-  it('opens the plates above the card a focus-only link names', async () => {
+  it('opens the map that holds the card a focus-only link names', async () => {
     served.graphTwo = () => json(graphTwoNested);
     open('?team=team-2&project=project-2&focus=E');
     await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
-    expect(window.location.search).toBe('?team=team-2&project=project-2&focus=E&expanded=Q');
+    expect(window.location.search).toBe('?team=team-2&project=project-2&at=Q&focus=E');
   });
 });
-

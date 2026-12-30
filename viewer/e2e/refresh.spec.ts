@@ -37,7 +37,8 @@ test('Refresh swaps in the new graph in place and cascades what changed, then fi
   for (const identifier of REMOVED) await expect(node(page, identifier)).toHaveCount(0);
   for (const identifier of ADDED) await expect(node(page, identifier)).toHaveClass(/refresh-added/);
   for (const identifier of CHANGED) await expect(node(page, identifier)).toHaveClass(/refresh-changed/);
-  await expect(node(page, 'DYD-265').locator('.plate-header .state-name').first()).toHaveText('In Review');
+  // Linear has it In Review, but a ticket inside it is in progress (DYD-5204, point 6).
+  await expect(node(page, 'DYD-265').locator('.plate-header .state-name').first()).toHaveText('In Progress');
   await expect(node(page, 'DYD-268').locator('.pickable-badge')).toHaveCount(0);
   await expect(node(page, 'DYD-268').locator('.assignee').first()).toHaveText('Balazs');
   await expect(blocking(page, after, 'DYD-290', 'DYD-291')).toHaveClass(/refresh-added/);
@@ -121,7 +122,7 @@ test('each refresh cross-fades the cards it changed from their old look, the sam
   await refresh(page).click();
   await expect(notice(page)).toHaveText('5 changed · 2 new · 2 removed · 1 link added · 2 links removed');
   await oldLooks(CHANGED.length);
-  await expect(node(page, 'DYD-265').locator('.refresh-ghost .plate-header .state-name')).toHaveText('In Review');
+  await expect(node(page, 'DYD-265').locator('.refresh-ghost .plate-header .state-name')).toHaveText('In Progress');
 });
 
 test('with reduced motion a refresh applies at once and rings what changed', async ({ page }) => {
@@ -149,14 +150,14 @@ test('a failed refresh keeps the map and shows the error', async ({ page }) => {
 test('the ring on a parent card goes around its whole header, rows included', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await serveFixtures(page);
-  let verdict = 'FAIL T-1';
-  const work = () => ({ now: [{ identifier: 'T-2', title: 'Build it' }], verdict, quiet: false });
+  let title = 'Build it';
+  const work = () => ({ now: [{ identifier: 'T-2', title }], closedBlockers: [{ identifier: 'T-1', title: 'Clear the way' }] });
   await page.route('**/api/graph?*', (route) => route.fulfill({
-    json: { ...before, issues: before.issues.map((issue) => (issue.identifier === 'DYD-265' ? { ...issue, work: work() } : issue)) },
+    json: { ...before, issues: before.issues.map((issue) => (issue.identifier === 'DYD-265' ? { ...issue, ...work() } : issue)) },
   }));
   await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(before)));
-  await expect(node(page, 'DYD-265').locator('.work-chip')).toHaveText(['FAIL']);
-  verdict = 'PASS T-3';
+  await expect(node(page, 'DYD-265').locator('.work-chip')).toHaveText(['✓ T-1']);
+  title = 'Try it';
   await page.getByRole('button', { name: 'Refresh' }).click();
   const [ring, header] = [node(page, 'DYD-265').locator('.refresh-ring'), node(page, 'DYD-265').locator('.plate-header')];
   await expect(ring).toBeAttached();

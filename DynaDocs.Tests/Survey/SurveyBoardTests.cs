@@ -67,9 +67,42 @@ public sealed class SurveyBoardTests : IDisposable
             .Add(2, "started").Under(1, 2).Add(3).Under(1, 3).Review(4, "Review DYD-1, round 2", "started").Related(4, 1);
 
         Assert.Equal(
-            "  DYD-1 Issue 1 | In Progress [Feature, AFK] | 3d | recorded holder: t3-thread://here/new | now: DYD-2 Issue 2 | now: DYD-4 Review DYD-1, round 2",
+            "  DYD-1 Issue 1 | In Progress [Feature, AFK] | 3d | recorded holder: t3-thread://here/new | now: DYD-2 Issue 2 | now: DYD-4 Review DYD-1, round 2 | inside: 2 (1 in progress, 1 not started)",
             Row(1));
         Assert.Contains("| recorded holder: — ", Row(2) + " ");
+    }
+
+    [Fact]
+    [Trait("Job", "contract: DYD-5204, point 8 (the board says how much is done inside a ticket, at any depth, and what it waits for)")]
+    public void ATicket_SaysHowFarItsInsideIs_AndWhatItWaitsFor()
+    {
+        // DYD-1 holds DYD-2, which holds DYD-3 in progress and DYD-4 closed; DYD-5 is closed and holds DYD-6.
+        _board.Add(1, "backlog").Add(2, "backlog").Under(1, 2).Add(3, "started").Under(2, 3).Add(4, "completed").Under(2, 4)
+            .Add(5, "completed").Under(1, 5).Add(6).Under(5, 6)
+            .Add(7).Add(8, "completed").Add(9, project: LinearJson.InOther).Add(10, "completed", project: LinearJson.InOther)
+            .Blocks(7, 1).Blocks(8, 1).Blocks(9, 1).Blocks(10, 1);
+
+        Assert.EndsWith(" | now: DYD-3 Issue 3 | inside: 2 (1 closed, 1 in progress)", Row(2), StringComparison.Ordinal);
+        Assert.EndsWith(" | inside: 5 (2 closed, 2 in progress, 1 not started) | waits for: DYD-7, DYD-9", Row(1), StringComparison.Ordinal);
+        Assert.DoesNotContain("inside:", Row(7), StringComparison.Ordinal);
+    }
+
+    // viewer/src/graph/inside.test.ts has the same tickets, by the same numbers.
+    [Fact]
+    [Trait("Job", "trap: DYD-5264, a closed ticket with work moving inside it counted as closed on the board and as moving on the map")]
+    public void AClosedTicket_CountsAsMoving_WhileWorkInsideItMoves()
+    {
+        // DYD-1 holds six open leaves, a canceled one and DYD-9, closed long ago over DYD-10 in progress. DYD-11 holds DYD-12,
+        // canceled over DYD-13 in review, and DYD-14, closed over nothing but closed work.
+        _board.Add(1);
+        for (var leaf = 2; leaf <= 7; leaf++)
+            _board.Add(leaf).Under(1, leaf);
+        _board.Add(8, "canceled").Under(1, 8).Add(9, "completed").Closed(9, hours: 1000).Under(1, 9).Add(10, "started").Under(9, 10)
+            .Add(11).Add(12, "canceled").Closed(12, hours: 1000).Under(11, 12).Add(13, "In Review").Under(12, 13)
+            .Add(14, "completed").Under(11, 14).Add(15, "completed").Under(14, 15);
+
+        Assert.EndsWith(" | inside: 9 (1 closed, 2 in progress, 6 not started)", Row(1), StringComparison.Ordinal);
+        Assert.EndsWith(" | inside: 4 (2 closed, 2 in review)", Row(11), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -198,7 +231,7 @@ public sealed class SurveyBoardTests : IDisposable
         Assert.Contains("Todo", Row(1));
 
         // Only a started ticket's last change is looked up.
-        Assert.Equal(["BoardIssues", "LastChanges", "BoardIssues"], Linear.Calls.Select(call => call.Operation));
+        Assert.Equal(["BoardIssues", "LastChanges", "ClosedInside", "BoardIssues", "ClosedInside"], Linear.Calls.Select(call => call.Operation));
         Assert.Equal(before, _case.Env.Listing());
     }
 

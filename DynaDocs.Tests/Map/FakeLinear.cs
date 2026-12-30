@@ -39,7 +39,10 @@ internal sealed partial class FakeLinear : IDisposable
     public Func<LinearCall, Task<(int Status, string Body)>> Answer { get; set; } =
         call => throw new InvalidOperationException($"the fake has no answer for {call.Operation}");
 
-    /// <summary>By default there are no older Reviews and every requested ticket has empty history.</summary>
+    /// <summary>
+    /// By default there are no closed tickets inside or before the ones asked about, and every requested
+    /// ticket has empty history.
+    /// </summary>
     public Func<LinearCall, string> Lookup { get; set; } = call => call.Operation == "LastChanges"
         ? LinearJson.LinkedPage([.. TicketId().Matches(call.Query).Select(id => $"\"id\":{id.Value},\"history\":{{\"nodes\":[]}}")])
         : LinearJson.LinkedPage();
@@ -102,7 +105,7 @@ internal sealed partial class FakeLinear : IDisposable
     private static string Error(string message) => $$"""{"errors":[{"message":{{JsonSerializer.Serialize(message)}}}]}""";
 
     private Task<(int Status, string Body)> Answered(LinearCall call) =>
-        call.Operation is "MapReviewsOf" or "LastChanges" ? Task.FromResult((200, Lookup(call))) : Answer(call);
+        call.Operation is "LastChanges" or "ClosedInside" or "MapClosedBlockers" ? Task.FromResult((200, Lookup(call))) : Answer(call);
 
     private static LinearCall Parse(string text, HttpListenerRequest request)
     {

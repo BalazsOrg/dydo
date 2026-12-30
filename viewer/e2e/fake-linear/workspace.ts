@@ -28,6 +28,7 @@ export interface FakeIssue {
   createdAt: string;
   /** When it was completed or canceled. */
   closedAt: string | null;
+  dueDate: string | null;
   parentId: string | null;
   updatedAt: string;
   comments: string[];
@@ -98,6 +99,7 @@ export function issue(identifier: string, title: string, projectId: string, rest
     closedAt: null,
     parentId: null,
     updatedAt: new Date().toISOString(),
+    dueDate: null,
     comments: [],
     ...rest,
   };

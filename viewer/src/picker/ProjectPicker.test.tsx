@@ -46,7 +46,7 @@ afterEach(() => {
 describe('ProjectPicker', () => {
   it('names the selection in a closed listbox trigger', () => {
     renderPicker({ value: 'id-Map' });
-    expect(trigger().textContent).toBe('Map▾');
+    expect(trigger().textContent).toBe('Map');
     expect(trigger().getAttribute('aria-haspopup')).toBe('listbox');
     expect(trigger().getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('listbox')).toBeNull();
@@ -54,7 +54,7 @@ describe('ProjectPicker', () => {
 
   it('prompts for a Project until one is chosen, and is disabled without a team', () => {
     renderPicker({ disabled: true });
-    expect(trigger().textContent).toBe('Choose a Project▾');
+    expect(trigger().textContent).toBe('Choose a Project');
     expect(trigger()).toHaveProperty('disabled', true);
   });
 
@@ -65,9 +65,9 @@ describe('ProjectPicker', () => {
     expect(document.activeElement).toBe(search());
     expect(search().getAttribute('aria-controls')).toBe(screen.getByRole('listbox').id);
     expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['In Progress', 'Planned', 'Backlog', 'Closed']);
-    expect(optionNames()).toEqual(['LateSep 1', 'MapOct 3', 'Next yearJan 15, 2027', 'Idea', '▸Closed (6)']);
-    expect(screen.getByText('Sep 1').className).toBe('picker-date overdue');
-    expect(screen.getByText('Oct 3').className).toBe('picker-date');
+    expect(optionNames()).toEqual(['Late1 Sept', 'Map3 Oct', 'Next year15 Jan', 'Idea', 'Closed (6)']);
+    expect(screen.getByText('1 Sept').className).toBe('picker-date overdue');
+    expect(screen.getByText('3 Oct').className).toBe('picker-date');
   });
 
   it('expands Closed to 5 and a Show all row, then all, and collapses it again on the next open', () => {
@@ -75,7 +75,7 @@ describe('ProjectPicker', () => {
     openPicker();
     fireEvent.click(screen.getByRole('option', { name: 'Closed (6)' }));
     const closed = within(screen.getByRole('group', { name: 'Closed' }));
-    expect(closed.getAllByRole('option').map((option) => option.textContent)).toEqual(['▾Closed (6)', 'Done 6', 'Done 5', 'Done 4', 'Done 3', 'Done 2', 'Show all 6']);
+    expect(closed.getAllByRole('option').map((option) => option.textContent)).toEqual(['Closed (6)', 'Done 6', 'Done 5', 'Done 4', 'Done 3', 'Done 2', 'Show all 6']);
     fireEvent.click(screen.getByRole('option', { name: 'Show all 6' }));
     expect(closed.getAllByRole('option')).toHaveLength(7);
     expect(screen.getByRole('option', { name: 'Done 1' })).toBeTruthy();
@@ -90,7 +90,7 @@ describe('ProjectPicker', () => {
     openPicker();
     fireEvent.change(search(), { target: { value: 'MAP' } });
     expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual(['Matching Projects']);
-    expect(optionNames()).toEqual(['MapIn ProgressOct 3', 'Dropped mapCanceled']);
+    expect(optionNames()).toEqual(['MapIn Progress3 Oct', 'Dropped mapCanceled']);
     expect(screen.getByText('Canceled').className).toBe('picker-cue cue-canceled');
     fireEvent.change(search(), { target: { value: 'nothing' } });
     expect(screen.getByText('No Projects match.')).toBeTruthy();
@@ -141,18 +141,18 @@ describe('ProjectPicker', () => {
   it('moves with ArrowDown, ArrowUp, Home and End, clamped at the ends', () => {
     renderPicker();
     fireEvent.keyDown(trigger(), { key: 'ArrowDown' });
-    expect(activeText()).toBe('LateSep 1');
+    expect(activeText()).toBe('Late1 Sept');
     key('ArrowUp');
-    expect(activeText()).toBe('LateSep 1');
+    expect(activeText()).toBe('Late1 Sept');
     key('ArrowDown');
-    expect(activeText()).toBe('MapOct 3');
+    expect(activeText()).toBe('Map3 Oct');
     expect(screen.getByRole('option', { name: /^Map/ }).className).toContain('active');
     key('End');
-    expect(activeText()).toBe('▸Closed (6)');
+    expect(activeText()).toBe('Closed (6)');
     key('ArrowDown');
-    expect(activeText()).toBe('▸Closed (6)');
+    expect(activeText()).toBe('Closed (6)');
     key('Home');
-    expect(activeText()).toBe('LateSep 1');
+    expect(activeText()).toBe('Late1 Sept');
   });
 
   it('opens Closed and Show all with Enter, keeping the active row in place', () => {
@@ -160,7 +160,7 @@ describe('ProjectPicker', () => {
     openPicker();
     key('End');
     key('Enter');
-    expect(activeText()).toBe('▾Closed (6)');
+    expect(activeText()).toBe('Closed (6)');
     key('End');
     key('Enter');
     expect(activeText()).toBe('Done 1');

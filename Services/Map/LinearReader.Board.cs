@@ -29,13 +29,14 @@ internal sealed partial class LinearReader
 
     // QUIRK(Linear): it reads two fields side by side in an or element as alternatives, so the inner and is needed.
     private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
+    private const string ClosedTickets = """{ state: { type: { in: ["completed", "canceled", "duplicate"] } } }""";
     private const string CompletedReviews =
         """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";
 
     private const string BoardIssuesQuery = $$"""
         query BoardIssues($projectId: String!, $after: String) {
           project(id: $projectId) {
-            name status { type }
+            id name status { type }
             documents(first: 10, filter: { title: { startsWith: "Spec:" } }) { nodes { title url } }
             issues(first: 55, after: $after, filter: { or: [{{MapWindow}} {{CompletedReviews}}] }) {
               pageInfo { hasNextPage endCursor }
@@ -66,15 +67,30 @@ internal sealed partial class LinearReader
 
         var specs = project.GetProperty("documents").GetProperty("nodes").EnumerateArray()
             .Select(document => new LinearBoardRead.Document(Text(document, "title"), Text(document, "url"))).ToList();
+        var work = await ReadWorkAsync(nodes, ct);
+        var open = work.Issues.Where(issue => issue.IsOpen()).Select(issue => issue.Id).ToHashSet();
         return new LinearBoardRead(
             new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
-            await ReadWorkAsync(nodes, ct));
+            work, await ClosedInsideAsync(Text(project, "id"), open, ct), await OpenBlockersAsync(work, open, ct));
+    }
+
+    // A blocker outside the Project is only an id here, so whether it is open is asked for those few.
+    private async Task<ILookup<string, string>> OpenBlockersAsync(LinearWork work, HashSet<string> open, CancellationToken ct)
+    {
+        var blocking = work.Relations.Where(relation => relation.Type == "blocks" && open.Contains(relation.To)).ToList();
+        var keys = work.Issues.Where(issue => issue.IsOpen()).ToDictionary(issue => issue.Id, issue => issue.Identifier);
+        var unknown = blocking.Select(relation => relation.From).Except(work.Issues.Select(issue => issue.Id)).ToHashSet();
+        foreach (var node in await IssuesByIdAsync("BoardBlockers", 250, unknown, "id identifier", ct, $"and: [{OpenTickets}]"))
+            keys.Add(Text(node, "id"), Text(node, "identifier"));
+        return blocking.Where(relation => keys.ContainsKey(relation.From)).ToLookup(relation => relation.To, relation => keys[relation.From]);
     }
 
     private async Task<LinearWork> ReadWorkAsync(List<JsonElement> nodes, CancellationToken ct)
     {
         var parts = new WorkParts();
         await AddWorkAsync(parts, nodes, ct);
+        foreach (var (id, changed) in await LastChangesAsync(parts.Issues, ct))
+            parts.Details[id] = parts.Details[id] with { Changed = changed };
         return await CompleteAsync(parts, ct);
     }
 
@@ -97,8 +113,6 @@ internal sealed partial class LinearReader
     private async Task<LinearWork> CompleteAsync(WorkParts parts, CancellationToken ct)
     {
         var (issues, relations, details) = parts;
-        foreach (var (id, changed) in await LastChangesAsync(issues, ct))
-            details[id] = details[id] with { Changed = changed };
         var (archived, reviews) = await ReadLinkedAsync(issues, relations, ct);
         return new LinearWork(
             issues,

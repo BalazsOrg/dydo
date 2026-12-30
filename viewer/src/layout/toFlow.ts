@@ -11,10 +11,24 @@ export type MapFlowEdge = Edge<{ edge: MapEdge; points: XYPosition[] | null }, '
 export interface MapFlow {
   nodes: MapFlowNode[];
   edges: MapFlowEdge[];
+  /** The day above each block of loose tickets. */
+  days: Day[];
+}
+
+export interface Day extends XYPosition {
+  key: string;
+  /** ISO timestamp. */
+  opened: string;
+}
+
+/** Where one day's loose tickets have been put, from their plate's corner, and one of them, which knows the day. */
+export interface Dated extends XYPosition {
+  ticket: string;
+  plate: string | null;
 }
 
 /** The model as React Flow draws it, each node in its box and each routed edge through its points. */
-export function toFlow(model: MapModel, boxes: ReadonlyMap<string, Box>, routes: ReadonlyMap<string, XYPosition[]>): MapFlow {
+export function toFlow(model: MapModel, boxes: ReadonlyMap<string, Box>, routes: ReadonlyMap<string, XYPosition[]>, dated: Dated[]): MapFlow {
   const nodes = model.nodes.map((node): MapFlowNode => {
     const { x, y, ...size } = boxes.get(node.id) ?? { x: 0, y: 0, width: 0, height: 0 };
     return {
@@ -44,5 +58,11 @@ export function toFlow(model: MapModel, boxes: ReadonlyMap<string, Box>, routes:
       zIndex: 1,
     }),
   );
-  return { nodes, edges };
+  const openedOn = new Map(model.nodes.map(({ id, issue }) => [id, issue.createdAt]));
+  const days = dated.flatMap(({ ticket, plate, x, y }): Day[] => {
+    const around = boxes.get(plate ?? '') ?? { x: 0, y: 0 };
+    const opened = openedOn.get(ticket) ?? '';
+    return Number.isNaN(Date.parse(opened)) ? [] : [{ key: ticket, opened, x: x + around.x, y: y + around.y }];
+  });
+  return { nodes, edges, days };
 }
