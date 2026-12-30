@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json;
 
-/// <summary>
-/// The nudges a fresh <c>dydo init</c> ships, met by an agent's Bash call at the guard hook. Each row
-/// is a ported trap from the old configuration tests: a shipped pattern that once missed a real
-/// command, or read one past the guard's match budget.
-/// </summary>
 [Collection("Integration")]
 public sealed class DefaultNudgeTrapTests : SetupCaseBase
 {

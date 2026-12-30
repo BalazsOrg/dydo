@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// The runtime files <c>dydo init</c> writes per selected host (dydo-commands-core.md "dydo init",
-/// its host table; DR 055; DR 056; getting-started.md step 7). Each value asserted is the one the
-/// spec names.
-/// </summary>
 [Collection("Integration")]
 public sealed class InitHostTests : SetupCaseBase
 {
@@ -19,11 +14,9 @@ public sealed class InitHostTests : SetupCaseBase
         "Bash(dydo merge:*)", "PowerShell(dydo merge:*)",
     ];
 
-    // Issue 0295: Codex runs shell calls under several names, and a name the matcher lacks is never guarded.
     private static readonly string[] CodexGuardedTools =
         ["Bash", "apply_patch", "Edit", "Write", "Agent", "shell_command", "exec", "local_shell", "unified_exec"];
 
-    // One prefix_rule whose pattern is the given words and whose decision is allow.
     private static string Rule(string words) => $@"prefix_rule\(\s*pattern = \[{words}\],\s*decision = ""allow"",";
 
     [Theory]
@@ -64,7 +57,6 @@ public sealed class InitHostTests : SetupCaseBase
         Assert.All(hooks["hooks"]!.AsObject().SelectMany(e => e.Value!.AsArray()).SelectMany(entry => entry!["hooks"]!.AsArray()),
             hook => Assert.Equal("command", (string?)hook!["type"]));
 
-        // Each promised verb is allowed; archive and merge also under dydo.exe. Whether clean is too is open (record, gap 1).
         var rules = ReadFile(".codex/rules/dydo.rules");
         Assert.Matches(Rule(@"\[""dydo"", ""dydo.exe""\], ""archive"""), rules);
         Assert.Matches(Rule(@"(?:\[""dydo"", ""dydo.exe""\]|""dydo""), ""clean"""), rules);
@@ -141,8 +133,6 @@ public sealed class InitHostTests : SetupCaseBase
         Assert.False(Exists(absent), $"init {integration} wrote {absent}");
     }
 
-    // A project's hooks as an older dydo left them: dydo's entries, one entry mixing a foreign command
-    // with dydo's, foreign entries, and a Stop entry beside a foreign one.
     private const string EarlierHooks = """
         {
           "hooks": {

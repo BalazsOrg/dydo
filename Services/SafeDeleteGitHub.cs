@@ -36,8 +36,6 @@ internal static class SafeDeleteGitHub
                 throw new InvalidDataException("Initially absent remote ref is outside closed-world authority");
             if (target.Oid != null && !target.DeletedByInvocation) Traverse(true, target, repository, identity.Id, Read);
             Traverse(false, target, repository, identity.Id, Read);
-            // Metadata is read again at the end of every eligibility check, including the
-            // final pre-push check; a fork appearing during pagination invalidates authority.
             using var final = Read("api", "--hostname", "github.com", $"repos/{repository}");
             if (Metadata(final.RootElement, repository) != identity) throw new InvalidDataException("GitHub repository identity/visibility/fork metadata changed");
             target.Metadata = identity;
@@ -184,8 +182,6 @@ internal static class SafeDeleteGitHub
         {
             var output = ReadBounded(process.StandardOutput.BaseStream, remaining, readCancellation.Token);
             var error = ReadBounded(process.StandardError.BaseStream, 64 * 1024, readCancellation.Token);
-            // Read errors/byte exhaustion must kill the process instead of waiting for an
-            // unlimited producer to exit. No response or credential-bearing stderr is logged.
             var exit = process.WaitForExitAsync(readCancellation.Token);
             _ = AwaitReads(output, error, exit, readCancellation).GetAwaiter().GetResult();
             if (process.ExitCode != 0) throw new InvalidDataException("GitHub PR lookup failed");

@@ -15,10 +15,6 @@ public record CommandResult(int ExitCode, string Stdout, string Stderr)
         Assert.Equal(expected, ExitCode);
     }
 
-    /// <summary>
-    /// Asserts the guard allowed a hook-mode call: exit 0 and no decision on stdout. Exit 0 alone
-    /// does not prove an allow, because a PreToolUse refusal also exits 0 (LC-1021).
-    /// </summary>
     public bool IsPreToolUseAllowed => ExitCode == 0 && Stdout.Length == 0;
 
     public void AssertPreToolUseAllowed()
@@ -26,10 +22,6 @@ public record CommandResult(int ExitCode, string Stdout, string Stderr)
         Assert.True(IsPreToolUseAllowed, $"Expected an allowed call but got exit {ExitCode}.\nStderr: {Stderr}\nStdout: {Stdout}");
     }
 
-    /// <summary>
-    /// Asserts the guard refused a PreToolUse call the way Codex and Claude Code both honour:
-    /// exit 0 and stdout holding exactly one deny-decision object (LC-1021). Returns the reason.
-    /// </summary>
     public string AssertPreToolUseDenied()
     {
         Assert.True(ExitCode == 0, $"Expected exit 0 with a deny decision but got {ExitCode}.\nStderr: {Stderr}\nStdout: {Stdout}");

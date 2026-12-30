@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// What a submodule holds beyond its own checkout and its remote-tracking refs, wherever git keeps it: nothing archives it, so it keeps
-/// the tree, or is named (dydo-commands-archive-clean.md, "Submodules and clones" and "What is not").
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanInnerRepositoryTests : IDisposable
 {
@@ -52,7 +48,6 @@ public sealed class CleanInnerRepositoryTests : IDisposable
         Assert.Contains("feature", Git(_case.Main, "worktree", "list", "--porcelain").Text);
     }
 
-    // Everything in it is pushed but one file, which git, asked in the ordinary way, says nothing of.
     [Theory]
     [InlineData("core.worktree")]
     [InlineData("core.bare")]
@@ -266,7 +261,6 @@ public sealed class CleanInnerRepositoryTests : IDisposable
         Git(remote, "update-ref", "-d", "refs/heads/topic");
     }
 
-    // The submodule stays at the commit the worktree records; only its branch topic holds the new one.
     private static void PushTopic(string submodule, string remote = "origin")
     {
         var topic = Git(submodule, "commit-tree", "-p", "HEAD", "-m", "topic", "HEAD^{tree}").Text.Trim();

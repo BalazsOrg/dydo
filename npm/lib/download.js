@@ -12,7 +12,6 @@ async function downloadFile(url, destPath) {
       }
 
       https.get(url, (response) => {
-        // Handle redirects (GitHub releases use them)
         if (response.statusCode === 302 || response.statusCode === 301) {
           follow(response.headers.location, redirectCount + 1);
           return;

@@ -42,7 +42,6 @@ function canvas(focus: string | null, fitKey: number, shown: MapFlow = flow, cas
   );
 }
 
-/** Shares the canvas's provider, so the test can read the settings React Flow was given. */
 function StoreProbe() {
   const api = useStoreApi();
   useEffect(() => {
@@ -51,7 +50,6 @@ function StoreProbe() {
   return null;
 }
 
-/** The same map laid out again, as a Show related toggle or a plate toggle produces. */
 const relaidOut = () => ({ nodes: flow.nodes.map((node) => ({ ...node })), edges: [...flow.edges], days: flow.days });
 
 describe('MapCanvas viewport', () => {
@@ -77,7 +75,6 @@ describe('MapCanvas viewport', () => {
     expect(fitView).not.toHaveBeenCalled();
     const { x, y, zoom } = (setViewport.mock.calls.at(-1) as unknown as [{ x: number; y: number; zoom: number }])[0];
     expect(zoom).toBeGreaterThanOrEqual(0.5);
-    // Its right edge and the top of what is in sight stand just inside the canvas, which is 500 wide here.
     expect([Math.round(x + 20000 * zoom), Math.round(y + 200 * zoom)]).toEqual([476, 48]);
     unmount();
 
@@ -155,7 +152,6 @@ describe('MapCanvas chrome', () => {
     render(canvas(null, 0));
     const nodes = [...document.querySelectorAll<SVGRectElement>('.react-flow__minimap-node')];
     expect(nodes).toHaveLength(2);
-    // makeIssue's #e2e2e2 is too light to read, so the minimap uses its slate mix.
     expect(nodes.map((node) => [node.style.fill, node.style.strokeWidth])).toEqual([
       ['rgb(157, 166, 178)', '0'],
       ['rgb(157, 166, 178)', '0'],
@@ -167,7 +163,6 @@ describe('MapCanvas chrome', () => {
     expect(document.querySelector('.react-flow')?.classList.contains('dark')).toBe(true);
     const fills = [...document.querySelectorAll<SVGRectElement>('.react-flow__minimap-node')].map((node) => node.style.fill);
     const probe = document.createElement('div');
-    // Pale statuses would glare as near-white blocks at full strength; the dark plate outline mutes them.
     probe.style.color = statusPalette('#e2e2e2', 'dark').frame;
     expect(fills).toEqual([probe.style.color, probe.style.color]);
   });
@@ -206,7 +201,6 @@ describe('MapCanvas refresh cascade', () => {
     const linked = await layoutMap(new ELK(), buildMapModel(makeGraph([makeIssue('A'), makeIssue('B'), makeIssue('C')], [blocks('A', 'B'), blocks('B', 'C')]), { at: null, expanded: new Set(), showRelated: false }));
     const cascade: Cascade = { nodes: new Map(), edges: new Map([['blocks:A->B', { kind: 'added', delay: 150 }], ['blocks:B->C', { kind: 'removed' }]]), glide: false };
     render(canvas(null, 0, linked, cascade));
-    // jsdom measures no handles, so React Flow draws no edges here; its store holds what it was given.
     const edges = store!.getState().edges.map((edge) => [edge.id, edge.className, edge.style]);
     expect(edges).toEqual([
       ['blocks:A->B', 'refresh-added', { '--refresh-delay': '150ms' }],

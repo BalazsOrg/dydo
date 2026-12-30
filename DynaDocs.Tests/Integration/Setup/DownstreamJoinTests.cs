@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 using System.Text;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// <c>dydo init --join</c> and <c>dydo adopt</c> on a real downstream project's committed files
-/// (<c>TestData/downstream-lc</c>: an older dydo's hooks beside the project's own, BOMs, foreign keys).
-/// They change only dydo's own lines (dydo-commands-core.md "dydo init" and "dydo adopt"; DR 056;
-/// DYD-392).
-/// </summary>
 [Collection("Integration")]
 public sealed class DownstreamJoinTests : SetupCaseBase
 {
@@ -21,7 +15,6 @@ public sealed class DownstreamJoinTests : SetupCaseBase
         "Edit|Write|Read|Bash|Glob|Grep|Agent|EnterPlanMode|ExitPlanMode|PowerShell|NotebookEdit|AskUserQuestion";
     private const string OldCodexMatcher = OldClaudeMatcher + "|apply_patch|shell_command|exec|local_shell|unified_exec";
 
-    // A write time no run produces: a file that keeps it was not written.
     private static readonly DateTime Stamp = new(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private static readonly string Fixture = Path.Combine(AppContext.BaseDirectory, "TestData", "downstream-lc");
@@ -40,7 +33,6 @@ public sealed class DownstreamJoinTests : SetupCaseBase
 
     private static JsonObject Parse(string text) => JsonNode.Parse(text.TrimStart('\uFEFF'))!.AsObject();
 
-    // The project's own node hooks: each command line must come through byte for byte.
     private static void AssertForeignHookLinesIdentical(string original, string result)
     {
         var foreign = original.Split('\n').Where(line => line.Contains("node -e", StringComparison.Ordinal)).ToList();
@@ -193,7 +185,6 @@ public sealed class DownstreamJoinTests : SetupCaseBase
         _ => new UTF32Encoding(bigEndian: true, byteOrderMark: false),
     };
 
-    // The mark in front, as the encoding's own bytes of U+FEFF.
     private static byte[] Encode(string encoding, string text) => Named(encoding).GetBytes("\uFEFF" + text);
 
     private static string Decode(string encoding, byte[] bytes)

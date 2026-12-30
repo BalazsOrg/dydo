@@ -26,7 +26,6 @@ internal static class StatechartCleanup
             Retain(stage, temp, "owner loss or invalid drain provenance; drain uncertain");
             return 2;
         }
-        // Only the native owner writes this channel, after sealing and querying its sole job handle.
         if (!stage.CleanupAfterDrain() || !temp.CleanupAfterDrain()) return 2;
         await Say(output, "cleaned:" + nonce);
         return 0;
@@ -45,7 +44,6 @@ internal static class StatechartCleanup
         return null;
     }
 
-    // The helper's created:<stage>:<temp> frame names the scratch it reserved; anything else, EOF included, is the given error.
     public static (string Stage, string Temp) Created(string? frame, string error) =>
         frame?.Split(':') is ["created", var stage, var temp] ? (Decode(stage), Decode(temp)) : throw new InvalidDataException(error);
 

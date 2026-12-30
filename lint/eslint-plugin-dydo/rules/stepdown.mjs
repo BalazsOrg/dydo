@@ -53,7 +53,6 @@ function collectFunctions(statements) {
     const node = declaration(statement);
     if (!node) continue;
     const unit = { statement, index, first: statement, exported: statement !== node, movable: true };
-    // The signatures of a default export and its implementation need not agree on a name.
     const overloaded = statement.type === 'ExportDefaultDeclaration' ? 'default' : node.id?.name;
     if (node.type === 'TSDeclareFunction' && !node.declare) {
       const positions = signatures.get(overloaded) ?? [];
@@ -158,7 +157,6 @@ function exportsValue({ type, exportKind, declaration: node, specifiers }) {
   return !specifiers || specifiers.some(specifier => specifier.exportKind !== 'type');
 }
 
-/** TypeScript can give these tags to the function below the comment, whatever else it says and whatever lines stand between. */
 function typesFunction(comment) {
   if (comment.type !== 'Block' || !comment.value.startsWith('*')) return false;
   const tags = Array.from(comment.value.matchAll(/@(\w+)/gu), ([, tag]) => `${tag} `).join('');
@@ -198,7 +196,6 @@ function range(source, fn) {
   let first = fn.first;
   const previous = source.getTokenBefore(first);
   const comments = source.getCommentsBefore(first);
-  // TypeScript reads every @overload comment above a function, whatever blank lines stand between them.
   const overloads = comments.findIndex(isOverload);
   for (const [index, comment] of [...comments.entries()].reverse()) {
     const apart = comment.loc.end.line + 1 < first.loc.start.line && (overloads < 0 || index < overloads);

@@ -1,5 +1,4 @@
 :root {
-  /* Theme tokens: every colour below reads one, and [data-theme='dark'] redefines them. */
   --canvas: #f8fafc;
   --surface: #fff;
   --surface-raised: #fff;
@@ -49,7 +48,6 @@
   background: var(--canvas);
 }
 
-/* Modelled on Linear's dark theme: a near-black canvas, slate cards, muted borders. */
 :root[data-theme='dark'] {
   --canvas: #0f1011;
   --surface: #141517;
@@ -68,7 +66,6 @@
   --overdue: #f87171;
   --overdue-surface: rgba(248, 113, 113, 0.12);
   --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  /* colors.ts DARK_CARD */
   --card: #1c1d22;
   --card-border: #2b2d33;
   --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
@@ -151,7 +148,6 @@ body,
   color: var(--text);
 }
 
-/* The Team and Project choices look alike. */
 .toolbar .select,
 .toolbar .picker-trigger {
   display: flex;
@@ -197,8 +193,6 @@ body,
   accent-color: var(--accent);
 }
 
-/* Theme switch: three icon buttons joined into one segmented control */
-
 .theme-control {
   display: flex;
   align-items: center;
@@ -228,8 +222,6 @@ body,
   background: var(--surface-active);
   color: var(--accent);
 }
-
-/* Project picker */
 
 .picker {
   position: relative;
@@ -367,8 +359,6 @@ body,
   color: var(--text-muted);
 }
 
-/* Where the open map stands, and how far the work on it is */
-
 .map-path {
   position: relative;
   display: flex;
@@ -444,8 +434,6 @@ body,
   color: var(--text-muted);
 }
 
-/* Refresh: the button, and the notice of what it changed, which fades after a few seconds */
-
 .toolbar .refresh-button {
   display: inline-flex;
   align-items: center;
@@ -462,7 +450,6 @@ body,
   }
 }
 
-/* It lies over the end of the bar, in its middle, so that nothing there moves as it comes and goes. */
 .refresh-notice {
   position: absolute;
   inset: 0 14px 0 auto;
@@ -488,7 +475,6 @@ body,
   }
 }
 
-/* A whole number of pixels high, whatever the font's capitals are, and with a border on both sides, so that its middle is one the letters can stand in. */
 .error {
   align-content: center;
   min-height: 40px;

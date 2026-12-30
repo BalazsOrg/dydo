@@ -1,14 +1,5 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
-/// <summary>
-/// <c>dydo archive restore</c> (dydo/reference/dydo-commands-worktrees.md, dydo archive and archive
-/// restore): local, create-only, never overwriting a branch, a path or a conflicting recovery ref;
-/// identical recovery refs accepted; every captured tip under
-/// <c>refs/dydo-restored/&lt;id&gt;/&lt;tip-id&gt;</c>; the primary branch at its original tip, or
-/// renamed alone by <c>--branch</c>; a worktree at its saved HEAD, detached unless <c>--branch</c>
-/// attaches it, or rebuilt elsewhere by <c>--path</c>; archives kept after restores and failures; and
-/// one archive shared by every linked worktree of a repository.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRestoreTests : ArchiveCaseBase
@@ -33,7 +24,6 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
                 File.WriteAllText(Path.Combine(tree, "mine.txt"), "made after the archive\n");
                 break;
             default:
-                // A commit no tip can be: main itself is one, since a new branch's reflog starts there.
                 var unrelated = Git("commit-tree", Git("rev-parse", "main^{tree}"), "-m", "not archived");
                 Git("update-ref", $"refs/dydo-restored/{id}/tip-0000", unrelated);
                 break;
@@ -150,7 +140,6 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Contains(elsewhere, Git("worktree", "list", "--porcelain"));
     }
 
-    // The rebuild fails after the branch, the recovery refs and the worktree exist: a full disk, or an unforeseen setting.
     [SkippableTheory]
     [Trait("Job", "trap: DYD-3407 (a restore refused part-way left its branch, recovery refs and worktree, so the retry collided)")]
     [InlineData(false)]

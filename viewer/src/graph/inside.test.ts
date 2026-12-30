@@ -5,7 +5,6 @@ import { makeGraph, makeIssue } from './testIssues';
 
 const review = { name: 'In Review', type: 'started', color: '#0f783c' } as const;
 
-/** P, in this state of Linear's, holds one ticket for each word; the last holds nothing. */
 const holding = (own: StateType, ...inside: (StateType | 'review')[]) =>
   makeGraph([
     makeIssue('P', { type: own }),
@@ -27,7 +26,6 @@ describe('insideOf (DYD-5204, points 5 and 6)', () => {
     expect([...insideOf(graph).keys()].sort()).toEqual(['A', 'P']);
   });
 
-  // SurveyBoardTests.AClosedTicket_CountsAsMoving_WhileWorkInsideItMoves has the same tickets, by the same numbers.
   it('counts a closed ticket as moving while work inside it moves, as the board does', () => {
     const under = (parentId: string, id: string, type: StateType | 'review') => makeIssue(id, type === 'review' ? { parentId, state: review } : { parentId, type });
     const graph = makeGraph([

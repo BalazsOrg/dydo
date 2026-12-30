@@ -4,16 +4,12 @@ import path from "node:path";
 // QUIRK(Windows): a bare program name starts one from the current folder before PATH, and that folder may be anybody's.
 const powershell = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
-// A Job Object owns the worker and every Java child, including on abrupt CLI death.
-// The worker waits on stdin until the watchdog has assigned it to the job.
 export async function guardWorker(worker: ChildProcess, stage: string, tmp: string) {
   const guard = spawn(powershell, [
     "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
     "-File", path.join(import.meta.dirname, "windows-job.ps1"),
     String(worker.pid),
   ], { windowsHide: true, stdio: ["pipe", "pipe", "inherit"] });
-  // Windows may terminate an attached PowerShell host with its console owner.
-  // The job still kills its members; a detached Node janitor removes their files.
   const janitor = spawn(process.execPath, [
     ...process.execArgv, path.join(import.meta.dirname, "windows-cleanup.ts"),
     String(worker.pid), stage, tmp,

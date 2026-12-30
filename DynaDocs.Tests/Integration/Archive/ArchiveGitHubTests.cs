@@ -3,15 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// How GitHub's answers decide a remote ref's eligibility (dydo/reference/dydo-commands-worktrees.md,
-/// dydo archive): <c>gh</c> must establish complete eligibility, and offline, failed or unsupported
-/// lookups retain the target; open PR heads and bases are protected, the exact ref's head
-/// associations into upstream and other forks included; a private repository is eligible only
-/// under closed-world authority, and internal visibility, private forks, private repositories with
-/// forks and incomplete or error responses refuse. Each refusal is a real run that exits 2 and
-/// leaves the checkout and the remote as they were; each eligible row is a dry run.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveGitHubTests : GitHubCaseBase
@@ -72,7 +63,6 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
             case "gh is not installed": File.Delete(Path.Combine(Host.Bin, "gh")); break;
             case "the answer is not JSON": GitHub.AnswerBytes("metadata", "first", Encoding.UTF8.GetBytes("<html>unavailable</html>")); break;
             case "the answer is not UTF-8":
-                // The broken byte sits in a field no check reads, so only the decoding can refuse.
                 metadata["description"] = "broken byte: ~";
                 var bytes = Encoding.UTF8.GetBytes(metadata.ToJsonString());
                 bytes[Array.IndexOf(bytes, (byte)'~')] = 0xff;

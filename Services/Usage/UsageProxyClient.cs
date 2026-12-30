@@ -4,12 +4,6 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-/// <summary>
-/// The only code that holds CLIProxyAPI's management key, and the only two calls it is approved for
-/// (DYD-1146): list the accounts, and read one account's usage. The proxy puts the account's own token
-/// into the second call, so dydo never sees it. The key goes to 127.0.0.1 alone: redirects are not
-/// followed and an environment's HTTP proxy is not used.
-/// </summary>
 internal sealed class UsageProxyClient : IDisposable
 {
     private readonly HttpClient _http;
@@ -21,11 +15,10 @@ internal sealed class UsageProxyClient : IDisposable
         var key = source.ReadKey();
         _http = NetworkGate.Client(new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false });
         _http.BaseAddress = new Uri($"http://127.0.0.1:{source.Port}/v0/management/");
-        _http.Timeout = Timeout.InfiniteTimeSpan; // SendAsync limits each call.
+        _http.Timeout = Timeout.InfiniteTimeSpan;
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
     }
 
-    /// <summary>Whether dydo knows where this provider reports an account's usage.</summary>
     public static bool Reads(string provider) => UsageUrl(provider) != null;
 
     public async Task<JsonDocument> ListAccountsAsync(CancellationToken ct)
@@ -68,7 +61,6 @@ internal sealed class UsageProxyClient : IDisposable
 
     public void Dispose() => _http.Dispose();
 
-    // Undocumented provider endpoints, the ones Claude Code's /usage and Codex's usage screen read.
     private static string? UsageUrl(string provider) => provider switch
     {
         "claude" => "https://api.anthropic.com/api/oauth/usage",
@@ -86,7 +78,7 @@ internal sealed class UsageProxyClient : IDisposable
             json.WriteString("method", "GET");
             json.WriteString("url", UsageUrl(provider));
             json.WriteStartObject("header");
-            json.WriteString("Authorization", "Bearer $TOKEN$"); // The proxy fills in the account's token.
+            json.WriteString("Authorization", "Bearer $TOKEN$");
             if (provider == "claude")
                 json.WriteString("anthropic-beta", "oauth-2025-04-20");
             json.WriteEndObject();

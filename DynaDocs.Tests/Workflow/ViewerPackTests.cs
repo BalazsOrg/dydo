@@ -7,17 +7,10 @@ using System.Runtime.Loader;
 using System.Xml.Linq;
 using DynaDocs.Tests.Integration.GuardHook;
 
-// `dotnet pack` of the tool from source, as the 3.6.0 changelog's Install from source runs it, on a copy of
-// DynaDocs.csproj with its real packaging and viewer items and a one-line app. The spawned SDK gets only the
-// environment named below, and the fixture holds its own MSBuild, NuGet and SDK settings, so nothing above
-// the temp folder decides a row. Off Windows nothing in the caller's environment does either; on Windows the
-// SDK also gets the caller's program, profile and temp folders, while the package sources stay cleared.
 public sealed class ViewerPackTests : IDisposable
 {
-    // The viewer build instructions, as the changelog's Install from source gives them.
     private const string InstallViewer = "pnpm -C viewer install --frozen-lockfile";
     private const string BuildViewer = "pnpm -C viewer run build";
-    // Its recovery for a reused assembly: "Rebuild by packing without `--no-build` after building the viewer."
     private const string RebuildWithoutNoBuild = "without --no-build";
     private const string IndexHtml = "<!doctype html><title>fixture viewer</title><script src=\"/assets/app.js\"></script>";
     private const string AppJs = "console.log('fixture viewer bundle');";
@@ -29,7 +22,6 @@ public sealed class ViewerPackTests : IDisposable
 
     public ViewerPackTests()
     {
-        // xUnit disposes no instance whose constructor threw, so a failed setup removes its own folder.
         try
         {
             _project = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
@@ -62,8 +54,6 @@ public sealed class ViewerPackTests : IDisposable
         AssertRefused(exitCode, output);
     }
 
-    // Pack publishes before it packs unless the project is not publishable; then the build output is the only
-    // assembly to check.
     [Theory]
     [Trait("Job", "trap: DYD-687, pack --no-build shipped an assembly built before the viewer existed")]
     [InlineData(true)]
@@ -79,7 +69,6 @@ public sealed class ViewerPackTests : IDisposable
         Assert.Contains(RebuildWithoutNoBuild, output, StringComparison.Ordinal);
     }
 
-    // The assembly holds the viewer, so only the missing index.html can refuse this pack.
     [Theory]
     [Trait("Job", "contract: 3.6.0 changelog Install from source, packing fails with the viewer build instructions if viewer/dist/index.html is absent, even when the assembly it would reuse embeds a viewer")]
     [InlineData(true)]
@@ -152,8 +141,6 @@ public sealed class ViewerPackTests : IDisposable
         Assert.Empty(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
     }
 
-    // What `dydo map` would serve for each request path from the packed tool's own resources: the bundle
-    // mapping over the assembly in the package, which is loaded, never run. A missing file serves null.
     private static Dictionary<string, string?> Served(string package, params string[] requests)
     {
         using var archive = ZipFile.OpenRead(package);
@@ -167,7 +154,6 @@ public sealed class ViewerPackTests : IDisposable
         try
         {
             var assembly = context.LoadFromStream(bytes);
-            // dydo-commands-linear: the tool embeds the built viewer/dist/ tree.
             var bundle = new DynaDocs.Services.Map.ViewerBundle(name =>
             {
                 using var stream = assembly.GetManifestResourceStream("viewer/dist/" + name);
@@ -184,7 +170,6 @@ public sealed class ViewerPackTests : IDisposable
         }
     }
 
-    // The real packaging configuration and viewer items, with no dependency, statechart payload or readme.
     private void WriteProject()
     {
         var source = RepositoryFiles.Locate("DynaDocs.csproj");
@@ -202,8 +187,6 @@ public sealed class ViewerPackTests : IDisposable
         project.Descendants("PublishAot").Single().Value = "false";
         project.Save(Path.Combine(_project, "DynaDocs.csproj"));
         Write("Program.cs", "System.Console.WriteLine(\"pack fixture\");");
-        // These stop MSBuild's, NuGet's and the SDK resolver's walk up from the fixture; the cleared sources leave
-        // restore only the packages folder, so it never reaches a feed.
         Write("Directory.Build.rsp", string.Empty);
         Write("Directory.Build.props", "<Project />");
         Write("Directory.Build.targets", "<Project />");
@@ -234,7 +217,6 @@ public sealed class ViewerPackTests : IDisposable
     private (int ExitCode, string Output) Run(params string[] arguments)
     {
         var home = Directory.CreateDirectory(Path.Combine(_root, "home")).FullName;
-        // -noAutoResponse: no Directory.Build.rsp above the fixture adds switches such as a binary log elsewhere.
         var start = Start(_project, [.. arguments, "-p:Configuration=Release", "-noAutoResponse"]);
         start.Environment["HOME"] = home;
         start.Environment["DOTNET_CLI_HOME"] = home;
@@ -243,12 +225,9 @@ public sealed class ViewerPackTests : IDisposable
         return Finish(start);
     }
 
-    // Where Windows keeps programs and settings: without them NuGet's own targets fail on a null path. None is
-    // set elsewhere.
     private static readonly string[] WindowsFolders =
         ["SystemRoot", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"];
 
-    // Only these variables reach the SDK: MSBuild reads every environment variable as a property.
     private static ProcessStartInfo Start(string directory, IEnumerable<string> arguments)
     {
         var start = new ProcessStartInfo(Dotnet.Value)
@@ -282,7 +261,6 @@ public sealed class ViewerPackTests : IDisposable
         return (process.ExitCode, stdout.Result + stderr.Result);
     }
 
-    // The SDK this suite builds with, as `dotnet --version` reports it beside the repository's project.
     private static string Version(string project)
     {
         var (exitCode, output) = Finish(Start(Path.GetDirectoryName(project)!, ["--version"]));
@@ -290,16 +268,12 @@ public sealed class ViewerPackTests : IDisposable
         return output.Trim();
     }
 
-    // The C# compiler cannot open its response file under a POSIX path holding `"` (CS2011), so such a temp
-    // folder is refused before anything is allocated, naming it, instead of failing inside every build.
     private static string QuoteFreeParent() => FixtureRoot.Path.Contains('"', StringComparison.Ordinal)
         && !OperatingSystem.IsWindows()
         ? throw new InvalidOperationException(
             $"the temp folder `{FixtureRoot.Path}` holds a double quote, which the C# compiler cannot build under; run the tests with a TMPDIR without one")
         : FixtureRoot.Path;
 
-    // The packages folder this suite's own restore used, which already holds every package the fixture needs,
-    // so the fixture's restore finds them all and downloads or extracts nothing.
     private static string RestoredPackageFolder()
     {
         var assets = RepositoryFiles.Locate("DynaDocs.Tests", "obj", "project.assets.json");
@@ -307,8 +281,6 @@ public sealed class ViewerPackTests : IDisposable
         return document.RootElement.GetProperty("packageFolders").EnumerateObject().First().Name;
     }
 
-    // The muxer of the installation running these tests (<root>/shared/Microsoft.NETCore.App/<version>/), never
-    // one PATH names.
     private static string LocateDotnet()
     {
         var name = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";

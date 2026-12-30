@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// <c>dydo archive clean</c> in a checkout whose own <c>git replace</c> refs or <c>info/grafts</c> file tell another history than the
-/// commits do: what origin holds is read from the commits (dydo-commands-archive-clean.md, Branches and What is archived).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanReplacedHistoryTests : IDisposable
 {
@@ -84,7 +80,6 @@ public sealed class CleanReplacedHistoryTests : IDisposable
         Assert.True(File.Exists(Path.Combine(clone, "mine.txt")));
     }
 
-    /// <summary>Makes <paramref name="parent"/> the only parent of <paramref name="commit"/>, in this checkout alone.</summary>
     internal static void SetParent(string checkout, string means, string commit, string parent)
     {
         if (means == "replace")

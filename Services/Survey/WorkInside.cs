@@ -3,11 +3,6 @@ namespace DynaDocs.Services.Survey;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>
-/// How far the work inside each open ticket is, over its sub-tickets at any depth, in the words and by the rule of the
-/// map's bar (DR 070 §12): a ticket counts as in progress when something inside it is, whatever its own status, closed ones
-/// included, and as in review when nothing more than a review is open inside. <c>viewer/src/graph/inside.ts</c> has the same rule.
-/// </summary>
 internal sealed class WorkInside
 {
     private const string Closed = "closed";
@@ -35,7 +30,6 @@ internal sealed class WorkInside
         string? ParentOf(string id) => read.ClosedInside.GetValueOrDefault(id) ?? open.GetValueOrDefault(id)?.ParentId;
     }
 
-    /// <summary>Such as <c>15 (12 closed, 3 in progress)</c>, or null for a ticket that holds none.</summary>
     public string? Of(MapIssue issue)
     {
         var counts = _under[issue.Id].CountBy(StageOf).ToDictionary();

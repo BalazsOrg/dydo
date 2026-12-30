@@ -5,13 +5,6 @@ using DynaDocs.Services.Merge;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// <c>feature/x</c>'s ref as GitHub keeps it on the two-parent path: a commit graph and a tip that moves
-/// only as Git allows. An unforced <c>PATCH git/refs</c> fast-forwards whenever the tip is an ancestor of
-/// the new commit; GraphQL <c>updateRefs</c> moves the ref only when its <c>beforeOid</c>, if given, is
-/// the tip, and rejects atomically otherwise. Another merge may land on the ref between the merge
-/// commit's write and the ref move.
-/// </summary>
 internal sealed class TargetBranch
 {
     public const string RefName = "refs/heads/" + Target;
@@ -19,8 +12,6 @@ internal sealed class TargetBranch
     private readonly Dictionary<string, string[]> _parents;
     private readonly string? _landsMeanwhile;
 
-    /// <param name="parents">Each commit's parents; the merge commit's are added when it is written.</param>
-    /// <param name="landsMeanwhile">The tip another merge moves the ref to once the merge commit is written.</param>
     public TargetBranch(FakeGitHub github, Dictionary<string, string[]> parents, string? landsMeanwhile = null)
     {
         _parents = parents;

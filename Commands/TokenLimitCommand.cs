@@ -6,12 +6,6 @@ using System.Text.Json;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo token-limit</c>: the token-limit rule of DR 069 on its own, for the static gate and any
-/// stage without a PR. With <c>--base</c> it gates the files changed against that target and fails on
-/// one over the limit, a bad ignore entry, or a target it cannot compare with. Without it, it reports
-/// the whole tree, advisory, and exits 0. <c>--json</c> prints one object the gate's collector reads.
-/// </summary>
 public static class TokenLimitCommand
 {
     public static Command Create()

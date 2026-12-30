@@ -2,24 +2,15 @@ namespace DynaDocs.Services;
 
 using DynaDocs.Models;
 
-/// <summary>
-/// Turns an uncommitted-work entry back into working files and an index, and checks the result. Restore runs both in the
-/// new worktree, and <c>dydo archive clean</c> rehearses both in a scratch folder before it removes anything.
-/// The check compares what the entry holds, the staged tree and each file's own bytes, and never asks git
-/// whether a file changed: git answers that through line endings, filters and attributes, which may differ by then.
-/// </summary>
 internal sealed class UncommittedRebuild(string entry, UncommittedManifest manifest, int strip, string path, IReadOnlyDictionary<string, string> location)
 {
     private string _working = "";
     private string _index = "";
 
-    /// <summary>Submodules that stood at another commit than the staged one, with that commit. Their own remotes hold it.</summary>
     public IReadOnlyList<(string Path, string Commit)> MovedSubmodules { get; private set; } = [];
 
-    /// <summary>Why git could not check files out the usual way, or null; they are then written as the repository stores them.</summary>
     public string? FilterFailure { get; private set; }
 
-    /// <summary>Fills the empty worktree at the path, whose files start from <paramref name="start"/>, and checks it.</summary>
     public void Fill(string start)
     {
         Tracked(start);
@@ -35,11 +26,6 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
         Verify();
     }
 
-    /// <summary>
-    /// Rebuilds the entry's tracked work as restore will, in a worktree of its own that has none of the original's private
-    /// settings. Only the listed files are written, so proving a small edit in a large repository stays small; the check
-    /// looks at the listed files only, here and in restore. The other files are plain copies, already compared by their hashes.
-    /// </summary>
     public static void Rehearse(string entry, UncommittedManifest manifest, string directory, IReadOnlyList<string> tracked)
     {
         var scratch = Path.Combine(SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir"), "dydo-rehearsal-" + Guid.NewGuid().ToString("N"));
@@ -54,7 +40,6 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
                 ["GIT_DIR"] = admin,
                 ["GIT_WORK_TREE"] = path,
                 ["GIT_OBJECT_DIRECTORY"] = UncommittedSnapshot.BorrowObjects(scratch, SafeDeleteGit.Require(directory, "rev-parse", "--path-format=absolute", "--git-path", "objects")),
-                // The files LFS stands in for are compared by their own bytes; nothing is downloaded for that.
                 ["GIT_LFS_SKIP_SMUDGE"] = "1",
             };
             var rebuild = new UncommittedRebuild(entry, manifest, 1, path, location);
@@ -91,14 +76,11 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
         FilterFailure = checkedOut.Error.Split('\n')[0];
     }
 
-    // A former entry has no staged version, so its index stays at the working one: a file it added stays tracked.
     private void Staged(string start)
     {
         _index = Index(start, UncommittedArchive.StagedPatch(entry), 1);
-        // Tracked with content that was never staged: git add --intent-to-add.
         foreach (var added in Entries("diff-tree", "-r", "--name-only", "--no-renames", "--diff-filter=A", "-z", _index, _working).Chunk(200))
             Git(["--literal-pathspecs", "add", "--intent-to-add", "--force", "--", .. added]);
-        // ":<mode> <mode> <commit> <commit> <status>", then the path.
         MovedSubmodules = [.. Entries("diff-tree", "-r", "--no-renames", "--diff-filter=M", "-z", _index, _working).Chunk(2)
             .Select(change => (Fields: change[0].Split(' '), Path: change[1])).Where(change => change.Fields[1] == "160000")
             .Select(change => (change.Path, change.Fields[3]))];
@@ -126,7 +108,7 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
             return elsewhere.Contains(file.Path) || !info.Exists || link != null;
         return kept[0] switch
         {
-            "160000" => true, // a submodule: its checkout was never the entry's
+            "160000" => true,
             "120000" => (link?.Path == file.Path ? link.Target : File.ReadAllText(info.FullName)) == Run("cat-file", "blob", kept[2]).Text,
             _ => info.Exists && link == null && (file.Sha256 == null || SafeDeletePaths.Hash(info.FullName) == file.Sha256),
         };

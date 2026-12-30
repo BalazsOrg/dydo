@@ -42,7 +42,6 @@ internal static class StatechartInventory
         }
     }
 
-    // A missing entry is no link, so the walk reports the link broken.
     private static string? LinkAt(string root, string candidate)
     {
         try { return new FileInfo(Path.Combine(root, candidate)).LinkTarget is { } link ? Portable(link) : null; }

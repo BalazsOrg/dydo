@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Docs;
 
-/// <summary>A project whose dydo.json names knowledge/, which is missing or has no index.md, beside a docs/ that nobody named.</summary>
 public sealed class NamedDocsFolderTests : IDisposable
 {
     private const string Named = """{"version":1,"structure":{"root":"knowledge"},"scanExclude":["_system/.local/","agents/"]}""";

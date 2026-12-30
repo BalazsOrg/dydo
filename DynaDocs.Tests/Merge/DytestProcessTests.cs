@@ -3,7 +3,6 @@ namespace DynaDocs.Tests.Merge;
 using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 
-/// <summary>How <c>dydo merge</c> runs the installed <c>dytest</c>, with a stand-in on PATH. Linux only, as DYTEST is.</summary>
 [Collection("Integration")]
 public sealed class DytestProcessTests : IDisposable
 {

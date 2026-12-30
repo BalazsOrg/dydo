@@ -6,10 +6,6 @@ using System.Text.RegularExpressions;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>
-/// The board <c>dydo survey board</c> prints: the findings, a Project's open work by group, its open shoulds and
-/// nits, and what waits on the user. It says what Linear records and vouches for none of it.
-/// </summary>
 internal static partial class SurveyBoard
 {
     public static string Render(LinearBoardRead read, int shouldDays, DateTimeOffset now)
@@ -63,7 +59,6 @@ internal static partial class SurveyBoard
         }
     }
 
-    // A parent and its parts, a blocker and what it blocks, and a ticket and its open Reviews are one group.
     private static IEnumerable<IGrouping<string, MapIssue>> Groups(
         List<MapIssue> open, IReadOnlyList<MapRelation> relations, ILookup<string, MapIssue> reviews)
     {
@@ -86,8 +81,6 @@ internal static partial class SurveyBoard
         return open.GroupBy(issue => groups[issue.Id]);
     }
 
-    // The newest thread link, from the standard's `T3 · <role> · <model>` attachment or a one-line comment.
-    // Two at the same instant name no single holder.
     internal static string? RecordedHolder(LinearWork.DetailsForIssue issue)
     {
         var links = issue.Attachments.Where(attachment => attachment.Title.StartsWith("T3 · ", StringComparison.Ordinal))
@@ -99,7 +92,6 @@ internal static partial class SurveyBoard
         return links.Count == 0 || (links.Count == 2 && links[0].Created == links[1].Created) ? null : links[0].Url;
     }
 
-    // The URL bare, in angle brackets, after "T3 · <role> · <model>", or as that text's Markdown link.
     private const string Url = @"(?<url>t3-thread://[^\s<>()\[\]]+)";
     private const string Destination = "(?:" + Url + "|<" + Url + ">)";
     private const string Title = @"T3 · [^\s\[\]()<>]+ · [^\s\[\]()<>]+";

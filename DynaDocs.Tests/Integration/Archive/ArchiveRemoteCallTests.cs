@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Diagnostics;
 using DynaDocs.Services;
 
-/// <summary>
-/// The calls of <c>dydo archive branch</c>, <c>worktree</c> and <c>restore --remote</c> that go to a remote
-/// (dydo-commands-worktrees.md, dydo archive): a remote that gives no answer ends the run and changes nothing, and ssh is
-/// told not to ask. <see cref="ArchiveSilentRemoteTests"/> has the ones of <c>archive clean</c>.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
@@ -99,7 +94,6 @@ public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
     {
         var (_, tree) = LiveTopic(worktree);
         var log = Path.Combine(Host.Scratch, "options.log");
-        // Named ssh, so git and dydo take it for OpenSSH; the fake behind it takes no options.
         var ssh = Script("ssh", $"printf '%s ' \"$@\" >> '{log}'\necho >> '{log}'\nwhile [ \"$1\" = -o ]; do shift 2; done\nexec '{Host.FakeSsh}' \"$@\"\n");
         Git("config", "core.sshCommand", ssh);
         Git("config", "ssh.variant", "auto");

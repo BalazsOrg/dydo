@@ -4,10 +4,6 @@ using DynaDocs.Services;
 using DynaDocs.Tests.Machine.Clean;
 using static DynaDocs.Tests.Machine.Clean.CleanCase;
 
-/// <summary>
-/// Every call of <c>dydo archive</c> that goes to a remote (dydo-commands-worktrees.md, dydo archive): one that gets no
-/// answer ends, and what could not be checked stays, with the reason; ssh is run so that it asks nothing.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveSilentRemoteTests : IDisposable
@@ -53,7 +49,6 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
         Assert.True(_case.HasBranch("feature"));
     }
 
-    // Origin moved on, so whether it still holds the clone's commit takes a second call, the fetch, to tell.
     [SkippableTheory]
     [InlineData(0)]
     [InlineData(1)]
@@ -99,7 +94,6 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
         Assert.Equal(expected.Contains("BatchMode", StringComparison.Ordinal), File.ReadAllLines(log)[0].Contains("BatchMode", StringComparison.Ordinal));
     }
 
-    // Git's record of it still names a checkout that is gone, and there git reads no setting without being told where it is.
     [SkippableFact]
     [Trait("Job", "trap: DYD-4015, the ssh command told not to ask replaced the user's own for a submodule that is not checked out")]
     public void TheUsersSshCommand_CountsForASubmoduleThatIsNotCheckedOut()
@@ -117,7 +111,6 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
         Assert.StartsWith("ssh|-i|mine|-o|BatchMode=yes|", Assert.Single(File.ReadAllLines(log)));
     }
 
-    // First on PATH, it logs what git gave it and fails.
     private (string Bin, string Log) StandInSsh()
     {
         var bin = Directory.CreateDirectory(Path.Combine(_case.Root, "bin")).FullName;
@@ -130,7 +123,6 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
 
     private static void Limit() => RemoteGit.AnswerLimit = RemoteGit.TransferLimit = TimeSpan.FromSeconds(1);
 
-    // Serves the first calls, then holds the line without a word.
     private string Silent(int after)
     {
         var script = Path.Combine(_case.Root, "silent.sh");

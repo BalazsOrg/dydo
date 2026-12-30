@@ -19,7 +19,6 @@ public class FrontmatterRule : RuleBase
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
-        // Skip files-off-limits.md which uses type: config
         if (doc.FileName.Equals("files-off-limits.md", StringComparison.OrdinalIgnoreCase))
         {
             yield break;

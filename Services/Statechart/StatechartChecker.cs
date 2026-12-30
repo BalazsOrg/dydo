@@ -11,7 +11,6 @@ internal sealed class StatechartChecker
 
     private StatechartChecker(string source, string jar, string digest) { _source = source; _jar = jar; _digest = digest; }
 
-    // The digest is the payload lock's pinned tla2tools.jar identity.
     internal static string Input(string path, string digest)
     {
         var full = Path.GetFullPath(path);

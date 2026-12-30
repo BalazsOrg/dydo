@@ -6,12 +6,6 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// Which repository <c>dydo merge</c> talks to (dydo/reference/dydo-commands-delivery.md, Repository;
-/// DR 061 §2): the one the <c>origin</c> remote of the located project's checkout names, as
-/// HOST/OWNER/REPO, from a checkout whose git top level is the <c>dydo.json</c> folder, whatever
-/// <c>GH_REPO</c>, <c>GH_HOST</c> or an inherited <c>GIT_*</c> variable says.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeRepositoryTests : IDisposable
 {
@@ -43,7 +37,6 @@ public sealed class MergeRepositoryTests : IDisposable
         Assert.DoesNotContain("secret", stderr);
     }
 
-    // git resolves origin's URL as it would fetch it, url.<base>.insteadOf included.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the repository origin names, as git resolves it")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Repository (the repository origin names, as git resolves it)")]
@@ -196,7 +189,6 @@ public sealed class MergeRepositoryTests : IDisposable
         }
         finally
         {
-            // GH_HOST is not one the scenario swaps, so the runner's own value comes back (DYD-3339).
             Environment.SetEnvironmentVariable(variable, inherited);
         }
     }

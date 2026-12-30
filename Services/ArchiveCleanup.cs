@@ -2,16 +2,10 @@ namespace DynaDocs.Services;
 
 using DynaDocs.Models;
 
-/// <summary>
-/// The archive's one cleanup, run by every real <c>dydo archive branch</c>, <c>worktree</c> and <c>clean</c>:
-/// verified branch and worktree entries go past their 30 days, uncommitted-work entries past their 90 days, and none for its size.
-/// </summary>
 internal static class ArchiveCleanup
 {
-    /// <summary>The uncommitted-work archive for listing and restoring, which need no settings.</summary>
     public static UncommittedArchive OpenToRead(SafeDeleteRepository repository) => new(repository.Common, long.MaxValue, _ => { });
 
-    /// <summary>The uncommitted-work archive with the cap the nearest dydo.json sets; throws when that setting is unusable.</summary>
     public static UncommittedArchive Open(SafeDeleteRepository repository, string directory, SafeDeleteDependencies dependencies)
     {
         var megabytes = new ConfigService().LoadConfigStrict(directory)?.Clean?.ArchiveSizeCapMb ?? CleanConfig.DefaultArchiveSizeCapMb;
@@ -20,12 +14,10 @@ internal static class ArchiveCleanup
         return new UncommittedArchive(repository.Common, megabytes * 1024L * 1024L, dependencies.Checkpoint);
     }
 
-    /// <summary>Cleans both folders, printing each entry that goes; false, with the reason printed, when one could not be read.</summary>
     public static bool Run(SafeDeleteStore store, UncommittedArchive uncommitted, DateTime utcNow, bool dryRun, TextWriter output)
     {
         try
         {
-            // Read first: it refuses a linked folder before anything is purged.
             foreach (var pruned in uncommitted.Prune(utcNow, dryRun))
                 output.WriteLine($"{(dryRun ? "would prune" : "pruned")} archive entry {pruned}");
             if (!dryRun)

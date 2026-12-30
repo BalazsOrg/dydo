@@ -3,14 +3,9 @@ namespace DynaDocs.Tests.Merge;
 using DynaDocs.Commands;
 using Dytest.TestTags;
 
-/// <summary>
-/// <c>dydo merge</c> into <c>master</c> on a path that only looks like one <c>guardPaths</c> lists
-/// (dydo/reference/dydo-merge-into-master.md, What guards the branch): a file system may read the two names as one.
-/// </summary>
 [Collection("Integration")]
 public sealed class LookAlikePathTests : MasterMerge
 {
-    // {tag h} stands for the invisible U+E0068: DYTEST cannot match a test whose name holds a character above U+FFFF (DYD-4222).
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a listed path under a name that some file systems read as the same one landed")]
     [Trait("Job", "trap: DYD-4452 a listed path under a name that some file systems read as the same one landed")]

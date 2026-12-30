@@ -1,10 +1,5 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
-/// <summary>
-/// <c>dydo adopt &lt;version&gt;</c> (dydo-commands-core.md "dydo adopt"; configuration.md dydoVersion):
-/// sets <c>dydoVersion</c>, rewriting <c>dydo.json</c> the way <c>--join</c> does, or exits 2 and
-/// leaves the file as it was.
-/// </summary>
 [Collection("Integration")]
 public sealed class AdoptTests : SetupCaseBase
 {

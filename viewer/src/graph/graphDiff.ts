@@ -4,14 +4,12 @@ import { pickableIds } from './rules';
 
 export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'now' | 'due' | 'inside';
 
-/** A blocking relation: `from` blocks `to`. */
 export interface Block {
   from: string;
   to: string;
 }
 
 export interface GraphDiff {
-  /** Issue id to the fields that differ, for issues on both graphs. */
   changed: ReadonlyMap<string, ChangedField[]>;
   added: ReadonlySet<string>;
   removed: ReadonlySet<string>;
@@ -19,7 +17,6 @@ export interface GraphDiff {
   removedBlocks: Block[];
 }
 
-/** What a refresh changed, by issue id across the Project's and the external issues. */
 export function diffGraphs(before: Graph, after: Graph): GraphDiff {
   const old = issuesById(before);
   const now = issuesById(after);
@@ -44,7 +41,6 @@ export function diffGraphs(before: Graph, after: Graph): GraphDiff {
   };
 }
 
-/** The toolbar notice after a refresh, e.g. `3 changed · 1 new · 1 removed`. */
 export function describeDiff(diff: GraphDiff): string {
   const counts: [number, string, string][] = [
     [diff.changed.size, 'changed', 'changed'],
@@ -75,7 +71,6 @@ function changedFields(was: Issue, now: Issue, pickable: boolean): ChangedField[
   return differs.filter(([, differ]) => differ).map(([field]) => field);
 }
 
-/** The issue's labels by name and colour, in a fixed order, so reordering is no change. */
 function labelSet(issue: Issue): string {
   return JSON.stringify(issue.labels.map(({ name, color }) => `${color} ${name}`).sort((a, b) => a.localeCompare(b)));
 }

@@ -1,19 +1,10 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
-/// <summary>
-/// <c>dydo pr-ready --body</c>, as an agent runs it (dydo/reference/dydo-commands-pr-ready.md,
-/// <c>dydo pr-ready</c>; guard-routes R20). The body must name a ticket key and hold a
-/// <c>## Independent review</c> section with a parsable PASS block; grammar only. Each row runs on its
-/// own clean, pushed checkout, so the body decides the answer. Carries the <c>pr-ready</c> half of the
-/// merge rebuild's <c>review-pass-grammar.feature</c> (DYD-618, DYD-624).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesPrReadyBodyTests
 {
     private const string ExpectedForm = "PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link>";
 
-    // The SHAs below name no commit in the row's repository, so a check that resolved them, matched
-    // the candidate to HEAD or checked the base's ancestry would refuse every one.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready --body accepts a parsable PASS block, grammar only; trap: DYD-624 a PASS writing candidate: and base: with colons was not read")]
     [InlineData("PASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9")]
@@ -40,8 +31,6 @@ public sealed class GuardRoutesPrReadyBodyTests
         run.AssertReady();
     }
 
-    // DYD-391: LC's PR bodies (bodnarbalazs/LC#473) write the review line with an em dash, under an
-    // LC key, among fields the parser does not read.
     [Fact]
     [Trait("Job", "trap: DYD-391 an em-dash review line from another project's ticket was refused")]
     public void AnEmDashLineUnderAnotherProjectsKey_IsReady()
@@ -54,7 +43,6 @@ public sealed class GuardRoutesPrReadyBodyTests
         run.AssertReady();
     }
 
-    // Fenced or not; a body written on Windows ends its lines with CRLF.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready --body reads the PASS block fenced or not")]
     [InlineData("\n")]
@@ -90,7 +78,6 @@ public sealed class GuardRoutesPrReadyBodyTests
 
     private const string Reviewed = "PASS - rubric/type: code; candidate abcdef0; base def0123";
 
-    // dydo merge refuses each of these with "does not name one Review ticket"; one good line does not carry a bad one for the same commit.
     [Theory]
     [Trait("Job", "trap: DYD-3842 pr-ready called a body ready whose PASS line names no Review ticket, which dydo merge refuses")]
     [InlineData(Reviewed)]
@@ -107,7 +94,6 @@ public sealed class GuardRoutesPrReadyBodyTests
         Assert.Contains(ExpectedForm, run.NotReady[0]);
     }
 
-    // dydo merge starts at the head, so an earlier round's complete line does not carry the newest one.
     [Theory]
     [Trait("Job", "trap: DYD-4619 pr-ready called a body ready whose PASS line for HEAD names no Review ticket, beside an earlier complete one")]
     [InlineData(40)]
@@ -124,7 +110,6 @@ public sealed class GuardRoutesPrReadyBodyTests
         Assert.Contains($"the PASS for {head} does not name one Review ticket", run.NotReady[0]);
     }
 
-    // dydo merge reads only the lines for the commit it follows.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready --body, an earlier round's line for another commit does not count against a good one")]
     public void AnEarlierRoundsLineWithoutAReview_DoesNotCount()
@@ -132,8 +117,6 @@ public sealed class GuardRoutesPrReadyBodyTests
         PrReady($"Closes DYD-1.\n\n## Independent review\n\nPASS - rubric/type: code; candidate 1234567\n\n{Reviewed}; review DYD-9\n").AssertReady();
     }
 
-    // The section runs to the next level-one or level-two heading, as merge's parser reads it, so a
-    // PASS line under a later section is not in it.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready --body uses the merge parser, whose section ends at the next level-two heading")]
     public void APassBelowTheSection_IsRefused()
@@ -159,7 +142,6 @@ public sealed class GuardRoutesPrReadyBodyTests
         Assert.Contains(named, run.NotReady[0]);
     }
 
-    // The section runs to the next level-one or level-two heading, so what people write below it stands in it.
     [Theory]
     [Trait("Job", "trap: DYD-4651 pr-ready refused a body that names its ticket below the review line")]
     [InlineData("Adds a frame.", "</details>\n\nCloses DYD-1")]

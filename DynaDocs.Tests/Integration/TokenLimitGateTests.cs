@@ -4,12 +4,6 @@ using DynaDocs.Commands;
 using DynaDocs.Services;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-/// <summary>
-/// The changed-file gate of DR 069 in <c>dydo pr-ready</c>: a file the branch adds or changes against
-/// its merge target stays at or under the token limit (5k tokens, counted as bytes ÷ 4), tests
-/// included. An unchanged file is not gated. The ignore file skips a file nobody writes by hand, and
-/// an entry without a reason, or one that matches no file, fails the gate.
-/// </summary>
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-342 L1-L3; DR 069 the changed-file token gate and its ignore file")]
 public sealed class TokenLimitGateTests : IDisposable

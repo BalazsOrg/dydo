@@ -2,14 +2,8 @@ namespace DynaDocs.Services.Merge;
 
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// The commit graph as git reads it in the project's checkout. A missing commit is fetched by its SHA, which
-/// moves no branch, tag or <c>FETCH_HEAD</c>. Local replace refs and grafts are ignored, since GitHub merges the commits
-/// as they are, and a shallow checkout is refused, since its cut history can hide the merge base.
-/// </summary>
 internal sealed partial class GitCommitGraph(string root) : ICommitGraph
 {
-    // What merge-tree needs: --write-tree, and with --stdin a merge base given for each merge.
     private static readonly Version Merging = new(2, 38);
     private static readonly Version Reverting = new(2, 40);
 
@@ -35,7 +29,6 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
             : throw Unanswered($"tell whether {CommitSha.Short(tip)} contains {CommitSha.Short(commit)}", answer);
     }
 
-    // The commits between the two that hold the head, met with the first-parent line.
     public LoggedCommit? EntryOf(string tip, string head)
     {
         var what = $"tell how {CommitSha.Short(head)} came into {CommitSha.Short(tip)}";
@@ -86,7 +79,6 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
 
     public IReadOnlyList<LoggedCommit> History(params string[] tips) => Log("read the history of the merge", ["--topo-order", .. tips]);
 
-    // A commit's record starts with \x01 and its SHA; a status and a path follow for each file, every entry ended by NUL.
     public IReadOnlyDictionary<string, IReadOnlyList<FileChange>> Changes(params string[] tips)
     {
         var changes = new Dictionary<string, IReadOnlyList<FileChange>>();
@@ -110,8 +102,6 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
         return error == null ? trees : throw Unmerged($"tell what undid {CommitSha.Short(commit.Sha)}", error, Reverting);
     }
 
-    // A merge runs in a scratch repository, which cannot fetch a file a partial clone left out. Git's own words name neither
-    // that nor an old git as the cause, so the checkout is asked.
     private MergeStop Unmerged(string what, string error, Version needs)
     {
         if (VersionRegex().Match(Git("version").Text) is { Success: true } version && Version.Parse(version.Value) is var installed && installed < needs)
@@ -125,7 +115,6 @@ internal sealed partial class GitCommitGraph(string root) : ICommitGraph
     [GeneratedRegex(@"\d+\.\d+")]
     private static partial Regex VersionRegex();
 
-    // NUL ends a record, and a message cannot hold one.
     private List<LoggedCommit> Log(string what, params string[] range) =>
     [
         .. Ask(what, ["log", "-z", "--no-show-signature", "--format=%H%n%P%n%T%n%B", .. range]).Replace("\r\n", "\n")

@@ -6,7 +6,6 @@ import { blocks, makeGraph, makeIssue, related } from './testIssues';
 const topOnly: ViewOptions = { at: null, expanded: new Set(), showRelated: false };
 const expanded: ViewOptions = { ...topOnly, expanded: new Set(['P']) };
 
-// parent P holds A and B; B holds C (a plate inside a plate); X stands alone.
 const tree = [
   makeIssue('P', { type: 'started' }),
   makeIssue('A', { parentId: 'P', type: 'completed' }),
@@ -55,7 +54,6 @@ describe('buildMapModel levels (DYD-5204, points 3 and 4)', () => {
   });
 
   it('trap: DYD-5262, a blocking link between a ticket and one inside it was on no map at all | draws no arrow between a ticket and one inside it, but names each blocking link where either stands', () => {
-    // C, in B in P, and B itself block P; P blocks A2, which blocks it back. X is linked to nothing.
     const open = [...tree, makeIssue('A2', { parentId: 'P' })];
     const graph = makeGraph(open, [blocks('C', 'P'), blocks('B', 'P'), blocks('P', 'A2'), blocks('A2', 'P'), blocks('P', 'A')]);
     const signs = (view: ViewOptions) =>
@@ -88,7 +86,6 @@ describe('waitsFor', () => {
   it('names the open tickets a map waits for: those that block its ticket, and those outside that block one above it', () => {
     const graph = makeGraph([...tree, makeIssue('D', { type: 'completed' })], [blocks('X', 'P'), blocks('E', 'B'), blocks('D', 'B'), blocks('C', 'B'), blocks('A', 'C')], [makeIssue('E', { project: null })]);
     expect(waitsFor(graph, 'B').map(({ id }) => id)).toEqual(['C', 'E', 'X']);
-    // What blocks P from inside holds up P alone, and a ticket can wait for the one around it.
     const inside = makeGraph(tree, [blocks('C', 'P'), blocks('P', 'B')]);
     expect([waitsFor(inside, 'P'), waitsFor(inside, 'B')].map((named) => named.map(({ id }) => id))).toEqual([['C'], ['P']]);
   });
@@ -112,7 +109,6 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
   });
 
   it('names the open blockers of a card that sit outside the card holding it', () => {
-    // In P, A blocks B. From outside, X and the external E block B, D is a closed blocker, and P blocks its own C. S blocks P itself.
     const graph = makeGraph(
       [makeIssue('P'), ...['A', 'B', 'C'].map((id) => makeIssue(id, { parentId: 'P' })), makeIssue('X'), makeIssue('D', { type: 'completed' }), makeIssue('S')],
       [blocks('A', 'B'), blocks('X', 'B'), blocks('E', 'B'), blocks('D', 'B'), blocks('P', 'C'), blocks('S', 'P'), related('X', 'A')],
@@ -120,7 +116,6 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
     );
     const none = [0, ''];
     expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E'], C: [0, 'P'], X: none, D: none, S: none, E: none });
-    // Collapsed into P, that same block joins P with X on the top level: one group.
     expect(signals(graph, topOnly)).toMatchObject({ P: none });
   });
 });
@@ -169,11 +164,9 @@ describe('buildMapModel edges', () => {
     const issues = tree.map((issue) => (issue.id === 'B' ? { ...issue, closedBlockers: [old] } : issue));
     const graph = makeGraph(issues, [blocks('E', 'X'), blocks('E', 'B'), blocks('X', 'E')], [outside]);
     const signs = (view: ViewOptions) => Object.fromEntries(buildMapModel(graph, view).nodes.map(({ id, signals }) => [id, signals.passed.map(({ identifier }) => identifier).join()]));
-    // A folded card keeps what its sub-tickets waited for to itself.
     expect(signs(topOnly)).toEqual({ P: '', X: 'T-E' });
     expect(signs(expanded)).toEqual({ P: '', A: '', B: 'T-9,T-E', X: 'T-E' });
     expect(buildMapModel(graph, topOnly).edges).toEqual([]);
-    // On a ticket's own map a closed ticket of the same Project is as much outside.
     const within = buildMapModel(makeGraph(tree, [blocks('A', 'C')]), { ...topOnly, at: 'B' });
     expect(within.nodes.map(({ id, signals }) => [id, signals.passed.map((part) => part.identifier)])).toEqual([['C', ['T-A']]]);
   });
@@ -189,7 +182,6 @@ describe('buildMapModel edges', () => {
 
 describe('the columns of a level', () => {
   it('trap: DYD-4685 and DYD-4696, two forms of this step stopped the page on this shape for 26 seconds and longer, where a tenth of a second is due | stand every late blocker of a long chain right before the first ticket it blocks, also behind a long side chain', () => {
-    // Named so that the late blockers come last, as the newest: only then did the step go over the side chain again for each.
     const named = (letter: string, length: number) => Array.from({ length }, (_, index) => `${letter}${String(index).padStart(4, '0')}`);
     const [chain, side, late] = [named('a', 1200), named('b', 600), named('c', 600)];
     const inARow = (ids: string[]) => ids.slice(1).map((id, index) => blocks(ids[index] ?? '', id));
@@ -212,7 +204,6 @@ describe('the columns of a level', () => {
     const row = (name: string, length: number) => Array.from({ length }, (_id, index) => `${name}${String(index)}`);
     const inARow = (ids: string[]) => ids.slice(1).map((id, index) => blocks(ids[index] ?? '', id));
     const [chain, beside] = [row('chain', 30), row('slow', slow)];
-    // A name that ends in a dash stands for 80 tickets.
     const steps = due.map(([name]) => (name.endsWith('-') ? row(name, 80) : [name]));
     const between = [...steps, ['chain29']].slice(1).flatMap((to, step) => {
       const from = steps[step] ?? [];

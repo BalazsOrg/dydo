@@ -5,7 +5,6 @@ using DynaDocs.Services;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>The commands the refusal prints land the reverted work and its repair (4.0.0 spec R22, DYD-3843), run as printed from start to end.</summary>
 [Collection("Integration")]
 public sealed class RevertedLandingStepsTests : RevertedLandingCase
 {
@@ -24,7 +23,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         Assert.Equal("ticket", Lands("ticket.txt"));
     }
 
-    // Each starts from the refusal and ends in a merge that lands the original change, its repair and the target's later work.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the refusal's own commands land the change and its repair, also when the repair edits what was reverted"), Trap("steps that do nothing")]
     [Trait("Job", "contract: 4.0.0 spec R22, DYD-3843 (the refusal's own commands land the change and its repair, also when the repair edits what was reverted); trap: DYD-3843 steps that do nothing")]
@@ -68,7 +66,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         Assert.Equal(((dropped ? Original : repaired).Trim(), "ticket", "repair", "later"), (Lands("shared.txt"), Lands("ticket.txt"), Lands("repair.txt"), Lands("later.txt")));
     }
 
-    // Two reverts, and the target changed the first one's line between them: undone from the newest, the older would conflict.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("each revert is undone on its own commit, so one round of the steps is enough")]
     [Trait("Job", "contract: 4.0.0 spec R22, DYD-3943 (each revert is undone on its own commit, so one round of the steps is enough)")]
@@ -104,7 +101,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         Assert.Equal(Original.Trim(), Lands("shared.txt"));
     }
 
-    // The branch builds on two landings: its own twice, or those of the two tickets it is stacked on.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("every landing the branch builds on counts, not only the nearest"), Trap("a reverted landing behind the nearest one was missed")]
     [Trait("Job", "contract: 4.0.0 spec R22 (every landing the branch builds on counts, not only the nearest); trap: DYD-3922 1")]
@@ -127,7 +123,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         Assert.Equal(Original.Trim(), Lands("shared.txt"));
     }
 
-    // A ticket merged into an integration branch that landed; the revert takes out just that ticket's merge.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert of a merge inside a landing refuses; one that landed with the work it reverts took nothing from the target"), Trap("a revert inside a landing was missed, or one that took nothing away refused the merge")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert of a merge inside a landing refuses; one that landed with the work it reverts took nothing from the target); trap: DYD-3922 2, LC pull request 228")]
@@ -157,8 +152,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         AssertLands("child.txt", "integration.txt", "repair.txt");
     }
 
-    // The branch reverted its landed commits itself. git leaves them out whether or not it then brought them back, so it is
-    // refused either way, and the steps land what the branch holds: the work again, or without what it dropped.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch that reverted its own landed work is refused, and the steps land what it holds"), Trap("a branch that reverted its own landed work merged without it")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a branch that reverted its own landed work is refused, and the steps land what it holds); trap: DYD-3988")]
@@ -184,7 +177,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         Assert.Equal(since == "one of them dropped for good" ? "one\ntwo\nthree" : Original.Trim(), Lands("shared.txt"));
     }
 
-    // The process run twice: the steps' restore lands beside the repair, and that second merge is reverted too.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a restore reverted with the merge that carried it restores nothing"), Trap("a restore that was itself reverted still counted as one")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a restore reverted with the merge that carried it restores nothing); trap: DYD-3922 3")]
@@ -211,7 +203,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         Assert.Equal(Original.Trim(), Lands("shared.txt"));
     }
 
-    // The target's own restore conflicted and was finished by hand, so nothing shows it is whole: refused, with a way out.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a restore made by hand is not trusted, and the steps still land the work")]
     [Trait("Job", "contract: 4.0.0 spec R22, DYD-3942 1 (a restore made by hand is not trusted, and the steps still land the work)")]
@@ -228,7 +219,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         AssertLands("ticket.txt", "repair.txt");
     }
 
-    // The target reverted the PR that carried the revert. With other work in that PR, nothing shows this work came back whole.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert PR reverted as a whole no longer refuses; one that carried other work is refused, with a way out")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert PR reverted as a whole no longer refuses; one that carried other work is refused, with a way out)")]
@@ -253,7 +243,6 @@ public sealed class RevertedLandingStepsTests : RevertedLandingCase
         AssertLands("ticket.txt", "repair.txt");
     }
 
-    // The restore is a commit of the ticket's own, so an earlier PASS does not carry it.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the restored change needs a new PASS")]
     [Trait("Job", "contract: 4.0.0 spec R22 and R24 (the restored change needs a new PASS)")]

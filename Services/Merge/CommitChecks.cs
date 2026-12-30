@@ -4,13 +4,6 @@ using System.Text.Json.Nodes;
 using static CommitSha;
 using static GitHubJson;
 
-/// <summary>
-/// The CI rule: every check suite, latest check run and legacy status on the SHA has finished green
-/// (<c>success</c>, <c>neutral</c> or <c>skipped</c>; any other or unknown state is not), every check
-/// the target's branch protection or rulesets require is among them, and at least one suite holds CI.
-/// An inert app's suite that is unfinished and holds no run is not CI and is ignored. Every list is
-/// read to its last page.
-/// </summary>
 internal static class CommitChecks
 {
     private const int PageSize = 100;
@@ -18,20 +11,10 @@ internal static class CommitChecks
 
     private static readonly HashSet<string> GreenConclusions = ["success", "neutral", "skipped"];
 
-    /// <summary>
-    /// Apps, by slug, that leave a suite on a commit and never run anything in it: blacksmith-sh leaves
-    /// one queued with zero runs on every bodnarbalazs/dydo and LC commit. Adding an app is a code change
-    /// with review; any other app's unfinished suite refuses.
-    /// </summary>
     private static readonly HashSet<string> InertApps = ["blacksmith-sh"];
 
     private static readonly HashSet<string> KeptRules = ["deletion", "non_fast_forward", "required_status_checks"];
 
-    /// <summary>
-    /// Null when the checks are green, else the refusal reason. <paramref name="ignored"/> names each
-    /// inert app's suite the rule ignored, so no suite is hidden silently (DYD-1105); a refusal names
-    /// them too.
-    /// </summary>
     public static string? Refusal(IGitHubApi github, string repo, string sha, string target, JsonNode branch,
         out IReadOnlyList<string> ignored)
     {
@@ -58,10 +41,6 @@ internal static class CommitChecks
         return problems.Count == 0 ? null : $"checks on {Short(sha)} are not green: {string.Join("; ", problems)}{named}";
     }
 
-    /// <summary>
-    /// What the target asks of a merge that neither <see cref="Refusal"/> nor an unforced two-parent move answers, or null.
-    /// GitHub lets some accounts past such a rule, so its silence would prove nothing.
-    /// </summary>
     public static string? Unchecked(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
     {
         if (At(branch, "protection", "enabled") is not JsonValue enabled || !enabled.TryGetValue<bool>(out var on) || on)
@@ -70,7 +49,6 @@ internal static class CommitChecks
         return rules.Count == 0 ? null : $"{target}'s rules ask for {string.Join(", ", rules)}";
     }
 
-    // Only recognized unfinished states and a valid zero run count establish the listed-app exception.
     private static bool IsInert(JsonNode suite) =>
         Text(suite, "app", "slug") is { } slug && InertApps.Contains(slug)
         && Text(suite, "status") is "queued" or "in_progress" or "pending" or "requested" or "waiting"
@@ -85,8 +63,6 @@ internal static class CommitChecks
         return conclusion != null && GreenConclusions.Contains(conclusion) ? null : $"{name} {conclusion ?? "no conclusion"}";
     }
 
-    // Branch protection's checks count only while it enforces them; rulesets list theirs per rule. A check that either
-    // ties to an app is met by that app's run alone: anyone who can push can post a commit status of any name.
     private static IEnumerable<Check> Required(IGitHubApi github, string repo, string sha, string target, JsonNode branch)
     {
         var protection = At(branch, "protection", "required_status_checks");
@@ -100,7 +76,6 @@ internal static class CommitChecks
         return fromProtection.Concat(fromRulesets).Select(check => check.Name != null ? check : throw NoList(sha, RequiredChecks)).Distinct();
     }
 
-    // With protection switched off, a level that is not there means no checks. A blank one switches nothing off: what is listed beside it counts.
     private static bool RequiresChecks(JsonNode branch, string sha) => Text(branch, "protection", "required_status_checks", "enforcement_level") switch
     {
         "off" => false,
@@ -118,7 +93,6 @@ internal static class CommitChecks
             .Where(context => checks.All(check => check.Name != context)).Select(context => new Check(context, null)));
     }
 
-    // An id that is there but is no number is one no app has.
     private static long? Id(JsonNode node, params string[] path)
     {
         if (At(node, path) is not { } id)
@@ -126,7 +100,6 @@ internal static class CommitChecks
         return id is JsonValue value && value.TryGetValue<long>(out var number) ? number : -1;
     }
 
-    /// <summary>A check by name, and the app it comes from or must come from; null for a commit status, and for any app.</summary>
     private sealed record Check(string? Name, long? App);
 
     private static IEnumerable<JsonNode> Rules(IGitHubApi github, string repo, string sha, string target) =>
@@ -146,8 +119,6 @@ internal static class CommitChecks
 
     private static MergeStop Unread(string sha, string why) => MergeStop.ToolError($"could not read the checks on {Short(sha)}: {why}");
 
-    // An empty path reads a page that is itself the array; a reply <paramref name="none"/> accepts lists nothing. Any other page
-    // says how many rows all pages hold.
     private static IEnumerable<JsonNode> Pages(IGitHubApi github, string path, string sha, Func<GitHubReply, bool> none,
         params string[] items)
     {

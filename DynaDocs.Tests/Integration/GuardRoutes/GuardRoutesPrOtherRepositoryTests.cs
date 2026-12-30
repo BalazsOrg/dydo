@@ -3,13 +3,6 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using DynaDocs.Tests.Integration.GuardHook;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-/// <summary>
-/// A PR in another repository, opened from this project's session (dydo/understand/guard-system-enforcement.md,
-/// Also Enforced, the PR-ready check): the project's origin is <c>acme/lc</c>, and <c>other</c> is a separate
-/// clone of <c>other/x</c> on its pushed branch <c>feature</c>. Each remote's fetch URL names GitHub and
-/// nothing is fetched, so no row reaches the network. Folders stand in single quotes, since bash drops the
-/// backslashes of a bare Windows path.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
 {
@@ -31,7 +24,6 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     private Task<CommandResult> Call(string command, bool codex = false) =>
         GuardWithStdinAsync(Hook("Bash", new { command }, cwd: TestDir, codex: codex));
 
-    // The session's own tree is dirty in every row: only the named checkout may decide.
     [Theory]
     [Trait("Job", "trap: DYD-1089 a PR in another repository was refused whatever checkout the call ran in, so an agent that had prepared its branch could not open it")]
     [InlineData("env -C '{other}' gh pr ready 12 --repo other/x", false)]
@@ -77,7 +69,6 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
         Assert.Contains(why ?? Advice, refused.Stderr);
     }
 
-    // The folder's branch has an upstream but no commit, which the tree check cannot compare.
     [Fact]
     [Trait("Job", "trap: DYD-4096 the named folder's tree was read before its origin, so a folder of another repository whose tree made that check fault was allowed")]
     public async Task AFolderOfAnotherRepository_IsRefused_WhateverStateItsTreeIsIn()
@@ -91,7 +82,6 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
         Assert.Contains("is a checkout of github.com/other/x.", refused.Stderr);
     }
 
-    // git opens no clone of a format it does not know, as it opens none it refuses for its owner; the clone keeps its origin.
     [Fact]
     [Trait("Job", "trap: DYD-4103 a clone of the named repository that git could not open was said to have no origin")]
     public async Task ACloneGitCannotOpen_IsNotSaidToHaveNoOrigin()
@@ -105,7 +95,6 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
         Assert.Contains($"{Other} is a folder where git reads no origin that names a repository.", refused.Stderr);
     }
 
-    // The bash line is read both ways for its $env:, and only bash drops the folder's backslash.
     [Fact]
     [Trait("Job", "trap: DYD-4073 when the two readings of a line spelt an env -C folder apart, a call naming no branch was dropped, so a line the guard refused passed")]
     public async Task ACallNamingNoBranch_IsStillJudged_WhenTheReadingsSpellAFolderApart()

@@ -2,15 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// Race inputs the remote rechecks must tell apart (dydo/reference/dydo-commands-worktrees.md, dydo archive:
-/// every target rechecked before each destructive step; an initially absent ref needs closed-world authority
-/// at every check). After the run's own remote deletion, a local change alone, with the remote untouched,
-/// must still stop the remaining steps, the last local step of a worktree run included. For an initially
-/// absent ref, GitHub alone showing the ref while git still lacks it, and a fork seen only on the second
-/// metadata read of a check, each refuse. The old suite's API-only input matters because the own-deletion
-/// path accepts GitHub's absence under a different condition.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase

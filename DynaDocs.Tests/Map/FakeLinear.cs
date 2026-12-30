@@ -5,13 +5,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// A fake Linear GraphQL endpoint on loopback HTTP. dydo reaches it through <c>DYDO_LINEAR_ENDPOINT</c>,
-/// as it would reach Linear, so no case ever calls the real API. It records every call and answers
-/// from <see cref="Answer"/>; requests are served concurrently, and <see cref="MostAtOnce"/> counts
-/// how many were in flight together. A query that does not select what Linear would need to send the
-/// fake's answer, or does not bind its cursors and ids, is refused (<see cref="LinearQueries"/>).
-/// </summary>
 internal sealed partial class FakeLinear : IDisposable
 {
     public const string Key = "lin_api_fake_key_for_tests";
@@ -39,10 +32,6 @@ internal sealed partial class FakeLinear : IDisposable
     public Func<LinearCall, Task<(int Status, string Body)>> Answer { get; set; } =
         call => throw new InvalidOperationException($"the fake has no answer for {call.Operation}");
 
-    /// <summary>
-    /// By default there are no closed tickets inside or before the ones asked about, and every requested
-    /// ticket has empty history.
-    /// </summary>
     public Func<LinearCall, string> Lookup { get; set; } = call => call.Operation == "LastChanges"
         ? LinearJson.LinkedPage([.. TicketId().Matches(call.Query).Select(id => $"\"id\":{id.Value},\"history\":{{\"nodes\":[]}}")])
         : LinearJson.LinkedPage();
@@ -50,10 +39,8 @@ internal sealed partial class FakeLinear : IDisposable
     [GeneratedRegex("\"id-[0-9]+\"")]
     private static partial Regex TicketId();
 
-    /// <summary>Answers each call with HTTP 200 and the body for it.</summary>
     public void Serve(Func<LinearCall, string> body) => Answer = call => Task.FromResult((200, body(call)));
 
-    /// <summary>Answers every call with the same status and body.</summary>
     public void Fail(int status, string body) => Answer = _ => Task.FromResult((status, body));
 
     public int CallsTo(string operation) => Calls.Count(call => call.Operation == operation);
@@ -94,7 +81,6 @@ internal sealed partial class FakeLinear : IDisposable
         }
         catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException)
         {
-            // The client went away; nothing to answer.
         }
         finally
         {

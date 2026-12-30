@@ -1,12 +1,5 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
-/// <summary>
-/// Which remote and which remote ref <c>dydo archive</c> targets, and which remote refs it protects
-/// (dydo/reference/dydo-commands-worktrees.md, dydo archive): the selected upstream chooses only the
-/// remote; only the same-name ref is targeted; with no upstream, origin, else the sole remote; the
-/// remote's live default and <c>feature/*</c> branches are protected. The ambiguous case is
-/// <see cref="ArchiveCommandLineTests"/>'s.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
@@ -34,7 +27,6 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.All(asked, repository => Assert.Equal("repos/owner/" + chosen, repository));
         var served = File.ReadAllLines(Host.SshLog);
         Assert.Contains($"git-upload-pack 'owner/{chosen}.git'", served);
-        // Any other remote is only asked, once, which branch is its default.
         Assert.Equal(remotes.Where(remote => remote != chosen).Select(remote => $"git-upload-pack 'owner/{remote}.git'"),
             served.Where(line => !line.EndsWith($"'owner/{chosen}.git'", StringComparison.Ordinal)));
     }
@@ -64,7 +56,6 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Assert.Equal(kept, GitIn(team, "for-each-ref", "--format=%(refname) %(objectname)"));
         var served = File.ReadAllLines(Host.SshLog);
         Assert.Contains("git-upload-pack 'team/repo.git'", served);
-        // origin is only asked, once, which branch is its default.
         Assert.Equal($"git-upload-pack '{Slug}.git'", Assert.Single(served, line => line != "git-upload-pack 'team/repo.git'"));
         var refs = GitHub.Calls().SelectMany(call => call).Where(a => a.StartsWith("qualifiedName=", StringComparison.Ordinal)).ToList();
         Assert.NotEmpty(refs);
@@ -79,7 +70,6 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Git("switch", "-q", "-c", "work");
         var library = Path.Combine(Host.Scratch, "library.git");
         GitIn(Host.Scratch, "clone", "-q", "--bare", TestDir, library);
-        // By hand, as git submodule is a shell script and this host has no shell tools.
         var submodule = Path.Combine(TestDir, "lib");
         GitIn(Host.Scratch, "clone", "-q", library, submodule);
         File.WriteAllText(Path.Combine(TestDir, ".gitmodules"), $"[submodule \"lib\"]\n\tpath = lib\n\turl = {library}\n");
@@ -92,7 +82,6 @@ public sealed class ArchiveRemoteChoiceTests : GitHubCaseBase
         Git("config", "fetch.recurseSubmodules", "true");
         Git("config", "fetch.prune", "true");
 
-        // The fake has no answer for after the remote deletion, so the run stops there; the fetch and the entry come before.
         await DydoAsync("archive", "branch", "topic");
 
         Assert.Single(ArchiveIds());

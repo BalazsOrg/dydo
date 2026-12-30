@@ -1,11 +1,3 @@
-// The one judgement of whether a reader can see an element, installed in every page the check loads
-// as __seen(el), so each claim that something is shown asks the same question.
-
-// el is seen when it and every ancestor render it (display, visibility, content-visibility, an opacity
-// above zero), no clip-path or clip hides it, its box keeps an area once every ancestor that clips its
-// overflow has cut it, and, for an SVG shape or text, a fill or stroke is painted. A stroked line
-// has no area, so its box needs only a length. The page itself never cuts: what lies past the window
-// is a pan or a scroll away, not hidden.
 function seen(el){
   if(!el?.checkVisibility({opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true})) return false;
   let {left, top, right, bottom} = el.getBoundingClientRect();

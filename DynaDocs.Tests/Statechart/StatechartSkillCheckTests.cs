@@ -5,13 +5,6 @@ using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// <c>dydo statechart SPEC --skill DIR</c> through the built CLI, in a <see cref="StatechartSandbox"/> whose
-/// PATH holds only a stand-in Node for <c>install-skill</c>'s projection. Expected values come from
-/// <c>dydo/reference/dydo-commands-utilities.md</c> (<c>dydo statechart</c> and <c>install-skill</c>):
-/// the installed skill is verified before anything else, and an unchanged skill from an earlier
-/// release is refused with the command that updates it.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartSkillCheckTests : IDisposable
 {
@@ -36,11 +29,9 @@ public sealed class StatechartSkillCheckTests : IDisposable
     {
         var result = _sandbox.Run([Spec, "--skill", Skill]);
 
-        // The sandbox PATH holds only a compatible Node, so the run goes on to plan the rest.
         Assert.Equal(["java", "pele", "tlc"], Missing(Plan(result)).Order(StringComparer.Ordinal));
     }
 
-    // An earlier release's receipt differs in one identity at a time; each alone makes the skill not this release's.
     [Theory]
     [InlineData("edited")]
     [InlineData("release")]

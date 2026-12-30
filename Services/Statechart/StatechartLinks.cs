@@ -1,13 +1,9 @@
 namespace DynaDocs.Services.Statechart;
 
-// Follows a relative link the way the filesystem does: one component at a time, expanding a link where it
-// occurs and applying `..` to the directory reached, so `l/..` is the parent of l's target, not of l.
 internal static class StatechartLinks
 {
     private const int MaximumLinks = 40;
 
-    // The root-relative, '/'-separated entry the link reaches from directory `from`. `link` gives an entry's
-    // raw link target or null; `directory` says whether an existing entry is a directory, null when absent.
     public static string Resolve(string from, string value, Func<string, string?> link, Func<string, bool?> directory)
     {
         var reached = from.Length == 0 ? new List<string>() : [.. from.Split('/')];

@@ -1,7 +1,3 @@
-/* What is drawn on the map; its colours are the tokens in ../styles.css. */
-
-/* Cards */
-
 .issue-card,
 .plate-header,
 .external-card {
@@ -31,11 +27,6 @@
   height: 18px;
 }
 
-/*
- * Label chips: Linear's neutral pill with a dot in the label's colour. The row is one chip tall and
- * clips what wraps, so a chip that does not fit whole drops to a hidden second line; only a lone
- * first chip, too wide on its own, shrinks to the row and ends in an ellipsis.
- */
 .labels {
   display: flex;
   flex: 1;
@@ -109,7 +100,6 @@ button.title {
   margin-left: auto;
 }
 
-/* What runs on the ticket, and the chips that ask for a look: each row is there only when it says something. */
 .card-now,
 .card-chips {
   display: flex;
@@ -137,7 +127,6 @@ button.title {
   font-weight: 600;
 }
 
-/* All the chips fit a card; a longer key or count shortens this one. */
 .work-chip.outside {
   flex: 0 1 auto;
   overflow: hidden;
@@ -149,7 +138,6 @@ button.title {
   color: var(--pickable-text);
 }
 
-/* How far the work inside a ticket is: a bar in four stages, and their numbers in the same order. */
 .card-inside {
   display: flex;
   flex: none;
@@ -172,7 +160,6 @@ button.title {
   border-radius: 3px;
 }
 
-/* One ticket in hundreds is still seen. */
 .inside-bar > span {
   min-width: 3px;
   background: var(--stage);
@@ -227,7 +214,6 @@ button.title {
   border: 1.5px solid var(--text-faint);
 }
 
-/* When a block's tickets were opened. */
 .day {
   position: absolute;
   top: 0;
@@ -240,7 +226,6 @@ button.title {
   pointer-events: none;
 }
 
-/* Over the plates, as the days inside an expanded one stand on it; React Flow lifts a selected one to 1000. */
 .react-flow__viewport-portal {
   z-index: 1001;
 }
@@ -309,8 +294,6 @@ button.title {
     0 4px 14px var(--pickable-glow);
 }
 
-/* Dark only: a started issue glows softly in its status colour, set inline as --status. */
-
 [data-theme='dark'] .issue-card.started,
 [data-theme='dark'] .plate.started > .plate-header {
   --glow:
@@ -339,8 +322,6 @@ button.title {
   outline-offset: 2px;
   opacity: 1;
 }
-
-/* Plates: a ticket with a map of its own, drawn as the top sheet of a small stack */
 
 .plate {
   width: 100%;
@@ -393,8 +374,6 @@ button.title {
   background: var(--surface-hover);
   color: var(--text-strong);
 }
-
-/* External issues: another Project, or none */
 
 .external-card {
   width: 100%;
@@ -451,8 +430,6 @@ button.title {
   opacity: 0;
   pointer-events: none;
 }
-
-/* Legend */
 
 .legend {
   padding: 0 8px 0 10px;
@@ -520,8 +497,6 @@ button.title {
   text-align: center;
 }
 
-/* React Flow chrome: its dark mode, retinted to the palette above */
-
 .react-flow {
   --xy-background-color: transparent;
 }
@@ -543,11 +518,6 @@ button.title {
   color: var(--text-faint);
 }
 
-/*
- * The refresh cascade. cascade.ts owns the timing and hands it over as --refresh-* properties on the
- * map, and each marked node or link carries its turn as --refresh-delay.
- */
-
 .refresh-glide .react-flow__node {
   transition:
     transform var(--refresh-glide) ease-in-out,
@@ -555,7 +525,6 @@ button.title {
     height var(--refresh-glide) ease-in-out;
 }
 
-/* Links cannot glide with their ends, so they wait out the glide and fade back in. */
 .refresh-glide .react-flow__edges {
   animation: refresh-links-return calc(var(--refresh-glide) + 250ms) ease-out both;
 }
@@ -603,7 +572,6 @@ button.title {
   }
 }
 
-/* A changed card's old look, laid over its new one until its turn, then fading off it. */
 .refresh-ghost {
   position: absolute;
   inset: 0;
@@ -611,7 +579,6 @@ button.title {
   animation: refresh-fade-out var(--refresh-crossFade) ease-in-out var(--refresh-delay) both;
 }
 
-/* A ring in the new status colour that pulses as the new look settles, then fades. */
 .refresh-ring {
   position: absolute;
   inset: -5px;
@@ -646,7 +613,6 @@ button.title {
   }
 }
 
-/* Reduced motion: the new map at once, changed and added cards ringed until the next layout. */
 @media (prefers-reduced-motion: reduce) {
   .refresh-icon.spinning,
   .refresh-glide .react-flow__edges,

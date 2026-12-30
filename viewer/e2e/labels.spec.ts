@@ -12,7 +12,6 @@ interface Box {
 interface TopRow {
   row: Box;
   link: Box;
-  /** The map's zoom: page pixels per layout pixel. */
   scale: number;
   chips: { text: string; box: Box; truncated: boolean; clippedBelow: boolean }[];
 }
@@ -23,7 +22,6 @@ async function openScenario(page: Page) {
   await expect(node(page, 'DYD-268')).toBeVisible();
 }
 
-/** The label row, its chips and the link of a card's top row, in page pixels. */
 function topRow(card: Locator): Promise<TopRow> {
   return card.locator('.card-top').first().evaluate((top) => {
     const box = (element: Element) => {
@@ -35,7 +33,6 @@ function topRow(card: Locator): Promise<TopRow> {
     const viewport = top.closest('.react-flow__viewport');
     if (row === null || link === null || viewport === null) throw new Error('no label row, link or map viewport');
     const scale = new DOMMatrix(getComputedStyle(viewport).transform).a;
-    // The descenders of g, p and y reach out of the name's box: neither it nor the row may cut them.
     const cutsBelow = (name: Element) => getComputedStyle(name).overflowY !== 'visible' || box(name).top + name.scrollHeight * scale > box(row).bottom;
     return { row: box(row), link: box(link), scale, chips: [...row.querySelectorAll('.label-chip')].map((chip) => {
         const name = chip.querySelector('.label-name');
@@ -62,7 +59,6 @@ test.describe('label chips (DYD-303)', () => {
       const shown = chips.filter((chip) => inside(chip.box, row));
       expect(shown.length, identifier).toBeGreaterThan(0);
       chips.forEach((chip) => expect(inside(chip.box, row) || outside(chip.box, row), `${identifier} ${chip.text}`).toBe(true));
-      // The shown chips are a prefix, never a later chip in the place of a hidden one.
       expect(shown.map((chip) => chip.text)).toEqual(chips.slice(0, shown.length).map((chip) => chip.text));
       shown.forEach((chip) => expect(Math.abs(middle(chip.box) - middle(link)), `${identifier} ${chip.text}`).toBeLessThan(1));
       shown.forEach((chip) => expect(chip.truncated, `${identifier} ${chip.text} is cut`).toBe(false));

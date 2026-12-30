@@ -1,14 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// How the dangerous rules read a command line (guard-system-denylist.md): where they bind, for
-/// whom, in what order, at command position, inside quotes, and for the password store.
-/// </summary>
 [Collection("Integration")]
 public sealed class DenylistReadingTests : DangerousCaseBase
 {
-    // Read alike by bash and pwsh, and naming no file of the project. The push names no default
-    // branch, so the merge-route block, which also refuses a push to main, cannot answer for it.
     private static readonly string[] AnyShellDangers =
         ["git push --force origin feature/x", "mkfs.ext4 /dev/sda1", "gh auth token", "rm -rf /"];
 
@@ -24,9 +18,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt(lane, command);
     }
 
-    // B01: the rules run before nudges and path analysis. Each row also meets a block nudge or an
-    // off-limits read, and the dangerous refusal is the one the call gets. An unquoted echo argument
-    // counts for a nudge (guard-system-nudges.md), so the marker meets the block nudge.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md the dangerous rules are evaluated before nudges or path analysis")]
     [InlineData("Bash", "git push --force origin feature/x && cat .env")]
@@ -44,8 +35,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         Assert.False(reason.StartsWith(OffLimitsRefusal, StringComparison.Ordinal), reason);
     }
 
-    // B22: no configuration lifts a rule. dydo.json's nudges are the guard's only configurable
-    // command rules; a notice there lets its match through, and the dangerous rule still binds.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 1 the dangerous rules cannot be configured away")]
     [InlineData("notice")]
@@ -60,10 +49,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt("Bash", "git push --force origin feature/x");
     }
 
-    // B17: a command-shaped rule binds at command position: path-qualified, or after line start,
-    // whitespace or a separator. /dev/loop0 is no known disk, so only the anchor refuses these. Each
-    // separator the spec names has a row where it alone stands right before the command, with no
-    // whitespace or other separator there.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a command-shaped rule matches at command position, so wrappers, assignments and keywords need no list")]
     [InlineData("/usr/bin/dd if=x of=/dev/loop0")]
@@ -97,8 +82,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt("Bash", command);
     }
 
-    // IgnoreCase reads the Kelvin sign as a k, so the rules refuse these spellings; the check that skips
-    // a rule whose words a command lacks compares letters more narrowly and must not skip it here.
     [Theory]
     [Trait("Job", "trap: DYD-2091 a rule skipped because its word is spelled with the Kelvin sign for k would let the command through")]
     [InlineData("m\u212Afs.ext4 disk.img")]
@@ -110,8 +93,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt("Bash", command);
     }
 
-    // B18: a quote starts a command only after a shell -c flag or an ssh remote command; a known
-    // disk target blocks anywhere; a command named after whitespace in quoted prose fails closed.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a quote starts a command only after -c or ssh; known disk targets and a command after whitespace in quoted prose still block")]
     [InlineData("bash -c 'dd if=x of=/dev/loop0'")]
@@ -147,8 +128,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertAllowed("Bash", command);
     }
 
-    // B16: pass or gopass with a subcommand, a flag or one name is refused where a command line runs
-    // it, whatever quoting or redirection follows.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md pass or gopass with a subcommand, a flag or one name is refused where a command line runs it")]
     [InlineData("pass show prod/aws")]
@@ -177,8 +156,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt("Bash", command);
     }
 
-    // B16's no-access forms, and prose with two words after pass. GuardRetroCommands holds the real
-    // review-verdict grep a retro saw refused (DYD-406 GS-04).
     public static TheoryData<string> PasswordStoreLookAlikes() =>
     [
         "cat > notes.md <<'EOF'\npass show x\nEOF", "cat > tool.py <<'EOF'\nfor x in y:\n    pass\nEOF",
@@ -196,10 +173,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertAllowed("Bash", command);
     }
 
-    // B16's PR body, with DYD-294's bodies. In a clean pushed checkout the one rule a gh pr create
-    // with no Independent review section meets is the review-block warn (guard-system-nudges.md):
-    // the first try is warned and the identical retry passes. A password-store refusal is hard, so it
-    // would refuse the retry as well.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a PR body saying pass is no password-store access; trap: DYD-294 a PR body holding pass was refused as password-store access")]
     [InlineData("gh pr create --title x --body \"Keeps the vectors password-blind.\npass blind\"")]
@@ -220,9 +193,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         Assert.True(second.IsPreToolUseAllowed, $"the retry was refused: exit {second.ExitCode}\nStdout: {second.Stdout}\nStderr: {second.Stderr}");
     }
 
-    // B19: a line that cannot be read for certain keeps the text's verdict for the password store.
-    // Each row's pass sits in quoted text a certain reading would not run, as in the look-alike
-    // "echo 'x; pass show y'".
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a line that cannot be read for certain (an unbalanced quote, a pipe into a shell) keeps the text's verdict")]
     [InlineData("echo 'x; pass show y' | bash")]
@@ -236,8 +206,6 @@ public sealed class DenylistReadingTests : DangerousCaseBase
         await AssertDangerousRefusalOnEveryAttempt("Bash", command);
     }
 
-    // B21: generic git reset and git clean are no dangerous command; the path checks still read what
-    // the line extracts, so the protected delete after one is refused as protected.
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md generic git reset and git clean are excluded from the list")]
     [InlineData("git reset --hard HEAD~1")]

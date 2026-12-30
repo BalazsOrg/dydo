@@ -4,12 +4,6 @@ using System.Globalization;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 
-/// <summary>
-/// A repository for <c>dydo archive clean</c> on a scratch machine: a bare <c>origin</c>, a main checkout
-/// pushed to it, and linked worktrees under <c>main/.claude/worktrees/</c>, the layout agents use.
-/// The working directory is the main checkout, and every command runs through the registered
-/// command line. T3's worktree root is <c>~/.t3/worktrees</c> under the scratch <c>HOME</c>.
-/// </summary>
 internal sealed class CleanCase : IDisposable
 {
     public CleanCase(string objectFormat = "sha1")
@@ -44,7 +38,6 @@ internal sealed class CleanCase : IDisposable
 
     public string ArchiveRoot => Path.Combine(Main, ".git", "dydo", "safe-delete-archive", ".uncommitted");
 
-    /// <summary>Where the former <c>dydo clean</c> kept its entries; they stay there and stay restorable.</summary>
     public string FormerRoot => Path.Combine(Main, ".git", "dydo", "clean-archive");
 
     public static bool CanUseSha256()
@@ -97,14 +90,12 @@ internal sealed class CleanCase : IDisposable
     public bool HasBranch(string branch) =>
         GitRunner.Run(Main, "rev-parse", "--verify", "--quiet", $"refs/heads/{branch}").Ok;
 
-    /// <summary>A commit on the branch checked out in <paramref name="tree"/>, adding one file.</summary>
     public static void CommitFile(string tree, string file, string content)
     {
         Write(tree, file, content);
         Commit(tree, file);
     }
 
-    /// <summary>Lands the branch's changes on origin's master as one squash commit from the main checkout.</summary>
     public void SquashIntoOriginMaster(string branch)
     {
         Git(Main, "merge", "-q", "--squash", branch);
@@ -123,7 +114,6 @@ internal sealed class CleanCase : IDisposable
         return path;
     }
 
-    /// <summary>A submodule at tree/lib, cloned from a repository in scratch, committed and pushed by the tree.</summary>
     public string AddSubmodule(string tree)
     {
         var library = Path.Combine(Root, "lib-origin");
@@ -142,11 +132,9 @@ internal sealed class CleanCase : IDisposable
         return Path.Combine(tree, "lib");
     }
 
-    /// <summary>What somebody else can do to the worktree of the branch that <paramref name="tree"/>'s folder is named after while dydo is busy with it.</summary>
     public void Change(string tree, string change)
     {
         var branch = Path.GetFileName(tree);
-        // What takes its place looks just like it, so only knowing which worktree it is can tell.
         var draft = File.Exists(Path.Combine(tree, "draft.txt")) ? File.ReadAllText(Path.Combine(tree, "draft.txt")) : null;
         switch (change)
         {
@@ -185,7 +173,6 @@ internal sealed class CleanCase : IDisposable
             Write(tree, "draft.txt", draft);
     }
 
-    /// <summary>What must not change: the files at <paramref name="path"/>, git's inner ones included, the registrations and the branches.</summary>
     public string State(string path, string refs = "refs/heads") => string.Join("\n--\n", Files(path),
         string.Join("\n", Git(Main, "worktree", "list", "--porcelain").Text.Split("\n\n").Where(entry => refs == "refs/heads" || entry.Contains(refs, StringComparison.Ordinal))),
         Git(Main, "for-each-ref", refs).Text);
@@ -198,7 +185,6 @@ internal sealed class CleanCase : IDisposable
             .Order(StringComparer.Ordinal).Select(file => $"{file} {Convert.ToBase64String(File.ReadAllBytes(file))}"));
     }
 
-    /// <summary>Runs <c>dydo archive</c> and, once, <paramref name="action"/> when it reaches <paramref name="step"/>.</summary>
     public (int Code, string Stdout) RunAt(string step, string[] args, Action action)
     {
         var done = false;
@@ -217,10 +203,6 @@ internal sealed class CleanCase : IDisposable
         return (code, stdout);
     }
 
-    /// <summary>
-    /// Puts a git on PATH that runs <paramref name="action"/> once, before the first call whose arguments match the shell pattern
-    /// <paramref name="call"/>, and otherwise is the machine's own, which the action can call as <c>"$real"</c>.
-    /// </summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void WhenGitRuns(string call, string action)
     {
@@ -231,13 +213,11 @@ internal sealed class CleanCase : IDisposable
         Machine.Set("PATH", bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"));
     }
 
-    /// <summary>Every object in the store, one "id type size" line each, sorted; packing changes no line.</summary>
     public string[] AllObjects() =>
         [.. Git(Main, "cat-file", "--batch-all-objects", "--batch-check").Text
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Order(StringComparer.Ordinal)];
 
-    /// <summary>The line dydo archive clean printed for <paramref name="tree"/>.</summary>
     public static string LineFor(string stdout, string tree) =>
         Assert.Single(stdout.Split('\n', StringSplitOptions.TrimEntries), line => line.Contains(tree, StringComparison.Ordinal));
 

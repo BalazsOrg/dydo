@@ -1,11 +1,3 @@
-// Written by hand. Shows that the checks catch a wrong model. Each mutant changes one line of a copy
-// of the model, in a new scratch folder, and the check it names must fail on it:
-// - a view mutant must make check-chart.mjs fail with a step under an arrow whose words are false of it;
-// - a property mutant must make TLC report its property broken, on the properties as run.py checks
-//   them (verification/statechart/captain/).
-// First it checks the model as it stands: the view check passes and every property holds.
-//
-// Usage: node statechart/captain/mutants.mjs   (no arguments). Exit 0 when every mutant is caught.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +8,6 @@ import { runTlc } from "./tlc.mjs";
 const folder = fileURLToPath(new URL(".", import.meta.url));
 const properties = path.join(folder, "..", "..", "verification", "statechart", "captain");
 
-// [what is wrong, the action it changes, the text in that action, its replacement, what must catch it]
 const mutants = [
   ["the PASS arrow is taken on a FAIL", "Pass", '/\\ verdict = "pass"', '/\\ verdict \\in {"pass", "fail"}', "view"],
   ["the FAIL arrow is taken on a PASS", "Fail", '/\\ verdict = "fail"', '/\\ verdict \\in {"pass", "fail"}', "view"],
@@ -76,7 +67,6 @@ function copy() {
   return dir;
 }
 
-// Applies one mutant inside the named action of the copy's Captain.tla; the text must occur there once.
 function mutate(dir, action, find, replace) {
   const file = path.join(dir, "Captain.tla");
   const text = readFileSync(file, "utf8");
@@ -89,8 +79,6 @@ function mutate(dir, action, find, replace) {
 
 const viewCheck = (dir) => spawnSync(process.execPath, [path.join(dir, "check-chart.mjs")], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 
-// TLC on the properties, configured as run.py configures them: the model's own config with the
-// observer's INIT and NEXT, then the property registration.
 function propertyCheck(dir) {
   const cfg = path.join(dir, "CaptainProperties.cfg");
   const own = readFileSync(path.join(dir, "Captain.cfg"), "utf8").replace("INIT Init", "INIT PropertyInit").replace("NEXT Next", "NEXT PropertyNext");

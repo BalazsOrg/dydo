@@ -7,11 +7,6 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// What <c>dydo merge</c> merges into, and what (dydo/reference/dydo-commands-delivery.md: a closed PR
-/// first, the PR, Base, Head, Target tip; DR 061 §1-§2 and its DYD-523 amendment). Every refusal exits
-/// 1 with one <c>refused:</c> line and writes nothing to GitHub.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeTargetTests : IDisposable
 {
@@ -26,7 +21,6 @@ public sealed class MergeTargetTests : IDisposable
         Assert.Empty(_s.GitHub.Writes);
     }
 
-    // A PR whose base is another branch name: GitHub answers for that branch as it does for feature/x.
     private void Retarget(string name)
     {
         _s.PullJson["base"]!["ref"] = name;
@@ -46,7 +40,6 @@ public sealed class MergeTargetTests : IDisposable
 
     #region A closed PR first
 
-    // A rerun after a lost answer: the run's own merge moved the tip, so no pin is compared.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a closed PR whose SHA is in its feature base is already integrated, exit 0, whatever the pin")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a closed PR whose SHA is in its feature base is already integrated, exit 0, whatever the pin)")]
@@ -239,7 +232,6 @@ public sealed class MergeTargetTests : IDisposable
             _s.Merge(dryRun: dryRun, pin: pin));
     }
 
-    // DYD-523: the PR's base.sha kept a tip the branch had left; only the ref decides.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a stale PR base.sha with the pin on the actual ref lands onto the ref")]
     [Trait("Job", "trap: DYD-523 (a stale PR base.sha with the pin on the actual ref lands onto the ref)")]
@@ -272,7 +264,6 @@ public sealed class MergeTargetTests : IDisposable
 
     #endregion
 
-    // The tip goes to git as an argument, where a value of another shape could read as an option.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Edge("a branch tip that is no full SHA is a tool error, and goes no further")]
     [Trait("Job", "edge: DYD-3858 (a branch tip that is no full SHA is a tool error, and goes no further)")]

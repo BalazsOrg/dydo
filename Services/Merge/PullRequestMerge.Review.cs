@@ -3,12 +3,10 @@ namespace DynaDocs.Services.Merge;
 using static CommitSha;
 using static GitHubJson;
 
-/// <summary>The independent review <c>dydo merge</c> needs: which commit it passed, and that its Review ticket says so.</summary>
 internal sealed partial class PullRequestMerge
 {
     private static readonly HashSet<string> MergeRubrics = ["code", "docs", "merge"];
 
-    /// <summary>The commit the reviewer passed, and each verdict as the trailer names it: the Review's key and the comment's URL.</summary>
     private sealed record Approval(string Commit, IReadOnlyList<string> Verdicts);
 
     private Approval ApprovedReview(PullRequest pull)
@@ -20,7 +18,6 @@ internal sealed partial class PullRequestMerge
         var passes = named.Where(verdict => MergeRubrics.Contains(verdict.Rubric)).ToList();
         if (passes.Count == 0)
             throw MergeStop.Refused($"the PASS for {Short(commit)} is a {named[0].Rubric} review; a merge needs a code, docs or merge PASS");
-        // Every PASS the PR claims for the commit has to hold; one good line does not carry a false one.
         var approval = new Approval(commit, [.. passes.Select(pass => TicketVerdict(pass, judged)).Distinct()]);
         foreach (var pass in passes)
             CheckReviewedBase(pass, commit, pull.Base);
@@ -29,8 +26,6 @@ internal sealed partial class PullRequestMerge
         return approval;
     }
 
-    // A PASS on an ancestor stands while every later commit is a clean sync (4.0.0 spec R24): from the head, first
-    // parent by first parent, to the commit a PASS names. A FAIL for any commit on the way refuses.
     private List<string> CommitsDownToThePass(List<ReviewVerdict> verdicts, string target)
     {
         List<string> judged = [];
@@ -45,7 +40,6 @@ internal sealed partial class PullRequestMerge
         }
     }
 
-    // The first parent of a clean sync; anything else needs a Review of its own.
     private string SyncedCommit(List<ReviewVerdict> verdicts, string commit, string target)
     {
         var found = verdicts.Where(verdict => verdict is { Pass: true, Candidate: not null })
@@ -54,7 +48,6 @@ internal sealed partial class PullRequestMerge
             throw NoPass(found);
         _commits.Require(_pin, _sha);
         var (tree, parents) = _commits.Read(commit);
-        // An ordinary head without a PASS is the plain case, which the refusal already says.
         if (parents.Count < 2 && commit == _sha)
             throw NoPass(found);
         if (parents.Count != 2)
@@ -69,9 +62,6 @@ internal sealed partial class PullRequestMerge
     private MergeStop NoPass(IEnumerable<string> details) =>
         MergeStop.Refused($"PR #{_number}'s Independent review holds no PASS for candidate {Short(_sha)}", details);
 
-    // The verdict lives on the Review ticket (4.0.0 spec R17); the PR's line only points at it. The ticket cannot
-    // show who wrote it, since agents share one Linear user, so independence stays its officer's to keep. A FAIL there for a
-    // sync after the passed commit, the last of these, refuses like one in the PR's section.
     private string TicketVerdict(ReviewVerdict pass, List<string> judged)
     {
         var commit = judged[^1];
@@ -114,16 +104,12 @@ internal sealed partial class PullRequestMerge
             throw MergeStop.Refused($"the PASS for {Short(commit)} names no base by its full SHA, and a merge into {target} needs the one it was reviewed against");
         if (pass.Base == null)
             Console.WriteLine($"note: the PASS for {Short(commit)} names no base; the base check is skipped");
-        // GitHub named the pin itself, so a 404 here means that it does not know the reviewed base, or that the two share no history:
-        // either way the target does not contain it.
         else if (Contains(_pin, pass.Base) != true)
             throw MergeStop.Refused($"the PASS for {Short(commit)} reviewed against {Short(pass.Base)}, which {target} does not contain");
         else if (master)
             CheckReviewSaw(pass.Base, commit, target);
     }
 
-    // A full SHA must be the commit; an abbreviated one counts only when GitHub resolves it to exactly the
-    // commit, and an ambiguous prefix (422) resolves to nothing.
     private bool Names(string? candidate, string commit)
     {
         if (candidate == null || !commit.StartsWith(candidate, StringComparison.Ordinal))

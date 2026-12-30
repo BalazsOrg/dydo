@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using System.Text.Json;
 using DynaDocs.Commands;
 
-/// <summary>
-/// The skill-comment nudge (DYD-1885, DYD-1909): the PostToolUse hook reads a landed file under skills/
-/// from disk and tells the agent once, through additionalContext, of each comment in it: a credit goes to
-/// third-party-notices/, and any other comment does not belong in a skill file. It never denies
-/// (dydo/understand/guard-system-hook.md).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
 {
@@ -17,10 +11,8 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     private static string PostWrite(string toolName, string path) =>
         Hook(toolName, new Dictionary<string, string> { ["file_path"] = path }, hookEvent: "PostToolUse");
 
-    // The hook as dydo init wires it: the --post-write marker picks the lane before the payload is read.
     private Task<CommandResult> AfterWriteAsync(string payload) => GuardWithStdinAsync(payload, "--post-write");
 
-    // The additionalContext of the one PostToolUse object on stdout, or null when stdout is empty.
     private static string? Context(CommandResult result)
     {
         Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}, stderr: {result.Stderr}");

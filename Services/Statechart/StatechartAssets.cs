@@ -13,13 +13,10 @@ internal sealed class StatechartAssets
     public string Digest { get; }
     public string LockDigest { get; }
     public string Release { get; }
-    // The pinned tla2tools.jar every checker input must match, from this payload's dependency lock.
     public string CheckerDigest { get; }
 
     public StatechartAssets() : this(new Dictionary<string, byte[]>()) { }
 
-    // A test-built asset set: these resources replace the embedded ones and face the same checks, so a manifest must
-    // name its lock's digest and every file it lists.
     internal StatechartAssets(IReadOnlyDictionary<string, byte[]> replaced)
     {
         _replaced = replaced;
@@ -40,15 +37,12 @@ internal sealed class StatechartAssets
         ValidateEmbedded();
     }
 
-    // This payload's verified extraction. Under this payload's receipt, damaged content is extracted again offline
-    // from the embedded bytes; a directory without that receipt is not dydo's and stays untouched.
     public async Task<string> ExtractAsync(string root, CancellationToken token)
     {
         var versionRoot = Path.Combine(root, Release);
         StatechartPaths.EnsureDirectory(versionRoot);
         var target = Path.Combine(versionRoot, Digest);
         await using var held = await StatechartLock.AcquireAsync(Path.Combine(versionRoot, ".extract.lock"), token);
-        // Every extraction runs under this lock, so a staging directory found here was left by a crash.
         foreach (var stale in Directory.EnumerateDirectories(versionRoot, ".extract-*")
                      .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0))
             Directory.Delete(stale, recursive: true);
@@ -69,7 +63,6 @@ internal sealed class StatechartAssets
         return target;
     }
 
-    // False when this payload's receipt marks the directory as dydo's own extraction but its content fails verification.
     private bool Intact(string directory)
     {
         var receipt = new FileInfo(Path.Combine(directory, ".statechart-receipt"));

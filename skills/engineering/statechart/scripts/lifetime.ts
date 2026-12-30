@@ -65,7 +65,6 @@ export async function gate(nonce: string): Promise<void> {
     process.stdin.on("data", data);
     process.stdin.once("end", () => reject(new Error("Native owner closed before GO.")));
   });
-  // Only the native owner keeps this writer; EOF is never installation consent.
   process.stdin.once("end", () => process.exit(2));
   process.stdin.on("data", () => process.exit(2));
 }

@@ -1,42 +1,3 @@
-// Written by hand. Checks that the hand-written chart.mmd is a faithful view of the model in
-// Captain.tla (on CaptainBase.tla), through the map in view-map.mjs, on every step the model can take.
-//
-// Usage: node statechart/captain/check-chart.mjs   (it takes no arguments)
-// It runs TLC on Captain.tla and Captain.cfg as they stand beside it, with every .tla file beside it,
-// in a new scratch folder, and reads the state graph TLC dumps (tlc.mjs): every reachable state with
-// the value of each variable, and every step, named by its action. It reads no graph from anywhere
-// else. Exit 0 when the view is faithful; exit 1 with every problem; exit 2 when it cannot run.
-//
-// It checks, and so assumes nothing it does not check:
-// - chart.mmd's visible words, every line Mermaid renders, are the pinned words: the words Balazs
-//   approved (DYD-1440, with his nine labels of DYD-1657), and any relabel a ruling he recorded made
-//   due (W45). Their SHA-256 must be the one pinned below, so any change to a state's or an arrow's
-//   words fails until it is re-pinned;
-// - chart.mmd, read strictly (chart-words.mjs): no line it cannot read, no arrow without words, no
-//   two arrows between the same two states, and no arrow that joins two cases with "or" but the two
-//   whose "or" he accepted;
-// - Captain.cfg says only INIT Init, NEXT Next and INVARIANT TypeOK, so TLC explores the whole model
-//   with nothing pruned and checks for deadlock;
-// - the map against the model text: every state in States is shown as a chart state, every action
-//   in Next has a place, every chart arrow has a condition, and the map names nothing the model or the
-//   chart lacks;
-// - TLC's run: it completed with no error and an empty queue, so TypeOK and NoDeadlock hold on every
-//   reachable state;
-// - the graph is this model's whole graph: one node for each distinct state TLC found, one edge for
-//   each state it generated after the initial ones, an initial node for each initial state, and each
-//   node giving every variable of CaptainBase.tla once and no other;
-// - every step named by the stand-still action leaves its state unchanged (an edge back to its own
-//   node), at an end, so skipping it hides no step and masks no deadlock; and every other step
-//   changes the model's state, so no action passes for a step while it records nothing;
-// - every other reachable step: its action has a map entry, and the step's place, the chart state it
-//   stays inside or the chart arrow between the chart states of its two ends, is one the map gives
-//   that action. Steps inside one chart state are checked too;
-// - every step under a chart arrow: the arrow's condition holds of it, over the values of the step's
-//   two states and its events, so an arrow is never taken where its words are false of the step;
-// - every place the map gives an action is taken by at least one step, every chart arrow has at
-//   least one step under it, every chart state shows at least one reachable model state, every
-//   model state is reached and every action takes at least one step.
-// It prints the cases view-map.mjs lists as mismatches: model cases no chart words are true of.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -44,16 +5,7 @@ import { read } from "./chart-words.mjs";
 import { runTlc } from "./tlc.mjs";
 import { states as shownAs, actions, standStill, mismatches, place, conditions } from "./view-map.mjs";
 
-// The SHA-256 of chart.mmd's visible lines, trimmed and joined with "\n": the chart Balazs approved
-// at the DYD-1440 walkthrough ("Okay, I like this statechart. This looks good."), as committed at
-// 8077c474, with the nine labels he accepted on DYD-1657 ("Chart wording: Balazs's ruling",
-// 2026-12-02: "These look good to me", "Yes, go ahead"), applied at DYD-1721. Where a ruling he has
-// recorded makes these words untrue, the agent changing the model changes only those words and
-// re-pins them here, listing each old → new wording in the PR body (W45); any other new wording is
-// his to approve, and its pin goes with his approval.
 const approvedWords = "d6b43a3ad8be64db6e95eb487e58c6723a30d29ae7c6440591ca54ee47bafdf7";
-// The arrows whose words join two cases with "or" because he accepted them so (DYD-1657, item 8):
-// each closes its ticket, or hands its change back proved. Every other arrow is one case.
 const approvedOr = new Set(["Leaf --> Done", "Waiting --> Done"]);
 
 const folder = fileURLToPath(new URL(".", import.meta.url));

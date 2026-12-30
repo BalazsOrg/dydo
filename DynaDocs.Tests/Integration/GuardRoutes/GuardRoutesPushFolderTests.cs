@@ -5,23 +5,15 @@ using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-/// <summary>
-/// The folder a push names through the home or the current folder (dydo/understand/guard-system-enforcement.md,
-/// Merge-route blocks; DYD-4265). The project is on its pushed branch <c>feature</c>; <c>clone</c>, a repository of
-/// its own in the case's scratch home, is on <c>main</c> or on <c>feature</c>. Every origin is a bare folder in the
-/// scratch, and the guard is only asked, so nothing is pushed anywhere else.
-/// </summary>
 [Collection("Integration")]
 public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
 {
     private const string DefaultIsTheUsers = "the default branch is the user's";
 
-    // Claude's two tools as its installed hook calls the guard, and Codex's bash envelope.
     private const string ClaudeBash = "claude-bash";
     private const string Pwsh = "claude-powershell";
     private const string Codex = "codex-bash";
 
-    // On Windows PowerShell takes its home from the user's profile, which a case cannot move.
     private static readonly string[] HomeShells = OperatingSystem.IsWindows() ? [ClaudeBash, Codex] : [ClaudeBash, Codex, Pwsh];
 
     private string Clone => Path.Combine(HostScratch, "home", "clone");
@@ -53,7 +45,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers(line, refused: false, HomeShells);
     }
 
-    // The quoting only bash has, and a command string whose folder one of the two shells expands.
     [Theory]
     [Trait("Job", "trap: DYD-4265 the guard did not expand the home in a folder bash builds from quoted pieces, or in a command string handed to another bash")]
     [InlineData("git -C ~/\"clone\" push")]
@@ -71,7 +62,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
     }
 
-    // Only the outer shell can fill these in, and it also runs the substitution.
     [Theory]
     [Trait("Job", "trap: DYD-4313 a substitution anywhere in a command string switched the filling-in off, so the push in it was judged nowhere")]
     [InlineData("bash -c \"git -C '$HOME/clone' push `true`\"")]
@@ -117,7 +107,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers(line, refused: false, [ClaudeBash, Codex, Pwsh], cwd: Clone);
     }
 
-    // env runs the call in the folder it names. {clone} stands in single quotes, for a Windows path's backslashes.
     [Theory]
     [Trait("Job", "trap: DYD-4338 a push behind env -C was judged in the call's folder, so it could update another checkout's default branch unrefused")]
     [InlineData("env -C '{clone}' git push")]
@@ -169,7 +158,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers("env FOO=1 git push", refused: true, [ClaudeBash, Codex, Pwsh], cwd: Clone);
     }
 
-    // Clone is on main throughout. The folders with a substitution lie below it, where only the shell can say what they are.
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md a folder env names through another variable, a quoted ~ or a substitution resolves nothing and never blocks on its own")]
     [InlineData("env -C $CLONES/clone git push")]
@@ -216,8 +204,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         Assert.True(passed.IsPreToolUseAllowed, passed.Stderr);
     }
 
-    // The shell leaves these as written, or gives them a value the guard does not know. Clone is on main
-    // throughout, so a guard that expanded too much would refuse.
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md only an unquoted ~ and a $HOME or $PWD the shell expands are expanded; a folder named through anything else resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
     [InlineData("git -C \"~/clone\" push")]
@@ -251,8 +237,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
     }
 
-    // Another user's home, and a variable whose name only starts with HOME. A repository on main stands where a
-    // guard that stopped reading at ~ or $HOME would look.
     [Theory]
     [Trait("Job", "contract: guard-system-enforcement.md a folder named through ~user or any other variable resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
     [InlineData("git -C ~nobody/clone push", "homenobody")]
@@ -279,7 +263,6 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
         await AssertAnswers(line, refused: false, [ClaudeBash, Codex], cwd: Clone);
     }
 
-    // No shell reads an argv array, so git is handed the characters themselves.
     [Fact]
     [Trait("Job", "contract: guard-system-enforcement.md a Codex bare argv array has no shell to expand ~")]
     public async Task AnArgvArray_IsNotExpanded()

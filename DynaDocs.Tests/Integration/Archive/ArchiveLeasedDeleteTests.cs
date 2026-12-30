@@ -1,12 +1,5 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
-/// <summary>
-/// The remote half of the deletion (dydo/reference/dydo-commands-worktrees.md, dydo archive):
-/// "Deletion uses an expected-OID remote lease, then removes the worktree, then deletes its local
-/// branch", and "Identity, visibility/fork metadata, OID and PR eligibility are rechecked before
-/// each destructive step; metadata is also reread after pagination immediately before the leased
-/// push." Each row is a real run against the served remote, with GitHub's answers live.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveLeasedDeleteTests : LiveGitHubCaseBase
@@ -119,7 +112,6 @@ public sealed class ArchiveLeasedDeleteTests : LiveGitHubCaseBase
 
         var result = await RunAsync("before-remote-delete", () =>
         {
-            // The recheck's first read precedes its listings; the read after them sees the fork.
             reads = GitHub.Served("metadata", "first") + 2;
             GitHub.AnswerFrom("metadata", "first", reads, Repository(fork, forks));
         }, Target(tree));

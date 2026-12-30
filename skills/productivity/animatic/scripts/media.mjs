@@ -17,8 +17,6 @@ export function discard(dir) {
 const scratches = new Set();
 process.once("exit", () => scratches.forEach(discard));
 
-// Keep intermediate files private even when the caller chooses an output
-// beside existing files. WSL speech jobs can request a Windows-visible parent.
 export async function withScratch(work, parent = os.tmpdir()) {
   const dir = fs.mkdtempSync(path.join(parent, "animatic-"));
   scratches.add(dir);
@@ -29,7 +27,6 @@ export async function withScratch(work, parent = os.tmpdir()) {
   }
 }
 
-// The folder directly in `temporary` that holds a profile's socket. Chromium makes it and links to it.
 function socketFolder(profile, temporary) {
   try {
     const folder = path.dirname(fs.readlinkSync(path.join(profile, "SingletonSocket")));
@@ -39,9 +36,6 @@ function socketFolder(profile, temporary) {
   }
 }
 
-// A failed or stopped run kills Chromium outright, which leaves what it and Playwright made in the temporary
-// directory. Playwright makes its folders in one folder of this run. Chromium keeps the caller's environment, as a
-// socket's path has a short limit, and the profile there tells which folder it put the socket in.
 export async function launchForThisRun(launch) {
   const temporary = fs.realpathSync.native(os.tmpdir());
   const dir = fs.mkdtempSync(path.join(temporary, "animatic-"));
@@ -75,7 +69,6 @@ export async function launchForThisRun(launch) {
       else process.env[name] = env[name];
     }
     clearInterval(watch);
-    // Once it has started, one removal is enough, after Playwright's listener.
     process.off("exit", remove);
     process.off("exit", remove);
     process.on("exit", remove);
@@ -86,7 +79,6 @@ export function wavArgs(raw, wav) {
   return ["-y", "-v", "error", "-xerror", "-i", raw, "-ar", String(SR), "-ac", "1", "-c:a", "pcm_s16le", wav];
 }
 
-// A 48kHz mono 16-bit WAV's samples, or null for anything else.
 export const pcm = (file) => {
   const b = fs.readFileSync(file);
   if (b.toString("ascii", 0, 4) !== "RIFF" || b.toString("ascii", 8, 12) !== "WAVE") return null;
@@ -112,8 +104,6 @@ export const pcm = (file) => {
   return null;
 };
 
-// Use a short segment of the bundled PCM for both a Kokoro line and
-// a stereo recording. Each sample has an exact duration at both rates.
 export async function checkConversion(recording = false) {
   return withScratch(dir => {
     const rate = recording ? 44100 : 24000;
@@ -172,8 +162,6 @@ function canVerify(args, expected) {
   return result.status === 0 && expected.test(result.stdout + result.stderr);
 }
 
-// Exercise the same seekable file and faststart rewrite as stitch. Only the
-// three-frame movie is temporary. Never write into the project or toolchain.
 export function checkMedia() {
   const list = fileURLToPath(new URL("../probe/frames.ffconcat", import.meta.url));
   const wav = fileURLToPath(new URL("../probe/track.wav", import.meta.url));

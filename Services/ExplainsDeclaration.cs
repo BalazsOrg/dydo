@@ -6,7 +6,6 @@ using DynaDocs.Utils;
 
 internal sealed record ExplainsDeclaration(List<string> Patterns, string? Error = null)
 {
-    // The shared GlobMatcher's '?' can span a slash; explained paths need segment semantics.
     public static bool Matches(string path, string pattern)
     {
         var expression = "^" + Regex.Escape(pattern).Replace(@"\*\*/", "(.*/)?")

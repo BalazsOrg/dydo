@@ -11,26 +11,18 @@ import { Crossings } from './crossings';
 import { elkLevel } from './elkLevel';
 import { toFlow, type Dated, type MapFlow } from './toFlow';
 
-/** Around the sub-issues of an expanded plate, whose header is above them. */
 const PLATE_PADDING = { top: 14, side: 18 } as const;
-/** Room above each group for the day it is from; linked tickets go by their links and show none, but line up with the rest. */
 const DAY = 26;
 
-/** ELK runs in a Web Worker so a large layout never blocks the page. */
 export function createElk(): Elk {
   return new ELK({ workerFactory: () => new Worker(elkWorkerUrl) });
 }
 
-/** A group with its cards and lines placed from its own corner. */
 interface Shape extends Block {
   cards: ReadonlyMap<string, XYPosition>;
   routes: ReadonlyMap<string, XYPosition[]>;
 }
 
-/**
- * Lays out the expanded plates and then the level they stand on by the same steps, as a plate is as big as what it
- * holds: ELK puts each group's blockers left of what they block, and `arrange` places the groups.
- */
 export async function layoutMap(elk: Elk, model: MapModel): Promise<MapFlow> {
   const boxes = new Map<string, Box>(model.nodes.map((node) => [node.id, { x: 0, y: 0, ...cardSize(node) }]));
   const crossings = new Crossings(model, boxes);
@@ -62,7 +54,6 @@ async function layoutLevel(elk: Elk, level: MapLevel, boxes: Map<string, Box>, c
   };
   const shapes = groups.map(shapeOf);
   const { places, detours, size } = arrange(order.mainline === null ? null : (shapes[0] ?? null), order.mainline === null ? shapes : shapes.slice(1));
-  // Until its own level is laid out, a plate's box is its header.
   const top = sizeOf(boxes.get(plate ?? '')).height + PLATE_PADDING.top;
   const origin = plate === null ? { x: 0, y: 0 } : { x: PLATE_PADDING.side, y: top };
   const width = size.width + 2 * PLATE_PADDING.side;
@@ -98,7 +89,6 @@ function sizeOf(box: Partial<Size> | undefined): Size {
   return { width: box?.width ?? 0, height: box?.height ?? 0 };
 }
 
-/** A place in a group, which starts below its day. */
 function below(at: Partial<XYPosition> | undefined): XYPosition {
   return { x: at?.x ?? 0, y: (at?.y ?? 0) + DAY };
 }
@@ -109,7 +99,6 @@ function pointsOf(edge: ElkExtendedEdge): XYPosition[] {
     .map(({ x, y }) => ({ x: whole(x), y: whole(y) }));
 }
 
-/** ELK's sums drift by a hair, which would leave straight lines aslant. */
 const whole = (value: number) => Math.round(value * 100) / 100;
 
 function moved(point: XYPosition, by: XYPosition): XYPosition {

@@ -5,11 +5,6 @@ using DynaDocs.Services;
 using DynaDocs.Services.Usage;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo usage</c>: which provider has quota left now, and when the others come back, read through the
-/// local CLIProxyAPI (DR 065 §8, DYD-1146). It writes nothing, and it takes no option that could point
-/// the proxy's management key anywhere else.
-/// </summary>
 public static class UsageCommand
 {
     public static Command Create() => Create(UsageSource.Default, TimeProvider.System);

@@ -16,14 +16,10 @@ import { edgeTypes } from './RoutedEdge';
 interface MapCanvasProps {
   flow: MapFlow;
   focus: string | null;
-  /** Changes whenever the whole map should be fitted again, e.g. another ticket's map or Collapse all. */
   fitKey: string;
-  /** Changes whenever the focus should be centred again on the layout it comes with, e.g. after a plate toggle moved it. */
   centreKey: number;
-  /** The latest refresh's marks, or null when nothing is animating. */
   cascade: Cascade | null;
   onReady?: () => void;
-  /** Called once the canvas draws this flow's nodes, an effect after they are handed down. */
   onDrawn: () => void;
   onFocus: (id: string) => void;
   onOpenExternal: (issue: Issue) => void;
@@ -68,10 +64,8 @@ export function MapCanvas({ flow, focus, fitKey, centreKey, cascade, onReady, on
           <Viewport nodes={nodes} focus={focus} fitKey={fitKey} centreKey={centreKey} onReady={onReady} />
           <Drawn nodes={nodes} onDrawn={onDrawn} />
           <Days days={flow.days} />
-          {/* Graph paper: a faint line every 24 px under a stronger one every five cells. */}
           <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="var(--grid-minor)" />
           <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="var(--grid-major)" />
-          {/* Between the legend and the minimap, which fill the two corners. */}
           <MapControls />
           <MiniMap ariaLabel="" pannable zoomable nodeColor={(node: MapFlowNode) => statusPalette(node.data.node.issue.state.color, theme).frame} nodeStrokeWidth={0} />
           {/* QUIRK(React Flow): it names the minimap by an svg title, which browsers show as a tooltip; without one it still points here. */}
@@ -91,14 +85,12 @@ const TIMING_PROPERTIES = Object.fromEntries(
   Object.entries(TIMING).map(([name, ms]) => [`--refresh-${name}`, `${String(ms)}ms`]),
 ) as React.CSSProperties;
 
-/** A node's or link's part in a refresh, as a class and its turn in the cascade, for map.css. */
 function marked(mark: NodeMark | EdgeMark | undefined): { className?: string; style?: React.CSSProperties } {
   if (mark === undefined) return {};
   const delay = mark.kind === 'removed' ? {} : { style: { '--refresh-delay': `${String(mark.delay)}ms` } as React.CSSProperties };
   return { className: `refresh-${mark.kind}`, ...delay };
 }
 
-/** Fits the map on a new layout request, or shows its newest end when all of it would be too small, and centres the focused node whenever focus moves or a layout asks again. */
 function Viewport({ nodes, focus, fitKey, centreKey, onReady }: ViewportProps) {
   const { fitView, getNodesBounds, setViewport } = useReactFlow();
   const store = useStoreApi();
@@ -149,11 +141,9 @@ interface ViewportProps {
   onReady: (() => void) | undefined;
 }
 
-/** A card is still read at this zoom. */
 const READABLE = 0.5;
 const MARGIN = 24;
 
-/** React Flow takes the nodes it is handed into its store, and draws them, only in an effect after that render. */
 function Drawn({ nodes, onDrawn }: { nodes: MapFlowNode[]; onDrawn: () => void }) {
   const drawn = useStore((state) => state.nodes);
   useEffect(() => {
@@ -162,7 +152,6 @@ function Drawn({ nodes, onDrawn }: { nodes: MapFlowNode[]; onDrawn: () => void }
   return null;
 }
 
-/** The day each block of loose tickets was opened on, above the block. */
 function Days({ days }: { days: Day[] }) {
   return (
     <ViewportPortal>

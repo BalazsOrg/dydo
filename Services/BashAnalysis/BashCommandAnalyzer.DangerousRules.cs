@@ -11,9 +11,6 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex(@"rm\s+(-[a-zA-Z]*[rfRF][a-zA-Z]*\s+)+\*\s*($|;|&&|\|\||&|\|)", RegexOptions.NonBacktracking, DangerousPatternTimeoutMs)]
     private static partial Regex RecursiveDeleteGlobRegex();
 
-    // The two lookaheads require Recurse and Force anywhere after Remove-Item on its line.
-    // Their witnesses and the target can occur in any of six orders. Only a final target may
-    // cross a newline: both flags must precede the first newline, as in the original lookaheads.
     private const string RecurseWitness = @"-Recurse\b";
     private const string ForceWitness = @"-Force\b";
     private const string DeleteTarget = @"(?:\s[/~]|\s[A-Z]:\\)\s*(?:$|;|&&|\|\|)";
@@ -37,12 +34,9 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex(@">\s*/dev/(?:r?disk\d*|sd[a-z]|nvme\d|vd[a-z]|mmcblk\d)", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex DirectDiskWriteRegex();
 
-    // The device name is (?!null(?:\s|$|['";&|)`]))[^\s'";&|]+ spelled out without the lookahead: one name
-    // character other than n, or n, nu, nul or null going on to anything but null's ending (DYD-610).
     [GeneratedRegex(LinearCommandStart + @"dd\s+[^;&|\r\n]*\bof\s*=\s*['""]?/dev/(?:[^\s'"";&|n]|n(?:$|[^u]|u(?:$|[^l]|l(?:$|[^l]|l[^\s'"";&|)`]))))", LinearIgnoreCase, DangerousPatternTimeoutMs)]
     internal static partial Regex DdDiskWriteRegex();
 
-    // Kept unanchored on purpose: known disk targets block anywhere in the command text.
     [GeneratedRegex(@"dd\s+.*of\s*=\s*/dev/(?:sd[a-z]|nvme\d|vd[a-z]|mmcblk\d)", LinearIgnoreCase, DangerousPatternTimeoutMs)]
     private static partial Regex DdKnownDiskWriteRegex();
 
@@ -88,24 +82,14 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex(@"cat\s+/etc/shadow|head\s+/etc/shadow|tail\s+/etc/shadow", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex ShadowFileAccessRegex();
 
-    // The old echo.*>> alternative only found writes this > alternative already matches, while
-    // restarting its suffix scan at every echo made a long command quadratic.
     [GeneratedRegex(@">\s*/etc/passwd", RegexOptions.None, DangerousPatternTimeoutMs)]
     private static partial Regex PasswdModifyRegex();
 
-    /// <summary>
-    /// One dangerous rule. <paramref name="Pattern"/> is the pattern every match of the rule needs a match
-    /// of, and <paramref name="Required"/> what that pattern needs (<see cref="RequiredText"/>); a rule
-    /// without them always runs.
-    /// </summary>
     internal sealed record DangerousRule(Func<string, bool> IsMatch, string Reason, Func<Regex>? Pattern, string[][] Required);
 
-    // For a rule whose pattern is built at run time: it is neither built nor run for a command that lacks
-    // what it needs. Pass the pattern's method, not its result, which would build it with the table.
     private static DangerousRule Needs(string[][] required, Func<Regex> pattern, string reason, Func<string, bool>? isMatch = null) =>
         new(isMatch ?? (command => pattern().IsMatch(command)), reason, pattern, required);
 
-    // For a rule whose code the regex generator emits, or that checks the command itself first.
     private static DangerousRule Always(Func<string, bool> isMatch, string reason) => new(isMatch, reason, null, []);
 
     internal static readonly DangerousRule[] DangerousRules =
@@ -144,7 +128,6 @@ public partial class BashCommandAnalyzer
         Always(ShadowFileAccessRegex().IsMatch, "Shadow file access attempt"),
         Always(PasswdModifyRegex().IsMatch, "Password file modification attempt"),
 
-        // David Ondrej's global command denylist, pinned in DYD-188.
         Needs([["rm"], ["/", "~", "HOME", "--no-preserve-root"]], OndrejRmRegex, "Deletion of system or home directory"),
         Needs([["mkfs", "diskutil", "/dev/disk", "/dev/rdisk", "/dev/sd", "/dev/nvme"]], OndrejDiskRegex, "Disk format or erase attempt"),
         Needs([["sudo"], ["rm"]], OndrejSudoRmRegex, "Privileged delete attempt"),
@@ -164,7 +147,6 @@ public partial class BashCommandAnalyzer
         Always(OndrejPasswordStorePathRegex().IsMatch, "Password store path access"),
         Needs([["1Password", "Bitwarden", "NordPass", "KeePass", "lastpass"]], OndrejPasswordAppRegex, "Password manager application access"),
 
-        // Raw worktree removal - dydo clean archives uncommitted work and never follows a link.
         Needs([["worktree"], ["remove"]], ForcedWorktreeRemoveRegex, WorktreeRemovalReason),
         Always(RunsDestructiveGit, "Destructive Git deletion is blocked. Use dydo archive branch <name> or dydo archive worktree <path>; list and restore use dydo archive too."),
         Needs([["worktrees"]], WorktreeArgumentRegex, WorktreeRemovalReason, IsRecursiveWorktreeDelete),

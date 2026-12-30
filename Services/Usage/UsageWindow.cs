@@ -2,20 +2,10 @@ namespace DynaDocs.Services.Usage;
 
 using System.Text.Json;
 
-/// <summary>
-/// One quota window of an account, such as its week. A null <see cref="LeftPercent"/> or
-/// <see cref="ResetsAt"/> was not reported. A window whose reset has passed keeps that time and loses
-/// its percentage, which belonged to the window before.
-/// </summary>
 internal sealed record UsageWindow(string Name, double? LeftPercent, DateTimeOffset? ResetsAt)
 {
     private const int Week = 7 * 24 * 3600;
 
-    /// <summary>
-    /// The account-wide windows in a provider's usage answer. The week, or a longer window, is always
-    /// first and a shorter one always follows: one the provider leaves out is listed as not reported,
-    /// so no other window can be taken for it.
-    /// </summary>
     public static List<UsageWindow> Read(string provider, JsonElement usage, DateTimeOffset now) => provider == "claude"
         ?
         [
@@ -24,17 +14,12 @@ internal sealed record UsageWindow(string Name, double? LeftPercent, DateTimeOff
         ]
         : ReadCodex(usage.Field("rate_limit"), now);
 
-    /// <summary>
-    /// Whether the provider itself says the account is at a limit. Codex says so for any window, one it
-    /// leaves out of the answer included; Claude's answer has no such field.
-    /// </summary>
     public static bool LimitReached(JsonElement usage)
     {
         var limit = usage.Field("rate_limit");
         return limit.Field("allowed") is { ValueKind: JsonValueKind.False } || limit.Field("limit_reached") is { ValueKind: JsonValueKind.True };
     }
 
-    // Codex puts either window in either place, and says which it is only by its length.
     private static List<UsageWindow> ReadCodex(JsonElement? limit, DateTimeOffset now)
     {
         List<(JsonElement? Window, double Seconds)> reported = [.. new[] { "primary_window", "secondary_window" }

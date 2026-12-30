@@ -7,8 +7,6 @@ public class IndexGenerator : IIndexGenerator
 {
     public string Generate(List<DocFile> docs, string basePath) => Render(docs, null);
 
-    // 3.5 and 3.6 used the same template. Recover the old section choices from the page,
-    // then require an exact rendering even if the project's folders have since changed.
     internal static bool IsLegacyIndex(string text) =>
         text.ReplaceLineEndings() == Render([], text);
 

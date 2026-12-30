@@ -28,7 +28,6 @@ export function failureOf(loaded: Loaded<unknown> | null): Failure | null {
   return loaded !== null && 'failure' in loaded ? loaded.failure : null;
 }
 
-/** One visit owns its requests and the saved canvas's viewing window, including subsequent Refresh. */
 export class ProjectVisit {
   private readonly abort = new AbortController();
   private state: VisitState = { ...NO_GRAPH, refreshing: true };
@@ -52,7 +51,6 @@ export class ProjectVisit {
 
   refresh(): void {
     if (this.abort.signal.aborted || !this.savedSettled) return;
-    // The last failure stays on screen while the retry runs: it says why the map is an old one.
     this.state = { ...this.state, refreshing: true };
     this.emit();
     void fetchGraph(this.project, this.abort.signal).then(
@@ -61,7 +59,6 @@ export class ProjectVisit {
     );
   }
 
-  /** The acknowledgement belongs to the exact saved graph whose fit completed. */
   ready(graph: Graph): void {
     if (this.state.savedAt === null || valueOf(this.state.graph) !== graph || this.readyAt !== null) return;
     this.readyAt = performance.now();

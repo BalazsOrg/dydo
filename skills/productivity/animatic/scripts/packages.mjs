@@ -3,8 +3,6 @@ import fs from "node:fs";
 import { checkDependencies, verifyShiki } from "./dependency-scope.mjs";
 import path from "node:path";
 
-// Each npm step owns a new project. A completed step supersedes only the
-// packages it supplied. Existing homes without these directories still work.
 export function packageProjects(home) {
   const roots = new Map();
   let next = 1;
@@ -35,8 +33,6 @@ export function isFile(file, mode = fs.constants.R_OK, minBytes = 1) {
   }
 }
 
-// Node may resolve a missing dependency from a parent installation. Validate
-// the real path against the project being checked, including during setup.
 function contained(root, file) {
   const resolved = fs.realpathSync.native(file);
   if (!resolved.startsWith(root + path.sep)) throw Error(`package outside ${root}`);
@@ -63,8 +59,6 @@ function checkKokoro(entry, modules, voice) {
   return voiceProblem(entry, modules, voice);
 }
 
-// Kokoro-82M selects a 256-float style vector by token count (0..509).
-// Inspect the whole local table without speaking or loading remote resources.
 export function voiceProblem(entry, modules, voice) {
   const root = path.join(modules, "kokoro-js");
   const file = path.resolve(path.dirname(entry), "../voices", voice + ".bin");
@@ -88,8 +82,6 @@ export function voiceProblem(entry, modules, voice) {
   }
 }
 
-// Verify the same entry points before activating a project and before use.
-// Checking packages never launches Chromium or loads model weights.
 export async function packageProblem(name, home, voice) {
   try {
     checkDependencies(name, home);

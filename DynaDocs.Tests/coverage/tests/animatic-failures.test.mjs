@@ -106,7 +106,6 @@ for (const locked of ["", "sheet", "voice"]) {
     const env = { TMPDIR: scratch, TMP: scratch, TEMP: scratch, LOCKED: locked };
     stopped(f.run("build", ["--target", "0", "--tts-command", "synthesize {out}"], env), /the voice failed 4 times/);
     assert.ok(fs.existsSync(f.file("drawing")));
-    // The sheet's lock holds every folder directly in the temporary directory: the sheet's and the browser's.
     assert.equal(fs.readdirSync(scratch).length, locked === "sheet" ? 2 : 0);
     const hidden = fs.readdirSync(f.file("."), { recursive: true }).filter(name => path.basename(name).startsWith(".animatic-"));
     assert.deepEqual(hidden.map(name => path.dirname(name)), locked === "voice" ? [path.join("build", "voice")] : []);
@@ -122,8 +121,6 @@ test("trap: DYD-4017, a build with a file in the way loaded the voice model, and
   assert.equal(f.actions(), "");
 });
 
-// The browser leaves what a killed Chromium does: a profile where Playwright makes its folders, linking to a socket
-// folder in the temporary directory of Chromium's own environment. Windows gets no link and no socket folder.
 const KILLED_BROWSER = `
   const where = require("node:os").tmpdir();
   const profile = fs.mkdtempSync(path.join(where, "playwright_chromiumdev_profile-"));
@@ -133,7 +130,6 @@ const KILLED_BROWSER = `
   }`;
 
 const HANGS = "await new Promise(() => setInterval(() => {}, 1000));";
-// Windows ends a process that signals itself without running it further.
 const signals = process.platform === "win32" && "Windows runs no signal handler";
 for (const [when, at, act, code, skip] of [
   ["fails while frames are drawn", "async screenshot({path}) {", 'setImmediate(() => { throw Error("page crashed"); });', 1, false],

@@ -21,7 +21,6 @@ internal sealed class SafeDeleteManifest
     public string PrimaryOid { get; set; } = "";
     public List<SafeDeleteTip> Tips { get; set; } = [];
 
-    /// <summary>What this run found in the copies git deletes with the remote branch; <see cref="Tips"/> holds it from then on.</summary>
     [JsonIgnore]
     public List<(string Oid, string Source)> Copies { get; set; } = [];
 

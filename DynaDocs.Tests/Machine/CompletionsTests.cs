@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Machine;
 using System.Diagnostics;
 using DynaDocs.Tests.EndToEnd;
 
-/// <summary>
-/// <c>dydo completions &lt;shell&gt;</c> and the static command tree its scripts complete (DR 015). The
-/// bash script is run in bash, with <c>dydo</c> on PATH as the built CLI, the way a user's tab key
-/// runs it. zsh and PowerShell are not on every runner, so their scripts are read for the command they
-/// register and the completion call they make.
-/// </summary>
 [Collection("Integration")]
 public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposable
 {
@@ -45,7 +39,6 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         Assert.Contains("fish", stderr);
     }
 
-    // COMP_WORDS and COMP_CWORD as bash sets them when the tab key is pressed on the last word.
     [SkippableTheory]
     [InlineData("check", "dydo", "che")]
     [InlineData("claude codex", "dydo", "init", "c")]
@@ -61,8 +54,6 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         Assert.Equal(expected.Split(' '), Complete(words));
     }
 
-    // The documented top-level commands, less the two DYD-1227 records completion lacks (mode,
-    // statechart); an offered word that is no command (DYD-1523's complete) is that ticket's row.
     private const string TopLevel =
         "init adopt check fix index graph guard map survey archive clean pr-ready token-limit merge validate code-check test usage completions version help";
 
@@ -86,8 +77,6 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
             Assert.All(expected.Split(' '), command => Assert.Contains(command, offered));
     }
 
-    // _complete takes the 0-based index of the word under the cursor, then every word, dydo first.
-    // zsh's CURRENT is 1-based; PowerShell's index is the last word's, one more after a trailing space.
     [Theory]
     [InlineData("zsh", "completions=(\"${(@f)$(dydo _complete \"$((CURRENT-1))\" \"${words[@]}\" 2>/dev/null)}\")")]
     [InlineData("powershell", "$position = $words.Count - 1")]
@@ -102,7 +91,6 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         Assert.Contains(line, stdout.Split('\n', StringSplitOptions.TrimEntries));
     }
 
-    // Sources the script dydo prints, then calls its function as bash's completion would.
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private string[] Complete(string[] words)
     {
@@ -126,7 +114,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         foreach (var word in words)
             start.ArgumentList.Add(word);
         start.Environment["PATH"] = bin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
-        start.Environment.Remove("BASH_ENV"); // a startup file bash -c runs despite --norc
+        start.Environment.Remove("BASH_ENV");
         start.Environment.Remove("ENV");
         using var bash = Process.Start(start)!;
         var stdout = bash.StandardOutput.ReadToEndAsync();

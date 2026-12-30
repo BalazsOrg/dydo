@@ -1,16 +1,5 @@
 namespace DynaDocs.Services;
 
-/// <summary>
-/// What a worktree holds that removal would lose: tracked changes against HEAD (staged or not),
-/// untracked files git does not ignore, and dydo's ignored evidence under <c>&lt;dydo root&gt;/agents/</c>
-/// for every root in <see cref="EvidenceRoots"/>. <see cref="BuildOutput"/> can be made again: its folders are only named, in
-/// <see cref="BuildFolders"/>, and an agent's files are counted in <see cref="SkippedBuildOutput"/>.
-/// Paths are worktree-relative with forward slashes. A link among those paths, or one a path sits under,
-/// is never read through: it goes to <see cref="Links"/> once, with its target, so the archive records it
-/// without copying anything out of the tree.
-/// Of the other files git ignores, one ignored by itself, such as <c>.env</c>, is in <see cref="Ignored"/> and kept.
-/// A folder ignored as a whole, an ignored link, an untracked repository and what a submodule ignores are only named in <see cref="LeftOut"/>.
-/// </summary>
 internal sealed record ArchivePlan(
     IReadOnlyList<string> Tracked,
     IReadOnlyList<string> Untracked,
@@ -23,11 +12,9 @@ internal sealed record ArchivePlan(
 {
     public bool IsEmpty => Tracked.Count + Untracked.Count + Evidence.Count + Ignored.Count + Links.Count == 0;
 
-    /// <summary>Whether <paramref name="other"/> names exactly the same work, and the same things left out of it: a clone made meanwhile is one of those.</summary>
     public bool Matches(ArchivePlan other) => Tracked.SequenceEqual(other.Tracked) && Untracked.SequenceEqual(other.Untracked)
         && Evidence.SequenceEqual(other.Evidence) && Ignored.SequenceEqual(other.Ignored) && Links.SequenceEqual(other.Links) && LeftOut.SequenceEqual(other.LeftOut);
 
-    /// <summary>Reads the plan from git, given the tracked paths a snapshot found; throws when git cannot answer.</summary>
     public static ArchivePlan Collect(string worktree, IReadOnlyList<string> tracked, IReadOnlyList<string> dydoRoots)
     {
         var untracked = GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "-z");
@@ -50,20 +37,14 @@ internal sealed record ArchivePlan(
             WithoutLinks(worktree, kept, links),
             [.. others[true]],
             links,
-            // Git lists an untracked repository as one folder; one that gets here can be cloned again.
             [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false], .. NestedRepositories.IgnoredInSubmodules(worktree)],
             evidence.Entries.Length - kept.Length,
             [.. ignored[true], .. made.Select(folder => folder.Key).OfType<string>()]);
     }
 
-    /// <summary>What git ignores, a folder ignored as a whole as one path with a trailing slash.</summary>
     internal static GitResult IgnoredTops(string worktree) =>
         GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
 
-    /// <summary>
-    /// The files git ignores one by one, and with a trailing slash the folders it ignores as such. Git also lists each folder
-    /// that holds nothing else; what it holds is listed too, so those are left out.
-    /// </summary>
     internal static List<string> IgnoredIn(string worktree)
     {
         var tops = IgnoredTops(worktree);
@@ -79,14 +60,6 @@ internal sealed record ArchivePlan(
             yield return path[..(end + 1)];
     }
 
-    /// <summary>
-    /// The dydo roots whose <c>agents/</c> may hold evidence: the one <c>dydo.json</c> names at
-    /// <paramref name="head"/>, the one the working tree's <c>dydo.json</c> names, and the default,
-    /// each spelled as git lists paths (see <see cref="GitSpelling"/>) and de-duplicated. A root changed in the tree leaves the old one's ignored files behind, so every root
-    /// is searched. Null with <paramref name="reason"/> set when a <c>dydo.json</c> exists but cannot be
-    /// read or parsed: which evidence the tree holds is then unknown. Reads only; HEAD's copy comes from
-    /// <c>git show</c>, which leaves the index alone.
-    /// </summary>
     public static IReadOnlyList<string>? EvidenceRoots(string worktree, string? head, out string? reason)
     {
         var configured = ConfiguredRoots(worktree, head, out reason);
@@ -98,13 +71,6 @@ internal sealed record ArchivePlan(
         return [.. roots.OfType<string>().Distinct(StringComparer.Ordinal)];
     }
 
-    /// <summary>
-    /// A configured root as git spells the folder in its listings: worktree-relative, forward slashes, no
-    /// <c>.</c> or <c>..</c> segment, repeated slash or edge slash, and empty for the worktree itself. dydo
-    /// resolves the root with <see cref="Path.Combine(string, string)"/> against the folder holding
-    /// <c>dydo.json</c>, so <c>./docs</c>, <c>docs/</c> and <c>.\docs</c> all name <c>docs</c>. Null when the root
-    /// resolves outside the worktree: removing the tree loses nothing there.
-    /// </summary>
     internal static string? GitSpelling(string worktree, string root)
     {
         var top = Path.GetFullPath(worktree);
@@ -118,8 +84,6 @@ internal sealed record ArchivePlan(
 
     private static string AgentsFolder(string root) => root.Length == 0 ? "agents/" : $"{root}/agents/";
 
-    // The structure roots HEAD's dydo.json and the working tree's name, each where it exists; reason is
-    // set when one exists but cannot be read.
     private static List<string> ConfiguredRoots(string worktree, string? head, out string? reason)
     {
         reason = null;
@@ -154,7 +118,6 @@ internal sealed record ArchivePlan(
         return roots;
     }
 
-    // The file at commit, or null when the commit has none. Both reads leave the index alone.
     private static GitResult? ReadAt(string worktree, string commit, string name)
     {
         var listed = GitRunner.Run(worktree, "ls-tree", "-z", commit, "--", name);
@@ -178,7 +141,6 @@ internal sealed record ArchivePlan(
         return kept;
     }
 
-    // The first link along relativePath, read without following it.
     internal static ArchiveLink? LinkOnPath(string worktree, string relativePath)
     {
         var current = worktree;

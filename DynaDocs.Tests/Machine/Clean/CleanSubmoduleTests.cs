@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// A worktree with an initialized submodule: the archive reads only the worktree itself, so
-/// submodule work keeps the tree (dydo-commands-archive-clean.md, Submodules and clones).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanSubmoduleTests : IDisposable
 {
@@ -104,8 +100,6 @@ public sealed class CleanSubmoduleTests : IDisposable
         Assert.Equal(!staged, output.Contains($"submodule lib stood at {moved}", StringComparison.Ordinal));
     }
 
-    // The stat cache is stale (a tracked file touched, content unchanged) in the tree and its
-    // submodule, so a git call that refreshes the index would rewrite it.
     [Fact]
     [Trait("Job", "trap: DYD-362 a dry run refreshed the index; dydo runs git with optional locks off, so a dry run leaves the tree's and its submodule's index as they were")]
     public void ADryRun_LeavesTheIndexOfTheTreeAndItsSubmoduleUnchanged()

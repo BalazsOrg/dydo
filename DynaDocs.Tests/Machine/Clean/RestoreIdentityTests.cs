@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// A <c>dydo archive restore</c> that is refused half-way takes back only what is still its own: a worktree somebody has
-/// taken up meanwhile stays, and so does its branch (dydo-commands-worktrees.md, dydo archive). Both kinds of entry.
-/// </summary>
 [Collection("Integration")]
 public sealed class RestoreIdentityTests : IDisposable
 {
@@ -44,7 +40,6 @@ public sealed class RestoreIdentityTests : IDisposable
         Assert.Equal(state, _case.State(tree));
     }
 
-    // Stands for a restore that wrote part of a file before it failed, with or without somebody else's file beside it.
     [Theory]
     [InlineData("clean", true)]
     [InlineData("clean", false)]
@@ -58,7 +53,6 @@ public sealed class RestoreIdentityTests : IDisposable
 
         var (code, output) = _case.RunAt("before-reconstruct", ["restore", id], () =>
         {
-            // The first bytes of what the entry holds, as a full disk leaves them.
             Write(tree, "draft.txt", "work in");
             if (somebodyElses)
                 Write(tree, "notes/important.txt", "only here\n");
@@ -94,7 +88,6 @@ public sealed class RestoreIdentityTests : IDisposable
         Assert.Equal(_case.Tip("refs/heads/topic"), Git(other, "rev-parse", "HEAD").Text.Trim());
     }
 
-    // The restore has looked at which worktree it is and is comparing the files when somebody puts another one there.
     [SkippableFact]
     [Trait("Job", "trap: DYD-4863 a refused dydo archive restore deleted a worktree that took the place of its own while it compared the files in it; which one it is gets asked again after that")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -116,7 +109,6 @@ public sealed class RestoreIdentityTests : IDisposable
         Assert.Equal("refs/heads/other", Git(tree, "symbolic-ref", "HEAD").Text.Trim());
     }
 
-    // The ref that is in the way makes git refuse the last step, when everything is already written.
     [Fact]
     [Trait("Job", "trap: DYD-4887 a refused dydo archive restore did not know a tracked file it had written as a symlink for its own, and left its worktree and branch in the way of the next try")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -142,7 +134,6 @@ public sealed class RestoreIdentityTests : IDisposable
         Assert.False(_case.HasBranch("topic"));
     }
 
-    // Archived with a commit nothing else holds and uncommitted work, and its branch gone.
     private string Archived(string by, string tree)
     {
         Git(_case.Main, "remote", "remove", "origin");

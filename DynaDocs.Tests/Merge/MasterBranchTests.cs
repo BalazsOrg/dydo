@@ -6,9 +6,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// Which branch counts as the default branch <c>dydo merge</c> may merge a two-way PR into (DR 061 §2).
-/// </summary>
 [Collection("Integration")]
 public sealed class MasterBranchTests : MasterMerge
 {

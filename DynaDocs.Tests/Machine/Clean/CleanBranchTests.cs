@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 using DynaDocs.Services;
 using static CleanCase;
 
-/// <summary>
-/// What <c>dydo archive clean</c> does with a removed worktree's local branch: deleted when origin's default
-/// branch holds everything on it, kept with the reason otherwise (dydo-commands-archive-clean.md, Branches).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanBranchTests : IDisposable
 {
@@ -26,7 +22,7 @@ public sealed class CleanBranchTests : IDisposable
     {
         var reason = landing.StartsWith("merged", StringComparison.Ordinal) ? "merged into" : "no changes left to merge into";
         if (OperatingSystem.IsWindows())
-            folder = folder.Replace(":", "", StringComparison.Ordinal); // a colon is no Windows path character
+            folder = folder.Replace(":", "", StringComparison.Ordinal);
         var main = folder.Length == 0 ? _case.Main : Clone(folder);
         var tree = AddTree(main, "feature");
         CommitFile(tree, "one.txt", "first\n");
@@ -65,7 +61,6 @@ public sealed class CleanBranchTests : IDisposable
         Assert.False(GitRunner.Run(main, "rev-parse", "--verify", "--quiet", "refs/heads/feature").Ok);
     }
 
-    // git update-ref, which deletes the branch, leaves the config section.
     [Fact]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a deleted branch's settings go with it, so it leaves no branch.<name> config behind, and the lost description is named")]
     public void ADeletedBranch_TakesItsConfigWithIt()
@@ -144,7 +139,6 @@ public sealed class CleanBranchTests : IDisposable
             Assert.Equal("origin/master", Git(_case.Main, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").Text.Trim());
     }
 
-    // origin/master holds the branch and origin/main lacks it, but only origin/HEAD says which one is the default.
     [Theory]
     [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted (merged into origin/master")]
     [InlineData("no origin/HEAD, origin/main and origin/master", "and no origin/HEAD here says which branch is its default)")]
@@ -167,7 +161,6 @@ public sealed class CleanBranchTests : IDisposable
         Assert.Contains(verdict, LineFor(stdout, tree));
     }
 
-    // A hook moves the branch while clean fetches, after clean read the tip it judges.
     [SkippableFact]
     [Trait("Job", "trap: DYD-363 a branch that moved after the verdict was deleted; the update-ref deletes only the verified tip")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -194,7 +187,6 @@ public sealed class CleanBranchTests : IDisposable
         Assert.Equal(moved, _case.Tip("refs/heads/feature"));
     }
 
-    // One branch merges to origin's tree, the other to a new tree; origin also moved since the last fetch.
     [Fact]
     [Trait("Job", "trap: DYD-376 a dry run wrote objects; contract: dydo-commands-archive-clean.md --dry-run fetches nothing and changes nothing")]
     public void ADryRun_WritesNoObject_MovesNoRef_AndFetchesNothing()

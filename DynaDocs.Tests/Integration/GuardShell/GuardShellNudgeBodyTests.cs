@@ -1,18 +1,10 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// Launch words a command nudge sees through runners, bodies and nested captures: the DYD-406 GS-03
-/// and DYD-723 inputs, met by a test-owned warn on <c>tail -f</c> (dydo/understand/guard-system-nudges.md,
-/// Command nudges and body relief; guard-system-bash.md, command-nudge body relief).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
 {
     private const string FollowWarning = "Follow loop needs a look.";
 
-    // "Claude Bash" is the Bash tool of a declared Claude host (--host claude), read as bash on every
-    // platform. An unmarked Bash call on Windows may be either host, so the guard reads it both ways
-    // (guard-system-bash.md, PowerShell's reading); a row whose answer is bash's alone declares the host.
     private const string ClaudeBash = "Claude Bash";
 
     private async Task<string> MeetFollow(string tool, string command)
@@ -51,7 +43,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task UninventoriedArgument_Warns(string command) =>
         Assert.Equal("warned", await MeetFollow("Bash", command));
 
-    // A body a shell or an unknown consumer receives is code; the same body only printed is data.
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-03 a body that reaches a shell or an unknown consumer lost its nudge")]
     [InlineData("Bash", "cat <<'EOF' | bash\ntail -f app.log\nEOF")]
@@ -65,8 +56,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task BodyACodeConsumerReceives_Warns(string tool, string command) =>
         Assert.Equal("warned", await MeetFollow(tool, command));
 
-    // The launch stands outside the body: after Bash closes the quote a PowerShell-shaped
-    // here-string opened, or glued to a PowerShell terminator, which then ends no body.
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-02 a launch outside a here-string's body, past Bash's closing quote or glued to the terminator, borrowed the body's relief")]
     [InlineData("Bash", "echo @'\nx'; tail -f app.log; echo '\n'@")]
@@ -74,8 +63,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task LaunchOutsideTheHereStringBody_Warns(string tool, string command) =>
         Assert.Equal("warned", await MeetFollow(tool, command));
 
-    // An inner data pipeline ends with a sequence, then the enclosing shell's output goes on to
-    // code or to nothing. The sequence ends the inner pipeline, not the enclosing chain.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md ending an inner pipeline with a sequence does not erase the enclosing consumer; with no enclosing consumer the printed body keeps its relief")]
     [InlineData("script-code", "bash -c \"cat <<'IN' | cat; echo done\ntail -f app.log\nIN\" | bash", true)]
@@ -97,9 +84,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task BodyOnlyPrinted_Passes(string tool, string command) =>
         Assert.Equal("passed", await MeetFollow(tool, command));
 
-    // The review rounds' host edges: nested captures inside expanding bodies. A row warns where the
-    // complete output chain, an enclosing shell's consumer included, reaches a shell or an unknown
-    // consumer, or the launch is not inside a body; identical text elsewhere lends no relief.
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-03 a nested capture's relief leaked past its output chain, its host or its own source")]
     [InlineData("H01-posix", "Bash", "echo @\"\n\" $(cat <<'IN'\ntail -f app.log\nIN\n) | bash; echo \"\n\"@", true)]
@@ -142,8 +126,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task NestedCapture_WarnsOnlyWhereItsChainRunsIt(string id, string tool, string command, bool warns) =>
         Assert.True((warns ? "warned" : "passed") == await MeetFollow(tool, command), id);
 
-    // ---- Group-word origins (DYD-723) ----
-
     [Theory]
     [Trait("Job", "trap: DYD-723 a comment inside a nested group spent the nudge's retry")]
     [InlineData("Write-Output @(Write-Output @(<# tail -f #> x))")]
@@ -152,8 +134,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task CommentInANestedGroup_MeetsNoNudge(string command) =>
         Assert.Equal("passed", await MeetFollow("PowerShell", command));
 
-    // Unrecorded data in a nested group warns once and its retry passes; beside a hard block every
-    // try is refused and the warn is never named.
     [Theory]
     [Trait("Job", "trap: DYD-723 data inside a nested group lost its warning order or its retry")]
     [InlineData("Write-Output @(Write-Output @(rg 'tail -f' notes))", "warned")]
@@ -163,8 +143,6 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     public async Task DataInANestedGroup_KeepsTheOrderAndTheRetry(string command, string answer) =>
         Assert.Equal(answer, await MeetFollow("PowerShell", command));
 
-    // The executable case arm inside an expanding body is a launch, and the body's substitution
-    // makes the file analysis refuse the call before any warn is met.
     [Fact]
     [Trait("Job", "trap: DYD-406 a case arm inside an expanding body hid its launch and its file analysis")]
     public async Task CaseArmInAnExpandingBody_IsRefusedBeforeTheWarn() =>

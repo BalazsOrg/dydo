@@ -1,9 +1,5 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// What a refusal tells the agent to do instead (dydo/understand/guard-system-bash.md). An agent follows the
-/// guard's own words, so a command they print has to do, where the agent stands, what the agent asked for.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookRefusalTextTests : GuardHookCaseBase
 {

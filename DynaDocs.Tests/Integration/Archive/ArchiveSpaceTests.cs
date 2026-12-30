@@ -3,15 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// The free-space reserve and the dry-run estimate (dydo/reference/configuration.md, archive): the
-/// remaining bytes after the archive and the independent proof scratch must be at least the larger of
-/// <c>archive.reserveBytes</c> (default 5 GiB) and <c>archive.reservePercent</c> of the volume (default
-/// 10); output prints both estimates, available and total bytes, both settings and the computed
-/// reserve. The volume is the command's <see cref="SafeDeleteDependencies.Space"/> seam, so each floor is
-/// isolated on any host: a dry run first reads the run's own estimates, then a real run sits exactly
-/// at the floor, or one byte under it.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
@@ -98,7 +89,6 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
         Assert.Equal(before, State());
     }
 
-    // A dry run on a roomy volume, which prints the estimates the real run's space check will use.
     private async Task<(long Archive, long Scratch)> EstimatesAsync(params string[] target)
     {
         var dry = await RunWithSpaceAsync(1024 * GiB, 1024 * GiB, [.. target, "--dry-run"]);

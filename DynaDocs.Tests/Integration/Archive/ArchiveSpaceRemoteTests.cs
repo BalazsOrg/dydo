@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
 
-/// <summary>
-/// The reserve around the fetch (dydo/reference/configuration.md, archive: space is checked before the
-/// fetch and immediately after it). The remote is ahead of the checkout, so the presence of its
-/// commit distinguishes the two shortfalls even if the command polls the volume more than once.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveSpaceRemoteTests : LiveGitHubCaseBase

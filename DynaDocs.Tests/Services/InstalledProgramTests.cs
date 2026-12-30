@@ -8,11 +8,6 @@ using DynaDocs.Services.Merge;
 using DynaDocs.Utils;
 using Dytest.TestTags;
 
-/// <summary>
-/// dydo starts the installed <c>git</c>, <c>gh</c>, <c>dytest</c>, test runner and browser opener, never a file of that name
-/// in the folder it runs in: a repository could hold one, and dydo would run it and believe it (DYD-4236). Off Windows, where
-/// a script needs no extension to run; <see cref="InstalledProgramWindowsTests"/> has Windows.
-/// </summary>
 [Collection("Integration")]
 public sealed class InstalledProgramTests : IDisposable
 {
@@ -38,7 +33,6 @@ public sealed class InstalledProgramTests : IDisposable
         Directory.Delete(_scratch, true);
     }
 
-    /// <summary>A program that leaves its folder's name behind, so a case can tell which one ran.</summary>
     private void Script(string folder, string name, bool runs = true)
     {
         if (OperatingSystem.IsWindows())
@@ -50,7 +44,6 @@ public sealed class InstalledProgramTests : IDisposable
 
     private bool Ran(string folder) => File.Exists(Path.Combine(_scratch, Path.GetFileName(folder) + ".ran"));
 
-    /// <summary>Has dydo start the program, and returns what dydo says of a start that failed.</summary>
     private string Start(string name)
     {
         Environment.CurrentDirectory = _current;
@@ -125,7 +118,6 @@ public sealed class InstalledProgramTests : IDisposable
         Assert.False(Ran(_current), "the file in the current folder ran");
     }
 
-    // An empty entry means the current folder to a POSIX shell, and a relative one means a folder below it.
     [SkippableTheory]
     [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("a PATH entry that is empty or relative names the current folder or one below it, and is not searched")]
     [Trait("Job", "trap: DYD-4236 PATH entries that lead back to the current folder")]
@@ -186,7 +178,6 @@ public sealed class InstalledProgramTests : IDisposable
         Assert.EndsWith(": no runner on PATH; to run the project's own file, write ./runner", Start("runner").TrimEnd(), StringComparison.Ordinal);
     }
 
-    // A tool that was removed leaves such links behind. One of them made the guard fail, and a guard that fails allows the call.
     [SkippableTheory]
     [Feature("dydo"), IntegrationTest(typeof(InstalledProgram)), Trap("a broken link ahead on PATH made the lookup throw, and the guard let a call through that it denies")]
     [Trait("Job", "trap: DYD-4234 K1 a broken link on PATH is passed over")]

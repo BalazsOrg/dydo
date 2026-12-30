@@ -110,7 +110,6 @@ internal sealed class WindowsStatechartLifetime : StatechartLifetime
     {
         _job.Dispose();
         _cleanup.StandardInput.Close();
-        // EOF is not an authoritative drain message: the independent helper journals retention.
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try { await _cleanup.WaitForExitAsync(deadline.Token); }
         catch (OperationCanceledException)

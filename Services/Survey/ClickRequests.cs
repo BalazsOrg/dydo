@@ -3,11 +3,6 @@ namespace DynaDocs.Services.Survey;
 using System.Text.RegularExpressions;
 using DynaDocs.Services.Map;
 
-/// <summary>
-/// The click requests a change's ticket records, one line each: a top-level comment that opens
-/// <c>Click requested: &lt;PR URL&gt;</c>, ended by <c>Click withdrawn:</c> or <c>Click landed:</c> with the same URL.
-/// It repeats the record: who wrote it, and whether the PR is safe to merge, stay unchecked.
-/// </summary>
 internal static partial class ClickRequests
 {
     public static IEnumerable<string> Of(string key, LinearWork.DetailsForIssue issue)

@@ -16,10 +16,6 @@ internal static class SafeDeleteGit
         return result.Text.TrimEnd('\r', '\n');
     }
 
-    /// <summary>
-    /// The remotes that have an address, and those of this repository's own config that lost it but have copies of their branches here. A setting such as <c>remote.upstream.prune</c> in the user's config makes git list a
-    /// remote in every repository, with no address or with its own name for one.
-    /// </summary>
     internal static string[] Remotes(Func<string[], GitResult> git)
     {
         var listed = git(["remote"]);

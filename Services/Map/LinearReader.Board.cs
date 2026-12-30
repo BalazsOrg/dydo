@@ -11,7 +11,6 @@ internal sealed partial class LinearReader
     private const string RelationFields = "id type relatedIssue { id }";
     private const string InverseRelationFields = "id type issue { id }";
 
-    // A relation's far end is only its id, or a page would hold 20 issues. The ids above an issue are five deep.
     private const string LinkFields = $$"""
         parent { parent { id parent { id parent { id parent { id } } } } }
         relations(first: 25) { nodes { {{RelationFields}} } pageInfo { hasNextPage endCursor } }
@@ -46,10 +45,6 @@ internal sealed partial class LinearReader
         }
         """ + IssueFields;
 
-    /// <summary>
-    /// A Project's open and recently closed tickets and its completed Reviews, with when each was opened, when a started one last changed, its
-    /// attachments, comments and relations, and its parent's state and labels.
-    /// </summary>
     public Task<LinearBoardRead> ReadBoardAsync(string projectId, CancellationToken ct) =>
         ReadConsistentlyAsync(() => ReadBoardOnceAsync(projectId, ct));
 
@@ -74,7 +69,6 @@ internal sealed partial class LinearReader
             work, await ClosedInsideAsync(Text(project, "id"), open, ct), await OpenBlockersAsync(work, open, ct));
     }
 
-    // A blocker outside the Project is only an id here, so whether it is open is asked for those few.
     private async Task<ILookup<string, string>> OpenBlockersAsync(LinearWork work, HashSet<string> open, CancellationToken ct)
     {
         var blocking = work.Relations.Where(relation => relation.Type == "blocks" && open.Contains(relation.To)).ToList();
@@ -116,15 +110,11 @@ internal sealed partial class LinearReader
         var (archived, reviews) = await ReadLinkedAsync(issues, relations, ct);
         return new LinearWork(
             issues,
-            // Both ends of a relation inside the Project send it.
             [.. relations.Where(relation => !archived.Contains(relation.From) && !archived.Contains(relation.To))
                 .DistinctBy(relation => relation.Id)],
             details, reviews);
     }
 
-    // When each started ticket last changed; only those can go quiet. A comment moves Linear's updatedAt too, so this
-    // comes from the ticket's history, which records changes alone. An entry takes in later changes, so it is as new as
-    // its own updatedAt. A ticket without an entry has not changed since it was opened.
     private async Task<List<(string Id, DateTimeOffset Changed)>> LastChangesAsync(List<MapIssue> issues, CancellationToken ct)
     {
         var started = issues.Where(issue => issue.State.Type == "started").Select(issue => issue.Id).ToHashSet();
@@ -135,15 +125,11 @@ internal sealed partial class LinearReader
             .Select(entry => (Text(node, "id"), When(entry, "updatedAt"))))];
     }
 
-    /// <summary>What is read of the tickets so far, before their links are looked up.</summary>
     private sealed record WorkParts(List<MapIssue> Issues, List<MapRelation> Relations, Dictionary<string, DetailsForIssue> Details)
     {
         public WorkParts() : this([], [], []) { }
     }
 
-    // A Review without a parent may be placed by its links alone, so what stands at their other end matters: an
-    // archived ticket is no link, and another Review is not the work. The issues read say that for themselves; the
-    // few others are asked about by id, which cost 3 requests on 2026-12-23 where asking on every relation cost a hundred.
     private async Task<(HashSet<string> Archived, HashSet<string> Reviews)> ReadLinkedAsync(
         List<MapIssue> issues, List<MapRelation> relations, CancellationToken ct)
     {
@@ -159,7 +145,6 @@ internal sealed partial class LinearReader
             [.. linked.Where(node => node.GetProperty("labels").GetProperty("nodes").GetArrayLength() > 0).Select(node => Text(node, "id"))]);
     }
 
-    // Every `blocks` and `related` relation of an issue; Linear's other types mean nothing to the map or the board.
     private async Task<List<MapRelation>> RelationsAsync(JsonElement issue, CancellationToken ct)
     {
         var id = Text(issue, "id");
@@ -176,7 +161,6 @@ internal sealed partial class LinearReader
             yield return Text(above, "id");
     }
 
-    // The issue's own page of a connection, then the rest of it when it overflows.
     private async Task<List<T>> CollectAsync<T>(
         JsonElement issue, string name, string operation, string fields, Func<JsonElement, T> read, CancellationToken ct)
     {

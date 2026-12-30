@@ -10,8 +10,6 @@ internal sealed class SafeDeleteDependencies
     public ISafeDeleteT3Policy T3 { get; set; } = new SafeDeleteT3Policy();
     public Func<string, (long Available, long Total)> Space { get; set; } = path =>
     {
-        // Query the actual containing volume. An unavailable mount must fail rather than
-        // silently using a ready parent volume's unrelated free-space figures.
         var drive = DriveInfo.GetDrives().Where(drive => PathContainment.Within(path, drive.Name))
             .MaxBy(drive => drive.Name.Length) ?? throw new IOException("Cannot identify allocation volume");
         return (drive.AvailableFreeSpace, drive.TotalSize);

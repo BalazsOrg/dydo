@@ -1,20 +1,13 @@
 namespace DynaDocs.Tests;
 
-// The exact commands the 3.6.0 session retro found the guard misreading (DYD-406), copied byte for byte
-// from their original transcripts: Claude's Bash or PowerShell tool input, or the cmd a Codex exec ran.
-// GS-0N names the retro item each one reproduces.
 public static partial class GuardRetroCommands
 {
-    // GS-01, Codex on Windows (PowerShell): a plan read through $p=Get-Content, then sliced.
     public const string Gs01SlicedRead = "$p=Get-Content dydo/project/plans/ripple-selection.md; $p[210..460]; Get-Content dydo/guides/working-tree-standard.md; Get-Content dydo/understand/about.md; Get-Content dydo/understand/architecture.md; $s=Get-Content dydo/reference/linear-workspace-standard.md; $n=($s|Select-String '^## Communication').LineNumber; $s[($n-1)..([Math]::Min($s.Length-1,$n+85))]; git rev-parse HEAD";
 
-    // GS-01, Codex on Windows (PowerShell): a standard read through $lines=Get-Content, then Select-String and a slice.
     public const string Gs01SelectStringRead = "Get-Content dydo/understand/about.md; Get-Content dydo/understand/architecture.md; Get-Content dydo/guides/coding-standards.md; $lines=Get-Content dydo/reference/linear-workspace-standard.md; $start=($lines | Select-String '^## Communication and evidence').LineNumber; $lines[($start-1)..($lines.Length-1)]";
 
-    // GS-03, Codex (PowerShell): an rg pattern whose alternation names cs2ts.
     public const string Gs03RgPattern = "git ls-files dydo/reference; Get-Content dydo/reference/agent-permissions.md | Select-Object -First 16; Get-Content dydo/reference/mutation-equivalence-registry.md | Select-Object -First 16; Get-Content dydo/reference/test-metadata.md | Select-Object -First 18; rg -n '(coverage-tools|test-metadata|mutation-testing|cs2ts|agent-permissions|tools\\.md)' --glob '!dydo/project/**' --glob '!archive/**' --glob '!architecture.checkpoints/**' --glob '!*.stackdump' --glob '!**/pnpm-lock.yaml' dydo/reference/_reference.md setup-skills.mjs tools skills .github dydo/guides | Select-Object -First 70; Get-Command dydo,python,node,gh | Select-Object Name,Source";
 
-    // GS-04, Codex (PowerShell): Python test declarations whose bodies are pass, on python's stdin.
     public const string Gs04PreflightDeclarations =
         "@'\n" +
         "from pathlib import Path\n" +
@@ -63,7 +56,6 @@ public static partial class GuardRetroCommands
         "''', encoding='utf-8')\n" +
         "'@ | python -";
 
-    // GS-04, Codex (PowerShell): pre-edit evidence and Python declarations whose bodies are pass, on python's stdin.
     public const string Gs04LightLanesDeclarations =
         "@'\n" +
         "from pathlib import Path\n" +
@@ -123,10 +115,8 @@ public static partial class GuardRetroCommands
         "print((scratch/'pre-edit.json').read_text())\n" +
         "'@ | python -";
 
-    // GS-04, Claude Bash: a compound cleanup that greps the protocol for a quoted PASS verdict.
     public const string Gs04ReviewVerdictGrep = "rm -rf dydo/agents/workspace/LC-1195/review2; rmdir dydo/agents/workspace/LC-1195 2>/dev/null; git status --short; git rev-parse HEAD; sed -n '/^## Communication and evidence/,/^## [^C]/p' dydo/reference/linear-workspace-standard.md | grep -n -A12 -i \"PASS\\b\\|PASS —\\|PASS -\" | head -60";
 
-    // GS-05, Claude Bash: a protected file and its Scaffold twin rewritten by a Python program on stdin.
     public const string Gs05ProtectedRewrite =
         "W=C:/Users/User/Desktop/Projects/DynaDocs/.claude/worktrees/dyd-373; cd $W; python - <<'EOF'\n" +
         "new=(\"the user owns their content. dydo's own commands still rewrite what they manage - `dydo index`\\n\"\n" +
@@ -144,7 +134,6 @@ public static partial class GuardRetroCommands
         "EOF\n" +
         "diff <(tr -d '\\r' <dydo/files-off-limits.md) <(tr -d '\\r' < Scaffold/dydo/files-off-limits.md) && echo same";
 
-    // GS-05, Claude Bash: the same paragraph rewrapped by a second Python program on stdin.
     public const string Gs05ProtectedRewrap =
         "W=C:/Users/User/Desktop/Projects/DynaDocs/.claude/worktrees/dyd-373; cd $W; python - <<'EOF'\n" +
         "old=(\"`dydo adopt` write `dydo.json` - so the tier stops hand edits, not dydo's tooling. Whitelist entries do not apply\\n\"\n" +

@@ -4,7 +4,6 @@ import { Chevron } from '../ui/Chevron';
 import { plannedDay } from '../ui/days';
 import { pickerSections, rowKey, type ListState, type Row } from './projectList';
 
-/** How the read of the team's Projects stands. */
 export type ProjectList = 'loading' | 'failed' | 'ready';
 
 interface ProjectPickerProps {
@@ -15,10 +14,8 @@ interface ProjectPickerProps {
   onSelect: (id: string) => void;
 }
 
-// Every open starts here: no search, Closed collapsed. Nothing carries over between opens.
 const FRESH: ListState = { query: '', closedExpanded: false, showAllClosed: false };
 
-/** The Project choice: a button naming the selection that opens a searchable, status-grouped listbox. */
 export function ProjectPicker({ projects, read, value, disabled, onSelect }: ProjectPickerProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -40,7 +37,6 @@ export function ProjectPicker({ projects, read, value, disabled, onSelect }: Pro
     const onOutside = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
-    // Capture: the map's pan handler stops mousedown from bubbling to the document.
     document.addEventListener('mousedown', onOutside, true);
     return () => document.removeEventListener('mousedown', onOutside, true);
   }, [open]);
@@ -61,7 +57,6 @@ export function ProjectPicker({ projects, read, value, disabled, onSelect }: Pro
     trigger.current?.focus();
   };
 
-  // A control row that disappears hands the active mark to the row now in its place.
   const relist = (next: ListState, at: number) => {
     setList(next);
     const nextRows = pickerSections(projects, next).flatMap((section) => section.rows);
@@ -128,7 +123,6 @@ export function ProjectPicker({ projects, read, value, disabled, onSelect }: Pro
       {open && (
         <div className="picker-popup">
           <input
-            // The popup exists only while open, so mounting it is the moment to take focus.
             autoFocus
             className="picker-search"
             role="combobox"
@@ -160,7 +154,6 @@ export function ProjectPicker({ projects, read, value, disabled, onSelect }: Pro
                     role="option"
                     aria-selected={row.kind === 'project' && row.project.id === value}
                     className={`picker-row picker-${row.kind}${row === activeRow ? ' active' : ''}`}
-                    // Keeps focus in the search field, so the list stays open and keyboard-driven.
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => activate(row)}
                   >
@@ -200,7 +193,6 @@ function RowContent({ row, today }: { row: Row; today: Date }) {
   );
 }
 
-/** Why the list shows no row. Canceled Projects are found only by searching. */
 function emptyText(read: ProjectList, projects: Project[], query: string): string {
   if (read === 'loading') return 'Loading the Projects…';
   if (read === 'failed') return 'The Projects could not be read.';

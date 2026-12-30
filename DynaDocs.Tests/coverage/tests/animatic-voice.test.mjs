@@ -11,7 +11,6 @@ import { fillCommand } from "../../../skills/productivity/animatic/scripts/progr
 const windows = process.platform === "win32";
 const onWindows = { skip: !windows && "cmd.exe runs the voice command on Windows only" };
 
-// The fixture with its fake ffmpeg, but a real shell and a real voice program.
 function voiced(t) {
   const f = fixture(t);
   f.put("tools.mjs", "const realSpawn = child.spawn;\n" + f.read("tools.mjs") + `
@@ -30,12 +29,11 @@ function voiced(t) {
 const speak = (f, command, env) => f.run("speak", ["--tts-command", command], env);
 const node = `"${process.execPath}" voice.mjs`;
 const line = `Tom's 50\\%PATHEXT% "two\u301d & echo x> second & rem $' | more $\` $& ^& \u00a5500 end\\\u00a5`;
-// A double quote and what Windows may turn into one arrive as an apostrophe, and nothing stands as a backslash at the end.
 const heardOnWindows = line.replace(/["\u301d]/g, "'") + " ";
 
 for (const [form, command, skip] of [
   ["bare", `${node} {out} {text}`, false],
-  ["piped", `echo x| ${node} {out} {text}`, false], // cmd.exe reads each side of a pipe twice
+  ["piped", `echo x| ${node} {out} {text}`, false],
   ["quoted", `${node} "{out}" "{text}"`, false],
 ]) {
   test(`trap: DYD-4281, a narration line or a folder name added a command of its own to the voice command. | ${form} {out} and {text} each reach the voice program as one argument`, { skip }, t => {
@@ -51,11 +49,9 @@ for (const [form, command, skip] of [
   });
 }
 
-// Narration that runs `echo x> second` if sh reads any part of it as code, and splits if it is left unquoted.
 const HOSTILE = "It's $(echo x> second) `echo x> second` \"a\"; echo x> second *  a[$(echo x> second)] \\ done";
 const onSh = { skip: windows && "these are sh's forms" };
 
-// Runs the filled command as sh, and as bash in its sh mode: both are a system's sh somewhere.
 function underSh(t, command, check) {
   for (const [shell, ...mode] of [["sh"], ["bash", "--posix"]]) {
     const f = fixture(t);
@@ -147,7 +143,6 @@ test("trap: DYD-4575, a helper the voice command left running lost its stderr a 
 test("trap: DYD-4576, a voice command started while the browser did was given the browser's temporary folder, which the run deletes. | a voice command started while the browser starts gets the user's temporary directory", onSh, t => {
   const f = voiced(t);
   const pw = "node_modules/playwright/index.js";
-  // The first try waits for the browser to be starting and fails, so that its retry is what starts meanwhile.
   f.put(pw, f.read(pw).replace("async launch({executablePath}) {",
     '$& fs.writeFileSync("launching", ""); while (!fs.existsSync("heard.json")) await new Promise(go => setTimeout(go, 10));'));
   f.put("voice.mjs", `import os from "node:os";
@@ -173,7 +168,6 @@ test("trap: DYD-4284, refusing a placeholder must not refuse a recipe VOICE.md g
   for (const [, recipe] of recipes) fillCommand(recipe, { out: "o", text: "t" });
 });
 
-// A line longer than a pipe holds, so that writing it to a command that reads none of it fails every time.
 const longLine = f => f.put("story.json", JSON.stringify([{ say: "A long line. ".repeat(100000), frame: { type: "title", headline: "Test" } }]));
 
 test("trap: DYD-4511, a command that ended before it read the line ended the run with a bare \"write EPIPE\". | a voice command that fails before it reads the line is retried and named like any other failure", t => {
@@ -192,7 +186,6 @@ test("trap: DYD-4511's twin, a command that reads none of its input and writes t
   succeeds(speak(f, `${node} {out}`), /voiced 1 line/);
 });
 
-// Elsewhere the scripts are told they run on Windows. What these refuse, they refuse before a Windows program is needed.
 function asWindows(t) {
   const f = voiced(t);
   if (windows) return { f, env: {} };
@@ -222,7 +215,6 @@ for (const [voice, verb, args, wayOut] of [
   });
 }
 
-// The project holds a voice.cmd and a cmd.exe of its own, PATH names the current folder first, and no ComSpec is set.
 function hostile(t) {
   const f = voiced(t);
   const installed = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "animatic installed ")));

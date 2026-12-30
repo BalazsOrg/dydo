@@ -42,7 +42,6 @@ internal static class SafeDeleteHistory
             SafeDeletePaths.NoLinks(path);
             if (!File.Exists(path))
             {
-                // Reftables keep logs in no file of their own.
                 if (name.StartsWith("logs/", StringComparison.Ordinal))
                     foreach (var oid in RefLog.Commits(cwd, name["logs/".Length..])) add(oid, name);
                 continue;
@@ -63,10 +62,6 @@ internal static class SafeDeleteHistory
         }
     }
 
-    /// <summary>
-    /// The commits named by the copies of <paramref name="branch"/> that git deletes here, log and all, when it deletes the branch
-    /// on <paramref name="remote"/>. A copy can be older than the branch, and then nothing else may name its commit.
-    /// </summary>
     internal static List<(string Oid, string Source)> Copies(string cwd, string remote, string branch)
     {
         var name = "refs/heads/" + branch;
@@ -76,7 +71,6 @@ internal static class SafeDeleteHistory
             .Where(copy => SafeDeleteGit.Read(cwd, "cat-file", "-t", copy.oid).Text.Trim() == "commit")];
     }
 
-    // Where a fetch setting such as +refs/heads/*:refs/remotes/origin/* puts name, or null.
     private static string? Mapped(string setting, string name)
     {
         if (setting.TrimStart('+').Split(':') is not [var source, { Length: > 0 } copy]) return null;
@@ -126,8 +120,6 @@ internal static class SafeDeleteHistory
         SafeDeleteGit.Stream(cwd, string.Concat(oids.Select(oid => oid + "\n")), null, Path.Combine(entry, "index-objects.pack"), "pack-objects", "--stdout");
     }
 
-    // The index's blob dependencies: every current stage and every resolve-undo stage. A resolved
-    // conflict's undo record can be the only reference to a version, such as a dropped stash's.
     internal static string IndexListing(string cwd, string kind)
     {
         var result = SafeDeleteGit.Read(cwd, "ls-files", kind, "-z");

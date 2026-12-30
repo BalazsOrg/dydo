@@ -5,8 +5,6 @@ using DynaDocs.Services.Map.Contract;
 
 internal sealed partial class LinearReader
 {
-    // What blocks an issue. The blocker's Project says whether it is one of the surveyed Project's own. Linear counts
-    // about 3.5 points for each relation asked for (2026-12-24), so a page holds many issues or many relations.
     private const string BlockerFields = "id type issue { id project { id } }";
     private const string BlockersPage = $$"""{ nodes { {{BlockerFields}} } pageInfo { hasNextPage endCursor } }""";
 
@@ -36,11 +34,6 @@ internal sealed partial class LinearReader
         }
         """;
 
-    /// <summary>
-    /// What <c>dydo survey</c> reads: a Project's open tickets, the free tickets outside it that its tickets block,
-    /// and what blocks each. Linear filters both, and a closed blocker is looked up by its id, so the Project's
-    /// closed tickets are never paged.
-    /// </summary>
     public Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct) =>
         ReadConsistentlyAsync(() => ReadProjectOnceAsync(projectId, ct));
 
@@ -74,7 +67,6 @@ internal sealed partial class LinearReader
         return new LinearProjectRead(
             Text(project, "name"), open,
             [.. outside.Where(issues.ContainsKey).Select(id => issues[id])],
-            // Linear leaves an archived ticket out of the answer, and its link goes with it.
             blocks.Where(block => issues.ContainsKey(block.Blocker)).ToLookup(block => block.Blocked, block => issues[block.Blocker]),
             nodes.ToDictionary(node => Text(node, "id"), Priority),
             nodes.Select(node => Optional(node, "parent")).OfType<JsonElement>()
@@ -82,8 +74,6 @@ internal sealed partial class LinearReader
                     parent => new LinearProjectRead.Parent(ProjectOf(parent) == Text(project, "id"), Labels(parent).Any(IssueRules.IsReviewLabel))));
     }
 
-    // The Project's tickets that block a free ticket outside it. Few tickets have more than ten links into them; those
-    // are read again by id, many to a request.
     private async Task<List<Block>> BlocksIntoOthersAsync(string projectId, CancellationToken ct)
     {
         var free = new List<JsonElement>();

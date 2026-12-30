@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// The guard hook as a host meets it: a PreToolUse payload on stdin, the answer read from the exit
-/// code, stdout and stderr (dydo/understand/guard-system-hook.md). Each case starts from a fresh
-/// <c>dydo init</c> project in its own directory under <see cref="FixtureRoot"/>, with the machine's
-/// homes swapped for scratch ones (<see cref="HostIsolation"/>).
-/// </summary>
 public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
 {
     protected const string ProtectedRefusal = "BLOCKED: Path is protected";
@@ -17,13 +11,10 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     private readonly Dictionary<string, string?> _saved = [];
     private HostIsolation? _host;
 
-    // IntegrationTestBase allocates TestDir in the root it is passed. A temp folder FixtureRoot
-    // refuses throws in this argument, before any base constructor runs: nothing is set or allocated.
     protected GuardHookCaseBase() : base(FixtureRoot.Path)
     {
     }
 
-    /// <summary>The case's scratch folder, outside the project; the homes below sit in it.</summary>
     protected string HostScratch => Host.Scratch;
 
     protected string ClaudeConfigDir => Host.ClaudeConfigDir;
@@ -32,11 +23,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
 
     private HostIsolation Host => _host ?? throw new InvalidOperationException("The case has not started.");
 
-    /// <summary>
-    /// Checks that no dydo.json sits at or above the project or the working directory dydo walks up
-    /// from, on either's real path, then swaps the homes. A polluted machine fails here, before any
-    /// row's answer, and before any variable is set.
-    /// </summary>
     public Task InitializeAsync()
     {
         var foreign = FixtureRoot.ConfigsDeciding(TestDir).Union(FixtureRoot.ConfigsDeciding(Environment.CurrentDirectory)).ToList();
@@ -53,7 +39,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        // A case may work in a folder of its scratch, and Windows deletes no process's working directory.
         Environment.CurrentDirectory = TestDir;
         foreach (var (name, value) in _saved)
             Environment.SetEnvironmentVariable(name, value);
@@ -61,7 +46,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    /// <summary><c>dydo init</c> in the case's project. An init that fails stops the case at setup.</summary>
     protected new async Task<CommandResult> InitProjectAsync(string integration = "none")
     {
         var result = await base.InitProjectAsync(integration);
@@ -69,14 +53,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
         return result;
     }
 
-    /// <summary>
-    /// Makes <paramref name="path"/> a file that exists but cannot be opened, for every user, root
-    /// included. Off Windows it is a symbolic link to itself, which no open can follow; on Windows a
-    /// handle with no sharing holds it, until the result is disposed. Neither a POSIX mode, which root
-    /// reads through, nor a POSIX lock, which DOTNET_SYSTEM_IO_DISABLEFILELOCKING turns off, decides
-    /// it. The fixture checks itself: the file exists, as a reader checks first, and reading it throws.
-    /// A failed check releases the handle before it fails the case.
-    /// </summary>
     protected static FileStream? MakeUnopenable(string path)
     {
         FileStream? holder = null;
@@ -104,7 +80,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
         }
     }
 
-    /// <summary>A hook payload as Claude Code or Codex sends it. A Codex call carries a turn_id.</summary>
     protected static string Hook(string toolName, object toolInput, string? agentId = null, string? cwd = null,
         bool codex = false, string? sessionId = TestSessionId, string? hookEvent = "PreToolUse")
     {
@@ -122,16 +97,13 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
     protected static string FileTool(string toolName, string path, string? agentId = null) =>
         Hook(toolName, new Dictionary<string, string> { ["file_path"] = path, ["content"] = "x" }, agentId);
 
-    /// <summary>Codex's real apply_patch payload: the whole patch in tool_input.command, no file_path.</summary>
     protected static string ApplyPatch(string? cwd, string? agentId, params string[] body) =>
         ApplyPatchWith("\n", cwd, agentId, body);
 
-    /// <summary>The same payload with every patch line ended by <paramref name="newline"/>: "\r\n" on Windows.</summary>
     protected static string ApplyPatchWith(string newline, string? cwd, string? agentId, params string[] body) =>
         Hook("apply_patch", new { command = string.Join(newline, ["*** Begin Patch", .. body, "*** End Patch"]) + newline },
             agentId, cwd, codex: true);
 
-    /// <summary>Appends nudges to the dydo.json init wrote, so the shipped ones stay in force.</summary>
     protected void AddNudges(params (string Pattern, string Message, string Severity, string? Match)[] nudges)
     {
         var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
@@ -146,7 +118,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
         WriteFile("dydo.json", config.ToJsonString());
     }
 
-    /// <summary>Removes every nudge whose pattern is <paramref name="pattern"/> from dydo.json.</summary>
     protected void RemoveNudge(string pattern)
     {
         var config = JsonNode.Parse(ReadFile("dydo.json"))!.AsObject();
@@ -156,7 +127,6 @@ public abstract class GuardHookCaseBase : GuardHookTestBase, IAsyncLifetime
         WriteFile("dydo.json", config.ToJsonString());
     }
 
-    /// <summary>"deny" or "allow", as a host reads the answer; anything else fails the case.</summary>
     protected static string Decision(CommandResult result)
     {
         if (result.IsPreToolUseAllowed) return "allow";

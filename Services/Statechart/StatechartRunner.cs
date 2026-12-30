@@ -35,7 +35,6 @@ internal static class StatechartRunner
         }
     }
 
-    // Publishes only a complete verdict the checker's exit agrees with, unless the renderer recorded why it could not.
     internal static async Task<int> PublishAsync(string stage, int status, string destination, TextWriter output, CancellationToken token)
     {
         var done = Path.Combine(stage, "done");
@@ -48,7 +47,6 @@ internal static class StatechartRunner
         var report = await File.ReadAllTextAsync(Path.Combine(destination, "report.md"), CancellationToken.None);
         await output.WriteLineAsync(report);
         await output.WriteLineAsync("Wrote " + destination);
-        // The report says it below its counts, as passes/scope.ts writes it; last it cannot be missed.
         if (Regex.Match(report, @"^(?:No rule was checked|Only the deadlock check ran)\.", RegexOptions.Multiline) is { Success: true } said)
             await output.WriteLineAsync(said.Value);
         return status;

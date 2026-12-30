@@ -4,16 +4,9 @@ using DynaDocs.Models;
 
 public static class ConfigFactory
 {
-    /// <summary>
-    /// Dydo-internal scan-exclude entries - invariant. The check/fix loop
-    /// guarantees these are present in every project's dydo.json (preserving
-    /// any user-added entries alongside).
-    /// </summary>
     public static readonly List<string> DydoInternalScanExclude =
     [
         "_system/.local/",
-        // The shared scratch workspace (dydo/agents/workspace/): agent work products,
-        // not documentation - never scanned, never validated, never mirrored.
         "agents/"
     ];
 
@@ -32,7 +25,6 @@ public static class ConfigFactory
     private const string InstallCommandStart =
         @"(?:^|[;&|\n(][ \t]*)(?:sudo[ \t]+(?:-\S+[ \t]+)*)?(?:env[ \t]+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^\s;&|]*[ \t]+)*";
 
-    // One path: a single- or double-quoted string, or unquoted text with no blank.
     private const string RestorePath = @"(?:""[^""\n]*""|'[^'\n]*'|[^\s;&|<>()'""]+)";
 
     private const string LockedRestore =
@@ -57,29 +49,16 @@ public static class ConfigFactory
         Severity = "warn"
     };
 
-    /// <summary>
-    /// The review-block nudge's pattern: a <c>gh pr create</c> at a command's start, behind any
-    /// leading <c>NAME=value</c> assignments and an optional <c>env</c> with its options and
-    /// assignments (DYD-736). dydo.json copies of the nudge are matched by it; the guard refreshes a
-    /// copy of <see cref="PreDyd736ReviewBlockPattern"/> to it, and reads a lone, unprefixed
-    /// <c>gh pr create</c>'s in-tree body file for it too (DYD-639, DYD-731 Option A).
-    /// </summary>
     public const string ReviewBlockPattern =
         @"(?:^|[;&|]\s*)" + LeadingAssignments + @"(?:env\s+(?:" + EnvOptionTakingAValue + @"\s+[^\s;&|]+\s+|(?!"
         + EnvOptionTakingAValue + @"\s)-[^\s;&|]*\s+)*" + LeadingAssignments + @")?gh\s+pr\s+create\b(?![\s\S]*Independent review)";
 
-    /// <summary>The review-block pattern dydo.json copies carried before DYD-736: a plain <c>gh</c> only.</summary>
     public const string PreDyd736ReviewBlockPattern = @"(?:^|[;&|]\s*)gh\s+pr\s+create\b(?![\s\S]*Independent review)";
 
-    // Shell assignments before a command: NAME=value. The value's pieces are quoted text, a $(...)
-    // one level deep, ${...}, backticks, an escaped character or a plain one. Each piece opens
-    // differently, so a value has one reading and no input backtracks far.
     private const string LeadingAssignments =
         @"(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|""(?:[^""\\]|\\[\s\S])*""|`[^`]*`|\$\((?:[^()]|\([^()]*\))*\)|\$\{[^}]*\}"
         + @"|\\[\s\S]|\$(?![({])|[^\s;&|'""`\\$])*\s+)*";
 
-    // An env option word whose value is the next word: -u, -C, a short cluster ending in one, or
-    // --unset and --chdir. Every other option word stands alone, so each word has one reading.
     private const string EnvOptionTakingAValue = @"(?:-[^\s;&|-]*(?-i:[uC])|--unset|--chdir)";
 
     public static readonly List<NudgeConfig> DefaultNudges =
@@ -140,9 +119,6 @@ public static class ConfigFactory
             Message = "Open-ended Bash poll-loop detected. Prefer a bounded for i in {1..30}; do ...; sleep 1; done, or `gh run watch`. Open-ended polls have caused agent crashes (issue 0177).",
             Severity = "warn"
         },
-        // DR 045 §3: nothing reaches the user that an independent agent has not reviewed, and
-        // the PR body is where that proof lands. Warn = block once, run again to proceed, so an
-        // honest exception costs one retry; DR 042's rule escalates it to block if discipline erodes.
         new()
         {
             Pattern = ReviewBlockPattern,

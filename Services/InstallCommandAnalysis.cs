@@ -68,7 +68,6 @@ internal sealed partial class InstallCommandAnalysis
         words = [];
         var text = command.Source.Text;
         var end = command.WordRanges[program].End.Value;
-        // A leading NAME=$VALUE sets one variable, whatever it expands to.
         var assignments = command.Words.TakeWhile(word => word.Contains('=')).Count();
         var literal = command.Source.Posix ? PosixLiteral() : PowerShellLiteral();
         var complete = !command.HeaderExpansion
@@ -95,9 +94,6 @@ internal sealed partial class InstallCommandAnalysis
         return complete && (end == text.Length || text[end] is ';' or '|' or '&' or '\n' or '\r' or ')' or '#');
     }
 
-    // One word that reaches the program as one argument. An unquoted glob, brace or variable, a
-    // substitution, "$@" or "${array[@]}" can drop it or add others. A tilde or a plain variable in
-    // double quotes, with or without a literal default, always gives one argument.
     [GeneratedRegex("""^(?:'[^']*'|"(?:[^"\\$`]|\\[^\r\n]|\$(?=[A-Za-z_])|\$\{[A-Za-z_]\w*(?::?[-=][^"'\\$`{}]*)?\})*"|\\[^\r\n]|[^'"\\$`*?\[{}])*\z""")]
     private static partial Regex PosixLiteral();
 
@@ -133,8 +129,6 @@ internal sealed partial class InstallCommandAnalysis
         }
     }
 
-    // The reader folds a number touching a redirect into it, even one that is an argument ('2'>log,
-    // 2&>log) or the previous redirect's target (2>&1>log). Only the first can be an argument.
     private static bool ReadFoldedNumbers(string gap, string text, int redirect, List<(string Text, int End)> words)
     {
         var numbers = FoldedNumbers().Match(gap);

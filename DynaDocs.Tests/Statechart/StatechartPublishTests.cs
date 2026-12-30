@@ -3,7 +3,6 @@ namespace DynaDocs.Tests.Statechart;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>What dydo prints itself once a chart is published, as it does on Windows.</summary>
 public sealed class StatechartPublishTests
 {
     [Theory]

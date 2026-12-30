@@ -145,7 +145,6 @@ function startJanitor(worker: number, stage: string, tmp: string) {
 }
 
 async function superviseOnPosix(worker: ChildProcess, exited: Promise<number>, run: Run) {
-  // Retain a worker spawn error even when janitor setup fails before the first await.
   const settled = exited.then(() => undefined, (error: unknown) => error);
   try {
     if (worker.pid === undefined) {
@@ -209,8 +208,6 @@ type Host = {
   cleaned(dest: string, out: string): void;
 };
 
-// POSIX holds the worker's process group behind a janitor and shows the report once cleanup has
-// drained it. Windows holds it in a Job Object, and shows the report as soon as it is published.
 const posix: Host = {
   workerStdin: "ignore",
   temp: (tmp: string) => ({ TMPDIR: tmp }),

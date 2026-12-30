@@ -88,7 +88,6 @@ public class CliScenario
         start.Environment.Clear();
         foreach (var entry in environment.Where(entry => !entry.Key.StartsWith("DYDO_", StringComparison.OrdinalIgnoreCase)))
             start.Environment.Add(entry.Key, entry.Value);
-        // An unrecognized, nonempty shell disables completion installation on every OS.
         start.Environment["SHELL"] = "dydo-acceptance-no-shell";
         return start;
     }

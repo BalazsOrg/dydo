@@ -1,16 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The files a call is about to write: every target of a Codex apply_patch, judged by its kind, and
-/// the new-file nudges that read the targets a write tool creates (dydo/reference/configuration.md
-/// Nudges, dydo/understand/guard-system-paths.md, DYD-396).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
 {
-    // ---- Codex apply_patch ----
-
-    // Both lanes, main and worker (agent_id), judge every target, whichever line end the patch uses.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md the protected tier binds on Codex's apply_patch; DYD-396 every Add, Update, Delete and Move target is judged, in the main and the worker lane, LF or CRLF")]
     [InlineData("*** Add File: dydo.json|+{}", null, "\n", ProtectedRefusal)]
@@ -47,7 +39,6 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         result.AssertPreToolUseAllowed();
     }
 
-    // Codex applies a relative path from its cwd: from dydo/, index.md is dydo/index.md.
     [Fact]
     [Trait("Job", "contract: configuration.md each target is resolved against the hook's cwd")]
     public async Task RelativePatchTarget_ResolvesAgainstTheHookCwd()
@@ -60,7 +51,6 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         Assert.StartsWith(ProtectedRefusal, reason);
     }
 
-    // A doc that quotes patch syntax: inside an Update hunk a line led by ' ', '+' or '-' is body.
     [Theory]
     [Trait("Job", "trap: DYD-396 a patch body line quoting a header was read as a target")]
     [InlineData(" *** Delete File: dydo/index.md", "\n")]
@@ -75,8 +65,6 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Hook("apply_patch", new { command = patch }, cwd: TestDir, codex: true))).AssertPreToolUseAllowed();
     }
 
-    // With no payload cwd a relative target lands where Codex runs, the process directory, '..'
-    // collapsed: from src/, ../dydo/index.md is the protected index.
     [Theory]
     [Trait("Job", "trap: DYD-396 a relative patch target with no hook cwd escaped the protected tier")]
     [InlineData(null)]
@@ -93,15 +81,9 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         Assert.StartsWith(ProtectedRefusal, reason);
     }
 
-    // ---- New-file nudges ----
-
     private const string ToolsPattern = "^tools/(?!one-off/)";
     private const string ToolsMessage = "New tools go under tools/one-off/.";
 
-    // Fires on a target a write tool creates: a Write or Edit path, a Codex Add File or Move to that
-    // exists neither as a file nor a directory, main lane or worker. An edit of an existing file, an
-    // Update or Delete, and a file a shell command creates never fire it. The first target in call
-    // order fills $1, and "Write in src/" sends no cwd, so its path resolves where the guard runs.
     [Theory]
     [Trait("Job", "contract: configuration.md a new-file nudge reads the targets a write tool or a Codex Add/Move is about to create, in both lanes, each resolved against the hook's cwd; the first matching target in call order fills the capture groups")]
     [InlineData("Write", "tools/new.py", null, "new.py")]
@@ -143,7 +125,6 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         else result.AssertPreToolUseAllowed();
     }
 
-    // A nudge matching every new file meets a write the tiers refuse: the tier's refusal is the answer.
     [Theory]
     [Trait("Job", "contract: configuration.md a new-file nudge runs after the off-limits and protected checks, in both lanes")]
     [InlineData(".env.production", null, OffLimitsRefusal)]
@@ -176,8 +157,6 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
         retry.AssertPreToolUseAllowed();
     }
 
-    // The shipped notice: a new .md outside dydo/ passes with a notice; pointer files, the skill
-    // and host roots, and an edit of an existing doc pass silently.
     [Theory]
     [Trait("Job", "contract: dydo/project/changelog/2026/2026-10-23/dydo-3-5-0-dispatch-decisions-overnight-mode.md:86 the shipped notice on a new .md outside dydo/ never blocks, and the root pointer files, skills/, .github/ and the host folders get none (LC-759)")]
     [InlineData("Write", "src/notes.md", true)]

@@ -7,24 +7,13 @@ using System.Text.Json.Nodes;
 using DynaDocs.Tests.EndToEnd;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The dangerous rules in a dydo process the case starts, for what only a fresh process shows: the
-/// culture the rules are built in (B23) and a rule that runs out of its match budget (B20). The
-/// built <c>dydo.dll</c> runs <c>guard --host claude</c> with a Bash hook payload on stdin, in a
-/// project <c>dydo init</c> made, under a runtimeconfig that differs from dydo's only in allowing
-/// startup hooks. <see cref="StartupHook"/> arms the culture or the timeout before Main.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCaseBase
 {
     private const string StartupHooksSwitch = "System.StartupHookProvider.IsSupported";
 
-    // A guard call ends in well under a second; the bound only stops a hung child from stalling the run.
     private static readonly TimeSpan ChildDeadline = TimeSpan.FromSeconds(60);
 
-    // Variables a developer or runner profile may set that would reach the child and change it:
-    // shell start-up files, proxies, the globalization mode the culture rows need, a startup hook of
-    // its own, dydo's own, and every XDG folder. HostIsolation's homes and git clearing come on top.
     private static readonly string[] Cleared =
     [
         "BASH_ENV", "ENV", "SHELL", "http_proxy", "https_proxy", "all_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY",
@@ -32,8 +21,6 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         "DOTNET_STARTUP_HOOKS",
     ];
 
-    // Each rule here refuses the command with invariant case folding, and a Turkish or Azeri fold
-    // of the rule misses it: the command's I or i is not the rule's (DYD-610).
     private static readonly string[] TurkishMisses =
     [
         "GIT PUSH --FORCE", "GIT REFLOG EXPIRE --EXPIRE=NOW", "DISKUTIL ERASEDISK", "GH API X -X DELETE",
@@ -58,16 +45,10 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
 
         var result = Guard(command, (StartupHook.CultureVariable, culture));
 
-        // No marker: the hook did not run, or it threw because the culture or its casing data is missing.
         Assert.True(result.Stderr.Contains(StartupHook.CultureMarker + culture, StringComparison.Ordinal), $"culture not set:\n{result.Stderr}");
         AssertDangerousDeny(result, $"{culture} let `{command}` through");
     }
 
-    // B20: a rule past its budget refuses the call on every try. No
-    // command can time a linear rule out on demand (DYD-610), so the hook makes one rule throw the
-    // timeout a Regex throws: the first rule, or the last, which the guard reaches only after every
-    // other rule has read the command (the old trap faulted that late Python fallback). The marker
-    // shows the selected rule ran and threw. The command is harmless, so only the timeout refuses it.
     [Theory]
     [Trait("Job", "trap: DYD-4850 a timed-out rule must refuse every attempt with retry advice")]
     [InlineData("first", "echo ready")]
@@ -84,7 +65,6 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         {
             var firedLog = Path.Combine(HostScratch, $"fired-{attempt}.log");
             var result = Guard(command, (StartupHook.TimeoutVariable, rule), (StartupHook.FiredLogVariable, firedLog));
-            // "rule <index> of <count>": the first rule is index 0, the last is count - 1.
             var marks = File.Exists(firedLog) ? File.ReadAllLines(firedLog) : [];
             var fired = marks.Where(line => line.StartsWith(StartupHook.FiredMarker, StringComparison.Ordinal))
                 .Select(line => line[StartupHook.FiredMarker.Length..].Trim().Split(" of ").Select(n => int.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToList();
@@ -96,9 +76,6 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
             Assert.DoesNotContain("pattern detected", reason);
         }
     }
-
-    // B20's 250 ms budget per rule is read from the rule objects, not observed at the hook, so it is
-    // proof, not a suite test (DR 067 T5): the proof commit ebf5fd089 and the L1 record hold it.
 
     [Theory]
     [Trait("Job", "contract: guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]
@@ -134,7 +111,6 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         var runtimeConfigPath = Path.Combine(HostScratch, "dydo.runtimeconfig.json");
         File.WriteAllText(runtimeConfigPath, runtimeConfig.ToJsonString());
 
-        // The host the test run itself uses, so no PATH entry chooses another dotnet.
         var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path && File.Exists(path) ? path : "dotnet";
         var start = new ProcessStartInfo(host)
         {
@@ -166,7 +142,6 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
         process.StandardInput.Close();
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        // A hung child fails the row instead of stalling the run (DYD-3519), as the DYD-723 bound rows do.
         if (!process.WaitForExit(ChildDeadline))
         {
             process.Kill(entireProcessTree: true);

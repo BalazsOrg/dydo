@@ -2,15 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// GitHub's listings and the ref they describe (dydo/reference/dydo-commands-worktrees.md, dydo
-/// archive): a listing must be complete, so a page set that cannot be complete is an incomplete
-/// response and refuses; GitHub's ref must be the remote's own same-name ref at its OID; and an
-/// initially absent same-name ref is eligible only in a public or private closed-world repository
-/// (<c>fork=false</c>, <c>forks_count=0</c>) whose complete own listings prove no PR uses the name,
-/// even when its head ref was deleted. Then the command pushes nothing and archives locally; any
-/// other unproved absence refuses.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveGitHubListingTests : GitHubCaseBase

@@ -6,9 +6,6 @@ using DynaDocs.Services.Map.Contract;
 using System.Text.Json;
 using DynaDocs.Serialization;
 
-/// <summary>
-/// Fresh reads and independent saved-snapshot lookups for the map viewer.
-/// </summary>
 internal sealed class MapApi(LinearReader linear, MapSnapshotCache? cache = null)
 {
     private readonly ConcurrentDictionary<string, SemaphoreSlim> projectReads = new(StringComparer.Ordinal);
@@ -40,7 +37,6 @@ internal sealed class MapApi(LinearReader linear, MapSnapshotCache? cache = null
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
         {
-            // Linear answered, but not in the shape the queries ask for.
             return (502, MapApiException.LinearError($"Linear sent an unexpected response: {ex.Message}").Envelope());
         }
     }

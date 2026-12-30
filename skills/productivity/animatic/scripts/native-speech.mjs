@@ -6,8 +6,6 @@ import { pcm, SR, withScratch } from "./media.mjs";
 import { program } from "./programs.mjs";
 import { flags, verb, ttsKey } from "./toolchain.mjs";
 
-// A tenth of a second of mono 16-bit AIFF, as written by macOS say.
-// The sample rate in COMM is an 80-bit extended float (22050 Hz).
 function aiff() {
   const frames = 2205;
   const data = Buffer.alloc(54 + frames * 2);

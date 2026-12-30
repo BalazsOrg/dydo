@@ -5,11 +5,6 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 
-/// <summary>
-/// A fake CLIProxyAPI on loopback HTTP, answering the two management calls <c>dydo usage</c> may make:
-/// the account list, and <c>api-call</c> with one account's usage answer. It records every request,
-/// whatever its path, so a case can prove no other call was made.
-/// </summary>
 internal sealed class FakeUsageProxy : IDisposable
 {
     private readonly LoopbackServer _server;
@@ -24,10 +19,8 @@ internal sealed class FakeUsageProxy : IDisposable
 
     public ProxyCall[] Calls => [.. _calls];
 
-    /// <summary>What the account list answers instead of the accounts, when set.</summary>
     public (int Status, string Body, string? Location)? ListAnswer { get; set; }
 
-    /// <summary>Lists an account the way the proxy does, private fields included, and sets its usage answer.</summary>
     public FakeUsageProxy Account(
         string index, string provider, string usage, int status = 200, bool disabled = false,
         string? coolingUntil = null, TimeSpan delay = default)
@@ -51,14 +44,12 @@ internal sealed class FakeUsageProxy : IDisposable
         return Listed(entry);
     }
 
-    /// <summary>The last account keeps its retry time, and the proxy is not cooling it down.</summary>
     public FakeUsageProxy NotCooling()
     {
         ((Dictionary<string, object?>)_accounts[^1])["unavailable"] = false;
         return this;
     }
 
-    /// <summary>Lists exactly this entry, for an account whose fields are missing.</summary>
     public FakeUsageProxy Listed(object entry)
     {
         _accounts.Add(entry);
@@ -85,7 +76,6 @@ internal sealed class FakeUsageProxy : IDisposable
         }
         catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or OperationCanceledException)
         {
-            // The client went away, or the case ended during a slow answer.
         }
     }
 

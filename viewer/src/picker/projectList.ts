@@ -1,6 +1,5 @@
 import type { Project } from '../api/types';
 
-/** A row of the picker's list: a Project, or one of the Closed section's two controls. */
 export type Row =
   | { kind: 'project'; project: Project; cue: boolean }
   | { kind: 'closed'; count: number; expanded: boolean }
@@ -21,7 +20,6 @@ export interface ListState {
 const OPEN_TYPES: Record<string, string> = { started: 'In Progress', planned: 'Planned', paused: 'Paused', backlog: 'Backlog' };
 const CLOSED_SHOWN = 5;
 
-/** The picker's list for `state`: status sections and Closed, or every name match while searching. */
 export function pickerSections(projects: Project[], state: ListState): Section[] {
   const query = state.query.trim();
   if (query !== '') return searchSection(projects, query);
@@ -32,7 +30,6 @@ export function rowKey(row: Row): string {
   return row.kind === 'project' ? row.project.id : `#${row.kind}`;
 }
 
-// Matches keep the order of the open list, then Completed, then Canceled.
 function searchSection(projects: Project[], query: string): Section[] {
   const needle = query.toLocaleLowerCase();
   const matches = projects.filter((project) => project.name.toLocaleLowerCase().includes(needle));
@@ -58,7 +55,6 @@ function openTypes(projects: Project[]): string[] {
   return [...Object.keys(OPEN_TYPES), ...new Set(unknown)];
 }
 
-// Earliest target first, so overdue Projects lead; undated last.
 function byTarget(a: Project, b: Project): number {
   if (a.targetDate === b.targetDate) return byName(a, b);
   if (a.targetDate === null) return 1;
@@ -78,7 +74,6 @@ function closedSection(projects: Project[], state: ListState): Section[] {
   return [{ key: 'closed', label: 'Closed', rows }];
 }
 
-// Newest completion first; ISO timestamps sort as text.
 function byCompleted(a: Project, b: Project): number {
   return (b.completedAt ?? '').localeCompare(a.completedAt ?? '') || byName(a, b);
 }

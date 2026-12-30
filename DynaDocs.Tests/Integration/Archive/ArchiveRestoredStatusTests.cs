@@ -3,7 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using DynaDocs.Tests.Machine.Clean;
 using static DynaDocs.Tests.Machine.Clean.CleanCase;
 
-/// <summary>What Git says of a worktree that <c>dydo archive restore</c> brought back: what it says of the same files in a fresh checkout.</summary>
 [Collection("Integration")]
 public sealed class ArchiveRestoredStatusTests : IDisposable
 {
@@ -11,7 +10,6 @@ public sealed class ArchiveRestoredStatusTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // Git looks again at a file written in the same second as the index, so a file whose checkout takes one comes after crlf.txt.
     [Theory]
     [InlineData("*.txt text\n", " M crlf.txt\n?? .gitattributes\n")]
     [InlineData("*.md text\n", "?? .gitattributes\n")]

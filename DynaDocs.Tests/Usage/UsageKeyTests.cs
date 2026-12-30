@@ -4,10 +4,6 @@ using System.Net;
 using System.Text.Json;
 using DynaDocs.Commands;
 
-/// <summary>
-/// The limits on the management key <c>dydo usage</c> reads (DYD-1146). The key can change the proxy's
-/// settings and accounts, so the command makes two read calls with it, on loopback, and nothing else.
-/// </summary>
 [Collection("Integration")]
 public sealed class UsageKeyTests : IDisposable
 {

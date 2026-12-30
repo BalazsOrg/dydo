@@ -3,19 +3,11 @@ namespace DynaDocs.Tests.Machine;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 
-/// <summary>
-/// <c>dydo mode show</c> and <c>dydo mode set</c> through the registered command line, on a scratch
-/// machine whose local application data is under a scratch <c>HOME</c>. On Windows local application
-/// data is a known folder no variable moves, so there the case hands the command an explicit store
-/// folder in scratch instead, and the real store is never reached.
-/// </summary>
 [Collection("Integration")]
 public sealed class ModeTests : IDisposable
 {
     private readonly MachineIsolation _machine = new("dydo-mode-");
 
-    // The store as the spec places it: one file per user and machine, dydo/mode.json under local
-    // application data, ~/.local/share on Linux.
     private string Store => Path.Combine(StoreRoot, "dydo", "mode.json");
 
     private string StoreRoot
@@ -30,8 +22,6 @@ public sealed class ModeTests : IDisposable
         }
     }
 
-    // Every case also works in a scratch project, where a store resolved against the working
-    // directory (DYD-3360) would land.
     public ModeTests() => _machine.Setup(() =>
     {
         Directory.CreateDirectory(StoreRoot);
@@ -74,7 +64,7 @@ public sealed class ModeTests : IDisposable
     public void Set_BeforeTheMachineHasItsDataFolder_StillReachesEveryProject()
     {
         if (!OperatingSystem.IsLinux())
-            return; // elsewhere the folder comes with the user account
+            return;
         Directory.Delete(Path.Combine(_machine.Home, ".local"), recursive: true);
         var projectA = Environment.CurrentDirectory = _machine.Folder("project-a");
 
@@ -101,8 +91,6 @@ public sealed class ModeTests : IDisposable
     public void Show_OverACorruptStore_SaysUnknown_AndTheNextSetRepairsIt(string content)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
-        // Latin-1 keeps each character one byte, so the last two rows are not valid UTF-8, though a valid
-        // overnight value survives in them (DYD-2723).
         var bytes = System.Text.Encoding.Latin1.GetBytes(content);
         File.WriteAllBytes(Store, bytes);
 
@@ -179,10 +167,6 @@ public sealed class ModeTests : IDisposable
         Assert.Equal($"overnight: {stored ?? "off"}" + Environment.NewLine, Mode("show").Stdout);
     }
 
-    // The first three fixtures fail the write for any user, root included: a file where the store's
-    // folder belongs, a folder where the store belongs, a store that links to itself. The populated
-    // store holds a valid value and is read-only, which root may still write: that row checks its own
-    // fixture and is skipped where the write would succeed.
     [SkippableTheory]
     [InlineData("folder is a file", "on")]
     [InlineData("folder is a file", "off")]
@@ -230,7 +214,6 @@ public sealed class ModeTests : IDisposable
             Assert.Equal($"overnight: {(target == "on" ? "off" : "on")}" + Environment.NewLine, Mode("show").Stdout);
     }
 
-    // An agent's mode set reaches the guard first: a Codex shell call, as VerificationModeTests sent it.
     [Theory]
     [InlineData("off", "on")]
     [InlineData("on", "off")]
@@ -285,8 +268,6 @@ public sealed class ModeTests : IDisposable
                 ModeCommand.Create(new ModeState(Path.GetDirectoryName(Store))), args).Invoke())
             : DydoCli.Run(["mode", .. args]);
 
-    // The message the filesystem gives for the write a set makes.
-    // The message the filesystem gives for the write a set makes, or null when the write would succeed.
     private string? Refusal(string folder) => Record.Exception(() =>
     {
         Directory.CreateDirectory(folder);

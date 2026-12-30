@@ -7,11 +7,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 
-// Dependency-free stand-ins for the managed runtimes, the checker jar and the dependency lock. Each one still faces the
-// product's own checks: archives are fetched, verified and extracted, and the jar's identity is whatever lock pins it.
 internal static class StatechartStandIns
 {
-    // A jar the checker hashes but never runs.
     public static byte[] Jar()
     {
         using var buffer = new MemoryStream();
@@ -27,7 +24,6 @@ internal static class StatechartStandIns
 
     public static string Sha256(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    // A gzip tar of the given files, in the layout the locked runtime archives use.
     public static byte[] TarGz(params (string Path, string Content)[] files)
     {
         using var buffer = new MemoryStream();
@@ -48,7 +44,6 @@ internal static class StatechartStandIns
         return buffer.ToArray();
     }
 
-    // The real embedded payload under a test-built lock: the manifest names the lock's digest, so every product check holds.
     public static StatechartAssets Assets(JsonObject dependencyLock)
     {
         var lockBytes = Encoding.UTF8.GetBytes(dependencyLock.ToJsonString());
@@ -62,7 +57,6 @@ internal static class StatechartStandIns
         });
     }
 
-    // A lock for this platform naming the served archives; only the checker row matters when nothing is downloaded.
     public static JsonObject Lock(string root, IReadOnlyDictionary<string, byte[]> served, string checker) => new()
     {
         ["schema"] = 1, ["protocol"] = 1,

@@ -4,11 +4,6 @@ using System.Text.Json.Nodes;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// <see cref="RealMerge"/> into <c>master</c>, GitHub's default branch, with everything the route asks for in place: the
-/// PR's body opens with a two-way door line, its head holds master's tip, and master's <c>dydo.json</c> lists
-/// what guards master. A case changes the one thing it is about. Every GitHub is canned, so nothing here can reach a real master.
-/// </summary>
 public abstract class MasterMerge : IDisposable
 {
     protected const string Master = "master";
@@ -31,7 +26,6 @@ public abstract class MasterMerge : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Refused with this line, the same in a dry run and a real one, and nothing is written.</summary>
     protected string AssertRefused(string refusal)
     {
         var dry = _m.Merge(dryRun: true);
@@ -44,7 +38,6 @@ public abstract class MasterMerge : IDisposable
         return real.Stderr;
     }
 
-    /// <summary>Lands by a two-parent commit and an unforced move of master from the pin, never by GitHub's own merge call.</summary>
     protected string[] AssertLands()
     {
         var (pin, head) = (_m.Tip, _m.Head);
@@ -63,14 +56,12 @@ public abstract class MasterMerge : IDisposable
         return Lines(stdout);
     }
 
-    /// <summary>Puts this list, or this whole <c>dydo.json</c>, on master and syncs the ticket.</summary>
     protected void ListOnMaster(string config)
     {
         _m.CommitOn(Master, "the list", ("dydo.json", config.StartsWith('[') ? $$"""{ "guardPaths": {{config}} }""" : config));
         _m.MergeInto("ticket", Master);
     }
 
-    /// <summary>Commits a file under any name git can hold, though the checkout's file system may not, on the ticket.</summary>
     protected void CommitNamed(string path, string mode = "100644")
     {
         _m.Run("switch", "ticket");
@@ -79,7 +70,6 @@ public abstract class MasterMerge : IDisposable
         _m.Run("commit", "-m", "an odd name");
     }
 
-    /// <summary>GitHub's answer for the open PR, which a case may edit and serve again.</summary>
     private protected JsonObject ServedPull() => _m.GitHub.Send("GET", Pulls).Json!.AsObject();
 
     private protected void ServeBranch(string field, JsonNode? value)

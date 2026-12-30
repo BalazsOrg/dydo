@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.Merge;
 using System.Text.RegularExpressions;
 using static MergeScenario;
 
-/// <summary>
-/// Work that landed, was reverted on the target and comes again (4.0.0 spec R22, DR 065 §14), on real commits. git
-/// counts it as merged, so a clean merge of the repair alone leaves it out and says nothing: <c>dydo merge</c> refuses
-/// until the branch holds a commit that undoes the revert. The way out is the refusal's own commands, run as printed.
-/// </summary>
 public abstract partial class RevertedLandingCase : IDisposable
 {
     protected const string Original = "one\nTICKET\nthree\n";
@@ -29,7 +24,6 @@ public abstract partial class RevertedLandingCase : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Lands a branch as it is, with the subject <c>dydo merge</c> gives.</summary>
     protected string Land(string branch, string name)
     {
         _m.Run("switch", Target);
@@ -52,7 +46,6 @@ public abstract partial class RevertedLandingCase : IDisposable
         return _m.Run("rev-parse", "HEAD");
     }
 
-    /// <summary>The refusal, the same with and without <c>--dry-run</c>, that names these commits as left out and these as the reverts.</summary>
     protected string AssertRefused(string[] leftOut, params string[] reverts)
     {
         var dry = _m.Merge(dryRun: true);
@@ -76,10 +69,6 @@ public abstract partial class RevertedLandingCase : IDisposable
         Assert.True(exit == 0, stderr);
     }
 
-    /// <summary>
-    /// Runs every command the refusal prints, as printed, against an origin of its own that holds both branches; a merge
-    /// that conflicts is resolved in <c>shared.txt</c> to the text. The ticket is then what the last command pushed.
-    /// </summary>
     protected void FollowTheSteps(string? resolution = null)
     {
         var refusal = _m.Merge(dryRun: true).Stderr;

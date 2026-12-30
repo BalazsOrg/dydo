@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// The squash check <c>dydo archive clean</c> runs when a branch's tip is not on origin's default: a merge in a
-/// scratch bare repository that borrows the object store, in its object format, reading no config,
-/// no inherited <c>GIT_*</c> and no attributes (dydo-commands-archive-clean.md, Branches).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanSquashCheckTests : IDisposable
 {
@@ -77,8 +72,6 @@ public sealed class CleanSquashCheckTests : IDisposable
         Assert.Contains($"; branch feature {outcome}", LineFor(stdout, tree));
     }
 
-    // Each source sets a "keep mine" driver that would resolve the branch's edit away and make the
-    // merge look empty. The scratch merge reads none of them.
     [Theory]
     [InlineData("repository config, committed attributes", false)]
     [InlineData("repository config, info attributes", false)]
@@ -138,8 +131,6 @@ public sealed class CleanSquashCheckTests : IDisposable
         Assert.True(_case.HasBranch("feature"));
     }
 
-    // The builtin union driver needs no config: an XDG attributes file naming it would keep master's
-    // changed line beside the branch's deletion of it, and the merge would equal origin's tree.
     [Fact]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, the squash check reads no attributes, so no builtin merge driver can resolve a change away; the user's XDG attributes included")]
     public void AUnionAttributeInTheUsersGitFolder_DoesNotHideADeletion()

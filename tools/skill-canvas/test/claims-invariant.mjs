@@ -1,23 +1,12 @@
-// The selected box stays in the free canvas, and no two open overlays overlap, after every user
-// action, on every tab, at 1024×768 and 1366×768: a scripted run of every action that moves the
-// layout, the view or the panels, in an order shuffled by a fixed seed, with both invariants asserted
-// after each step. Every action is real input.
 import {proseClear, selectionClear, settled} from './invariant.mjs';
 import {overlaysClear} from './claims-overlays.mjs';
 
 const SIZES = [[1024, 768], [1366, 768]];
-// The other window size a resize step switches to and back from.
 const OTHER = {1024: [1366, 700], 1366: [1024, 700]};
-// Selecting a box, toggling it or another box from its header, by Enter or Space, moving the keyboard
-// focus on with Tab, Expand all or Collapse all, a tab and back, each toggle, closing the file panel,
-// a statistics or file panel link, such a link and then a toggle of the box it reached from its
-// chevron or its title, Fit by button or key, a window resize, and the two header buttons that change
-// no geometry.
 const ACTIONS = ['select', 'header', 'otherHeader', 'key', 'tabKey', 'expandAll', 'tab', 'rank', 'stats', 'legend', 'close',
   'statsLink', 'sideLink', 'reachedToggle', 'fit', 'resize', 'arrows', 'theme'];
 const ROUNDS = 3;
 
-// A small seeded generator (mulberry32), so a failing run replays exactly.
 function random(seed){
   return () => {
     seed = (seed + 0x6D2B79F5) | 0;
@@ -33,13 +22,6 @@ function shuffled(xs, rnd){
   return a;
 }
 
-// Input lands on whole pixels, so every target is hit-tested at the whole pixel it is clicked at. One
-// drawn under 4px either way is no place to aim a click; when it is all there is, the target says
-// where it lies on the canvas, {near: {x, y}}, for a wheel turn to zoom toward it.
-
-// Page-side: the centre of the f-th element matching selector that a reader sees on top there, after
-// scrolling it into its panel's view; else where the first one too small to aim at lies on the
-// canvas; else null.
 const target = (d, selector, f) => d.fn((s, f) => {
   const onCanvas = (x, y) => y > 48 && document.elementFromPoint(x, y)?.closest('#world');
   let near = null;
@@ -56,9 +38,6 @@ const target = (d, selector, f) => d.fn((s, f) => {
   return near && {near};
 }, selector, f);
 
-// Page-side: a point in the body of a box other than the selected one, below its header and off any
-// prose, where a click lands on it: the f-th such box on screen; else where the f-th box too small to
-// aim at lies on the canvas; else null.
 const boxBody = (d, f) => d.fn(f => {
   const points = [], small = [];
   for(const box of document.querySelectorAll('#world .n:not(.sel)')){
@@ -75,7 +54,6 @@ const boxBody = (d, f) => d.fn(f => {
   return small.length ? {near: small[Math.floor(f * small.length)]} : null;
 }, f);
 
-// One run: a fresh page on the tab at the size, a box selected, then the shuffled actions.
 async function run(ctx, key, [w, h], seed){
   const {d, open, resize, press} = ctx;
   const rnd = random(seed), keys = await d.ev('LIBS.map(l => l.key)');
@@ -85,9 +63,6 @@ async function run(ctx, key, [w, h], seed){
   const done = [], bad = [], covered = new Set();
   const check = async label => { await settled(d); for(const b of [...await selectionClear(d), ...await proseClear(d), ...await overlaysClear(d)]) bad.push({at: `#${done.length} ${label}`, b}); };
   const pressed = s => d.fn(s => document.querySelector(s).getAttribute('aria-pressed') === 'true', s);
-  // Clicks what pick() finds. While it is too small to aim at, as after Expand all and Fit, it first
-  // zooms in toward it as a reader would, with wheel turns. A zoom that still finds nothing to click
-  // is undone by Fit, so the step after it starts from a view an action left.
   async function aimed(pick){
     for(let turn = 0; turn < 10; turn++){
       const p = await pick();
@@ -97,8 +72,6 @@ async function run(ctx, key, [w, h], seed){
         return null;
       }
       const q = p.near;
-      // The page handles the turn after the input returns; the next aim waits until the scale has
-      // changed and held for three frames.
       let k = await d.ev('view.k'), moved = false;
       await d.zoomWheel(q.x, q.y, -600);
       for(let still = 0, wait = 0; (still < 3 || (!moved && wait < 10)) && wait < 60; wait++){
@@ -112,9 +85,7 @@ async function run(ctx, key, [w, h], seed){
     await press('#fit');
     return null;
   }
-  // A panel's target is never too small, so it is there to click or not.
   const clickAt = (selector, f = rnd()) => aimed(() => target(d, selector, f));
-  // A click on another box's body.
   const selectBox = () => { const f = rnd(); return aimed(() => boxBody(d, f)); };
   const someSelected = async () => (await d.ev('selected')) || selectBox();
   const focusSelected = () => d.ev(`document.querySelector('#world .n[data-id="' + CSS.escape(selected) + '"] .hd').focus()`);
@@ -128,8 +99,6 @@ async function run(ctx, key, [w, h], seed){
       await d.key(rnd() < .5 ? 'Enter' : ' ');
       return true;
     },
-    // The keyboard focus moves on from the selected box's header to the next box's, or back to the
-    // one before from the last box; an expanded box's scrolling prose takes a Tab of its own first.
     tabKey: async () => {
       if(!(await someSelected())) return null;
       const from = await d.ev('selected'), last = await d.ev(`[...document.querySelectorAll('#world .n')].at(-1).classList.contains('sel')`);
@@ -145,7 +114,6 @@ async function run(ctx, key, [w, h], seed){
     legend: () => press('#tLegend'),
     close: async () => (await someSelected()) && clickAt('#sclose', 0),
     statsLink: async () => { if(!(await pressed('#tStats'))) await press('#tStats'); return clickAt('#stats a[data-go]'); },
-    // A link in the file panel, from the selected file or, if it has none, the next one that has.
     sideLink: async () => {
       for(let tries = 0; tries < 8; tries++){
         if(await d.ev(`!!selected && !!document.querySelector('#srefs a[data-go]')`)) return clickAt('#srefs a[data-go]');
@@ -153,8 +121,6 @@ async function run(ctx, key, [w, h], seed){
       }
       return null;
     },
-    // A file reached from a statistics or file panel link, then expanded or collapsed from its chevron
-    // or by a click on its header's title.
     reachedToggle: async () => {
       const how = rnd() < .5 ? 'statsLink' : 'sideLink', from = rnd() < .5 ? 'cv' : 't';
       if(!(await steps[how]())) return null;
@@ -163,7 +129,6 @@ async function run(ctx, key, [w, h], seed){
     },
     fit: async () => rnd() < .5 ? press('#fit') : (await d.key('f'), 'f key'),
     resize: async () => { size = size[0] === w ? OTHER[w] : [w, h]; await resize(...size); return `resize to ${size.join('×')}`; },
-    // Away to another tab, perhaps changing something there, and back.
     tab: async () => {
       const other = keys.filter(k => k !== key)[Math.floor(rnd() * (keys.length - 1))];
       await press(`.tab[data-k="${other}"]`);

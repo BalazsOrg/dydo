@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Map;
 using System.Net;
 using System.Text.Json;
 
-/// <summary>
-/// What <c>dydo map</c> knows of the work on each ticket: what runs on it now and when it is due (dydo 4.0.0 S19; DR 070
-/// §12). The board's own tests hold which Review runs on which ticket; these hold that the map answers by the same rules.
-/// </summary>
 public sealed class MapWorkTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();
@@ -16,7 +12,6 @@ public sealed class MapWorkTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    /// <summary>What runs on each shown ticket, as the board prints it, by key; a ticket with nothing answers "".</summary>
     internal static async Task<Dictionary<string, string>> Work()
     {
         Answer? answer = null;
@@ -88,7 +83,6 @@ public sealed class MapWorkTests : IDisposable
         else if (shown == "Reviews alone")
             _board.Review(1, "Review the release", "unstarted");
 
-        // The fake Linear refuses a query that filters on an empty list.
         await Work();
 
         Assert.Equal(expected, string.Join(' ', _case.Linear.Calls.Select(call => call.Operation)));

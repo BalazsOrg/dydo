@@ -10,7 +10,6 @@ const STATE_NAMES: Record<StateType, string> = {
   duplicate: 'Duplicate',
 };
 
-/** Builds a contract Issue for tests; `id` doubles as identifier suffix. */
 export function makeIssue(id: string, overrides: Partial<Issue> & { type?: StateType } = {}): Issue {
   const { type = 'unstarted', ...rest } = overrides;
   return {

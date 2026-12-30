@@ -17,7 +17,6 @@ internal sealed class StatechartScratch : IDisposable
         _identity = identity;
     }
 
-    // Without the temp the stage is never used, so the failed run takes its own stage back.
     public static (StatechartScratch Stage, StatechartScratch Temp) ReservePair(string parent, string temp, string state)
     {
         var stage = Reserve(parent, state, temporary: false);
@@ -58,7 +57,6 @@ internal sealed class StatechartScratch : IDisposable
         return new StatechartScratch(path, journal, identity);
     }
 
-    // Only the directory this run made, and only while empty: neither delete takes a directory that holds anything.
     private void DeleteUnused()
     {
         try

@@ -3,20 +3,13 @@ namespace DynaDocs.Tests.EndToEnd;
 using System.Diagnostics;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// A scratch project the built CLI runs in: <c>dotnet dydo.dll</c> with scratch homes, as the in-process
-/// cases have (<see cref="HostIsolation"/>), in a folder under <see cref="FixtureRoot"/>.
-/// </summary>
 internal sealed class EndToEndProject : IDisposable
 {
     private readonly string _dllPath;
     private readonly string? _shell;
     private readonly string? _folder;
-    // A temp folder FixtureRoot refuses, below a dydo.json or at the filesystem root, fails here,
-    // loudly and before anything is allocated.
     private readonly HostIsolation _host = new(FixtureRoot.Path);
 
-    // Nothing disposes an instance whose constructor threw, so a failed setup cleans up after itself.
     public EndToEndProject(EndToEndFixture fixture, string prefix, string? shell = null)
     {
         _dllPath = fixture.DllPath;
@@ -36,7 +29,6 @@ internal sealed class EndToEndProject : IDisposable
 
     public string Folder => _folder!;
 
-    /// <summary>The program that runs dydo.dll, and what stands before it: another .NET than the machine's, or options for its host.</summary>
     public IReadOnlyList<string> Launcher { get; set; } = ["dotnet"];
 
     public Dictionary<string, string> Variables { get; } = [];
@@ -44,7 +36,7 @@ internal sealed class EndToEndProject : IDisposable
     public void Dispose()
     {
         try { if (_folder != null) Directory.Delete(_folder, true); }
-        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        catch (IOException) { }
         _host.Dispose();
     }
 

@@ -1,10 +1,5 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// How a shell command's file operations are read before the tiers check them: redirections, a
-/// command whose name is a variable, a PowerShell assignment, a <c>bash -c</c> string, and a chained
-/// <c>cd</c> that would move every relative path (dydo/understand/guard-system-bash.md parts 3 and 5).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
 {
@@ -35,7 +30,6 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
         Assert.Contains("separately", reason);
     }
 
-    // DYD-640: a redirection with a descriptor number, >| or >& writes the file it names, as > does.
     [Theory]
     [Trait("Job", "trap: DYD-640 an fd-numbered, clobbering or >& redirection writes its target like plain > (guard-system-bash.md part 5), also inside a substitution, a group or after a continuation")]
     [InlineData("printf x 1> dydo/index.md", "protected")]
@@ -66,8 +60,6 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
         }
     }
 
-    // Duplication, close and a sink write no file, so a $ word beside them makes nothing unverifiable;
-    // a word the shell would write as a file still does.
     [Theory]
     [Trait("Job", "trap: DYD-640 fd duplication or close and a sink (/dev/null, /dev/std*, /dev/tty, /dev/fd/N, PowerShell's unquoted $null) write no file; any other word the shell writes beside a $ word is refused")]
     [InlineData("Bash", "command -v \"$TOOL\" >/dev/null || echo missing", false)]
@@ -104,8 +96,6 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
         Assert.Equal(refused ? "deny" : "allow", Decision(result));
     }
 
-    // A command named by a variable or a substitution is unknown, so its path arguments are
-    // uncertain writes; with the expansion that hides the name, that write cannot be verified.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 5 a command whose name is a variable is unknown and its path arguments are uncertain writes (issue #86), so it is refused; with no path argument it passes")]
     [InlineData("Bash", "$CMD dydo/files-off-limits.md", true)]
@@ -122,8 +112,6 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
         Assert.Equal(refused ? "deny" : "allow", Decision(await ShellCallAsync(tool, command)));
     }
 
-    // GS-01 (DYD-406): Codex on Windows read plans through $p=Get-Content and was refused as an
-    // uncertain write. A content reader's assignment is a read of its path; any other stays unknown.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 5 a PowerShell assignment from a content reader (Get-Content, gc, cat, type, Select-String; spaced or not) is a read of its path, any other assignment stays an unknown command; trap: DYD-406 GS-01")]
     [InlineData(GuardRetroCommands.Gs01SlicedRead, "allow")]
@@ -150,7 +138,6 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
         else result.AssertPreToolUseDenied();
     }
 
-    // Issue #85: the string a shell's -c runs is a command line, and its file operations are read.
     [Theory]
     [Trait("Job", "trap: issue #85 the command string bash -c, sh -c or zsh -c runs is analysed for its file operations, a flag cluster holding c included (guard-system-bash.md part 5); an ordinary one passes")]
     [InlineData("bash -c \"tee config/secrets.json\"", "off-limits **/secrets.json")]

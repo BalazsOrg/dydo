@@ -1,11 +1,5 @@
 namespace DynaDocs.Services;
 
-/// <summary>
-/// <c>dydo archive restore</c> for an uncommitted-work entry, the former <c>dydo clean</c>'s entries included: a
-/// worktree at the entry's HEAD, on its branch when that is free, with the working files, the staged version, the
-/// untracked files, the evidence and the links back. Everything is checked first and what was rebuilt is compared
-/// with the entry; a refusal leaves nothing behind.
-/// </summary>
 internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDeleteDependencies dependencies, TextWriter output)
 {
     private readonly string _directory = repository.Directory;
@@ -28,7 +22,6 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
             .Where(kept => SafeDeleteGit.Ref(_directory, kept.Item2) == null).ToList();
         dependencies.Checkpoint("before-restore");
         var rebuild = new UncommittedRebuild(entry, manifest, trees.Strip, path, SafeDeleteGit.Environment);
-        // What the rebuild writes at a name. Where a tracked link leads stands only in the working tree's blob.
         (string? Copy, string? Link) Written(string name)
         {
             var copy = manifest.Files!.Where(file => file.Path == name).Select(file => UncommittedArchive.CopyOf(entry, file)).FirstOrDefault(File.Exists);
@@ -61,8 +54,6 @@ internal sealed class UncommittedRestore(SafeDeleteRepository repository, SafeDe
             output.WriteLine($"  {name} {commit}");
     }
 
-    // The entry's own branch is often still there, kept because it was not merged. At the entry's HEAD
-    // it can be checked out as it is; anywhere else, moving it would overwrite newer work.
     private bool MustCreate(string branch, string head, bool ownName)
     {
         SafeDeleteGit.BranchName(_directory, branch);

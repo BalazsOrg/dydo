@@ -3,14 +3,6 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using DynaDocs.Services;
 using DynaDocs.Tests.Docs;
 
-/// <summary>
-/// One <c>dydo pr-ready</c> row (dydo/reference/dydo-commands-pr-ready.md): a dydo project of its own,
-/// committed on <c>feature</c> and pushed with <c>-u</c> to a local bare origin, with the working
-/// directory at the project. The command runs through the registered command tree, as an agent's
-/// <c>dydo pr-ready</c> does. <see cref="DocsCase"/> allocates it under the clean fixture root and swaps
-/// HOME, git's global and system config and every <c>GIT_*</c> variable for the row; nothing of the
-/// fixture's own is added to <c>.gitignore</c>, so what git ignores is what the project says.
-/// </summary>
 internal sealed class GuardRoutesPrReadyCase : IDisposable
 {
     public const string StaleWarning = "update it or state it still holds";
@@ -41,10 +33,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
 
     public string Origin => Path.Combine(Scratch, "origin.git");
 
-    /// <summary>
-    /// A project whose <c>dydo/reference/auth.md</c> explains <c>Services/Auth/**</c>, with local
-    /// <c>origin/HEAD</c> naming <c>origin/base</c> at the seed and a local branch <c>seed</c> there.
-    /// </summary>
     public static GuardRoutesPrReadyCase Explained()
     {
         var row = new GuardRoutesPrReadyCase(before: docs =>
@@ -68,14 +56,12 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         return row;
     }
 
-    /// <summary><c>dydo &lt;args&gt;</c> from the current working directory.</summary>
     public PrReadyRun Run(params string[] args)
     {
         var (code, stdout, stderr) = DydoCli.Run(args);
         return new PrReadyRun(code, stdout, stderr);
     }
 
-    /// <summary><c>dydo &lt;args&gt;</c> with the working directory at <paramref name="directory"/>.</summary>
     public PrReadyRun RunIn(string directory, params string[] args)
     {
         var saved = Environment.CurrentDirectory;
@@ -90,7 +76,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         }
     }
 
-    /// <summary><c>dydo &lt;args&gt;</c> with a PATH that names one empty folder.</summary>
     public PrReadyRun RunWithoutGit(params string[] args)
     {
         var saved = Environment.GetEnvironmentVariable("PATH");
@@ -107,7 +92,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
 
     public GitResult Git(string directory, params string[] args) => _docs.GitIn(directory, args);
 
-    /// <summary>git without the success assertion, for a read that may fail.</summary>
     public GitResult TryGit(string directory, params string[] args) =>
         GitRunner.RunIsolated(directory, _docs.Isolation.Git, args);
 
@@ -125,10 +109,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         Git(directory, "commit", "-q", "-m", message);
     }
 
-    /// <summary>
-    /// A second checkout of the origin's <c>feature</c>, tracking it, under the scratch folder. With
-    /// <paramref name="target"/> false it has no <c>origin/HEAD</c>, so no base resolves there.
-    /// </summary>
     public string Clone(string name, bool target = true)
     {
         var clone = Path.Combine(Scratch, name);
@@ -138,10 +118,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         return clone;
     }
 
-    /// <summary>
-    /// A repository of its own at <paramref name="relative"/> inside the project, committed on
-    /// <c>main</c> and pushed with <c>-u</c> to a bare origin of its own: clean and pushed.
-    /// </summary>
     public string NestedRepository(string relative)
     {
         var nested = Directory.CreateDirectory(Path.Combine(Tree, relative)).FullName;
@@ -156,11 +132,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         return nested;
     }
 
-    /// <summary>
-    /// A folder no git work tree holds, whatever sits above the fixture root: git stops its search at
-    /// the scratch folder. The product's git inherits the ceiling; the isolated self-check, which strips
-    /// every inherited <c>GIT_*</c> variable, is given it explicitly before the row runs.
-    /// </summary>
     public string OutsideGit()
     {
         var plain = Directory.CreateDirectory(Path.Combine(Scratch, "plain")).FullName;
@@ -171,7 +142,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         return plain;
     }
 
-    /// <summary>A body file outside the tree, so it is never one of the tree's files.</summary>
     public string Body(string text) => Write(Scratch, "body.md", text);
 
     public void Dispose()
@@ -191,10 +161,6 @@ internal sealed class GuardRoutesPrReadyCase : IDisposable
         Target(Tree);
     }
 
-    /// <summary>
-    /// A local <c>origin/target</c> at HEAD, named by <c>origin/HEAD</c>: the merge target the token-limit
-    /// gate compares against when no <c>--base</c> is passed (DYD-342). Without it pr-ready is not ready.
-    /// </summary>
     private void Target(string tree)
     {
         Git(tree, "update-ref", "refs/remotes/origin/target", "HEAD");

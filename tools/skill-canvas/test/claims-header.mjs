@@ -1,9 +1,5 @@
-// Criterion 4, the box header: an SVG chevron with a real margin, padding above the description,
-// and the whole header a toggle, by click, by a click with a hand's jitter, and by keyboard.
 import {shift} from './claims-drag.mjs';
 
-// Whether the box holds an element matching selector at all, and whether a reader sees it (__seen):
-// absence is claimed by the first, presence by the second.
 const boxHas = (d, id, selector) => d.fn((id, s) => !!document.querySelector(`.n[data-id="${CSS.escape(id)}"] ${s}`), id, selector);
 const boxShows = (d, id, selector) => d.fn((id, s) => __seen(document.querySelector(`.n[data-id="${CSS.escape(id)}"] ${s}`)), id, selector);
 
@@ -67,7 +63,6 @@ export async function headerClaims({d, claim, assert, fresh}){
   await claim('header: Enter and Space on a focused header toggle it, and the header keeps focus', async () => {
     const t = await box();
     await d.fn(id => document.querySelector(`.n[data-id="${CSS.escape(id)}"] .hd`).focus(), t.id);
-    // Expanded means prose a reader sees; prose that is there but hidden reads as neither.
     const state = () => d.fn(id => ({ex: (p => p ? __seen(p) || 'hidden' : false)(document.querySelector(`.n[data-id="${CSS.escape(id)}"] pre.prose`)),
       focus: document.activeElement === document.querySelector(`.n[data-id="${CSS.escape(id)}"] .hd`)}), t.id);
     const seen = [];

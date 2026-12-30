@@ -1,4 +1,3 @@
-/* Source identities and official ESLint/SonarJS metrics for maintained JavaScript and TypeScript. */
 const { createRequire } = require('node:module');
 const path = require('node:path');
 const loadTool = createRequire(path.join(__dirname, 'package.json'));
@@ -6,8 +5,6 @@ const { Linter } = loadTool('eslint');
 const sonar = loadTool('eslint-plugin-sonarjs');
 const typescriptParser = loadTool('@typescript-eslint/parser');
 
-// TypeScript's own compiler owns its dead-code gate (noUnused*), so ESLint's JavaScript-only
-// unused-binding rules, which misread type positions, run for JavaScript alone.
 const JAVASCRIPT_DEAD_CODE = { 'no-unused-vars': ['error', { args: 'all', caughtErrors: 'all' }],
   'no-unused-private-class-members': 'error' };
 const LANGUAGES = {
@@ -19,16 +16,11 @@ const LANGUAGES = {
 const FUNCTION_VALUES = new Set(['ArrowFunctionExpression', 'FunctionExpression']);
 const TYPE_DECLARATIONS = new Set(['TSInterfaceDeclaration', 'TSTypeAliasDeclaration']);
 
-// A statement the compiler erases leaves nothing to execute, so a module made only of them has no
-// coverage points to report.
 function erased(statement) {
   return TYPE_DECLARATIONS.has(statement.type) || statement.importKind === 'type' || statement.exportKind === 'type'
     || (statement.type === 'ExportNamedDeclaration' && TYPE_DECLARATIONS.has(statement.declaration?.type));
 }
 
-// ESLint scores a class field's non-function initializer as its own code path at the value. The
-// TypeScript join reads lines, so that path gets a row there; the JavaScript join matches V8
-// function literals, which an initializer is not, so JavaScript keeps refusing it as unjoinable.
 function initializerRow(field) {
   const value = field.value;
   return { id: `${field.key?.name || '<initializer>'}:${value.loc.start.line}:${value.loc.start.column}`,
@@ -62,11 +54,6 @@ function collectFunctions(found, language) {
         },
         ':function'(node) {
           const parent = node.parent;
-          // Object properties and class methods have their diagnostics reported on the key, where
-          // ESLint's astUtils.getFunctionHeadLoc puts them; rows must sit there too or the messages
-          // join to the enclosing function. PropertyDefinition is excluded on purpose: ESLint scores
-          // a class-field initializer twice against this one row, so that case has no honest anchor
-          // and is left to fail as an unjoinable location rather than a bogus duplicate.
           const isMember = ['MethodDefinition', 'Property'].includes(parent.type);
           const declaration = isMember ? parent : node;
           const name = node.id?.name || parent.key?.name || parent.key?.value || parent.id?.name || '<anonymous>';
@@ -88,11 +75,6 @@ function collectFunctions(found, language) {
 }
 
 
-// The runtime join matches a row against V8's own function literal, which starts at the concise
-// method's key but at the function itself for an arrow or function expression used as a property
-// value. A class element's parser consumes one leading `static` token before the literal begins,
-// even when `static` is the method's own name. So the runtime anchor and the diagnostic anchor
-// above are different concerns and only agree by coincidence.
 function literalStart(sourceCode, node) {
   const parent = node.parent;
   const concise = parent.type === 'MethodDefinition'
@@ -117,8 +99,6 @@ function methodAt(rows, message) {
       (row.end_line === message.line && row.end_column >= message.column - 1);
     return startsBefore && endsAfter;
   }).sort((left, right) => (left.end - left.start) - (right.end - right.start));
-  // Two rows sharing one diagnostic anchor cannot be told apart from a message's location, however
-  // far apart the runtime ranges they also carry are.
   const ambiguous = inside.length > 1 && ['line', 'column', 'end_line', 'end_column']
     .every(key => inside[0][key] === inside[1][key]);
   if (!inside.length || ambiguous) {
@@ -184,7 +164,6 @@ if (require.main === module) {
   const fs = require('node:fs');
   const [source, kind] = [fs.readFileSync(0, 'utf8'), process.argv[2] ?? 'commonjs'];
   const row = analyze(source, kind);
-  // The line-joined TypeScript coverage scores top-level statements as the module's own callable.
   if (LANGUAGES[kind].lineJoined) row.module = moduleMetrics(source, kind);
   process.stdout.write(JSON.stringify(row));
 }

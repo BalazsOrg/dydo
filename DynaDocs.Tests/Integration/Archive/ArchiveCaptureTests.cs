@@ -3,14 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// What a worktree archive keeps (dydo/reference/dydo-commands-worktrees.md, dydo archive): every
-/// file, ignored and untracked included, empty folders, links and modes, the index with partially
-/// staged and working versions apart, in a versioned manifest and a self-contained bundle; no commit
-/// made; links recorded without being followed; the saved git settings reaching the restored
-/// worktree; restore refusing when shared settings changed. Each round trip collects the source
-/// repository's garbage before restoring, so only what the archive holds can come back.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveCaptureTests : ArchiveCaseBase
@@ -67,7 +59,6 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
         var stashed = GitIn(tree, "rev-parse", ":3:shared.txt");
         File.WriteAllText(Path.Combine(tree, "shared.txt"), "resolved by hand\n");
         GitIn(tree, "add", "shared.txt");
-        // Only resolve-undo still holds the stashed version once the stash itself is gone.
         GitIn(tree, "stash", "drop", "-q");
         var before = TreeState.Of(tree);
 

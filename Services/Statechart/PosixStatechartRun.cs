@@ -19,7 +19,6 @@ internal static class PosixStatechartRun
         return await owner.HandoffAsync(start, continuation);
     }
 
-    // The checking runtime's launch: its configuration in the owned stage, the owned temp as its scratch, the caller as its cwd.
     internal static async Task<ProcessStartInfo> CheckingAsync(StatechartRequest request, StatechartDependencies dependencies,
         string payload, StatechartLifetime owner, ProcessStartInfo executable, string? completedRequest, CancellationToken token)
     {

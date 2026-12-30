@@ -2,16 +2,11 @@ namespace DynaDocs.Services.Merge;
 
 using static DytestCoverage;
 
-/// <summary>
-/// What of a PR DYTEST covers, by the profile on the target and the one in the combined tree. A change that takes code out of
-/// what DYTEST checks is refused here, whether the profile drops the file or the file goes: nothing else would say so.
-/// </summary>
 internal sealed record DytestScope(DytestCoverage Coverage, IReadOnlyList<string> Covered, IReadOnlyList<string> Gone, int Others)
 {
     private const int Named = 5;
     private const string InAnotherPr = "in a PR of its own, and merge that one first";
 
-    /// <exception cref="MergeStop">What DYTEST covers cannot be told, or the PR takes code out of it.</exception>
     public static DytestScope Of(MergedChange merged, string? targetProfile)
     {
         var kept = merged.Files.Where(file => file.Status != "D").Select(file => file.Path).ToList();
@@ -21,7 +16,6 @@ internal sealed record DytestScope(DytestCoverage Coverage, IReadOnlyList<string
             throw MergeStop.Refused($"the PR changes {List(unlisted)} and takes it off what {ProfileName} has DYTEST check; "
                 + $"change the profile {InAnotherPr}");
 
-        // Nobody can tell a file that moved from one that went while another came, so no guess is made: neither passes unasked.
         var gone = merged.Files.Where(file => file.Status == "D" && before.Covers(file.Path)).Select(file => file.Path).ToList();
         var added = merged.Files.Where(file => file.Status == "A" && Measures(file.Path) && !now.Covers(file.Path) && !now.IsTest(file.Path))
             .Select(file => file.Path).ToList();
@@ -36,7 +30,6 @@ internal sealed record DytestScope(DytestCoverage Coverage, IReadOnlyList<string
     public static string List(IReadOnlyList<string> paths) =>
         string.Join(", ", paths.Take(Named)) + (paths.Count > Named ? $" and {paths.Count - Named} more" : "");
 
-    // A profile nobody can read stops a PR it could matter to: one that changes source, or the profile itself.
     private static DytestCoverage Now(MergedChange merged, string? targetProfile, List<string> kept)
     {
         if (TryRead(merged.Profile, out var error) is { } now)
@@ -44,12 +37,10 @@ internal sealed record DytestScope(DytestCoverage Coverage, IReadOnlyList<string
         var source = kept.Exists(Measures);
         if (!source && !kept.Contains(ProfileName))
             return Unread($"{ProfileName} cannot be read ({error}), and the PR changes no source");
-        // On a target whose profile is broken too, a PR that repairs it and changes source it does not list is still refused.
         var way = source && TryRead(targetProfile, out _) == null ? $"repair the profile {InAnotherPr}" : "correct it in this PR";
         throw MergeStop.Refused($"{ProfileName} in the combined tree cannot be read, so what DYTEST covers is unknown: {error}; {way}");
     }
 
-    // The PR that only repairs the target's profile has to land; one that also changes source now off the list might be hiding it.
     private static DytestCoverage Before(string? targetProfile, IEnumerable<string> uncovered)
     {
         if (TryRead(targetProfile, out var error) is { } before)

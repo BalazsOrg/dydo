@@ -36,7 +36,6 @@ public static class ArchiveCommand
         return command;
     }
 
-    /// <summary><c>archive clean</c>, also under its former top-level name; <paramref name="first"/> may answer instead.</summary>
     internal static Command Clean(string name, string description, string directory, SafeDeleteDependencies dependencies, TextWriter output,
         Func<ParseResult, int?> first)
     {

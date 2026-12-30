@@ -10,11 +10,9 @@ export const LARGE_PROJECT = '2ecbc168-2a42-482d-9b1b-a29537985ca5';
 export const SCENARIO_PROJECT = '19bea6b6-c574-4b40-896e-bdb94d5cea9c';
 
 export interface Served {
-  /** The fixture served for a Project id; change it between reloads. An `error-` file answers 502. */
   graphs: Record<string, string>;
 }
 
-/** Serves the committed fixtures as the `dydo map` HTTP API. */
 export async function serveFixtures(page: Page): Promise<Served> {
   const served: Served = { graphs: { [LARGE_PROJECT]: 'graph-large.json', [SCENARIO_PROJECT]: 'graph-scenario.json' } };
   const json = (route: Route, status: number, body: unknown) =>
@@ -35,19 +33,16 @@ export async function serveFixtures(page: Page): Promise<Served> {
   return served;
 }
 
-/** A Project's map; it opens with only the `expanded` plates expanded. */
 export function mapUrl(project: string, focus?: string, expanded: Iterable<string> = []): string {
   const plates = [...expanded].map((id) => `&expanded=${id}`).join('');
   return `/?team=${DYDO_TEAM}&project=${project}${focus === undefined ? '' : `&focus=${focus}`}${plates}`;
 }
 
-/** Every issue of a graph that has a child in it, so a map opened with all of them expanded draws every issue. */
 export function everyPlate(graph: Graph): string[] {
   const ids = new Set(graph.issues.map((issue) => issue.id));
   return [...new Set(graph.issues.flatMap((issue) => (issue.parentId !== null && ids.has(issue.parentId) ? [issue.parentId] : [])))];
 }
 
-/** The node drawn for an issue: a card, a plate header or an external card. */
 export function node(page: Page, identifier: string) {
   return page.locator(`.react-flow__node:has(> [data-identifier="${identifier}"])`);
 }

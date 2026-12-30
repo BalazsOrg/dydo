@@ -1,15 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// Bypass detection: command substitution, a base64 or hex decode, variable expansion and embedded
-/// newlines each warn and the command proceeds; with an extracted write, delete, move, copy or
-/// permission change the command is refused, since the path it would touch cannot be verified
-/// (dydo/understand/guard-system-bash.md Layer 2 part 4).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellBypassTests : LiteralDataCaseBase
 {
-    // Each pattern alone, next to a read or nothing at all: a WARNING naming it, and the call runs.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 command substitution, base64 or hex decode, variable expansion and embedded newlines each warn on stderr and the command proceeds (cat $FILE)")]
     [InlineData("Bash", "cat $FILE", "variable")]
@@ -30,8 +23,6 @@ public sealed class GuardShellBypassTests : LiteralDataCaseBase
         Assert.StartsWith("WARNING:", warning.Trim());
     }
 
-    // With each kind of extracted change the destination cannot be verified: refused outright. No
-    // row names a guarded path, so only the bypass rule can refuse it.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 any bypass pattern with an extracted write, delete, move, copy or permission change is blocked outright (echo x > $OUT)")]
     [InlineData("Bash", "echo x > $OUT")]
@@ -52,7 +43,6 @@ public sealed class GuardShellBypassTests : LiteralDataCaseBase
     public async Task PatternWithAnExtractedChange_IsRefusedAsUnverifiable(string tool, string command, string? agentId = null) =>
         await AssertUnverifiableWriteRefused(tool, command, agentId);
 
-    // The same changes to literal paths, with no pattern: nothing to verify, so they run.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 the refusal needs the bypass pattern: the same change to a literal path with no pattern proceeds")]
     [InlineData("echo x > out.md")]

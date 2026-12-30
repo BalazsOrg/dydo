@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.Merge;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Merge;
 
-/// <summary>
-/// A canned GitHub for <c>dydo merge</c>: each method and path answers with its registered replies in
-/// order, the last one repeating, or from the request body when a route answers from state. A call
-/// nothing was registered for fails the test.
-/// </summary>
 internal sealed class FakeGitHub : IGitHubApi
 {
     private readonly Dictionary<string, Func<JsonObject?, GitHubReply>> _routes = [];
@@ -28,7 +23,6 @@ internal sealed class FakeGitHub : IGitHubApi
 
     public static GitHubReply Reply(int status, string json) => Reply(status, JsonNode.Parse(json));
 
-    /// <summary>What <see cref="GhApi"/> makes of a gh that printed this answer and ended with this exit code and error.</summary>
     public static GitHubReply Gh(int status, string body, int exit = 0, string error = "", bool graphQl = false) =>
         GhApi.Parse($"HTTP/2.0 {status} \r\nContent-Type: application/json; charset=utf-8\r\n\r\n{body}", error, exit, graphQl);
 
@@ -38,7 +32,6 @@ internal sealed class FakeGitHub : IGitHubApi
         var key = Key(method, path);
         if (!_routes.TryGetValue(key, out var answer))
             throw new InvalidOperationException($"unexpected GitHub call: {key}");
-        // Through text, as gh's output arrives, so values read as they do from GitHub.
         var reply = answer(body?.DeepClone().AsObject());
         return reply with { Json = reply.Json == null ? null : JsonNode.Parse(reply.Json.ToJsonString()) };
     }

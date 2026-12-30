@@ -5,15 +5,6 @@ using System.Text.Json;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The post-write hook as a host spawns it (dydo/understand/guard-system-hook.md, After a Write Lands):
-/// <c>dotnet dydo.dll guard --host claude --post-write</c> on Claude, <c>guard --post-write</c> on
-/// Codex. Program.cs starts it on a command of its own, so only a spawned process shows its own
-/// startup, its payload wait, its deadline and what it does with a FIFO or a deleted working
-/// directory. The in-process lane is the guard-hook area's (<c>GuardHookSkillCommentTests</c>).
-/// Every process gets scratch homes (<see cref="HostIsolation"/>) and runs in folders under
-/// <see cref="FixtureRoot"/>; each run is killed, and its case failed, past <see cref="Bound"/>.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class GuardPostWriteProcessTests : IDisposable
 {
@@ -24,7 +15,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
 
     private readonly string _dllPath;
     private readonly List<string> _folders = [];
-    // A temp folder FixtureRoot refuses fails here, before anything is allocated.
     private readonly HostIsolation _host = new(FixtureRoot.Path);
 
     public GuardPostWriteProcessTests(EndToEndFixture fixture) => _dllPath = fixture.DllPath;
@@ -34,12 +24,11 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         foreach (var folder in _folders)
         {
             try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-            catch (IOException) { /* a folder another process still holds is left for the OS */ }
+            catch (IOException) { }
         }
         _host.Dispose();
     }
 
-    // A skill file with a credit and another comment, past the token limit, earns all three notices.
     [Theory]
     [Trait("Job", "trap: DYD-4705 the post-write hook was parsed with the whole guard command, subcommands included; on Claude's and Codex's argv it needs none to give its notices, and is silent otherwise")]
     [InlineData("claude")]
@@ -77,7 +66,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.True(result.ExitCode != 0 && result.Stderr.Contains("'--action'"), $"exit {result.ExitCode}\n{result.Stdout}{result.Stderr}");
     }
 
-    // sh enters the folder, deletes it, and execs the hook with the host's own argv.
     [SkippableTheory]
     [Trait("Job", "trap: DYD-1898 the wired hook aborted at CLI startup when its working directory had been deleted; on Claude's and Codex's argv it must exit 0 and still nudge")]
     [InlineData("claude")]
@@ -98,9 +86,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.Contains("third-party-notices/", context);
     }
 
-    // The payload lands 3.5 s after the start. The lane's 4 s wait begins only once the process has
-    // started, so it always holds the payload; a wait of 2 s or less ends first unless startup
-    // itself takes 1.5 s.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md the post-write hook waits up to 4 seconds for its payload, on Claude's and Codex's argv; trap: DYD-1898 a payload arriving after the guard's 500 ms stdin wait dropped the nudge")]
     [InlineData("claude")]
@@ -116,8 +101,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.Contains("skills/grill/SKILL.md:2:", Context(result));
     }
 
-    // stdin stays open with no payload until the process is gone. The 4 s wait ends inside the 5 s
-    // deadline, so the hook completes normally; a longer wait runs into the deadline and warns.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md the post-write hook waits at most 4 seconds for its payload, inside the 5-second deadline: with stdin held open and no payload it exits 0 with no notice and no deadline warning, on Claude's and Codex's argv")]
     [InlineData("claude")]
@@ -162,9 +145,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.True(result.Elapsed < TimeSpan.FromSeconds(4), $"took {result.Elapsed}");
     }
 
-    // A FIFO at the second project's dydo.json blocks the check in its config read, past the deadline.
-    // The process lives at least the 5 s deadline, and under 8.5 s: 3.5 s for startup and exit, so a
-    // deadline of 9 s fails it however fast the host.
     [SkippableFact]
     [Trait("Job", "contract: guard-system-hook.md the check runs under a 5-second deadline, past which it is abandoned with a warning and still shows each comment whose marker it claimed; trap: DYD-1895/DYD-1898 a FIFO at a second project's dydo.json hung the check, and its timeout spent the first file's marker unseen")]
     public void ACheckPastItsDeadline_ShowsWhatItFound()
@@ -194,7 +174,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         var goodSkill = Write(good, "skills/grill/SKILL.md", $"# Grill\n{Credit}\n");
         var broken = Project();
         var brokenSkill = Write(broken, "skills/tdd/SKILL.md", $"# TDD\n{Credit}\n");
-        // Where broken's markers go is a file, so no marker can be written there.
         var markers = Path.Combine(broken, "dydo", "_system", ".local");
         if (Directory.Exists(markers)) Directory.Delete(markers, recursive: true);
         File.WriteAllText(markers, "not a directory");
@@ -206,8 +185,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.DoesNotContain("skills/tdd/SKILL.md", Context(result));
     }
 
-    // {P} is the project. A PreToolUse-shaped call the PreToolUse lane would refuse, a malformed
-    // payload, and one nested past every parser's depth.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md --post-write chooses the lane before the payload is read, so no payload, however malformed or deeply nested, leads it into a refusal: every outcome is exit 0 with no decision")]
     [InlineData("claude", "offlimits")]
@@ -236,8 +213,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.DoesNotContain("BLOCKED", result.Stdout + result.Stderr);
     }
 
-    // ---- Fixture ----
-
     private static void SkipWithoutPosixTools() =>
         Skip.If(OperatingSystem.IsWindows(), "FIFOs and a deletable working directory need a POSIX host");
 
@@ -250,7 +225,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         return folder;
     }
 
-    // A dydo project made by dydo init none, with no dydo.json above it.
     private string Project()
     {
         var project = Folder("dydo-e2e-postwrite-");
@@ -291,7 +265,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
             tool_input = new { file_path = path },
         });
 
-    // Codex's apply_patch, updating both files, run from the first project.
     private static string Patch(string cwd, string first, string second) =>
         JsonSerializer.Serialize(new
         {
@@ -299,7 +272,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
             tool_input = new { command = $"*** Begin Patch\n*** Update File: {first}\n@@\n+x\n*** Update File: {second}\n@@\n+x\n*** End Patch\n" },
         });
 
-    // The additionalContext of the one PostToolUse object on stdout; null when stdout is empty.
     private static string? Context(Outcome result)
     {
         if (result.Stdout.Trim().Length == 0)
@@ -312,8 +284,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
 
     private sealed record Outcome(int ExitCode, string Stdout, string Stderr, TimeSpan Elapsed);
 
-    // Runs the process in workingDirectory, a folder of the case's own, with stdin written after
-    // delay; killed, and the case failed, past Bound.
     private Outcome RunIn(string workingDirectory, string stdin, TimeSpan delay, string file, string[] arguments)
     {
         var start = new ProcessStartInfo(file)
@@ -334,7 +304,6 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
-        // The payload is written aside, so the bound below covers a process that never reads it.
         _ = Task.Run(async () =>
         {
             await Task.Delay(delay);
@@ -343,7 +312,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
                 await process.StandardInput.WriteAsync(stdin);
                 process.StandardInput.Close();
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException) { /* the process is gone */ }
+            catch (Exception e) when (e is IOException or InvalidOperationException) { }
         });
         if (!process.WaitForExit(Bound))
         {

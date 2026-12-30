@@ -1,17 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// The protected tier through the shell: every extracted operation that is not a read of a protected
-/// path is refused, naming the operation, and reading one passes. dydo's own commands and git pass,
-/// and meet the checks for any path they name (dydo/understand/guard-system-paths.md Protected,
-/// guard-system-bash.md part 5, files-off-limits.md Protected Patterns).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
 {
-    // The kind, in the spec's words, and the command each refusal's Detected line names, and the path.
-    // A move or copy changes both ends: a protected file moved away, copied over or copied out
-    // (DYD-1734's cut rows). Creating a link and clearing content are writes.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md every shell operation that is not a read of a protected path is refused - write, delete, move, copy, permission change - with Detected naming that kind and its command; the whitelist does not apply; every caller")]
     [InlineData("Bash", "echo x > dydo/index.md", "dydo/index.md", "write", ">", null)]
@@ -60,7 +51,6 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
         Assert.Equal(commandWord, detected.Groups["command"].Value.TrimEnd());
     }
 
-    // The one Detected line the spec prints in full (guard-system-paths.md).
     [Fact]
     [Trait("Job", "contract: guard-system-paths.md a sed -i on a protected path is refused as Detected: Write via sed -i")]
     public async Task ProtectedPath_SedInPlace_IsDetectedAsAWriteViaSedI()
@@ -74,7 +64,6 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
         Assert.Contains("Detected: Write via sed -i", reason);
     }
 
-    // Claude Code hands absolute paths; the protected tier matches one inside the project as repo-relative.
     [Fact]
     [Trait("Job", "contract: guard-system-paths.md a shell change to a protected file named by its absolute path inside the project is refused, and reading it that way passes")]
     public async Task ProtectedPath_ByItsAbsolutePath_IsRefusedForAChangeOnly()
@@ -109,8 +98,6 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
         (await ShellCallAsync(tool, command, agentId)).AssertPreToolUseAllowed();
     }
 
-    // dydo's own commands rewrite what they manage and name no path, so they pass; a path one does
-    // name, through a redirection, meets the tiers like any other command's.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md a dydo command line has no file path to extract and passes, while the path checks apply to dydo's own commands for any path they name")]
     [InlineData("dydo index", "allow")]
@@ -130,8 +117,6 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
         else AssertOffLimits(result.AssertPreToolUseDenied(), ".env*");
     }
 
-    // Git is no file operation the shell rules extract: it changes no file these commands name, so a
-    // protected path it reads or stages is no write (DYD-1734's cut rows, carried in).
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 5 extracts file operations from the commands that read, write, delete, copy, move or change permissions; the git commands the shell rules pass are allowed, a protected path they read included")]
     [InlineData("Bash", "git stash")]

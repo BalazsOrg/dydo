@@ -6,8 +6,6 @@ using System.Text.RegularExpressions;
 /// <summary>The bodies, tokens and operands the nudges' reading decides on.</summary>
 public partial class BashCommandAnalyzer
 {
-    // Re-reading an executable string must not turn an originally unquoted match into data.
-    // Unsupported concatenated strings stay counted even if the shell could eventually quote them.
     private static bool ScriptWordIsQuoted(ShellReader.Command command, int word)
     {
         var pattern = command.Source.Posix ? PosixScriptWordRegex() : PowerShellScriptWordRegex();
@@ -43,16 +41,12 @@ public partial class BashCommandAnalyzer
             && (raw[1] == '"' || raw[2..at].Count(c => c == '\'') % 2 == 0);
     }
 
-    // Project only completed immediate tokens. In particular, the selected descendant marker is
-    // replaced by its own edge's insertion site; child quotes never become parent quote state.
     private static (string Text, int Position)? BodySurface(ShellReader.Body body, int position)
     {
         var source = body.Owner.Source;
         if (!source.Contains(body.Whole) || !source.Contains(body.Content)
             || position < body.Content.Start.Value || position >= body.Content.End.Value)
             return null;
-        // Heredocs need only provenance validation. Their Whole ranges overlap when one
-        // command declares many bodies; copying those ranges would revisit every prefix.
         var surface = body.Kind == ShellReader.BodyKind.Heredoc ? null : new StringBuilder();
         var cursor = body.Whole.Start.Value;
         var projected = position - cursor;
@@ -140,7 +134,6 @@ public partial class BashCommandAnalyzer
         return at == words.Length || (words[at] == "--" && words.Skip(at + 1).All(w => !w.StartsWith('-')));
     }
 
-    // Interpolation or concatenation is not a literal data operand. Its raw match stays counted.
     [GeneratedRegex("\\A(?:'[^']*'|\"[^\"$`]*\")\\z")]
     private static partial Regex LiteralNudgeQuoteRegex();
 

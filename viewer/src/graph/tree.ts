@@ -1,6 +1,5 @@
 import type { Issue } from '../api/types';
 
-/** Which ticket holds which, among those handed over; one whose parent is not among them stands on top. */
 export class IssueTree {
   private readonly parent = new Map<string, string>();
   private readonly childMap = new Map<string, Issue[]>();
@@ -32,7 +31,6 @@ export class IssueTree {
     return this.parent.get(id) ?? null;
   }
 
-  /** The issue and every issue above it, outermost first. */
   path(id: string): string[] {
     const path = [id];
     for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) path.unshift(up);

@@ -5,7 +5,6 @@ using SonarAnalyzer.CSharp.Metrics;
 
 namespace GateMetrics;
 
-/// <summary>Authored fragments and synthesized bodies are classified from semantic declarations.</summary>
 public static class SourceBehavior
 {
     public static BehaviorFacts Collect(Compilation compilation, IReadOnlyList<SyntaxTree> trees, string root)

@@ -2,13 +2,8 @@ namespace DynaDocs.Services.Usage;
 
 using System.Text.Json;
 
-/// <summary>
-/// Reads every enabled account's usage through CLIProxyAPI, ported from LC's prioritise.py (LC-1283,
-/// LC-1421). One account that cannot be read says why and leaves the others standing.
-/// </summary>
 internal static class UsageReader
 {
-    /// <exception cref="UsageUnavailableException">No account could be listed.</exception>
     public static async Task<List<AccountUsage>> ReadAsync(UsageSource source, DateTimeOffset now, CancellationToken ct)
     {
         using var proxy = new UsageProxyClient(source);
@@ -16,7 +11,6 @@ internal static class UsageReader
         if (list.RootElement.Field("files") is not { ValueKind: JsonValueKind.Array } files)
             throw new UsageUnavailableException("CLIProxyAPI sent an unreadable account list");
 
-        // The proxy lists accounts by file name, so an account keeps its number from run to run.
         var reads = files.EnumerateArray()
             .Where(entry => entry.Field("disabled") is not { ValueKind: JsonValueKind.True })
             .GroupBy(ProviderOf)
@@ -59,7 +53,6 @@ internal static class UsageReader
         return await proxy.ReadUsageAsync(provider, authIndex, ct);
     }
 
-    // The proxy lets a user name a provider, so only the names dydo itself knows are printed.
     private static string ProviderOf(JsonElement entry) =>
         entry.Field("provider").AsText()?.ToLowerInvariant() is { } provider && UsageProxyClient.Reads(provider) ? provider : "other";
 }

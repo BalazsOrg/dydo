@@ -1,12 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-/** What an element says of itself: `data-tip` always, and `data-tip-full` first while part of that text is cut off. */
 const HOST = '[data-tip], [data-tip-full]';
 const DELAY = 400;
-/** The space kept to the element and to the edge of the window. */
 const GAP = 6;
 const MARGIN = 8;
-/** A longer list ends in how many more there are, and so does one with no room for this many. */
 const LINES = 16;
 
 interface Tip {
@@ -14,7 +11,6 @@ interface Tip {
   text: string;
 }
 
-/** The map's only tooltip. It opens on the element pointed at or reached by keyboard, follows it, and takes no pointer events. */
 export function Tooltip() {
   const id = useId();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -50,7 +46,6 @@ export function Tooltip() {
   );
 }
 
-/** Reports the tip to show, or null, as the pointer and the keyboard move. */
 function watch(show: (tip: Tip | null) => void): () => void {
   let pointed: Element | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -77,7 +72,6 @@ function watch(show: (tip: Tip | null) => void): () => void {
   };
   const onFocus = ({ target }: FocusEvent) => {
     if (!(target instanceof Element) || !target.matches(':focus-visible')) return;
-    // A card reached by keyboard says its title in full.
     const host = target.closest(HOST) ?? target.querySelector(':scope > * > .title[data-tip-full], :scope > * > .card-name > .title');
     if (host === null) return;
     clearTimeout(timer);
@@ -87,7 +81,6 @@ function watch(show: (tip: Tip | null) => void): () => void {
     if (key === 'Escape') close();
   };
 
-  // Capture: the map stops some of these from bubbling to the document.
   const listeners = { pointerover: onPointer, pointerout: onLeave, pointerdown: close, wheel: close, focusin: onFocus, focusout: close, keydown: onKey };
   const all = Object.entries(listeners) as [string, EventListener][];
   for (const [type, listener] of all) document.addEventListener(type, listener, { capture: true, passive: true });
@@ -103,11 +96,9 @@ function textOf(host: Element): string | null {
   return text === '' ? null : text;
 }
 
-/** Whether the element or something in it hides part of its text. */
 function isCut(host: Element): boolean {
   return [host, ...host.querySelectorAll('*')].some((element) => {
     const { overflowX, overflowY } = getComputedStyle(element);
-    // Letters reach a little below their line without being cut.
     return (overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) || (overflowY !== 'visible' && element.scrollHeight > element.clientHeight + 4);
   });
 }
@@ -117,7 +108,6 @@ function isInView(host: Element): boolean {
   return right >= 0 && bottom >= 0 && left <= window.innerWidth && top <= window.innerHeight;
 }
 
-/** Under the element, or above it where there is more room, and always whole inside the window. */
 function place(box: HTMLElement, host: Element) {
   const at = host.getBoundingClientRect();
   const { width, height } = box.getBoundingClientRect();
@@ -128,12 +118,10 @@ function place(box: HTMLElement, host: Element) {
   box.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
 }
 
-/** A whole pixel, so that the text is sharp, and never past the last one there is room for. */
 function clamp(wanted: number, last: number): number {
   return Math.max(MARGIN, Math.min(Math.round(wanted), Math.floor(last - MARGIN)));
 }
 
-/** Writes as many of the lines as have room in the window. */
 function fill(box: HTMLElement, lines: string[]) {
   const first = lines.length <= LINES ? lines.length : LINES - 1;
   for (let shown = first; shown > 0; shown--) {

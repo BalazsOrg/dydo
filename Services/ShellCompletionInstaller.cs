@@ -27,16 +27,10 @@ public static class ShellCompletionInstaller
         }
         catch
         {
-            // Best-effort: never fail init
             return null;
         }
     }
 
-    /// <summary>
-    /// Adds the completion block to a profile that lacks it. The marker check and the write share one
-    /// exclusive handle on the profile, so installs running at once add one block between them. A
-    /// profile that stays locked, or that cannot be locked, throws and is left untouched.
-    /// </summary>
     public static string? InstallToProfile(string shell, string profilePath)
     {
         var sourcingLine = shell switch
@@ -66,7 +60,6 @@ public static class ShellCompletionInstaller
             || AppendBlock(profile, bytes, block, encoding);
     }
 
-    // The profile as an exclusive handle, or null when there was none and this call wrote it.
     private static FileStream? OpenOrCreate(string profilePath, string block)
     {
         var waited = Stopwatch.StartNew();
@@ -81,7 +74,7 @@ public static class ShellCompletionInstaller
             }
             catch (IOException) when (waited.Elapsed < LockWait)
             {
-                Thread.Sleep(10); // another install holds the profile, or has just created it
+                Thread.Sleep(10);
             }
         }
     }
@@ -147,7 +140,7 @@ public static class ShellCompletionInstaller
         if (bytes.AsSpan().IndexOf(encoding.GetBytes(Marker)) >= 0)
             return false;
 
-        profile.Seek(0, SeekOrigin.End); // the end as it is now: a program that ignores the lock may have added text
+        profile.Seek(0, SeekOrigin.End);
         profile.Write(encoding.GetBytes(block));
         return true;
     }
@@ -158,7 +151,6 @@ public static class ShellCompletionInstaller
         if (offsets.Count == 0)
             return false;
 
-        // Splice bytes instead of rewriting text: unrelated profile bytes may not decode cleanly.
         using var migrated = new MemoryStream();
         var start = 0;
         foreach (var offset in offsets.Order())
@@ -214,15 +206,9 @@ public static class ShellCompletionInstaller
     // QUIRK(bash): a login shell reads only the first it finds of its three profiles, so one put before the user's own would hide it.
     private static readonly string[] BashProfiles = [".bashrc", ".bash_profile", ".bash_login"];
 
-    /// <summary>
-    /// The profile the user's shell reads, or nulls when no known shell is named or the folder that
-    /// holds its profile is missing or not a full path: a path built on that would land in the working
-    /// directory (DYD-3049).
-    /// </summary>
     internal static (string? Shell, string? ProfilePath) SelectProfile(
         string? shell, bool windows, Func<Environment.SpecialFolder, string> folder, Func<string, bool> exists)
     {
-        // $SHELL decides on every platform, so Git Bash on Windows gets its own profile.
         if (Names(shell, "zsh"))
             return Under(Environment.SpecialFolder.UserProfile, "zsh", home => Path.Combine(home, ".zshrc"));
 

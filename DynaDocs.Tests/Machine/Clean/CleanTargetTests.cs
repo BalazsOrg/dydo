@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 using System.Diagnostics;
 using static CleanCase;
 
-/// <summary>
-/// Which worktrees <c>dydo archive clean</c> takes, which it never touches, the line it prints for each, and
-/// its exit code (dydo-commands-archive-clean.md, dydo archive clean).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanTargetTests : IDisposable
 {
@@ -31,7 +27,6 @@ public sealed class CleanTargetTests : IDisposable
         Assert.True(Directory.Exists(tree));
     }
 
-    // Merged on origin only, so the line names the branch as deleted.
     [Theory]
     [InlineData("path")]
     [InlineData("branch")]
@@ -65,8 +60,6 @@ public sealed class CleanTargetTests : IDisposable
         Assert.True(Directory.Exists(tree));
     }
 
-    // Each row's reason names what the spec names: the main checkout, the current directory, the
-    // lock, the running process, the dydo.json.
     [Theory]
     [InlineData("main checkout", "main checkout")]
     [InlineData("current directory", "current directory")]
@@ -96,7 +89,7 @@ public sealed class CleanTargetTests : IDisposable
         Process? user = null;
         switch (kind)
         {
-            case "main checkout": // run from a linked worktree beside it, so the main checkout is not the current directory
+            case "main checkout":
                 Environment.CurrentDirectory = _case.AddWorktree("elsewhere", Path.Combine(_case.Root, "elsewhere"));
                 break;
             case "current directory":
@@ -107,7 +100,7 @@ public sealed class CleanTargetTests : IDisposable
                 break;
             case "busy":
                 if (!OperatingSystem.IsLinux() && !OperatingSystem.IsWindows())
-                    return; // documented: macOS has no busy-worktree detection
+                    return;
                 user = StartIn(Directory.CreateDirectory(Path.Combine(tree, "sub")).FullName);
                 break;
             case "dydo.json at HEAD":
@@ -207,8 +200,6 @@ public sealed class CleanTargetTests : IDisposable
         Assert.EndsWith("never ask the user to delete one.", stdout.TrimEnd());
     }
 
-    // A process whose working directory is inside the tree, as a shell left standing there would be.
-    // Not git: git moves its own working directory to the worktree's top.
     private static Process StartIn(string tree)
     {
         var start = new ProcessStartInfo("cat")

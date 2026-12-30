@@ -2,11 +2,6 @@ namespace DynaDocs.Services.Merge;
 
 using DynaDocs.Utils;
 
-/// <summary>
-/// The located dydo project's checkout, the GitHub repository its origin names, and the branch its
-/// local <c>origin/HEAD</c> names (null when unset). git runs isolated, so an inherited <c>GIT_DIR</c>
-/// or <c>GIT_CONFIG_*</c> cannot point the merge at another repository.
-/// </summary>
 internal sealed record MergeCheckout(string Root, OriginRepository Origin, string? OriginHead)
 {
     private const string NoProject = "no dydo project here; run dydo merge from a checkout of the project's repository";
@@ -32,8 +27,6 @@ internal sealed record MergeCheckout(string Root, OriginRepository Origin, strin
             head.Ok && originHead.StartsWith(remoteBranches, StringComparison.Ordinal) ? originHead[remoteBranches.Length..] : null);
     }
 
-    // The repository here must be the project's own, rooted at dydo.json: not one nested inside the
-    // project, nor one holding the project in a subfolder. Both paths come from git, so they compare as text.
     private static bool IsProjectCheckout(string currentDirectory, string root)
     {
         var here = Git(currentDirectory, "rev-parse", "--show-toplevel");

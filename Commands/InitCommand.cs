@@ -129,8 +129,6 @@ public static partial class InitCommand
             Console.WriteLine($"  {completionResult}");
     }
 
-    // Join wires this machine's integration into an already-initialized project (a fresh clone,
-    // or a second integration) without re-scaffolding or overwriting the tree.
     internal static int ExecuteJoin(string integration, Action? beforeConfigCommit = null)
     {
         if (!IsValidIntegration(integration))
@@ -164,8 +162,6 @@ public static partial class InitCommand
 
             UpdateGitignore(projectRoot, ConfigFileLocator.RootFolder(config?.Structure.Root ?? ""), integrations);
 
-            // Joining wires this machine, but the integration set is project state: record it
-            // so dydo.json reflects every integration the project actually uses (issue 0300).
             var pendingConfig = config != null && integrations.Any(name => !config.Integrations.GetValueOrDefault(name))
                 ? config
                 : null;
@@ -218,14 +214,8 @@ public static partial class InitCommand
         };
     }
 
-    // Content is the file's bytes in its own encoding; Notice is the one line init and join print
-    // when a setting overrode the user's value.
     private sealed record HostSetting(string Path, byte[] Content, string? Notice);
 
-    // The edit of each settings file, every one tried here before init writes anything, so a file it must
-    // refuse leaves the project as it was. Each edit reads its file again when it is written: two of the paths
-    // may be one file, and the second edit then builds on the first (DYD-4522). The committed Claude file
-    // comes after the local one, whose edit takes the guard out.
     private static List<Func<HostSetting?>> CheckedHostSettings(string projectRoot, string[] integrations)
     {
         var edits = new List<Func<HostSetting?>>();
@@ -263,8 +253,6 @@ public static partial class InitCommand
         }
     }
 
-    // Each host's guard has its own command, so one file cannot serve both. Links and hard links hide that two
-    // paths are one file; a write to one host's file that changes the other's shows it, and is taken back.
     private static void WriteHostSetting(HostSetting setting, string projectRoot)
     {
         string[] others = setting.Path == Path.Combine(projectRoot, CodexHooks) ? [ClaudeSettings, ClaudeSettingsEntry] : [CodexHooks];
@@ -280,7 +268,6 @@ public static partial class InitCommand
         throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file, which cannot hold each host's own guard hook. It is as it was. Make them two files, then run 'dydo init' again with --join.");
     }
 
-    // A file's bytes in a form that compares by value; null for one that is missing or cannot be read.
     private static string? ContentOf(string path)
     {
         try
@@ -299,14 +286,8 @@ public static partial class InitCommand
     private static InvalidDataException HostSettingError(string path, string required, string found) =>
         new($"Invalid {path}: required {required}; found {found}. The file is as it was, and dydo wrote nothing.");
 
-    // The guard, in both hosts, is committed wiring that works from a fresh clone: Claude's in
-    // .claude/settings.json, Codex's in .codex/hooks.json. settings.local.json stays machine-local
-    // for the allow list init writes there (ruling 2026-10-27, reversing issue 0303).
     private const string ClaudeSettingsEntry = ".claude/settings.local.json";
 
-    // setup-skills.mjs always projects the authored /skills tree into BOTH host-local discovery
-    // directories, regardless of which host is wired; neither is source, so both must stay out of
-    // every project's commits in every init mode, including 'none'.
     private const string ClaudeSkillsEntry = "/.claude/skills/";
     private const string CodexSkillsEntry = "/.agents/skills/";
 

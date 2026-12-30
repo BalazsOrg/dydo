@@ -6,18 +6,10 @@ using System.Runtime.InteropServices;
 using DynaDocs.Services;
 using DynaDocs.Services.Statechart;
 
-/// <summary>
-/// Reads a built assembly's code and names each place that could reach a network without <see cref="NetworkGate"/>. It reads
-/// the instructions, not the source, so an alias, a target-typed `new` or generated code hides nothing. Code may use the
-/// assemblies named here; any other, such as .NET's XML and data readers, which fetch an address themselves, is a finding.
-/// It does not see a call by reflection, a file on a network share, or what a started program or a native library does.
-/// </summary>
 internal static class NetworkUse
 {
     private const BindingFlags Declared = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
-    // What dydo and its libraries are built from, by the names .NET 10 runs them under. To add one, first look for members that
-    // open an address themselves: a parameter that is a Uri or names a machine is found below, a plain string or path is not.
     private static readonly HashSet<string> Assemblies =
     [
         "dydo", "CsToml", "Markdig", "System.CommandLine", "System.IO.Hashing", typeof(NetworkUse).Assembly.GetName().Name!,
@@ -29,10 +21,8 @@ internal static class NetworkUse
         "System.Text.Json", "System.Text.RegularExpressions",
     ];
 
-    // Refused although an assembly above holds them: .NET asks the network whether a certificate is valid.
     private static readonly string[] Refused = ["System.Net", "System.Security.Cryptography.X509Certificates"];
 
-    // Messages, headers, errors and settings of the network assemblies. None of them sends anything without a client or a listener.
     private static readonly HashSet<string> Inert =
     [
         "System.Net.HttpStatusCode", "System.Net.WebUtility", "System.Net.HttpListenerContext", "System.Net.HttpListenerRequest",
@@ -42,15 +32,11 @@ internal static class NetworkUse
         "System.Net.Http.SocketsHttpHandler", "System.Net.Sockets.SocketException",
     ];
 
-    // Other code may use one it was handed, and only the gate can make one.
     private static readonly HashSet<string> Handed = ["System.Net.Http.HttpClient", "System.Net.Http.HttpMessageInvoker", "System.Net.HttpListener"];
 
-    // What stays on this machine although its type could leave it.
     private static readonly (Type User, string Use)[] Local =
     [
-        // The statechart run's pipe to its own child. It always names this machine, ".".
         (typeof(PosixStatechartChannel), "System.IO.Pipes."),
-        // Asks libc for a symbol of glibc's own, to tell glibc from musl.
         (typeof(StatechartRuntime), "System.Runtime.InteropServices.NativeLibrary.Try"),
     ];
 
@@ -63,11 +49,9 @@ internal static class NetworkUse
     private static readonly Dictionary<short, OpCode> OpCodesByValue = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(field => (OpCode)field.GetValue(null)!).ToDictionary(code => code.Value);
 
-    /// <summary>Every place outside the gate, as "type.method: what it uses".</summary>
     public static List<string> Outside(IEnumerable<Type> types) =>
         [.. types.Where(type => Outermost(type) != typeof(NetworkGate)).SelectMany(Findings).Distinct().Order(StringComparer.Ordinal)];
 
-    /// <summary>The gate's own methods that use a network type.</summary>
     public static List<MethodBase> InsideTheGate() =>
         [.. typeof(NetworkGate).GetNestedTypes(Declared).Append(typeof(NetworkGate)).SelectMany(Methods).Where(method => Uses(method).Any())];
 
@@ -107,13 +91,11 @@ internal static class NetworkUse
     private static bool IsHanded(MethodBase called) =>
         called is { IsStatic: false, IsConstructor: false, IsGenericMethod: false } && Handed.Contains(called.DeclaringType?.FullName ?? "");
 
-    // Of .NET's own members in the assemblies above. Uri's own members only read it.
     private static bool TakesAnAddress(MethodBase called) =>
         called.DeclaringType is { IsConstructedGenericType: false } type && type != typeof(UriBuilder) && type != typeof(Uri) && !Inert.Contains(type.FullName ?? "")
         && type.Assembly.GetName().Name!.StartsWith("System.", StringComparison.Ordinal)
         && Declaration(called).GetParameters().Any(parameter => parameter.ParameterType == typeof(Uri) || parameter.Name == "machineName");
 
-    // A value of any type is no address, though the value here is a Uri.
     private static MethodBase Declaration(MethodBase called) =>
         called is MethodInfo { IsGenericMethod: true } method ? method.GetGenericMethodDefinition() : called;
 
@@ -124,7 +106,6 @@ internal static class NetworkUse
         type.FullName is { } name && !Inert.Contains(name) && type.Namespace != "System.Net.Http.Headers"
         && (!Assemblies.Contains(type.Assembly.GetName().Name!) || Refused.Any(space => type.Namespace == space || type.Namespace?.StartsWith(space + ".", StringComparison.Ordinal) == true));
 
-    // Lazy<HttpClient> and HttpClient[] make a client as well as HttpClient does.
     private static IEnumerable<Type> Parts(Type type)
     {
         if (type.HasElementType)

@@ -6,10 +6,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// The app classic branch protection names for a required check (dydo/reference/dydo-commands-delivery.md, Checks). GitHub
-/// lists each check by name in <c>contexts</c>, and with its app in <c>checks</c>, where -1 is any app.
-/// </summary>
 [Collection("Integration")]
 public sealed class ProtectionAppTests : IDisposable
 {
@@ -43,7 +39,6 @@ public sealed class ProtectionAppTests : IDisposable
         Assert.Equal(merges ? [] : ["refused: checks on 0123456789ab are not green: gate from app 15368 missing"], Lines(stderr));
     }
 
-    // Only "off" switches the checks off. A blank level says nothing, so the checks GitHub names beside it still count.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a blank enforcement level was read as no protection, so the app's required check was never asked for")]
     [Trait("Job", "trap: DYD-5094 (a blank enforcement level was read as no protection, so the app's required check was never asked for)")]
@@ -93,7 +88,6 @@ public sealed class ProtectionAppTests : IDisposable
         return required;
     }
 
-    // Read as no tie, each of these would let a status anyone can post meet the check.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("an app a check is tied to went unseen, because GitHub's list of them came broken")]
     [Trait("Job", "trap: DYD-4791 (an app a check is tied to went unseen, because GitHub's list of them came broken)")]

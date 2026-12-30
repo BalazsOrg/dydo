@@ -6,7 +6,6 @@ using DynaDocs.Utils;
 using static CommitSha;
 using static GitHubJson;
 
-/// <summary>The writes of <c>dydo merge</c>, and the check of what they landed.</summary>
 internal sealed partial class PullRequestMerge
 {
     private const string MayHaveLanded = "may have landed - rerun, which says whether it did";
@@ -31,11 +30,8 @@ internal sealed partial class PullRequestMerge
         };
     }
 
-    // On no answer, a server's error or an answer nobody knows, GitHub may have done what was asked before it failed to say so.
     private static bool IsRefusal(GitHubReply reply) => reply.Status is >= 400 and < 500;
 
-    // What this run landed is checked against what was approved: the pin and the head as its only parents, in that
-    // order, and the tree git gives for them. A difference is a merge that landed, never a refusal to retry.
     private void CheckLanded(string target, string merge, string tree)
     {
         const string review = "the merge landed and its actual parents need merge review";
@@ -55,8 +51,6 @@ internal sealed partial class PullRequestMerge
                 + "the merge landed and its actual tree needs merge review");
     }
 
-    // The target holds the SHA already, or GitHub says the PR is merged. GitHub's reads can lag behind its answers, so the
-    // branch is read again after each pause.
     private int VouchFor(PullRequest pull)
     {
         for (var attempt = 0; ; attempt++)
@@ -71,7 +65,6 @@ internal sealed partial class PullRequestMerge
         }
     }
 
-    // GitHub says the PR is merged or its head is in, and no read showed that. Held is null when GitHub could not compare the two.
     private MergeStop NotShown(PullRequest pull, string? tip, bool? held)
     {
         var said = (pull.Merged ? $"GitHub says PR #{_number} is merged" : $"GitHub answered a moment ago that {pull.Base} already holds PR #{_number}") + ", but";
@@ -83,8 +76,6 @@ internal sealed partial class PullRequestMerge
             : MergeStop.ToolError($"{said} {pull.Base} at {Short(tip)} does not hold its reviewed head {Short(_sha)}; this run merged nothing; {rerun}");
     }
 
-    // This run did not land the head, so it says success only for a merge this command made, and otherwise names what the head
-    // came in through and leaves the judgement to a person.
     private int JudgeEntry(PullRequest pull, string tip)
     {
         _commits.Require(tip, _sha);
@@ -100,13 +91,9 @@ internal sealed partial class PullRequestMerge
         return ExitCodes.Success;
     }
 
-    // The PR's own head after the pinned one, when that is what landed: GitHub names it as the PR's head, or the merge names the PR.
     private string? LaterHead(PullRequest pull, LoggedCommit? entry) =>
         entry is { Parents: [_, var second] } && second != _sha && (second == pull.HeadSha || entry.Subject == Subject(pull)) ? second : null;
 
-    // How the commit the head came in through differs from the merge this command makes; null when it is that merge. The last
-    // Target-Tip line is the one this command writes, below the PR's title, and names the tip it was approved on. Without one
-    // nobody approved the merge on its first parent, however good its files are.
     private string? Departure(PullRequest pull, LoggedCommit? entry)
     {
         if (entry is not { Parents.Count: >= 2 })
@@ -114,7 +101,6 @@ internal sealed partial class PullRequestMerge
         var through = $"through merge {Short(entry.Sha)}";
         if (entry.Parents.Count > 2)
             return $"{through}, which has {entry.Parents.Count} parents";
-        // Someone's stale copy of the target pulled the target in, so this command's merge now sits behind the pull's second parent.
         if (entry.Parents[1] != _sha && _commits.EntryOf(entry.Parents[1], _sha) is { } inner && inner.Subject == Subject(pull) && Departure(pull, inner) == null)
             return $"{through} of {pull.Base}'s own history, which holds dydo merge's merge {Short(inner.Sha)} of this PR, as after a git pull into a local branch that was behind";
         if (entry.Parents[1] != _sha)
@@ -130,9 +116,6 @@ internal sealed partial class PullRequestMerge
     [GeneratedRegex(@"^Target-Tip: (?<pin>[0-9a-f]{40})$", RegexOptions.Multiline)]
     private static partial Regex TargetTipRegex();
 
-    // The base tip is an ancestor of the SHA, so GitHub would fast-forward and leave no merge commit:
-    // write the two-parent commit on the pin, with the tree git gives for the two, which is the SHA's own;
-    // then move the ref only if it is still at the pin.
     private string? WriteTwoParentMerge(string target, string tree, string message)
     {
         var repositoryId = Text(Expect(_github.Send("GET", _repo), 200, $"could not read {_checkout.Origin.FullName}"), "node_id")
@@ -179,8 +162,6 @@ internal sealed partial class PullRequestMerge
         return ReadAfterTheMove(target, merge, refused, refused ? stop : stop.And($"the merge {MayHaveLanded}"));
     }
 
-    // The ref decides what became of a move GitHub did not confirm. One it refused stays refused when the ref cannot be read; one whose
-    // answer was lost may have landed until the ref shows that it did not.
     private string? ReadAfterTheMove(string target, string merge, bool refused, MergeStop stop)
     {
         try
@@ -190,11 +171,9 @@ internal sealed partial class PullRequestMerge
             var tip = TipOf(branch, target);
             if (tip == _pin)
                 throw stop;
-            // A later merge may have landed on top of this one before the read.
             var above = tip == merge ? "identical" : Compare(merge, tip);
             if (above is "ahead" or "identical")
                 return merge;
-            // A tip without the head is without the merge. When GitHub cannot compare, a lost answer stays unclear and a refusal keeps its reason.
             bool? held = above == null && !refused ? null : Contains(tip, _sha);
             return held switch { true => null, false => throw Moved(target), null => throw stop };
         }

@@ -3,14 +3,8 @@ namespace DynaDocs.Tests.Statechart;
 using System.Diagnostics;
 using DynaDocs.Services.Statechart;
 
-/// <summary>
-/// Plays dydo's public process and, after the handoff, the checking runtime, against a real independent
-/// owner: the built dydo in its private <c>__statechart-posix-owner</c> mode, over its control channel.
-/// The channel's socket lies in this process's temp folder, which the owner rows point into their sandbox.
-/// </summary>
 internal sealed class StatechartOwnerSession : IAsyncDisposable
 {
-    // Bounded only so a wrong owner, which keeps waiting for the next frame, fails the row instead of hanging the run.
     private static readonly TimeSpan Bound = TimeSpan.FromSeconds(30);
     private readonly PosixStatechartChannel _channel;
     private readonly Task<string> _errors;
@@ -35,11 +29,6 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
     public string Stage { get; private set; } = "";
     public string Temp { get; private set; } = "";
 
-    /// <param name="sandbox">The row the owner's scratch must lie in.</param>
-    /// <param name="start">Builds the private-mode launch from its arguments, under the row's variables.</param>
-    /// <param name="scratch">The parent, state and temp folder the owner reserves scratch and journals in.</param>
-    /// <param name="stage">The parent folder instead of <paramref name="scratch"/>, for a row that gives one it cannot use.</param>
-    /// <param name="temp">The temp folder instead of <paramref name="scratch"/>, for the same.</param>
     public static async Task<StatechartOwnerSession> StartAsync(StatechartSandbox sandbox, Func<string[], ProcessStartInfo> start, string scratch,
         bool npmLifetime = false, string? stage = null, string? temp = null)
     {
@@ -61,7 +50,6 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
         return await _channel.ReadAsync();
     }
 
-    /// <summary>Reserves the stage and temp scratch without registering them.</summary>
     public async Task ReserveAsync()
     {
         var created = (await SendAsync("reserve:" + Nonce))!.Split(':');
@@ -75,7 +63,6 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
         await SendAsync("register:" + Nonce);
     }
 
-    /// <summary>Ends control, as a lost parent does, and waits for the owner to settle.</summary>
     public async Task<int> CloseAsync()
     {
         CloseControl();
@@ -89,10 +76,8 @@ internal sealed class StatechartOwnerSession : IAsyncDisposable
         return Owner.ExitCode;
     }
 
-    /// <summary>What the owner printed to stderr, once it has ended.</summary>
     public async Task<string> ErrorsAsync() => await _errors.WaitAsync(Bound);
 
-    // Control EOF settles an owner a failed assertion left running.
     public async ValueTask DisposeAsync()
     {
         CloseControl();

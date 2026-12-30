@@ -33,11 +33,6 @@ internal sealed class SafeDeleteRepository
         return result;
     }
 
-    /// <summary>
-    /// The registered worktree at <paramref name="path"/>. One spelled differently counts only when the file system says
-    /// both names are one directory: on a case-sensitive volume <c>tree</c> and <c>Tree</c> are two, and the
-    /// refusal names both (DYD-1821).
-    /// </summary>
     internal (WorktreeEntry? Tree, string? Refusal) TreeAt(string path)
     {
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
@@ -106,11 +101,6 @@ internal sealed class SafeDeleteRepository
         }
     }
 
-    /// <summary>
-    /// The branches that are, or may be, this repository's default, each with what says so and how to change that: its own
-    /// <c>init.defaultBranch</c>, a bare repository's HEAD and what its remotes' HEADs named last. When none of these tells, the
-    /// user's <c>init.defaultBranch</c>, <c>main</c> and <c>master</c> count, as far as they exist here. Empty when nothing tells.
-    /// </summary>
     internal IReadOnlyList<(string Branch, string Said)> DefaultBranches()
     {
         var told = new[]
@@ -141,7 +131,6 @@ internal sealed class SafeDeleteRepository
         return head.StartsWith(heads, StringComparison.Ordinal) ? head[heads.Length..] : null;
     }
 
-    // A remote's HEAD whose branch is gone says nothing.
     private IEnumerable<(string Branch, string Said)> RemoteHeads()
     {
         const string remotes = "refs/remotes/";
@@ -154,11 +143,6 @@ internal sealed class SafeDeleteRepository
             }
     }
 
-    /// <summary>
-    /// Why <paramref name="branch"/> is, or may be, the default of a remote other than <paramref name="asked"/>, which answers for
-    /// itself, and what to do about that, or null. Each is asked now: what it named before can be out of date. One that does
-    /// not answer, or names none, counts when it has the branch as far as is known here.
-    /// </summary>
     internal (string Why, string Advice)? DefaultElsewhere(string branch, string? asked)
     {
         foreach (var remote in Remotes().Where(remote => remote != asked))
@@ -175,7 +159,6 @@ internal sealed class SafeDeleteRepository
             if (!head.Ok)
                 return ($"{of} did not answer ({head.ErrorLine})", $"run this again when it does, or, if it is gone, git remote remove {remote}"
                     + (had || !TakesAll(remote) ? "" : $", or name its default, if that has a copy here: git remote set-head {remote} <branch>"));
-            // The repository's own word settles what the remote leaves open.
             if (!Here(Configured("--local")))
                 return ($"{of} names none", Tell);
         }
@@ -184,8 +167,6 @@ internal sealed class SafeDeleteRepository
 
     private readonly Dictionary<string, GitResult> _heads = [];
 
-    // Git names a remote's HEAD here once it has fetched the branch that is its default. Until then, or when a fetch takes only
-    // some branches, its default may be one that has no copy.
     private bool DefaultKnown(string remote) => SafeDeleteGit.Read(Directory, "rev-parse", "--verify", "--quiet", $"refs/remotes/{remote}/HEAD").Ok;
 
     private bool TakesAll(string remote)
@@ -195,7 +176,6 @@ internal sealed class SafeDeleteRepository
             && !settings.Any(spec => spec.StartsWith('^'));
     }
 
-    // "ref: refs/heads/main<TAB>HEAD" names the default; a remote answering without it names none.
     private static string? NamedHead(string listing) =>
         listing.Split('\n').FirstOrDefault(line => line.StartsWith("ref: refs/heads/", StringComparison.Ordinal) && line.EndsWith("\tHEAD", StringComparison.Ordinal))?["ref: refs/heads/".Length..^5];
 
@@ -214,7 +194,6 @@ internal sealed class SafeDeleteRepository
         var naming = defaults.Where(known => string.Equals(branch, known.Branch, PathContainment.Comparison)).Select(known => known.Said).ToList();
         if (naming.Count > 0)
             throw new InvalidDataException($"Local default branch is protected: {WorktreeEntry.OneLine(branch)} is or may be the default; {string.Join("; ", naming)}");
-        // The remote's own answer protects its default when this branch goes there too.
         if (defaults.Count == 0 && !remoteChecked)
             throw new InvalidDataException($"Which branch is the default cannot be told, so none is archived; {Tell}");
         if (Trees.FirstOrDefault(t => string.Equals(t.Branch, branch, PathContainment.Comparison) && (tree == null || !PathContainment.Same(t.Path, tree.Path))) is { } holder)

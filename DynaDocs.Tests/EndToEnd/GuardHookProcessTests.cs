@@ -2,17 +2,11 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using System.Text.Json;
 
-/// <summary>
-/// The guard hook through the built CLI, the way a host spawns it: <c>dotnet dydo.dll guard</c> with
-/// the payload on stdin, in an <see cref="EndToEndProject"/>. Program.cs is the one entry the
-/// in-process guard cases bypass.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class GuardHookProcessTests : IDisposable
 {
     private readonly EndToEndProject _project;
 
-    // xUnit disposes no instance whose constructor threw, so a failed setup cleans up after itself.
     public GuardHookProcessTests(EndToEndFixture fixture)
     {
         _project = new EndToEndProject(fixture, "dydo-e2e-guard-");
@@ -61,8 +55,6 @@ public sealed class GuardHookProcessTests : IDisposable
         Assert.StartsWith("BLOCKED: Path is protected", output.GetProperty("permissionDecisionReason").GetString());
     }
 
-    // Read as a response file, the here-string exits 1 with "Response file not found", which a hook
-    // host may treat as a non-blocking error: the force push would run.
     [Fact]
     [Trait("Job", "trap: DYD-675 a PowerShell here-string @'...'@ argument was read as a response file")]
     public void HereStringArgument_IsTextAndGetsAVerdict()

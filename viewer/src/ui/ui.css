@@ -1,5 +1,3 @@
-/* The parts the whole page shares: the tooltip, the chevron, and how a control's text stands in its box. */
-
 .tooltip {
   position: fixed;
   top: 0;
@@ -25,7 +23,6 @@
   outline-offset: 1px;
 }
 
-/* Every control that opens something ends 8 px after its chevron. */
 .chevron {
   flex: none;
   color: var(--text-muted);
@@ -36,7 +33,6 @@
   rotate: 180deg;
 }
 
-/* A rule of its own: a browser that does not know :open drops every selector beside it. */
 .select:has(> select:open) > .chevron {
   rotate: 180deg;
 }
@@ -47,10 +43,6 @@
   }
 }
 
-/*
- * A line of text has more room under its letters than over them, and how much is up to the font, so a centred line
- * looks too high. These boxes end at the top of the capitals and at the line the letters stand on, and are centred by that.
- */
 .line,
 .linear-link,
 .label-name,
@@ -77,12 +69,10 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* Only a block is trimmed, and a span in a plain button is none. */
 .line {
   display: block;
 }
 
-/* A text with a box of its own is centred in it. */
 .linear-link,
 .work-chip,
 .more,
@@ -93,7 +83,6 @@
   align-content: center;
 }
 
-/* Cut off at the side alone, or the letters that reach below the line would go too. */
 .label-name,
 .assignee,
 .picker-value,
@@ -107,7 +96,6 @@
   white-space: nowrap;
 }
 
-/* A due date; an open ticket past it stands out as an overdue Project does. */
 .due {
   flex: none;
   height: 18px;

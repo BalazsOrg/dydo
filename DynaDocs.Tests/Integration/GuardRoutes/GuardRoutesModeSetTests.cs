@@ -1,24 +1,14 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
-/// <summary>
-/// The mode-set reminder (dydo/understand/guard-system-nudges.md): an executing <c>dydo mode set</c>
-/// meets a built-in warning on every host; the first try stops, the same command's retry passes; the
-/// key is the full command with whitespace runs normalized; hard blocks run first and leave warning
-/// markers intact. DYD-1734's <c>GuardHookNudgeTests.ModeSet_IsWarnedOncePerCommand</c> keeps the
-/// opposite transition and a configured warn beside the reminder; these rows do not repeat them.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
 {
     private const string Set = "dydo mode set overnight on";
 
-    // The reminder's words, as the spec gives them.
     private const string Reminder = "the chief of staff readying overnight mode or ending it; otherwise stop";
 
     private const string WarnMessage = "Warn on every command.";
     private const string BlockMessage = "Custom block nudge.";
-
-    // ---- R45: once per command, on every host ----
 
     public static TheoryData<string, string> EveryHost => Cross(ShellLanes, Set);
 
@@ -36,9 +26,6 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
         retry.AssertPreToolUseAllowed();
     }
 
-    // One sequence, each step against what the earlier ones armed or spent. A command that only adds
-    // to the line, or the opposite transition, is its own key; a respelling with other whitespace
-    // runs is the same command, so its retry passes; once spent, the next try stops again.
     [Fact]
     [Trait("Job", "contract: guard-system-nudges.md the full command is keyed with whitespace runs normalized, so the opposite transition and other commands each receive their own warning")]
     public async Task ModeSetKey_IsTheFullCommand_WithWhitespaceRunsNormalized()
@@ -67,9 +54,6 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
         Assert.Contains(Reminder, (await Shell("claude-bash", Set)).AssertPreToolUseDenied());
     }
 
-    // ---- R46: only an executing mode set ----
-
-    // machine-mode.feature's table (Claude Code's Bash tool), then PowerShell's own spellings.
     public static TheoryData<string, string> ExecutingForms => new()
     {
         { "claude-bash", "dydo mode \"set\" overnight on" },
@@ -90,7 +74,6 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
         { "claude-bash", "bash -c 'cd /tmp && dydo mode set overnight on'" },
         { "claude-bash", "DYDO.EXE mode set overnight on" },
         { "claude-bash", "echo $(dydo mode set overnight on)" },
-        // A line the reader cannot finish (an unbalanced quote) matches as its text does.
         { "claude-bash", "dydo mode set \"overnight on" },
         { "claude-powershell", @"C:\tools\dydo.exe mode set overnight on" },
         { "claude-powershell", @".\dydo.ps1 mode set overnight on" },
@@ -135,8 +118,6 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
         (await Shell(lane, command)).AssertPreToolUseAllowed();
     }
 
-    // Codex runs the user's shell off Windows (bash here, SHELL pinned) and PowerShell on Windows:
-    // the backtick-escaped quote is PowerShell's, so bash reads the mode set as running.
     [Fact]
     [Trait("Job", "contract: guard-system-nudges.md the mode set is read as the shell that runs it; a Codex call runs PowerShell on Windows and the user's shell elsewhere")]
     public async Task CodexCall_IsReadInTheShellCodexRuns()
@@ -148,14 +129,6 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
         Assert.Equal(OperatingSystem.IsWindows() ? "allow" : "deny", Decision(result));
     }
 
-    // ---- R47: hard blocks first, warning markers intact ----
-
-    // Carried in from DYD-1734 (GuardWarnOrderTests.ModeSet_WithAHardBlock_NeitherArmsNorSpendsAnyWarn),
-    // with permission_mode, which decides nothing. The markers are read through the boundary: the
-    // hard block is lifted after the blocked tries, and the next try shows whether the reminder and
-    // the configured warn were armed (it passes) or not (it stops with both). Each kind of hard block
-    // is lifted the way a project would: the off-limits line removed, the block nudge deleted, the
-    // call made at the top level.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md hard blocks run first and leave warning markers intact; trap: DYD-386 a hard-blocked call armed or spent a warn's once-only marker")]
     [InlineData("off-limits", false, "default")]
@@ -210,8 +183,6 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
         var warned = after.AssertPreToolUseDenied();
         Assert.True(warned.Contains(Reminder) && warned.Contains(WarnMessage), warned);
     }
-
-    // ---- R48: a sub-agent's mode set ----
 
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md, guard-system-hook.md a sub-agent's mode set meets the same reminder and retry (cut from machine-mode.feature)")]

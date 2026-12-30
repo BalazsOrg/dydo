@@ -1,14 +1,12 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { applyTheme, DARK_QUERY, readPreference, resolveTheme, THEME_KEY, type Theme, type ThemePreference } from './theme';
 
-/** The resolved theme, for components that colour themselves in script. */
 export const ThemeContext = createContext<Theme>('light');
 
 export function useTheme(): Theme {
   return useContext(ThemeContext);
 }
 
-/** The saved preference and the theme it resolves to, kept on the page and following the OS live on System. */
 export function useThemePreference(): { preference: ThemePreference; theme: Theme; choose: (next: ThemePreference) => void } {
   const [preference, setPreference] = useState(storedPreference);
   const systemDark = useSyncExternalStore(subscribeToOs, osIsDark);
@@ -27,7 +25,6 @@ export function useThemePreference(): { preference: ThemePreference; theme: Them
   return { preference, theme, choose };
 }
 
-/** Blocked storage throws on any access; it reads as System. */
 function storedPreference(): ThemePreference {
   try {
     return readPreference(localStorage.getItem(THEME_KEY));

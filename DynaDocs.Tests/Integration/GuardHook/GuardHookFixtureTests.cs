@@ -1,13 +1,5 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The fixtures every guard case stands on, proved where a runner cannot show them: the area's rows
-/// run under one temp folder, so a temp folder that would let a foreign dydo.json decide a row, one
-/// that resolves to the filesystem root, a process temp folder that disagrees with the fixture root,
-/// or a legal path character each needs its own layout. Each layout is built here, under a scratch
-/// folder of the clean root. Recursive deletion removes a link, never its target, so the links to
-/// the root below cost nothing to clean up.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookFixtureTests : IDisposable
 {
@@ -17,9 +9,6 @@ public sealed class GuardHookFixtureTests : IDisposable
 
     public void Dispose() => Directory.Delete(_scratch, recursive: true);
 
-    // dydo walks up from the real working directory off Windows and from the path as set on
-    // Windows, so a dydo.json on either walk would decide the rows. link is foreign/tmp, and
-    // project/link is clean/tmp.
     [Theory]
     [Trait("Job", "trap: DYD-1779 a temp folder below a dydo.json, on its own path or its real one, got fixtures that dydo.json decided, or fixtures outside the temp folder")]
     [InlineData("tmp", "tmp/dydo.json")]
@@ -42,8 +31,6 @@ public sealed class GuardHookFixtureTests : IDisposable
         Assert.Contains(Refusal, refused.Message);
     }
 
-    // "" is the root itself; root-link points at it, and climb is a relative link with more ".."
-    // than the scratch folder has parents.
     [Theory]
     [Trait("Job", "trap: DYD-1783 a temp folder that resolved to the filesystem root got every fixture allocated at the root")]
     [InlineData("the root itself", "")]
@@ -80,8 +67,6 @@ public sealed class GuardHookFixtureTests : IDisposable
         Assert.True(FixtureRoot.Resolve(Scratch(temp)) == Scratch("clean/tmp"), layout);
     }
 
-    // The process temp folder is pointed at a decoy: a case that took its folders from it, not
-    // from the root its constructor passes, lands in the decoy.
     [Fact]
     [Trait("Job", "trap: DYD-1782 a case took its folders from the process temp folder, which an early restore had left pointing away from the fixture root")]
     public async Task Case_AllocatesUnderTheFixtureRoot_AndLeavesTheTempFolderAlone()

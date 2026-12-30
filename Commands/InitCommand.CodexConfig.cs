@@ -6,9 +6,6 @@ using CsToml;
 using CsToml.Error;
 using CsToml.Values;
 
-/// <summary>
-/// The keys init and --join manage in .codex/config.toml, written as an edit of its text.
-/// </summary>
 public static partial class InitCommand
 {
     private static HostSetting? PrepareCodexSettings(string projectRoot)
@@ -34,11 +31,6 @@ public static partial class InitCommand
         return content == original ? null : new HostSetting(path, Encoding.UTF8.GetBytes(content), notice);
     }
 
-    /// <summary>
-    /// DR 055: Codex memories run only when [features] memories is true, so dydo writes false and
-    /// overrides a true. The edited text is parsed again, so a features form the line edit cannot
-    /// reach (inline table, dotted or quoted key) is refused rather than written broken.
-    /// </summary>
     private static (string Content, string? Notice) TurnCodexMemoriesOff(
         TomlDocument document, string text, string relativePath)
     {
@@ -58,7 +50,6 @@ public static partial class InitCommand
         }
         else
         {
-            // Only the value changes: indentation, spacing and a trailing comment stay the user's.
             var value = line.Groups["value"];
             content = text[..start] + section[..value.Index] + "false" + section[(value.Index + value.Length)..]
                 + text[end..];
@@ -110,8 +101,6 @@ public static partial class InitCommand
         return hasAgentsTable;
     }
 
-    // Whether the text may be cut here with no value left open. A multi-line string or array can hold a line that
-    // looks like a table header (DYD-4521); the text before such a line does not parse on its own.
     private static bool IsBetweenValues(string text, int position)
     {
         try
@@ -135,7 +124,6 @@ public static partial class InitCommand
         {
             if (lineMatch.Length == 0)
                 continue;
-            // A BOM is not whitespace to Trim, yet TOML readers skip it: the first header follows it.
             var line = lineMatch.Value.TrimEnd('\r', '\n').TrimStart('﻿');
             var trimmed = line.Trim();
             if (!trimmed.StartsWith('[') || !IsBetweenValues(original, lineMatch.Index))
@@ -176,7 +164,6 @@ public static partial class InitCommand
                             original.EndsWith("\r", StringComparison.Ordinal) ? newline : newline + newline;
             return original + separator + $"[{table}]" + newline + string.Join(newline, additions) + newline;
         }
-        // After the table's last line, so blank lines before the next table stay below the additions.
         var contentEnd = original[..tableEnd].TrimEnd('\r', '\n').Length;
         var lineEnd = original.AsSpan(contentEnd, tableEnd - contentEnd) switch
         {

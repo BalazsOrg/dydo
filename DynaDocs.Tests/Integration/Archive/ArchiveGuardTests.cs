@@ -2,20 +2,11 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The archive-before-delete guard (dydo/understand/guard-system-enforcement.md, Archive-before-delete
-/// guard) as each host sends a shell call to <c>dydo guard</c>: Claude's Bash and PowerShell tools,
-/// Codex's string and argv shell calls, at the top level and from a sub-agent. Rows come from the
-/// spec's lists: the archive commands pass, each raw deletion form is refused with a hint naming
-/// <c>dydo archive</c>, through global git options, absolute paths and every segment of a compound
-/// command, and nonforced <c>git branch -d</c> passes.
-/// </summary>
 [Collection("Integration")]
 public sealed class ArchiveGuardTests : GuardHookCaseBase
 {
     private const string Worker = "archive-worker";
 
-    /// <summary>Each lane a shell call reaches the guard by. An argv lane carries no compound command.</summary>
     private static readonly string[] Lanes =
         ["claude-bash", "claude-bash-worker", "claude-powershell", "codex-shell", "codex-exec", "codex-exec-worker", "codex-argv"];
 
@@ -44,14 +35,12 @@ public sealed class ArchiveGuardTests : GuardHookCaseBase
         "git worktree remove tree",
         "git worktree remove --force tree",
         "git worktree remove -f tree",
-        // Supported global options and absolute executable paths.
         "git -C repo branch -D topic",
         "git -c core.bare=false push origin :refs/heads/topic",
         "/usr/bin/git --git-dir=repo push origin +:refs/heads/topic",
         "git --git-dir repo update-ref -d refs/heads/topic",
         "git --no-pager worktree remove tree",
         "git --work-tree=. branch -D topic",
-        // Every segment of a compound command.
         "dydo archive list && git branch -D topic",
         "dydo archive list; git push --mirror origin",
         "dydo archive list || git worktree remove tree",
@@ -116,7 +105,6 @@ public sealed class ArchiveGuardTests : GuardHookCaseBase
 
     private static bool IsCompound(string command) => command.Contains("&&") || command.Contains("||") || command.Contains(';') || command.Contains('|');
 
-    /// <summary>The shell call as each host sends it; a Codex call carries a turn_id, a sub-agent's an agent_id.</summary>
     private static string Payload(string lane, string command) => lane switch
     {
         "claude-bash" => Hook("Bash", new { command }),

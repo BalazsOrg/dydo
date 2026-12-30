@@ -7,7 +7,6 @@ internal static class StatechartSkill
 {
     private const string Receipt = ".statechart-skill.json";
 
-    // The installed skill a chart invocation names: this release's, holding the files dydo installed.
     public static string Validate(string directory, StatechartAssets assets)
     {
         var info = new DirectoryInfo(directory);
@@ -47,7 +46,6 @@ internal static class StatechartSkill
         }
     }
 
-    // The project's canonical skill: installed when absent, replaced when an earlier release left it unchanged.
     internal static string Place(string project, string payload, StatechartAssets assets)
     {
         var target = Path.Combine(project, "skills", "engineering", "statechart");
@@ -82,7 +80,6 @@ internal static class StatechartSkill
         finally
         {
             if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
-            // A failed restore leaves the earlier skill only here, so it goes once a skill is back in place.
             if (Directory.Exists(replaced) && Directory.Exists(target)) Directory.Delete(replaced, recursive: true);
         }
         return target;
@@ -127,7 +124,6 @@ internal static class StatechartSkill
         identity["protocol"]?.GetValue<int>() == 1 && identity["release"]?.GetValue<string>() == assets.Release &&
         identity["payload"]?.GetValue<string>() == assets.Digest && identity["lock"]?.GetValue<string>() == assets.LockDigest;
 
-    // Null while the files are those dydo installed. Without a recorded inventory only this release's bytes qualify.
     private static string? Change(string directory, JsonObject identity, StatechartAssets assets)
     {
         try
@@ -161,7 +157,6 @@ internal static class StatechartSkill
         $"Run this command, then leave the newly installed files unchanged.{Environment.NewLine}" +
         $"dydo statechart install-skill --root \"{Project(directory)}\"";
 
-    // install-skill places the skill at PROJECT/skills/engineering/statechart.
     private static string Project(string directory)
     {
         var engineering = Path.GetDirectoryName(directory) ?? "";

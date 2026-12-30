@@ -4,13 +4,6 @@ using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 
-/// <summary>
-/// <c>dydo statechart install-skill</c> through the built CLI, in a <see cref="StatechartSandbox"/>
-/// whose PATH holds only a stand-in Node. Expected values come from
-/// <c>dydo/reference/dydo-commands-utilities.md</c> (install-skill) and its Exit Codes table.
-/// The projection into the agent discovery roots is the skill's own Node installer; these rows
-/// prove dydo hands it the named project, and leave its output to that installer's tests.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartInstallSkillTests : IDisposable
 {
@@ -60,13 +53,11 @@ public sealed class StatechartInstallSkillTests : IDisposable
         var current = File.ReadAllText(Path.Combine(Skill, "SKILL.md"));
         if (recordsItsFiles)
         {
-            // An earlier release's bytes, under a receipt that records them.
             File.AppendAllText(Path.Combine(Skill, "SKILL.md"), "\nEarlier release wording.");
             Restamp(withFiles: true);
         }
         else
         {
-            // A receipt without the record, over files that are already this release's.
             Restamp(withFiles: false);
         }
 
@@ -112,7 +103,6 @@ public sealed class StatechartInstallSkillTests : IDisposable
 
         var result = Install();
 
-        // The spec keeps the project untouched; extracting the embedded payload into the asset cache is allowed.
         Assert.True(result.ExitCode == 2, Describe(result));
         Assert.Contains(StatechartRows.InstallCommand(_sandbox), result.Stderr.Split('\n'));
         Assert.Contains("outside skills/", result.Stderr);
@@ -130,7 +120,6 @@ public sealed class StatechartInstallSkillTests : IDisposable
     {
         var before = _sandbox.Snapshot();
 
-        // Run beside the project, so a relative root that were resolved would name the real project.
         var result = root == "missing"
             ? _sandbox.Run(["install-skill"], cwd: _sandbox.Root)
             : _sandbox.Run(["install-skill", "--root", "project"], cwd: _sandbox.Root);
@@ -141,7 +130,6 @@ public sealed class StatechartInstallSkillTests : IDisposable
         Assert.Empty(NodeCalls);
     }
 
-    // about-dynadocs.md: a project keeps setup-skills.mjs at its root, copied from the dydo repository.
     [Fact]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill leaves the project's own setup script untouched and projects through this release's embedded installer, not the project's")]
     public void AProjectsOwnSetupScript_IsLeftUntouched_AndTheEmbeddedInstallerRuns()
@@ -161,7 +149,6 @@ public sealed class StatechartInstallSkillTests : IDisposable
 
     private JsonObject ReadReceipt() => Assert.IsType<JsonObject>(JsonNode.Parse(File.ReadAllText(Path.Combine(Skill, Receipt))));
 
-    // The receipt as an earlier dydo release wrote it, with or without the record of its files.
     private void Restamp(bool withFiles)
     {
         var receipt = new JsonObject { ["schema"] = 1, ["protocol"] = 1, ["release"] = "0.0.1",

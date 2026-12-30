@@ -6,11 +6,6 @@ using DynaDocs.Tests.Integration;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// What <c>dydo merge</c> asks git, on real commits: the head combines cleanly with the pinned target (4.0.0 spec
-/// R23), and what lands is the tree <c>git merge-tree --write-tree</c> gives for the two, never one shaped by hand
-/// (R19, DR 065 §11). A refusal writes nothing, in a dry run and a real one.
-/// </summary>
 [Collection("Integration")]
 public sealed class CombinedMergeTests : IDisposable
 {
@@ -64,8 +59,6 @@ public sealed class CombinedMergeTests : IDisposable
         Assert.Contains("new Review", stderr);
     }
 
-    // PR #531 started its ticket branch at the feature tip and merged older ticket work into it; PR #529 started at another
-    // ticket's commit that had landed since. Both resolved by hand, on the ticket branch, under a PASS on the head.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from"), Trap("a conflict resolved from the other side was refused for good")]
     [Trait("Job", "contract: 4.0.0 spec R19 (a conflict resolved on the ticket branch merges under a PASS on the head, whichever side it started from); trap: PRs 529 and 531 refused")]
@@ -137,7 +130,6 @@ public sealed class CombinedMergeTests : IDisposable
     [Trait("Job", "contract: 4.0.0 spec R23 (commits git cannot fetch are a tool error; nothing merges)")]
     public void ACommitThatCannotBeFetched_IsAToolError()
     {
-        // The fake SHAs name no commit, and the checkout's proxy is a closed port, so the fetch fails offline.
         using var scenario = new MergeScenario();
         PushedRepository.Git(scenario.Root, "config", "http.proxy", "http://127.0.0.1:9");
 

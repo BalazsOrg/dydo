@@ -64,12 +64,8 @@ async function prepare() {
   return prepareTools();
 }
 
-// ---------------------------------------------------------------- storyboard
-
 const FRAME_KEYS = ["lit", "show"];
 
-// An entry with no frame of its own is a Reveal: it holds the frame before,
-// with its own "lit" and "show". An entry with a frame is a Cut.
 const readEntries = () => {
   if (!storyboardArg) die(`usage: animatic.mjs ${verb} <storyboard.json>`);
   const file = path.resolve(storyboardArg);
@@ -122,18 +118,12 @@ const readStoryboard = (entries = readEntries()) => {
   return sb;
 };
 
-// ---------------------------------------------------------------- lines
-
-// What the voice would read literally: code punctuation, paths, markdown.
 const lintSay = (say) => {
   if (!say) return null;
   const hit = say.match(/[`*_\\/{}[\]<>#=|~^]|[A-Za-z]\.[A-Za-z]|--\w|https?:/);
   return hit ? hit[0] : null;
 };
 
-// ---------------------------------------------------------------- render
-
-// house.css, then the user's own stylesheet (--css) over it.
 const CSS = () => {
   const house = fs.readFileSync(path.join(SKILL, "kit", "house.css"), "utf8");
   if (flags.css === undefined) return house;
@@ -144,7 +134,6 @@ const CSS = () => {
 
 async function framePage(m, dir, css, warnings) {
   if (m.image) {
-    // Any size in, 1920x1080 out: fitted whole, letterboxed on the ground.
     const img = fs.readFileSync(m.image);
     const ext = path.extname(m.image).toLowerCase();
     const type = ({ ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".gif": "gif" })[ext] ?? "png";
@@ -179,8 +168,6 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
     return;
   }
   const { fixes, warns: fitWarns } = await page.evaluate(fitInPage);
-  // Content cut off by an overflow:hidden box is the commonest broken frame;
-  // two lit things on one frame is the commonest unclear one.
   const { cut, lit } = await page.evaluate(() => {
     const cut = [];
     for (const el of document.querySelectorAll("body *")) {
@@ -188,10 +175,8 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
       if (s.overflowX !== "hidden" && s.overflowY !== "hidden") continue;
       const name = `${el.tagName.toLowerCase()}${el.className ? "." + String(el.className).trim().split(/\s+/).join(".") : ""}`;
       if (el.scrollHeight > el.clientHeight + 4) cut.push(`${name} (${el.scrollHeight - el.clientHeight}px cut at the bottom)`);
-      // An ellipsis box (a file tree entry, a URL bar) clips on purpose.
       if (s.textOverflow !== "ellipsis" && el.scrollWidth > el.clientWidth + 4) cut.push(`${name} (${el.scrollWidth - el.clientWidth}px cut at the right)`);
     }
-    // Adjacent lit lines (one statement over three lines) are one thing.
     const shown = [...document.querySelectorAll(".here, .spot, .node.lit, li.lit")].filter((el) => getComputedStyle(el).visibility !== "hidden");
     const lit = shown.filter((el) => !shown.includes(el.previousElementSibling)).length;
     return { cut, lit };
@@ -207,8 +192,6 @@ async function shoot(browser, { m, key }, cache, warnings, notes) {
   for (const f of fixes) notes.push(`${m.n}: ${f}`);
 }
 
-// Every page in one browser, a few at a time. A frame whose page has not
-// changed since the last render keeps its PNG.
 const render = async ({ dir, build, moments }) => {
   const css = CSS();
   const warnings = [];
@@ -222,7 +205,6 @@ const render = async ({ dir, build, moments }) => {
   for (const m of moments) {
     await framePage(m, dir, css, warnings);
     const key = m.page ? sha(m.page) : sha(fs.readFileSync(m.html, "utf8") + css + m.html);
-    // HTML subresources can change independently of the page's own bytes.
     if (!m.html && cache[m.png]?.local === false && cache[m.png].key === key && fs.existsSync(m.png)) {
       for (const w of cache[m.png].warnings) warnings.push(`${m.n}: ${w}`);
       for (const f of cache[m.png].fixes) notes.push(`${m.n}: ${f}`);
@@ -244,8 +226,6 @@ const render = async ({ dir, build, moments }) => {
   return { warnings, notes };
 };
 
-// A contact sheet: every frame, numbered, in order, Cuts marked. One image
-// to judge a run.
 const sheet = async (browser, moments, out) => {
   const tiles = moments
     .map((m) => {
@@ -274,9 +254,6 @@ const sheet = async (browser, moments, out) => {
   });
 };
 
-// ---------------------------------------------------------------- estimate
-
-// Use the requested takes when the voice has no measured rate yet.
 const plan = (entries, takes) => {
   const measured = measuredRate(ttsKey());
   const rate = measured ?? DEFAULT_RATE;
@@ -296,7 +273,6 @@ const plan = (entries, takes) => {
     const hit = lintSay(entries[r.n - 1].say);
     if (hit) warnings.push(`${r.n}: the voice will read "${hit}" literally; respell it as spoken`);
   }
-  // Within 10% of the target is a fair plan; past it, the overrun is real.
   const over = target > 0 && total > target * 1.1;
   if (over) warnings.push(`over the ${target}s target by about ${Math.round(total - target)}s: cut moments`);
   return { rows, total, rate, measured, target, over, warnings, timed: !!takes };
@@ -308,8 +284,6 @@ const printPlan = (p) => {
   console.log(`\n${p.rows.length} moments, ${p.rows.filter((r) => r.cut).length} Cuts, about ${Math.round(p.total)}s ${timing}${p.target > 0 && !p.over ? `, within the ${p.target}s target` : ""}`);
   for (const w of p.warnings) console.warn(`WARN ${w}`);
 };
-
-// ---------------------------------------------------------------- build
 
 async function planBuild(entries) {
   let p = plan(entries);
@@ -352,8 +326,6 @@ const build = async () => {
   for (const w of [...new Set(late)]) console.warn(`WARN ${w}`);
   console.log(`built in ${((Date.now() - t0) / 1000).toFixed(1)}s${late.length ? "" : ", no warnings"}`);
 };
-
-// ---------------------------------------------------------------- main
 
 const verbs = {
   check: async () => {

@@ -280,7 +280,6 @@ describe('App navigation and fitting', () => {
     expect(scale()).toBe(1);
   });
 
-  /** Where a card's centre sits on screen, from the map's transform and the card's place on it. */
   function onScreen(identifier: string) {
     const [x, y, zoom] = (/translate\((.+)px, ?(.+)px\) scale\((.+)\)/.exec(document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform ?? '') ?? []).slice(1).map(Number);
     const shown = card(identifier)?.closest<HTMLElement>('.react-flow__node');

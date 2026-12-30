@@ -1,11 +1,7 @@
-// The layout tree on any tab: a file a root context file references hangs under that root, AGENTS.md
-// before CLAUDE.md, whatever cycles the references close; every other box hangs under a file that
-// references it; the parents form a tree, and no two boxes overlap.
 import {boxes, drawn} from './claims-panels.mjs';
 
 const ROOT_ORDER = ['AGENTS.md', 'CLAUDE.md'];
 
-// Each box's layout parent, and every way the drawn tree breaks the rules above.
 const tree = d => d.fn(order => {
   const bad = [], rank = id => order.indexOf(id);
   for(const n of cur.nodes){
@@ -22,7 +18,6 @@ const tree = d => d.fn(order => {
   return {bad, parents: Object.fromEntries(cur.nodes.map(n => [n.id, n.parent]))};
 }, ROOT_ORDER);
 
-// Opens the tab and claims the rules there, plus each file's expected parent in want.
 export async function layoutClaim({d, claim, assert, openTab}, key, want = {}, why = ''){
   await claim(`layout [${key}]: root context files hold what they reference, AGENTS.md first; a tree without overlaps${why}`, async () => {
     await openTab(key);
