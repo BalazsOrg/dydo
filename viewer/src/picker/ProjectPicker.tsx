@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Project } from '../api/types';
 import { Chevron } from '../ui/Chevron';
-import { pickerSections, rowKey, targetLabel, type ListState, type Row } from './projectList';
+import { plannedDay } from '../ui/days';
+import { pickerSections, rowKey, type ListState, type Row } from './projectList';
 
 /** How the read of the team's Projects stands. */
 export type ProjectList = 'loading' | 'failed' | 'ready';
@@ -185,14 +186,14 @@ function RowContent({ row, today }: { row: Row; today: Date }) {
   }
   if (row.kind === 'showAll') return <span className="picker-name">Show all {row.count}</span>;
   const { project } = row;
-  const date = project.targetDate === null ? null : targetLabel(project.targetDate, today);
+  const date = project.targetDate === null ? null : plannedDay(project.targetDate, today);
   return (
     <>
       <span className="picker-name" data-tip-full={project.name}>
         {project.name}
       </span>
       {row.cue && <span className={`picker-cue cue-${project.status.type}`}>{project.status.name}</span>}
-      {date !== null && <span className={`picker-date${date.overdue ? ' overdue' : ''}`}>{date.text}</span>}
+      {date !== null && <span className={`picker-date${date.past ? ' overdue' : ''}`}>{date.text}</span>}
     </>
   );
 }

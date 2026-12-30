@@ -99,6 +99,15 @@ test('contract: DYD-5204, Balázs 30 December 2026 (one chevron everywhere, and 
   expect(await outside('.toolbar select')).toEqual(await outside('.picker-trigger'));
 });
 
+test('trap: DYD-5204, the cards under the open legend showed through its text | covers what it lies on, in both themes', async ({ page }) => {
+  await openScenario(page);
+  for (const theme of ['Light', 'Dark']) {
+    await page.getByRole('button', { name: `${theme} theme` }).click();
+    await expect(page.locator('.legend')).toHaveCSS('background-color', /^rgb\(/);
+    await expect(page.locator('.legend')).toHaveCSS('opacity', '1');
+  }
+});
+
 test('contract: DYD-5204, Balázs 30 December 2026 (no browser tooltip is left on the map) | draws no title of the browser\'s, whatever is open', async ({ page }) => {
   await openScenario(page);
   await page.getByText('Legend', { exact: true }).click();

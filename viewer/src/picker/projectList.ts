@@ -32,16 +32,6 @@ export function rowKey(row: Row): string {
   return row.kind === 'project' ? row.project.id : `#${row.kind}`;
 }
 
-/** A target date as the row shows it: `Oct 3`, plus `, 2027` outside today's year; overdue before today's local date. */
-export function targetLabel(targetDate: string, today: Date): { text: string; overdue: boolean } {
-  const [year, month, day] = targetDate.split('-').map(Number) as [number, number, number];
-  const short = `${MONTHS[month - 1]!} ${String(day)}`;
-  return {
-    text: year === today.getFullYear() ? short : `${short}, ${String(year)}`,
-    overdue: targetDate < localDate(today),
-  };
-}
-
 // Matches keep the order of the open list, then Completed, then Canceled.
 function searchSection(projects: Project[], query: string): Section[] {
   const needle = query.toLocaleLowerCase();
@@ -96,10 +86,3 @@ function byCompleted(a: Project, b: Project): number {
 const byName = (a: Project, b: Project) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 const projectRows = (projects: Project[], cue: boolean): Row[] => projects.map((project) => ({ kind: 'project', project, cue }));
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function localDate(today: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${String(today.getFullYear())}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-}

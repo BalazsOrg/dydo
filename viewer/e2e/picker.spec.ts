@@ -34,17 +34,17 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
       'Closed',
     ]);
     expect(await optionTexts(page, 'In Progress')).toEqual([
-      'Release pipeline hardeningSep 15',
-      'Onboarding tourOct 3',
+      'Release pipeline hardening15 Sept',
+      'Onboarding tour3 Oct',
       'dydo 3.0 / Consolidate and release',
       'dydo 3.0 / Harmonize the skill system',
       'Visual Linear project map',
     ]);
-    expect(await optionTexts(page, 'Planned')).toEqual(['Docs site refreshAug 31', 'Viewer dark modeNov 20', 'Map export to PNGFeb 12, 2027']);
-    expect(await optionTexts(page, 'Paused')).toEqual(['Linear webhooksDec 1', 'Plugin marketplace']);
-    expect(await optionTexts(page, 'Backlog')).toEqual(['Windows installerMar 1, 2027', 'Offline cache']);
+    expect(await optionTexts(page, 'Planned')).toEqual(['Docs site refresh31 Aug', 'Viewer dark mode20 Nov', 'Map export to PNG12 Feb']);
+    expect(await optionTexts(page, 'Paused')).toEqual(['Linear webhooks1 Dec', 'Plugin marketplace']);
+    expect(await optionTexts(page, 'Backlog')).toEqual(['Windows installer1 Mar', 'Offline cache']);
     expect(await optionTexts(page, 'Closed')).toEqual(['Closed (7)']);
-    await expect(listbox(page).locator('.picker-date.overdue')).toHaveText(['Sep 15', 'Aug 31']);
+    await expect(listbox(page).locator('.picker-date.overdue')).toHaveText(['15 Sept', '31 Aug']);
     await expect(listbox(page).locator('.picker-date.overdue').first()).toHaveCSS('color', 'rgb(220, 38, 38)');
     await expect(listbox(page).getByRole('option', { name: 'Dogfood' })).toHaveCount(0);
     await page.screenshot({ path: 'e2e/screenshots/picker-open.png' });
@@ -89,7 +89,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     await search(page).fill('map');
     await expect(listbox(page).getByRole('option')).toHaveText([
       'Visual Linear project mapIn Progress',
-      'Map export to PNGPlannedFeb 12, 2027',
+      'Map export to PNGPlanned12 Feb',
     ]);
     await search(page).fill('dydo 3.0');
     await expect(listbox(page).locator('.picker-cue')).toHaveText(['In Progress', 'In Progress', 'Completed', 'Completed', 'Completed', 'Completed', 'Completed', 'Canceled']);

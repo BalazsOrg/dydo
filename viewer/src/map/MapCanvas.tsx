@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { Issue } from '../api/types';
 import type { Day, MapFlow, MapFlowNode } from '../layout/toFlow';
 import { useTheme } from '../theme/useTheme';
+import { weekdayText } from '../ui/days';
 import { statusPalette } from './colors';
 import { TIMING, type Cascade, type EdgeMark, type NodeMark } from './cascade';
 import { Legend } from './Legend';
@@ -97,8 +98,6 @@ function marked(mark: NodeMark | EdgeMark | undefined): { className?: string; st
   return { className: `refresh-${mark.kind}`, ...delay };
 }
 
-const DAY_FORMAT = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-
 /** Fits the map on a new layout request, or shows its newest end when all of it would be too small, and centres the focused node whenever focus moves or a layout asks again. */
 function Viewport({ nodes, focus, fitKey, centreKey, onReady }: ViewportProps) {
   const { fitView, getNodesBounds, setViewport } = useReactFlow();
@@ -169,7 +168,7 @@ function Days({ days }: { days: Day[] }) {
     <ViewportPortal>
       {days.map(({ key, opened, x, y }) => (
         <time key={key} className="day" dateTime={opened} style={{ transform: `translate(${String(x)}px, ${String(y)}px)` }}>
-          Opened {DAY_FORMAT.format(new Date(opened))}
+          Opened {weekdayText(new Date(opened), new Date())}
         </time>
       ))}
     </ViewportPortal>

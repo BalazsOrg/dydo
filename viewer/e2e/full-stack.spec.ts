@@ -72,7 +72,7 @@ test('a team and a Project are chosen and their graph is drawn from Linear', asy
   await page.getByRole('combobox').first().selectOption({ label: 'Dydo (DYD)' });
   await expect.poll(() => search(page).get('team')).toBe('team-dyd');
   await page.getByRole('button', { name: 'Project Choose a Project' }).click();
-  await expect(page.getByRole('option', { name: /^Project map/ })).toContainText('Oct 3');
+  await expect(page.getByRole('option', { name: /^Project map/ })).toContainText('3 Oct');
   await page.getByRole('option', { name: /^Project map/ }).click();
   await expect(page.getByRole('button', { name: 'Project Project map' })).toBeVisible();
   await expect.poll(() => search(page).get('project')).toBe('project-map');

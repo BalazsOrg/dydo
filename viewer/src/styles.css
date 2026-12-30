@@ -32,7 +32,6 @@
   --selected: #3b82f6;
   --external-surface: #fafafa;
   --external-border: #94a3b8;
-  --legend-surface: rgba(255, 255, 255, 0.94);
   --error-surface: #fef2f2;
   --error-border: #fecaca;
   --error-text: #991b1b;
@@ -85,7 +84,6 @@
   --selected: #5b9cf5;
   --external-surface: #141518;
   --external-border: #4a4e57;
-  --legend-surface: rgba(20, 21, 23, 0.94);
   --error-surface: #2a1417;
   --error-border: #5a2027;
   --error-text: #fca5a5;
