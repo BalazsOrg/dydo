@@ -53,7 +53,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return [.. lost.Select(line => line[0]).Where(commit => !reached.Contains(commit))];
     }
 
-    // Git status says nothing of what a paused operation has put aside, nor of what a filter leaves out of a file.
+    // QUIRK(Git): status says nothing of what a paused operation has put aside, nor of what a clean filter left out of a file.
     private (string? Problem, string? Advice) Uncommitted()
     {
         const string elsewhere = "is set to read another place (core.worktree, core.bare or commondir), so Git does not tell all that is in it";

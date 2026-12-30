@@ -27,6 +27,7 @@ internal static class UnstoredBytes
             .Where(entry => Holds(folder, entry[1], entry[0].Split(' ')[1], git)).Select(entry => entry[1]);
     }
 
+    // QUIRK(Git): it calls a file unchanged even when its clean filter left a part out, so only the bytes decide.
     private static bool Holds(string folder, string path, string blob, Func<string[], GitResult> git)
     {
         var file = new FileInfo(LinkSafeDelete.Extended(Path.Combine(folder, path)));
@@ -35,7 +36,7 @@ internal static class UnstoredBytes
         // Without a filter, Git itself converts line endings, encodings and $Id$, and leaves nothing out.
         if (git(["check-attr", "-z", "filter", "--", path]) is { Ok: true } attribute && attribute.Entries is [_, _, "unspecified" or "unset"])
             return git(["hash-object", "--path=" + path, "--", path]).Text.Trim() != blob;
-        // Git LFS keeps the whole file under its hash. Asking it for the file could mean a download.
+        // QUIRK(Git LFS): cat-file --filters can make it download the file, so the hash in its pointer is compared instead.
         if (git(["cat-file", "blob", blob]) is { Ok: true } stored && stored.Text.StartsWith(LfsPointer, StringComparison.Ordinal))
             return !stored.Text.Contains("oid sha256:" + SafeDeletePaths.Hash(file.FullName).ToLowerInvariant(), StringComparison.Ordinal);
         var written = git(["cat-file", "--filters", "--path=" + path, blob]);
