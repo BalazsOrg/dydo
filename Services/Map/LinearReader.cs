@@ -60,7 +60,7 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
         return [.. projects.OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)];
     }
 
-    // A repeated ticket may have displaced another, so start over with fresh pages and lookups.
+    // QUIRK(Linear): a ticket repeated while paging may have displaced another, so the whole read starts over.
     private static async Task<T> ReadConsistentlyAsync<T>(Func<Task<T>> read)
     {
         for (var attempt = 1; ; attempt++)

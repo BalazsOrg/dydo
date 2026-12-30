@@ -43,7 +43,7 @@ export function elkLevel(level: Level, groups: MapGroup[]): ElkNode {
  */
 function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGroup): Required<Pick<ElkNode, 'children' | 'edges'>> {
   const { ids, chain, columns } = group;
-  // ELK tells the columns apart by where their cards lie, so no card may reach into the next one, however wide it is.
+  // QUIRK(ELK): it tells the columns apart by where their cards lie, so no card may reach into the next one.
   const widest = Math.max(...ids.map((id) => boxes.get(id)?.width ?? 0));
   const startOf = (column: number) => column * 2 * widest;
   const ownLinks = links.filter((link) => ids.includes(link.from));
