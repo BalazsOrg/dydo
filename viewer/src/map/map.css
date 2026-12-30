@@ -226,6 +226,7 @@ button.title {
   pointer-events: none;
 }
 
+/* QUIRK(React Flow): it adds 1000 to the z-index of a selected node, and the days have to stay over that. */
 .react-flow__viewport-portal {
   z-index: 1001;
 }

@@ -33,6 +33,7 @@
   rotate: 180deg;
 }
 
+/* QUIRK(CSS): a browser that does not know :open drops every selector beside it, so this rule stays apart from .chevron.open. */
 .select:has(> select:open) > .chevron {
   rotate: 180deg;
 }

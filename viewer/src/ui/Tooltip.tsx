@@ -81,6 +81,7 @@ function watch(show: (tip: Tip | null) => void): () => void {
     if (key === 'Escape') close();
   };
 
+  // QUIRK(React Flow): a wheel zoom stops the event before it bubbles to the document, so the tooltip listens in capture.
   const listeners = { pointerover: onPointer, pointerout: onLeave, pointerdown: close, wheel: close, focusin: onFocus, focusout: close, keydown: onKey };
   const all = Object.entries(listeners) as [string, EventListener][];
   for (const [type, listener] of all) document.addEventListener(type, listener, { capture: true, passive: true });

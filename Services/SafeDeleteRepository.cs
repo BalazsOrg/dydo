@@ -210,7 +210,7 @@ internal sealed class SafeDeleteRepository
             throw new InvalidDataException("Ambiguous local branch spelling; use the exact canonical ref name");
     }
 
-    // QUIRK(Git): it leaves REBASE_HEAD behind when a rebase is over, so that file says nothing of one under way.
+    // QUIRK(Git): REBASE_HEAD can outlive its rebase, as after a conflict in the last commit, so that file alone says nothing of one under way.
     internal static string? InProgress(string gitDirectory) =>
         new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START", "rebase-merge", "rebase-apply", "sequencer", "NOTES_MERGE_REF", "index.lock", "HEAD.lock" }
             .FirstOrDefault(name => File.Exists(Path.Combine(gitDirectory, name)) || System.IO.Directory.Exists(Path.Combine(gitDirectory, name)));
