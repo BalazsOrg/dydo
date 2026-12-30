@@ -145,7 +145,7 @@ internal sealed class LinearBoard
 
         var board = call.Operation == "BoardIssues";
         var reviews = LinearQueries.AsksForCompletedReviews(call);
-        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (call.Operation != "ProjectIssues" || IsOpen(issue)) && (!board || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
+        var nodes = _issues.Values.Where(issue => issue.Project == InMap && (call.Operation != "ProjectIssues" || IsOpen(issue)) && (!board || window || OnBoard(issue)) && (!window || OnMap(issue) || (reviews && OnBoard(issue))))
             .OrderBy(issue => issue.Number).Select(issue => NodeOf(issue)).ToList();
         var page = call.Var("after") is { } cursor ? int.Parse(cursor[1..], System.Globalization.CultureInfo.InvariantCulture) : 0;
         var more = (page + 1) * PageSize < nodes.Count;
@@ -242,7 +242,7 @@ internal sealed class LinearBoard
         if (!_issues.TryGetValue(parent, out var above))
             throw new InvalidOperationException($"DYD-{issue.Number} is under DYD-{parent}, which the board does not hold");
         var labels = $",\"state\":{State(above.Type)},\"labels\":{Labels(above.Labels.Split(','))},\"parent\":{Parent(above, depth - 1)}";
-        return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}"{{labels}}}""";
+        return $$"""{"id":"id-{{parent}}","identifier":"DYD-{{parent}}","project":{{above.Project}}{{labels}}}""";
     }
 
     private sealed record Item(

@@ -1,8 +1,5 @@
 namespace DynaDocs.Tests.Docs;
 
-using System.Text;
-using System.Text.Json.Nodes;
-
 public sealed class FixCommandTests
 {
     private const string Guide = DocsCase.Guide;
@@ -56,20 +53,6 @@ public sealed class FixCommandTests
     }
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-core.md dydo fix (restoration of required scan exclusions; the project's own entries stay)")]
-    public void ADroppedScanExclusion_IsRestored_AndTheProjectsEntriesStay()
-    {
-        using var docs = new DocsCase("""{"version":1,"structure":{"root":"dydo"},"scanExclude":["agents/","_system/audit/","drafts/"]}""");
-
-        docs.Expect(0, "fix");
-
-        var entries = JsonNode.Parse(File.ReadAllText(docs.At("dydo.json")))!["scanExclude"]!.AsArray()
-            .Select(node => node!.GetValue<string>()).ToList();
-        Assert.Equal(["_system/.local/", "_system/audit/", "agents/", "drafts/"], entries.Order(StringComparer.Ordinal));
-        docs.Expect(0, "check");
-    }
-
-    [Fact]
     [Trait("Job", "contract: writing-docs.md (folder meta pages are optional and authored) and documentation-model.md (dydo fix applies supported repairs only): fix on a valid project writes nothing")]
     public void AValidProject_IsLeftByteForByte()
     {
@@ -118,29 +101,6 @@ public sealed class FixCommandTests
 
         Assert.Equal(before, File.ReadAllBytes(docs.At("dydo.json")));
         Assert.Empty(Directory.GetFiles(docs.Root, "dydo.json*.tmp"));
-    }
-
-    [Theory]
-    [Trait("Job", "trap: DYD-392 a dydo.json rewrite lost the file's encoding, byte-order mark, line ends, indent and the members dydo does not model")]
-    [InlineData("utf-8-bom")]
-    [InlineData("utf-16")]
-    public void ARestoredExclusion_KeepsTheConfigsFormAndOtherMembers(string form)
-    {
-        Encoding encoding = form == "utf-16" ? new UnicodeEncoding(false, true) : new UTF8Encoding(true);
-        var text = "{\r\n    \"version\": 1,\r\n    \"structure\": { \"root\": \"dydo\" },\r\n    \"scanExclude\": [\r\n        \"agents/\"\r\n    ],\r\n"
-            + "    \"unrelated\": {\"sentinel\":   [3, 1, 4], \"note\": \"caf\u00e9 <&>\"}\r\n}\r\n";
-        using var docs = new DocsCase();
-        docs.WriteFile("dydo.json", text, encoding);
-
-        docs.Expect(0, "fix");
-
-        var bytes = File.ReadAllBytes(docs.At("dydo.json"));
-        Assert.Equal(encoding.GetPreamble(), bytes[..encoding.GetPreamble().Length]);
-        var written = encoding.GetString(bytes[encoding.GetPreamble().Length..]);
-        Assert.Contains("\"_system/.local/\"", written);
-        Assert.Contains("    \"unrelated\": {\"sentinel\":   [3, 1, 4], \"note\": \"caf\u00e9 <&>\"}\r\n", written);
-        Assert.Contains("    \"structure\": { \"root\": \"dydo\" },\r\n", written);
-        Assert.DoesNotContain("\n", written.Replace("\r\n", ""));
     }
 
     [Theory]

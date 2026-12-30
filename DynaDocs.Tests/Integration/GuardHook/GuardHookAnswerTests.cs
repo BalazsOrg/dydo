@@ -51,6 +51,46 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
         var reason = (await GuardWithStdinAsync(Hook(tool, new { }))).AssertPreToolUseDenied();
 
         Assert.Contains("plan mode", reason);
+        Assert.Contains("wayfinder", reason);
+        Assert.Contains("implement", reason);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5228 the memory refusal sent agents to the old repository")]
+    public async Task HostMemoryRefusal_LinksToThePublishedDecision()
+    {
+        await InitProjectAsync("none");
+        var result = await GuardWithStdinAsync(FileTool("Edit", ".claude/agent-memory/reviewer/MEMORY.md"));
+        Assert.Contains("https://github.com/BalazsOrg/dydo/blob/v", result.AssertPreToolUseDenied());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4851 a possible comparison was reported as a definite write")]
+    public async Task AmbiguousGreaterThan_ExplainsThePossibleRedirect()
+    {
+        await InitProjectAsync("none");
+        var reason = (await ShellAsync("Bash", "if [[ \"$a\" > \"$b\" ]]; then echo later; fi")).AssertPreToolUseDenied();
+        Assert.Contains("possible redirection", reason);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4438 a continued command must stay together")]
+    public async Task ContinuedWrite_ExplainsHowToKeepOneCommandTogether()
+    {
+        await InitProjectAsync("none");
+        var reason = (await ShellAsync("Bash", "cp a.txt \\\n  b.txt")).AssertPreToolUseDenied();
+        Assert.Contains("one command", reason);
+        Assert.Contains("continuation", reason);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4438 literal lines were blamed on variable expansion")]
+    public async Task MultilineWrite_ExplainsHowToSeparateCommands()
+    {
+        await InitProjectAsync("none");
+        var reason = (await ShellAsync("Bash", "cp a.txt b.txt\ncp a.txt c.txt")).AssertPreToolUseDenied();
+        Assert.Contains("&&", reason);
+        Assert.DoesNotContain("variable expansion", reason);
     }
 
     [Fact]

@@ -22,8 +22,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
     /// <summary>What it holds that would be lost, or null; and what to do about it where that is not the usual.</summary>
     public (string? Problem, string? Advice) Work(bool askRemotes)
     {
-        if (Changes() is { } changes)
-            return (changes, null);
+        if (Uncommitted() is { Problem: not null } uncommitted)
+            return uncommitted;
         var worktrees = Lines("worktree", "list", "--porcelain");
         if (LinkedOutside(worktrees) is { } linked)
             return ($"has a linked worktree outside this one, {linked}", "remove that one first, or, if its folder is gone, run git worktree prune in the repository");
@@ -42,7 +42,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
     }
 
     /// <summary>Its changes, checkouts and refs now. Two that are equal say that what was found in between still holds; asking the remotes can take minutes.</summary>
-    public string State() => string.Join('\n', [Changes() ?? "", .. Lines("worktree", "list", "--porcelain"),
+    public string State() => string.Join('\n', [Uncommitted().Problem ?? "", .. Lines("worktree", "list", "--porcelain"),
         .. Lines("for-each-ref", "--format=%(objectname) %(refname)").Where(line => !line.Contains(' ' + Fetched, StringComparison.Ordinal))]);
 
     /// <summary>The commits only its logs name, without the ones another of them reaches.</summary>
@@ -53,19 +53,35 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return [.. lost.Select(line => line[0]).Where(commit => !reached.Contains(commit))];
     }
 
-    // A repository's refs are its own, or, for a linked worktree, those of the repository that keeps the worktree's record.
-    private bool ReadsAnothersRefs()
-    {
-        var own = Git("rev-parse", "--absolute-git-dir").Text.TrimEnd('\r', '\n');
-        var common = Git("rev-parse", "--path-format=absolute", "--git-common-dir").Text.TrimEnd('\r', '\n');
-        return own.Length > 0 && common.Length > 0 && !PathContainment.Same(own, common) && !PathContainment.Same(Path.GetDirectoryName(own)!, Path.Combine(common, "worktrees"));
-    }
-
-    private string? Changes()
+    // Git status says nothing of what a paused operation has put aside, nor of what a filter leaves out of a file.
+    private (string? Problem, string? Advice) Uncommitted()
     {
         const string elsewhere = "is set to read another place (core.worktree, core.bare or commondir), so Git does not tell all that is in it";
-        if (ReadsAnothersRefs())
-            return elsewhere;
+        var asked = Git("rev-parse", "--absolute-git-dir");
+        if (!asked.Ok)
+            return ($"could not be checked ({asked.ErrorLine})", null);
+        var own = asked.Text.TrimEnd('\r', '\n');
+        if (ReadsAnothersRefs(own))
+            return (elsewhere, null);
+        if (LinkedWorktree.Records(own).Prepend(own).Select(SafeDeleteRepository.InProgress).FirstOrDefault(found => found != null) is { } operation)
+            return ($"is in the middle of a Git operation ({operation}) that can hold changes", "finish or abort it first");
+        if (File.Exists(Path.Combine(own, "locked")))
+            return ("is a locked worktree of another repository", "unlock it there first");
+        if (Changes(elsewhere) is { } changes)
+            return (changes, null);
+        return !stored && UnstoredBytes.In(folder, Git).FirstOrDefault() is { } file
+            ? ($"has a part of {file} that is not committed, since a Git filter leaves it out", "copy that file out, then delete it and check it out again, first") : (null, null);
+    }
+
+    // A repository's refs are its own, or, for a linked worktree, those of the repository that keeps the worktree's record.
+    private bool ReadsAnothersRefs(string own)
+    {
+        var common = Git("rev-parse", "--path-format=absolute", "--git-common-dir").Text.TrimEnd('\r', '\n');
+        return common.Length > 0 && !PathContainment.Same(own, common) && !PathContainment.Same(Path.GetDirectoryName(own)!, Path.Combine(common, "worktrees"));
+    }
+
+    private string? Changes(string elsewhere)
+    {
         if (stored)
             return !File.Exists(Path.Combine(folder, "index")) ? null : Git("diff", "--cached", "--quiet") switch
             {
@@ -85,7 +101,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return status.Text.Length > 0 || HiddenEdits() ? "has uncommitted or untracked changes" : null;
     }
 
-    // status believes assume-unchanged and skip-worktree; ls-files marks those files with a small letter or an S.
+    // QUIRK(Git): status passes over a file marked assume-unchanged or skip-worktree, whatever was edited in it.
     private bool HiddenEdits()
     {
         if (!Git("ls-files", "-v", "-z").Entries.Any(entry => entry[0] == 'S' || char.IsLower(entry[0])))

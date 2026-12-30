@@ -13,8 +13,8 @@
         <Description>Documentation, native skill authoring, and guardrails for AI coding assistants.</Description>
         <Authors>Balazs Bodnar</Authors>
         <PackageLicenseExpression>MIT</PackageLicenseExpression>
-        <PackageProjectUrl>https://github.com/bodnarbalazs/dydo</PackageProjectUrl>
-        <RepositoryUrl>https://github.com/bodnarbalazs/dydo</RepositoryUrl>
+        <PackageProjectUrl>https://github.com/BalazsOrg/dydo</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/BalazsOrg/dydo</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <PackageTags>codex;claude;documentation;ai-agents;cli</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -120,6 +120,7 @@
     <Import Project="ToolPackages.targets" />
     <Import Project="ViewerPackaging.targets" />
     <Import Project="Notices.targets" />
+    <Import Project="ShippedFiles.targets" />
 
     <ItemGroup>
         <None Include="README.md;LICENSE" Pack="true" PackagePath="" />

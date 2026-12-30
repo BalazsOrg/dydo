@@ -76,8 +76,7 @@ public static partial class InitCommand
         _ => value.ToJsonString()
     };
 
-    // The dydo clean and dydo merge entries are narrow on purpose: Claude Code's auto mode drops blanket
-    // shell rules but keeps narrow ones, so these commands (safe by design) run without a prompt there too.
+    // QUIRK(Claude Code): its auto mode drops a blanket shell rule and keeps a narrow one.
     private static readonly string[] DydoAllowEntries =
     {
         "Bash(dydo:*)",

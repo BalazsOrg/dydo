@@ -37,7 +37,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     [InlineData(Valid)]
     [InlineData(Unparsable)]
     [InlineData(RootThroughAFile)]
-    [Trait("Job", "trap: DYD-1791 dydo fix on one file of a nested repository walked on into the enclosing project, rewrote its dydo.json, or stopped on it")]
+    [Trait("Job", "trap: DYD-1791 dydo fix on one file of a nested repository walked on into the enclosing project, rewrote its dydo.json, or changed a file with no usable project config")]
     public void FixingOneFileOfANestedRepository_StaysInIt(string enclosing)
     {
         _docs.Repository("dydo/inner");
@@ -45,9 +45,10 @@ public sealed class RepositoryBoundaryTests : IDisposable
         _docs.Write("inner/notes/b.md", DocsCase.Guide + "\n# B\n");
         _docs.WriteFile("dydo.json", enclosing);
 
-        _docs.Expect(0, "fix", file);
+        var valid = enclosing == Valid;
+        _docs.Expect(valid ? 0 : 2, "fix", file);
 
-        Assert.Contains("](./b.md)", File.ReadAllText(file));
+        Assert.Contains(valid ? "](./b.md)" : "[[b]]", File.ReadAllText(file));
         Assert.Equal(enclosing, File.ReadAllText(_docs.At("dydo.json")));
     }
 

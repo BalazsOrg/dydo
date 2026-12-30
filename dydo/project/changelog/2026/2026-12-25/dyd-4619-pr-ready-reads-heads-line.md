@@ -9,10 +9,10 @@ date: 2026-12-25
 ## Summary
 
 This completes [DYD-3842](./dyd-3842-pr-ready-review-field.md) in the same release, and for the release notes the two are
-one change. Before, `pr-ready` did not read the `review` field at all. As `dydo merge` does, `pr-ready` now starts at
+one change. dydo 3.6.0's `pr-ready` did not read the `review` field at all. As `dydo merge` does, `pr-ready` now starts at
 the head: a PASS line for HEAD that names no Review ticket is reported, even when an earlier round's line names one.
 
-**A body that was called ready before can now be refused.** A key in the `review` field of a review line names the Review,
+**A body that 3.6.0 called ready can now be refused.** A key in the `review` field of a review line names the Review,
 so it no longer counts as the ticket the body must name. Anywhere else in the body a key counts, below the review line
 too. `--opening` is as before (DYD-4651).
 

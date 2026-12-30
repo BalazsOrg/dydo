@@ -29,7 +29,7 @@ dydo is not published to npm after 3.5.1. Install it from NuGet.
 dotnet tool install -g dydo
 ```
 
-Read [what your machine needs](https://github.com/bodnarbalazs/dydo#installation) first: on some, dydo runs on
+Read [what your machine needs](https://github.com/BalazsOrg/dydo#installation) first: on some, dydo runs on
 your .NET. It needs a .NET 10 runtime to start, and 10.0.16 or a later 10.x for the commands that use the network.
 
 ## Quick start
@@ -51,13 +51,13 @@ another runtime or machine into an existing project.
 The skills do not come with this package, and `dydo init` does not write them. Before the first
 agent session, copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the MIT notices of
 the adapted skills travel with them) from the
-[dydo repository](https://github.com/bodnarbalazs/dydo) into the project root, leaving out each
+[dydo repository](https://github.com/BalazsOrg/dydo) into the project root, leaving out each
 skill's test tree: any `test` or `tests` folder inside a `skills/<category>/<name>/` folder, which
 dydo keeps and runs in its repository. With the repository cloned outside the project, run from the
 project root, `<tag>` being the release to install:
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
+git clone https://github.com/BalazsOrg/dydo <clone>
 git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
 tar -xf <clone>/dydo-skills.tar
 ```
@@ -88,7 +88,7 @@ init mode.
 | `dydo usage` | Show which provider has quota left now, read through a local CLIProxyAPI. |
 | `dydo completions`, `version`, `help` | Shell and utility commands. |
 
-See the full [command reference](https://github.com/bodnarbalazs/dydo/blob/master/dydo/reference/dydo-commands.md).
+See the full [command reference](https://github.com/BalazsOrg/dydo/blob/master/dydo/reference/dydo-commands.md).
 
 ## License
 

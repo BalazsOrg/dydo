@@ -6,7 +6,7 @@ type: reference
 # What dydo merge asks DYTEST
 
 [`dydo merge`](./dydo-commands-delivery.md#dydo-merge) lands a change to source that
-[DYTEST](./dydo-commands-utilities.md#dydo-test) covers only on DYTEST's green for the combined tree, the tree that
+[DYTEST](./dydo-commands-utilities.md) covers only on DYTEST's green for the combined tree, the tree that
 lands. The rule is the same for a feature branch and for the default branch, in a dry run and a real one. To turn
 DYTEST on in a project, see [Turn on DYTEST](../guides/turn-on-dytest.md).
 

@@ -39,6 +39,10 @@ Set-Content "$runtime/state" PART
 """}[WINDOWS]
 HALF = INSTALLER.replace("PART", "half") + ("throw 'the archive ended early'\n" if WINDOWS else "exit 1\n")
 WHOLE = INSTALLER.replace("PART", "whole")
+# A runtime that cannot be removed: Windows keeps an open file, Linux and macOS a folder nobody may write to.
+STUCK = INSTALLER.replace("PART", "half") + ("""$script:open = [IO.File]::Open("$runtime/open", 'Create', 'Write', 'None')
+throw 'the archive ended early'
+""" if WINDOWS else 'chmod 555 "$runtime"\nexit 1\n')
 DOTNET = {False: """#!/bin/sh
 [ "$1" = --version ] && echo 10.0.303
 if [ "$1" = --list-runtimes ] && [ -d "$DOTNET_ROOT/shared/Microsoft.NETCore.App/10.0.16" ]; then echo "Microsoft.NETCore.App 10.0.16 [here]"; fi
@@ -54,7 +58,7 @@ class Server:
     """Answers one request after the other on loopback, each with the next of its methods in `answers`; the last one repeats."""
 
     def __init__(self, answers):
-        self.answers, self.asked, self.held = answers, [], []
+        self.answers, self.asked, self.held, self.ending = answers, [], [], False
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.address = f"http://127.0.0.1:{self.listener.getsockname()[1]}/v1"
         self.thread = threading.Thread(target=self.serve, daemon=True)
@@ -64,16 +68,20 @@ class Server:
         return self
 
     def __exit__(self, *_):
-        self.listener.close()
-        for connection in self.held:
-            connection.close()
+        # Closing the listener does not wake a thread that waits in accept() on Linux; one more connection does, everywhere.
+        self.ending = True
+        socket.create_connection(self.listener.getsockname()).close()
         self.thread.join(5)
+        for connection in (self.listener, *self.held):
+            connection.close()
+        if self.thread.is_alive():
+            raise AssertionError("the server's thread did not end")
 
     def serve(self):
         while True:
-            try:
-                connection, _ = self.listener.accept()
-            except OSError:
+            connection, _ = self.listener.accept()
+            if self.ending:
+                connection.close()
                 return
             request = b""
             while b"\r\n\r\n" not in request and (more := connection.recv(4096)):
@@ -93,6 +101,10 @@ class Server:
 
     def half(self, connection):
         self.send(connection, HALF)
+        connection.close()
+
+    def stuck(self, connection):
+        self.send(connection, STUCK)
         connection.close()
 
     def reset(self, connection):
@@ -177,8 +189,15 @@ class ProvisionDotnetTests(unittest.TestCase):
             with self.subTest(fault=fault.__name__):
                 self.assertEqual(1, self.provision(fault), self.said)
                 self.assertEqual(TRIES, len(self.asked))
-                self.assertRegex(self.said, f"did not install from {re.escape(self.address)} in {TRIES} tries. The last one failed in the {step}: .*({reason})")
+                self.assertRegex(self.said, f"did not install from {re.escape(self.address)}. Try {TRIES} was the last and failed in the {step}: .*({reason})")
                 self.assertEqual([None, None], self.installed())
+
+    def test_a_part_that_cannot_be_removed_ends_the_tries_and_hides_nothing(self):
+        """Job: trap: DYD-5177, the error of removing a half runtime took the place of the one that says why the install failed."""
+        self.assertEqual(1, self.provision(Server.stuck, Server.whole), self.said)
+        self.assertEqual(1, len(self.asked))
+        self.assertRegex(self.said, f"did not install from {re.escape(self.address)}. Try 1 was the last and failed in the install: "
+                                    r".*(exit code 1|the archive ended early).* What it left could not be removed: \w+")
 
     def test_an_installer_that_is_cut_off_unseen_still_fails(self):
         """Job: edge: DYD-5171, an answer without a length can end early and look whole; the runtime is then missing, and that is an error."""

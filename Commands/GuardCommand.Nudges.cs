@@ -64,7 +64,7 @@ public static partial class GuardCommand
 
     private static int RefuseComplexNudge()
     {
-        Console.Error.WriteLine("BLOCKED: Command too complex to verify safely");
+        Console.Error.WriteLine("BLOCKED: The guard check timed out. Run the same command again.");
         return ExitCodes.ToolError;
     }
 

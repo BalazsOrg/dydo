@@ -20,9 +20,7 @@ public partial class BashCommandAnalyzer
     // context, and a trailing end context, instead; for IsMatch that is equivalent.
     private const string LinearCommandStart = "(?:" + CommandContext + ")" + CommandPath;
 
-    // The generator emits no code for NonBacktracking, only a Regex built when the rule is first used,
-    // which would fold case by the culture of that moment: Turkish and Azeri pair I with ı and i with İ,
-    // so `ri` would miss RI. Generated matchers fold case invariantly; these rules must too.
+    // QUIRK(.NET): a NonBacktracking regex is built at its first use and folds case by the culture of that moment, and a Turkish one misses RI.
     private const RegexOptions LinearIgnoreCase = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
 
     private const int DangerousPatternTimeoutMs = 250;

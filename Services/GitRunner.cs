@@ -96,7 +96,7 @@ internal static class GitRunner
         }
     }
 
-    // What git started, such as ssh, holds the same pipes, so it ends too.
+    // QUIRK(Git): a program it started, such as ssh, holds the same pipes and lives on when only git is stopped.
     private static void Stop(Process process)
     {
         try

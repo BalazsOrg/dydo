@@ -84,7 +84,7 @@ Before pickup check for held returns and unfinished recovery, even in Todo. Leav
 “One dispatcher” and “Recover a ticket” in
 `skills/roles/officers/coordinator/SKILL.md` from the repository root.
 
-Claim an eligible ticket by assignment before starting work.
+For eligible work, follow “Take the ticket” in `/ticket-captain`.
 
 Record the resolution as a comment that opens `DECIDED: <the answer>`, with who decided and the
 evidence. Link assets created while resolving a ticket, never paste them in.

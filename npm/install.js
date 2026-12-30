@@ -27,7 +27,7 @@ async function install() {
   } catch (error) {
     console.error(`\n[dydo] Failed to download binary: ${error.message}`);
     console.error('[dydo] You can manually download from:');
-    console.error(`       https://github.com/bodnarbalazs/dydo/releases/tag/v${pkg.version}`);
+    console.error(`       https://github.com/BalazsOrg/dydo/releases/tag/v${pkg.version}`);
     console.error('[dydo] Or install via .NET:');
     console.error('       dotnet tool install -g dydo');
     process.exit(1);

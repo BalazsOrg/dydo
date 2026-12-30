@@ -50,7 +50,7 @@ internal sealed partial class InstallCommandAnalysis
             var args = new PackageArguments(manager);
             var complete = TryReadArguments(command, program, out var words);
             args.Read(words);
-            if (manager == "dotnet" && args.Verb is not (Operation.Restore or Operation.Add))
+            if (manager == "dotnet" && args.Verb is not (Operation.Restore or Operation.Add or Operation.DotnetAdd))
                 continue;
 
             var start = command.WordRanges[program].Start.Value;
@@ -101,8 +101,7 @@ internal sealed partial class InstallCommandAnalysis
     [GeneratedRegex("""^(?:'[^']*'|"(?:[^"\\$`]|\\[^\r\n]|\$(?=[A-Za-z_])|\$\{[A-Za-z_]\w*(?::?[-=][^"'\\$`{}]*)?\})*"|\\[^\r\n]|[^'"\\$`*?\[{}])*\z""")]
     private static partial Regex PosixLiteral();
 
-    // PowerShell also reads curly quotes, splats, groups and --%, and can end an argument at its closing quote.
-    // Windows PowerShell drops an empty argument, so a quoted variable is no proof of one there.
+    // QUIRK(Windows PowerShell): it drops an empty argument, so a quoted variable may give none.
     [GeneratedRegex("""^(?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E](?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E])*)\z""")]
     private static partial Regex PowerShellLiteral();
 
@@ -152,14 +151,14 @@ internal sealed partial class InstallCommandAnalysis
     [GeneratedRegex("""^(?<first>[0-9]+|'[0-9]+'|"[0-9]+")?(?:(?:&>>?|<[>&]?|>[>&|]?)[ \t]*(?:[0-9]+|'[0-9]+'|"[0-9]+"))*\z""")]
     private static partial Regex FoldedNumbers();
 
-    private enum Operation { Other, Run, Restore, Ci, Install, Add }
+    private enum Operation { Other, Run, Restore, Ci, Install, Add, DotnetAdd }
 
     private sealed class PackageArguments(string manager)
     {
         public Operation? Verb { get; private set; }
         public int VerbEnd { get; private set; }
         public bool CanClearWarning => !_ambiguous && Verb is Operation.Run or Operation.Restore
-            or Operation.Ci or Operation.Install;
+            or Operation.Ci or Operation.Install or Operation.DotnetAdd;
         private bool _ambiguous;
         private string _group = "";
         private readonly List<string> _operands = [];
@@ -192,6 +191,7 @@ internal sealed partial class InstallCommandAnalysis
         private Operation Classify(string word) => (manager, _group + word.ToLowerInvariant()) switch
         {
             ("dotnet", "restore") => Operation.Restore,
+            ("dotnet", "add") => Operation.DotnetAdd,
             ("dotnet", "package add" or "package update" or "tool exec" or "tool execute") or ("dnx", _) => Operation.Add,
             ("npm", "ci") => Operation.Ci,
             (_, "run" or "run-script" or "test" or "t") => Operation.Run,
@@ -240,6 +240,7 @@ internal sealed partial class InstallCommandAnalysis
 
         private bool TakesValue(string option) => option switch
         {
+            "-v" or "-r" => Verb == Operation.Restore,
             "--store-dir" => manager == "pnpm",
             "--cache" or "-w" => manager == "npm",
             "--loglevel" => Verb == null && manager == "npm",
@@ -251,14 +252,35 @@ internal sealed partial class InstallCommandAnalysis
 
         public bool Warns(bool complete) => Verb switch
         {
-            Operation.Restore => !complete || _options.Count != 0 || _operands.Count > 1
+            Operation.Restore => !complete || _options.Any(option => option switch
+                {
+                    ("--locked-mode", null) => false,
+                    ("-v" or "-r", var value) => !IsPath(value),
+                    _ => true
+                }) || _operands.Count > 1
                 || _operands.Any(word => !IsPath(word)),
-            Operation.Ci => !complete || _operands.Count != 0 || _options.Count > 1
-                || _options.Any(option => option.Name != "--cache" || !IsPath(option.Value)),
+            Operation.Ci => !complete || _operands.Count != 0 || _options.Count(o => o.Name == "--cache") > 1
+                || _options.Any(option => option switch
+                {
+                    ("--ignore-scripts" or "--no-audit" or "--no-fund" or "--prefer-offline", null) => false,
+                    ("--cache", var path) => !IsPath(path),
+                    _ => true
+                }),
             Operation.Install => !complete || _operands.Count != 0 || UnsafeInstallOptions(),
+            Operation.DotnetAdd => !complete || !IsProjectReference(),
             Operation.Add => true,
             _ => false
         };
+
+        private bool IsProjectReference() =>
+            _options.Count == 0 && _operands switch
+            {
+                ["reference", var target] => IsProject(target),
+                [var source, "reference", var target] => IsProject(source) && IsProject(target),
+                _ => false
+            };
+
+        private static bool IsProject(string word) => word.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
 
         private bool UnsafeInstallOptions()
         {
@@ -268,7 +290,7 @@ internal sealed partial class InstallCommandAnalysis
 
             return _options.Any(option => option.Name switch
             {
-                "--frozen-lockfile" => option.Value != null,
+                "--frozen-lockfile" or "--offline" or "--prefer-offline" or "--ignore-scripts" => option.Value != null,
                 "--store-dir" or "--dir" or "-C" => !IsPath(option.Value),
                 _ => true
             });

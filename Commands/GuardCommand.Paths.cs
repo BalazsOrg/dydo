@@ -130,7 +130,7 @@ public static partial class GuardCommand
             Console.Error.WriteLine($"  Detected: {detected}");
         Console.Error.WriteLine("  Put the lesson in a skill, a Decision Record or a doc instead.");
         // Projects carry no DR 055 of their own: cite the record at this CLI's release tag.
-        Console.Error.WriteLine($"  See https://github.com/bodnarbalazs/dydo/blob/v{DydoVersion.Current}" +
+        Console.Error.WriteLine($"  See https://github.com/BalazsOrg/dydo/blob/v{DydoVersion.Current}" +
             "/dydo/project/decisions/055-native-agent-memory-off-and-guarded.md");
         return ExitCodes.ToolError;
     }

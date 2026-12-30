@@ -71,12 +71,10 @@ public static partial class InitCommand
 
             var hostSettings = CheckedHostSettings(projectRoot, integrations);
 
-            var configPath = Path.Combine(projectRoot, ConfigService.ConfigFileName);
-            configService.SaveConfig(config, configPath);
-            Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
-
             ScaffoldProject(config, projectRoot, integrations);
             WriteHostSettings(hostSettings, projectRoot, integrations);
+            configService.SaveConfig(config, Path.Combine(projectRoot, ConfigService.ConfigFileName));
+            Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
             PrintInitSummary(integrations);
 
             return ExitCodes.Success;
@@ -344,8 +342,7 @@ public static partial class InitCommand
 
         if (content == stored)
             return;
-        // Git reads .gitignore as UTF-8, so a UTF-16 file becomes that. Otherwise the user's bytes stay and
-        // dydo's lines are added after them: bytes that are not UTF-8 would not survive a rewrite.
+        // QUIRK(Git): it reads an ignore file as UTF-8, whatever its byte order mark says.
         if (original is { Exact: true, Encoding: not UTF8Encoding })
             File.WriteAllText(gitignorePath, content.TrimStart('\uFEFF'));
         else

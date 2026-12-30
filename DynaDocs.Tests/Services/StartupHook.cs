@@ -7,9 +7,9 @@ using DynaDocs.Services;
 // runtime finds the hook by this type name, outside any namespace. Each variable it reads arms one
 // change, and an armed change that cannot be made fails the start rather than run without it:
 // - DYDO_TEST_STARTUP_CULTURE sets the process culture, which must have its ICU casing data.
-// - DYDO_TEST_RULE_TIMEOUT=first or last makes the first or the last dangerous rule time out, as a
-//   rule past its budget does: its match throws RegexMatchTimeoutException, the exception a timed-out
-//   Regex throws, and prints a marker when it fires. The faulted rule needs no text, so it always runs.
+// - DYDO_TEST_RULE_TIMEOUT=first or last times out that rule. second-pass waits until file analysis
+//   checks the last rule again. The test writes a marker and throws RegexMatchTimeoutException.
+//   The faulted rule needs no text, so it always runs.
 // - DYDO_TEST_NETWORK_DOORS tries every door of NetworkGate instead of running dydo, and prints what each did.
 internal static class StartupHook
 {
@@ -68,7 +68,7 @@ internal static class StartupHook
 
     private static void ArmRules(string mode)
     {
-        if (mode is not ("first" or "last"))
+        if (mode is not ("first" or "last" or "second-pass"))
             throw new InvalidOperationException($"unknown {TimeoutVariable} value {mode}");
         // The guard reports its own stderr as the refusal reason, so a marker the case reads after a
         // refusal goes to the file the case names instead.
@@ -77,8 +77,12 @@ internal static class StartupHook
         var rules = BashCommandAnalyzer.DangerousRules;
         var index = mode == "first" ? 0 : rules.Length - 1;
         var label = $"{index} of {rules.Length}";
-        rules[index] = new(_ =>
+        var original = rules[index];
+        var calls = 0;
+        rules[index] = new(command =>
         {
+            if (mode == "second-pass" && ++calls == 1)
+                return original.IsMatch(command);
             File.AppendAllText(firedLog, FiredMarker + label + "\n");
             throw new RegexMatchTimeoutException("planted", "planted", TimeSpan.FromMilliseconds(1));
         }, rules[index].Reason, null, []);

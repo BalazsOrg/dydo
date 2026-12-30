@@ -1,0 +1,21 @@
+<Project>
+    <!-- What the README tells a project to copy, with its hashes, so that the token limit passes over a file no project changed. -->
+    <Target Name="ListShippedFiles" BeforeTargets="AssignTargetPaths">
+        <PropertyGroup>
+            <ShippedFilesListing>$(IntermediateOutputPath)shipped-files.txt</ShippedFilesListing>
+        </PropertyGroup>
+        <ItemGroup>
+            <_ShippedFile Include="skills/**/*;third-party-notices/**/*;setup-skills.mj?"
+                          Exclude="skills/**/test/**;skills/**/tests/**;skills/**/node_modules/**;skills/**/__pycache__/**;skills/engineering/dydo-principles/**" />
+        </ItemGroup>
+        <GetFileHash Files="@(_ShippedFile)" Algorithm="SHA256" HashEncoding="hex">
+            <Output TaskParameter="Items" ItemName="_ShippedFileHash" />
+        </GetFileHash>
+        <WriteLinesToFile File="$(ShippedFilesListing)" Lines="@(_ShippedFileHash->'%(FileHash) %(Identity)')"
+                          Overwrite="true" WriteOnlyWhenDifferent="true" />
+        <ItemGroup>
+            <EmbeddedResource Include="$(ShippedFilesListing)" LogicalName="shipped-files.txt" />
+            <FileWrites Include="$(ShippedFilesListing)" />
+        </ItemGroup>
+    </Target>
+</Project>

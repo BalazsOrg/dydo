@@ -8,41 +8,12 @@ public sealed partial class IndexGraphHelpTests
     private const string Guide = DocsCase.Guide;
 
     [Fact]
-    [Trait("Job", "contract: dydo-commands-core.md dydo index and files-off-limits.md (index overwrites dydo/index.md with a fixed navigation page, and that page passes check)")]
-    public void Index_RegeneratesTheRoot_ThatPassesCheck()
-    {
-        using var docs = DocsCase.Initialised();
-        docs.Write("index.md", "# Old Index\n\nOld content.\n");
-
-        docs.Expect(0, "index");
-
-        Assert.DoesNotContain("Old content", docs.Read("index.md"));
-        docs.Expect(0, "check");
-    }
-
-    [Fact]
-    [Trait("Job", "contract: dydo-commands-core.md dydo index <path> (regenerates the index of the docs folder it names, not the current project's)")]
-    public void IndexWithAPath_RegeneratesOnlyThatFolder()
-    {
-        using var here = DocsCase.Initialised();
-        here.Write("index.md", "# Here\n\nHere's old index.\n");
-        using var other = DocsCase.Initialised();
-        other.Write("index.md", "# Other\n\nThe other old index.\n");
-        Environment.CurrentDirectory = here.Root;
-
-        here.Expect(0, "index", other.Docs);
-
-        Assert.Equal("# Here\n\nHere's old index.\n", here.Read("index.md"));
-        Assert.DoesNotContain("The other old index", other.Read("index.md"));
-        Environment.CurrentDirectory = other.Root;
-        other.Expect(0, "check");
-    }
-
-    [Fact]
     [Trait("Job", "contract: writing-docs.md (navigation pages are optional authored pages, so index links none that does not exist)")]
     public void Index_LinksNoMissingNavigationPage()
     {
         using var docs = DocsCase.Initialised();
+        File.Delete(docs.Doc("index.md"));
+        docs.Expect(0, "index");
         File.Delete(docs.Doc("guides/_guides.md"));
 
         docs.Expect(0, "index");

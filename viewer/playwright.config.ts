@@ -2,9 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4317;
 
-// `e2e:full-stack` runs the full-stack project alone, against the published `dydo map` binary rather
-// than vite preview. Workers re-read this config without the runner's argv, so the choice travels
-// through the environment they inherit.
+// QUIRK(Playwright): its workers read this config again without the runner's arguments.
 if (process.argv.includes('--project=full-stack')) process.env['DYDO_E2E_FULL_STACK'] = '1';
 const fullStack = process.env['DYDO_E2E_FULL_STACK'] === '1';
 const chrome = { ...devices['Desktop Chrome'], viewport: { width: 1600, height: 1000 } };

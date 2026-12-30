@@ -29,7 +29,10 @@ internal sealed class UncommittedSnapshot : IDisposable
 
     public string StagedTree { get; private set; } = "";
 
-    /// <summary>Every path whose working or staged version differs from HEAD, worktree-relative with forward slashes.</summary>
+    /// <summary>
+    /// Every path whose working or staged version differs from HEAD, or whose own bytes Git would not write again
+    /// (<see cref="UnstoredBytes"/>), worktree-relative with forward slashes.
+    /// </summary>
     public IReadOnlyList<string> Tracked { get; private set; } = [];
 
     /// <summary>How many leading folders <c>git apply</c> drops from the paths of the entry's <c>tracked.patch</c>.</summary>
@@ -47,7 +50,8 @@ internal sealed class UncommittedSnapshot : IDisposable
         snapshot.ShowHiddenFiles(working);
         snapshot.Git(working, "-c", "core.safecrlf=false", "-c", "core.fsmonitor=false", "add", "-u");
         snapshot.WorkingTree = snapshot.Git(working, "write-tree");
-        snapshot.Tracked = [.. snapshot.Changed(snapshot.WorkingTree).Union(snapshot.Changed(snapshot.StagedTree)).Order(StringComparer.Ordinal)];
+        snapshot.Tracked = [.. snapshot.Changed(snapshot.WorkingTree).Union(snapshot.Changed(snapshot.StagedTree))
+            .Union(UnstoredBytes.In(worktree, args => snapshot.Run(working, args))).Order(StringComparer.Ordinal)];
     });
 
     /// <summary>What is staged in a worktree whose folder is gone, read from <paramref name="record"/>, git's own folder for it.</summary>
@@ -180,8 +184,7 @@ internal sealed class UncommittedSnapshot : IDisposable
         return changed.Ok ? changed.Entries : throw new InvalidDataException($"git could not list its changes: {changed.Error}");
     }
 
-    // A file marked assume-unchanged or skip-worktree hides its edits from git status and git add. A
-    // skip-worktree file that is absent stays marked: a sparse checkout never wrote it.
+    // QUIRK(Git): status and add pass over a file marked assume-unchanged or skip-worktree, whatever was edited in it.
     private void ShowHiddenFiles(string index)
     {
         var listed = Run(index, "ls-files", "-v", "-z");
@@ -200,7 +203,7 @@ internal sealed class UncommittedSnapshot : IDisposable
         }
     }
 
-    // The copy keeps the original's time: git trusts a file's cached state only when the index is newer than the file.
+    // QUIRK(Git): it trusts a file's cached state only when the index is newer than the file.
     private string CopyOf(string index)
     {
         var copy = NewIndex();
@@ -235,6 +238,7 @@ internal sealed class UncommittedSnapshot : IDisposable
         var environment = new Dictionary<string, string> { ["GIT_OBJECT_DIRECTORY"] = Path.Combine(_scratch, "objects") };
         if (index != null)
             environment["GIT_INDEX_FILE"] = index;
-        return GitRunner.RunIsolated(_directory, environment, args);
+        // QUIRK(Git): in a sparse checkout, add passes over a file outside the chosen folders, whatever was edited in it.
+        return GitRunner.RunIsolated(_directory, environment, ["-c", "core.sparseCheckout=false", .. args]);
     }
 }

@@ -79,7 +79,9 @@ public class ConfigService : IConfigService
             return false;
         try
         {
-            return PathContainment.Within(DocsFolder.RootOf(Path.GetDirectoryName(config)!), folder);
+            var project = Path.GetDirectoryName(config)!;
+            var root = DocsFolder.FindInProject(project, ReadFile(config).Structure) ?? DocsFolder.RootOf(project);
+            return PathContainment.Within(root, folder);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -205,7 +207,7 @@ public class ConfigService : IConfigService
     public void SaveConfig(DydoConfig config, string path)
         => SaveConfig(config, path, ConfigSaveOperations.Default);
 
-    // Beside the target on purpose: File.Move is an atomic rename only within one filesystem.
+    // QUIRK(.NET): File.Move is an atomic rename only within one file system.
     internal static string TemporarySiblingPath(string target) => $"{target}.{Guid.NewGuid():N}.tmp";
 
     // CreateNew refuses an existing name, so a colliding sibling is never opened or overwritten.

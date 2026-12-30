@@ -45,14 +45,16 @@ its verb, with the original spelling and quotes.
 
 | Command | When the warning stays quiet |
 |---|---|
-| `pnpm install --frozen-lockfile` | No package. A project directory (`-C` or `--dir`) and `--store-dir` are supported. |
-| `npm ci` | No package. An optional `--cache` selects the cache. |
-| `dotnet restore` | No argument or one project or solution path. |
+| `pnpm install --frozen-lockfile` | No package. Supports a project directory (`-C` or `--dir`), `--store-dir`, `--offline`, `--prefer-offline` and `--ignore-scripts`. |
+| `npm ci` | No package. Supports `--cache`, `--ignore-scripts`, `--prefer-offline`, `--no-audit` and `--no-fund`. |
+| `dotnet restore` | At most one project or solution path. Supports `--locked-mode`, `-v level` and `-r runtime`. |
 
 Each path is one shell word, which can include quoted spaces. In Bash it can also hold a
 double-quoted plain variable, as in `npm ci --cache "$HOME/.npm"`. The store and cache options
-accept both `--name path` and `--name=path`. Extra flags such as `--offline` or `--no-cache`
-on the three restores above warn. Bare `pnpm install` and `npm install` stay quiet.
+accept both `--name path` and `--name=path`. Unlisted options such as `dotnet restore --no-cache`
+still warn. Bare `pnpm install` and `npm install` stay quiet.
+`dotnet add [project.csproj] reference other.csproj` connects projects without an install warning.
+`dotnet add [project.csproj] package Name` still warns.
 The JavaScript package managers warn on `add`, `dlx`, `create`, `update`, `up`, `upgrade`,
 `link` and `install` or `i` with a package. Yarn's `global` and `workspace <name>` may come first.
 .NET's noun-first `dotnet package add` and `dotnet package update` warn. So do `dotnet tool exec` and

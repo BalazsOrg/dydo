@@ -27,8 +27,7 @@ const HOME = effectiveHome(path.resolve(process.env.ANIMATIC_HOME ?? path.join(o
 const KOKORO_VOICE = "af_heart";
 const KOKORO_MODEL = "onnx-community/Kokoro-82M-v1.0-ONNX";
 
-// Node 26 can hang for ever in process.exit: a thread compiling baseline code waits for a garbage collection that
-// only the exiting main thread could run. So that code is compiled on the main thread.
+// QUIRK(Node 26): process.exit can hang while another thread compiles baseline code.
 v8.setFlagsFromString("--no-concurrent-sparkplug");
 
 const die = (message, code = 1) => {

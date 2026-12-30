@@ -190,15 +190,16 @@ class ReleaseWorkflowTests(unittest.TestCase):
         workflow = jobs(ROOT / ".github/workflows/release.yml")
         publishing = {name for name, job in workflow.items() if "write" in job["permissions"].values()}
         self.assertEqual({"release", "nuget"}, publishing)
+        required = {"pins", "ci", "build", "validation", "lint-packages", "start-packages"}
         for name in publishing:
             with self.subTest(job=name):
                 needs = {item.strip() for item in workflow[name]["needs"].strip("[]").split(",")}
-                self.assertLessEqual({"pins", "ci", "build", "validation", "lint-packages", "start-packages"}, needs)
+                self.assertLessEqual(required, needs)
                 # No status function: GitHub then skips the job unless everything it needs succeeded.
                 self.assertEqual("${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}",
                                  workflow[name]["if"])
-        for name in ("pins", "ci", "validation"):
-            self.assertNotIn("continue-on-error", workflow[name])
+        for name in sorted(required):
+            self.assertNotIn("continue-on-error", workflow[name], name)
         reports = [step["name"] for step in workflow["validation"]["steps"] if "continue-on-error" in step]
         self.assertEqual(["Measure the static rules over the whole tree", "Report the full .NET suite on Windows"], reports)
 

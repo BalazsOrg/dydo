@@ -84,6 +84,17 @@ agent roster, scheduler, queue, or worktree manager: the
 [Working-Tree Standard](../guides/working-tree-standard.md) is a procedure agents follow, not machinery
 the CLI runs. See [Guard System](./guard-system.md) for the wire contract.
 
+## When dydo deletes
+
+Three orders look as if they could be changed, and must not be:
+
+- **Git removes an archived worktree, or nobody does.** When `git worktree remove` refuses in `dydo archive worktree`, the folder stays.
+  dydo has no second way to delete it, because a refusal means that Git knows something dydo does not.
+- **An archive entry goes before its ref.** A run stopped in between then leaves a ref too many, never an entry whose commits Git may
+  collect.
+- **An earlier statechart skill goes last.** `install-skill` moves it aside and deletes it only once a skill stands in its place again.
+  When both the swap and the way back fail, the copy moved aside is the only one there is.
+
 ## Documentation graph
 
 Markdown files carry frontmatter and relative links. The scanner builds the document set; validation
