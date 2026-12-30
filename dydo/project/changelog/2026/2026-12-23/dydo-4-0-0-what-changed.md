@@ -74,9 +74,11 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo test`** runs your tests through DYTEST, if you have it installed (see below).
 - **`dydo check`** finds more: a docs folder that isn't there, a folder name such as `api.V2_Draft`, a date that is no real day.
   A page it can't parse no longer stops it. It names that page and checks the others.
-- **`dydo fix`, `index` and `graph`** stay in the folder that `dydo.json` names. When it was missing they turned to a `docs/`
-  folder nobody had named, and `fix` renamed files there. A Git repository inside your project without a `dydo.json`
-  is left alone now.
+- **`dydo fix`, `index` and `graph`** stay in the folder that `dydo.json` names, from any folder of the project. When it was
+  missing they turned to a `docs/` folder nobody had named, and `fix` renamed files there.
+  - `fix` leaves alone what your settings exclude, linked folders, and a Git repository inside your project. Before it
+    refuses a rename it lists the links that lead to the file.
+  - `index` keeps an index page you wrote or edited, and suggests the missing links. It rewrites only an untouched one.
 - **`dydo statechart`** no longer tries every combination of regions that always change together, which
   could use up all memory on a small model. When it draws a counterexample that repeats, it no longer
   shows a way out of the loop that the loop can't take. It also no longer refuses some correct charts.
@@ -105,16 +107,19 @@ What is different once you run 4.0.0. The steps to get there are in the
   the source files that profile lists, and refuses without a green result. Without a profile nothing
   changes, and a note says that DYTEST covered nothing.
 - **`dydo pr-ready`** refuses a branch that adds or changes a file over 5,000 tokens, counted as bytes
-  divided by 4. With `--opening` it checks a pull request whose review is still to come. It also reports a PASS line that
-  names no Review ticket, which `dydo merge` would refuse later.
+  divided by 4. It passes over the skill files dydo ships, until you edit one. With `--opening` it checks a pull request
+  whose review is still to come. It also reports a PASS line that names no Review ticket, which `dydo merge` would
+  refuse later.
 - **`dydo survey board <project>`** shows a Linear Project's open work: what has gone quiet, what runs,
   who holds it, and what waits on you. `dydo survey <project>` reads open tickets only. It
   calls a ticket `pickable` only when the ticket has the Type Feature, Bug, Review, Enablement or
-  Prototype and no `nit` label.
+  Prototype and no `nit` label. A ticket in `FutureFeature` stays out until you move it.
 - **`dydo map`** shows open tickets and those closed in the last 3 days. A card says what runs on its
   ticket and how its latest review ended. Blockers stand left of what they block, and the longest chain is the top row.
-  A ticket in progress counts as quiet after two hours, and only a `liveness` comment resets that. On a very large Project, "Show related" can take half a
+  Here and on the board, a ticket in progress with nothing open inside counts as quiet two hours after its last change in
+  Linear. A `liveness` comment, or closing a Review or a sub-ticket of it, starts the two hours again. On a very large Project, "Show related" can take half a
   minute, and with everything expanded the map may not draw. Turn "Show related" off to get it back.
+- **`survey` and `map` read once more** when Linear's answer has a gap, and then stop with an error. A gap could hide a ticket.
 - **`dydo mode show`** says `unknown` and exits 2 when it can't read its file. It used to say `off`.
 - **`dydo guard lift <minutes> [path]`** opens a protected file, such as `dydo.json`, for a limited
   time. Only you can run it, from your own terminal.
@@ -132,40 +137,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 
 ## Work that earlier versions could lose
 
-Earlier versions lost work in these cases, and mostly said nothing. 4.0.0 doesn't.
-
-- **`dydo init` and a linked `CLAUDE.md`.** Where `AGENTS.md` was a link to `CLAUDE.md`,
-  `dydo init claude` deleted `CLAUDE.md`, the only real file. It now keeps your text.
-- **`dydo init` and a slip in a settings file.** It replaced a `.claude/settings.local.json` or
-  `.codex/hooks.json` that wasn't valid JSON with its own, and your rules and hooks were gone. It now
-  stops, says which file, and leaves it alone. If an agent asks for things you had already allowed or
-  forbidden, look at that file: Git doesn't keep `settings.local.json`.
-- **Files that aren't UTF-8.** `dydo fix` turned the accented letters of a page in an older encoding,
-  such as Windows-1250, into `�` when it converted a `[[link]]` in it. `dydo init` did the same to a
-  `.gitignore`. Now `dydo fix` leaves such a page as it was, names it and ends with an error: save it as
-  UTF-8 and run it again. `dydo init` adds its own lines and leaves yours alone. To find old damage,
-  search your files for `�`.
-- **`dydo init codex` and your Codex files.** It could write its settings into the middle of a list or text
-  that runs over several lines in `.codex/config.toml`, and the file could stop working. It now finds the
-  right place, or stops and changes nothing. Rules you added to `.codex/rules/dydo.rules` were
-  overwritten. They still leave that file, but dydo first copies it to `dydo.rules.bak` and says so.
-- **The guard itself.** Where Claude's `settings.json` and `settings.local.json` are one linked file, every
-  second `dydo init claude --join` took the guard out. It now stays.
-- **`dydo clean` and a branch with nothing left to merge.** It deleted the branch and kept none of its
-  commits, even when nothing else held them. `dydo archive clean` now saves them in the archive first.
-- **`dydo clean` and a default branch you no longer fetch.** If Git was set to fetch only other branches, and
-  origin's default branch was rewritten, it could take a branch for merged and lose its commits.
-  `dydo archive clean` keeps every branch under such a setting, really merged ones too, and says why.
-- **`dydo clean` and another repository in a worktree's old place.** If you moved a worktree by hand and put a
-  separate clone where it had been, `dydo clean` could delete that clone, with commits that existed nowhere
-  else. `dydo archive clean` looks again before it removes a folder, and skips one that isn't that worktree.
-  Still, don't run it while something else writes into the same worktree: work saved in the last moments can
-  be lost.
-- **`dydo clean` and rewritten history.** After a `git replace`, or with a line in `.git/info/grafts`, it could take a commit that was
-  never pushed for merged and delete it. `dydo archive clean` reads the commits as they were written.
-- **`dydo clean` and files Git ignores.** It dropped them without a word, such as a `.env` or a local
-  config beside your own source. Only those under `dydo/agents/` were kept. `dydo archive clean` saves
-  them all, except a folder that Git ignores as a whole, which it names.
+`dydo clean`, `dydo init` and `dydo fix` lost work in some cases, and mostly said nothing. 4.0.0 doesn't.
+[The cases](./dydo-4-0-0-work-no-longer-lost.md) are on a page of their own, with where to look for old damage.
 
 ## The guard refuses more
 
@@ -176,6 +149,10 @@ Earlier versions lost work in these cases, and mostly said nothing. 4.0.0 doesn'
   pushes another checkout's feature branch with `git -C <folder> push`. The bare `env -C` form stays
   refused there.
 - Every `git push`, and every call that opens a pull request, when it can't start `git` at all.
+- Every call whose check takes too long. It asks for a fresh call.
+
+**It is quiet about more ordinary work:** `dotnet restore --locked-mode`, `npm ci` and `pnpm install --frozen-lockfile` with
+`--ignore-scripts` or `--prefer-offline`, a reference between two C# projects, and `>/dev/null` beside a variable.
 
 An agent can now open a pull request in another repository by naming its checkout:
 `env -C /full/path gh pr create --repo OWNER/REPO`.

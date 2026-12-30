@@ -183,8 +183,8 @@ on it.
     are `InstallNudge` and `DocsOutsideDydoNudge` in `Services/ConfigFactory.cs` at the `v3.6.0` tag.
     Where the project still has the old default, show the user the new `pattern`. The user pastes it in,
     or opens the file for the agent with `dydo guard lift 30 dydo.json`. Leave a pattern the project
-    changed. The new install warning also speaks up for a restore with extra options, such as
-    `npm ci --no-audit`.
+    changed. The new install warning also speaks up for a restore with an option it doesn't know, such as
+    `dotnet restore --no-cache`.
 16. **After activation, look at the shell profile.** Older versions could add dydo's completion lines many
     times, which slows every new shell. If the user's profile holds more than one
     `# dydo shell completions` block, tell them the count. The file is theirs: remove the extra ones only
@@ -252,5 +252,6 @@ None. The renamed skills and pages have new text, so no word-for-word replacemen
 ## Related
 
 - [What changed in 4.0.0](./dydo-4-0-0-what-changed.md)
+- [Work that earlier versions could lose](./dydo-4-0-0-work-no-longer-lost.md)
 - [dydo 3.6.0](../2026-10-29/dydo-3-6-0-severities-walkthroughs-inquisition-proof.md)
 - [Changelog](../../_changelog.md) - Releases and the Upgrade steps rule
