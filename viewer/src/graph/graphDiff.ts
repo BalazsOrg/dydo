@@ -2,7 +2,7 @@ import type { Graph, Issue, Relation } from '../api/types';
 import { insideOf } from './inside';
 import { pickableIds } from './rules';
 
-export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'work' | 'inside';
+export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'now' | 'due' | 'inside';
 
 /** A blocking relation: `from` blocks `to`. */
 export interface Block {
@@ -69,7 +69,8 @@ function changedFields(was: Issue, now: Issue, pickable: boolean): ChangedField[
     ['parent', was.parentId !== now.parentId],
     ['labels', labelSet(was) !== labelSet(now)],
     ['pickable', pickable],
-    ['work', JSON.stringify(was.work) !== JSON.stringify(now.work)],
+    ['now', JSON.stringify(was.now) !== JSON.stringify(now.now)],
+    ['due', was.dueDate !== now.dueDate],
   ];
   return differs.filter(([, differ]) => differ).map(([field]) => field);
 }

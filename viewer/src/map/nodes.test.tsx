@@ -52,26 +52,34 @@ describe('map nodes', () => {
     expect(screen.queryByText(/Linear ↗/)).toBeNull();
   });
 
-  it('says what runs now, the latest verdict and what asks for a look, on a card and on a plate', () => {
-    const work = { now: [{ identifier: 'T-2', title: 'Build it' }, { identifier: 'T-3', title: 'Review r2: T-a' }], verdict: 'FAIL T-9', quiet: true };
-    const issue = makeIssue('a', { work });
-    const signals = { shoulds: 2, blockers: [makeIssue('x')], blocks: [makeIssue('p')], passed: [makeIssue('y'), makeIssue('z')], quiet: [issue] };
+  it('says what runs now and what asks for a look, on a card and on a plate', () => {
+    const issue = makeIssue('a', { now: [{ identifier: 'T-2', title: 'Build it' }, { identifier: 'T-3', title: 'Review r2: T-a' }] });
+    const signals = { shoulds: 2, blockers: [makeIssue('x')], blocks: [makeIssue('p')], passed: [makeIssue('y'), makeIssue('z')] };
     draw({ ...base, issue, signals });
     draw({ ...base, ...holding, issue, signals });
     for (const card of ['.issue-card', '.plate']) {
       expect(document.querySelector(`${card} .card-now`)?.textContent).toBe('now: T-2 Build it+1');
-      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['FAIL', 'liveness', '⛓ T-x', 'blocks T-p', '✓ T-y +1', '2 shoulds']);
+      expect([...document.querySelectorAll(`${card} .work-chip`)].map((chip) => chip.textContent)).toEqual(['⛓ T-x', 'blocks T-p', '✓ T-y +1', '2 shoulds']);
     }
-    expect(screen.getAllByTitle('Latest Review: FAIL T-9')).toHaveLength(2);
+  });
+
+  it('has no row for what there is none of', () => {
+    draw(base);
+    expect(document.querySelector('.card-now, .card-chips, .due')).toBeNull();
   });
 
   it.each([
-    ['PASS T-9', 'PASS'],
-    ['unknown (which round judged it is unclear)', 'review ?'],
-  ])('shows the verdict %s as %s, and no row for what there is none of', (verdict, chip) => {
-    draw({ ...base, issue: makeIssue('a', { work: { now: [], verdict, quiet: false } }) });
-    expect([...document.querySelectorAll('.work-chip')].map((shown) => shown.textContent)).toEqual([chip]);
-    expect(document.querySelector('.card-now')).toBeNull();
+    ['contract: DYD-5204, Balázs 30 December 2026 (a card says when its ticket is due) | says the day on an open card', 1, 'unstarted', 'due'],
+    ['contract: DYD-5204, Balázs 30 December 2026 (an open ticket past its due date stands out) | marks an open card past its day', -1, 'unstarted', 'due overdue'],
+    ['trap: DYD-5204, a ticket is still in time on the day itself | leaves the day itself unmarked', 0, 'started', 'due'],
+    ['contract: DYD-5204, Balázs 30 December 2026 (only an open ticket is overdue) | leaves a closed ticket unmarked', -1, 'completed', 'due'],
+  ] as const)('%s', (_job, days, type, look) => {
+    const now = new Date();
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+    const dueDate = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+    for (const kind of ['issue', 'external'] as const) draw({ ...base, kind, place: 'Elsewhere', issue: makeIssue('a', { type, dueDate }) });
+    const text = `Due ${day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+    expect([...document.querySelectorAll('.due')].map((due) => [due.textContent, due.className])).toEqual([[text, look], [text, look]]);
   });
 
   it('opens the Linear link in a new tab without selecting the card', () => {
@@ -149,7 +157,7 @@ describe('map nodes', () => {
       ['all 3 closed', 'stage-count stage-closed'],
     ]);
     draw({ ...base, ...holding, linearState: 'Backlog' });
-    expect(screen.getByTitle('Work inside is moving. Linear says Backlog.')).toBeTruthy();
+    expect(document.querySelector('[data-tip="Work inside is moving. Linear says Backlog."]')?.textContent).toBe('Todo');
   });
 
   it('offers no button for a plate that cannot expand', () => {
@@ -190,16 +198,10 @@ describe('map nodes', () => {
   });
 
   it('says of a closed ticket with nothing inside no more than its status as an icon, its labels, key and title', () => {
-    draw({ ...base, closed: true, issue: makeIssue('a', { type: 'completed', work: { now: [], verdict: 'PASS T-2', quiet: false } }) });
+    draw({ ...base, closed: true, issue: makeIssue('a', { type: 'completed', dueDate: '2026-12-01' }) });
     const card = document.querySelector('.issue-card');
     expect(card?.textContent).toBe('T-a ↗Issue a');
     expect(card?.querySelector('.status-icon')?.getAttribute('data-state-type')).toBe('completed');
-  });
-
-  it('names the full title and the Linear link on hover', () => {
-    draw(base);
-    expect(document.querySelector('.title')?.getAttribute('title')).toBe('Issue a');
-    expect(screen.getByRole('link', { name: 'Open T-a in Linear' }).getAttribute('title')).toBe('Open T-a in Linear');
   });
 
   it('marks a pickable plate and tells whether it is expanded', () => {
@@ -226,7 +228,7 @@ describe('map nodes', () => {
     draw({ ...base, kind: 'external', issue, place: 'Project Two' });
     const external = document.querySelector('.external-card');
     expect(external?.querySelector('.title')?.textContent).toBe('Elsewhere');
-    expect(external?.querySelector('.title')?.getAttribute('title')).toBe('Elsewhere');
+    expect(external?.querySelector('.title')?.getAttribute('data-tip-full')).toBe('Elsewhere');
     expect(external?.querySelector('.external-project')?.textContent).toBe('Project Two');
     expect(screen.getByRole('link', { name: 'Open T-e in Linear' }).getAttribute('href')).toBe(issue.url);
     expect(external?.querySelector('.status-icon')?.innerHTML).toContain(readableColor('#f2c94c'));
@@ -251,11 +253,12 @@ describe('label chips', () => {
   const label = (name: string, color = '#30A46C') => ({ name, color });
   const chips = () => [...document.querySelectorAll('.label-chip')].map((chip) => chip.textContent);
 
-  it('show at most three, sorted by name whatever the case, with every label in the row title and no count', () => {
-    const labels = [label('merge'), label('Walkthrough'), label('AFK'), label('bug'), label('Feature')];
+  it('contract: DYD-5204, Balázs 30 December 2026 (labels start with a capital, for the eye alone) | show at most three, sorted by name whatever the case, with every label in the tooltip and no count', () => {
+    const labels = [label('merge'), label('Walkthrough'), label('AFK'), label('bug'), label('élan')];
     draw({ ...base, issue: makeIssue('a', { labels }) });
-    expect(chips()).toEqual(['AFK', 'bug', 'Feature']);
-    expect(document.querySelector('.labels')?.getAttribute('title')).toBe('AFK, bug, Feature, merge, Walkthrough');
+    expect(chips()).toEqual(['AFK', 'Bug', 'Élan']);
+    expect(document.querySelector('.labels')?.getAttribute('data-tip')).toBe('AFK, Bug, Élan, Merge, Walkthrough');
+    expect(labels.map(({ name }) => name)).toEqual(['merge', 'Walkthrough', 'AFK', 'bug', 'élan']);
     expect(document.querySelector('.card-top')?.textContent).not.toMatch(/\+/);
   });
 

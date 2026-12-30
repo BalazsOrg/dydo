@@ -2,6 +2,7 @@ import type { Project, Team } from '../api/types';
 import { ProjectPicker, type ProjectList } from '../picker/ProjectPicker';
 import type { ThemePreference } from '../theme/theme';
 import { ThemeControl } from '../theme/ThemeControl';
+import { Chevron } from '../ui/Chevron';
 import { RefreshButton } from './RefreshButton';
 
 interface ToolbarProps {
@@ -32,16 +33,19 @@ export function Toolbar(props: ToolbarProps) {
       <span className="brand">dydo map</span>
       <label>
         Team
-        <select value={team ?? ''} onChange={(event) => props.onTeam(event.target.value)}>
-          <option value="" disabled>
-            Choose a team
-          </option>
-          {teams.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name} ({option.key})
+        <span className="select">
+          <select value={team ?? ''} onChange={(event) => props.onTeam(event.target.value)}>
+            <option value="" disabled>
+              Choose a team
             </option>
-          ))}
-        </select>
+            {teams.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name} ({option.key})
+              </option>
+            ))}
+          </select>
+          <Chevron />
+        </span>
       </label>
       <ProjectPicker projects={projects} read={props.projectList} value={project} disabled={team === null} onSelect={props.onProject} />
       <RefreshButton disabled={!props.canRefresh} busy={props.refreshing} onRefresh={props.onRefresh} />

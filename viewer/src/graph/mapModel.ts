@@ -38,11 +38,9 @@ export interface Signals {
   blocks: Issue[];
   /** The ticket's own closed blockers that are not on this map. */
   passed: Part[];
-  /** The quiet ones among it and its sub-issues. */
-  quiet: Issue[];
 }
 
-export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], blocks: [], passed: [], quiet: [] };
+export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], blocks: [], passed: [] };
 
 export interface MapEdge {
   id: string;
@@ -126,7 +124,6 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
         blockers: [...(blockers.get(issue.id) ?? []), ...(around.blockers.get(issue.id) ?? [])],
         blocks: around.blocks.get(issue.id) ?? [],
         passed: [...(issue.closedBlockers ?? []), ...(passed.get(issue.id) ?? [])],
-        quiet: [issue, ...under].filter((one) => one.work?.quiet === true),
       },
     };
     return [node, ...(expanded === true ? tree.children(issue.id).flatMap((child) => visit(child, issue.id)) : [])];

@@ -116,8 +116,8 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
      because …" or "escalated: …".
 7. **The verdict lives on the Review sub-ticket (C4).** "yes", after a plain restatement. The round's
    holder writes it once there: PASS or FAIL, lenses, seats, shoulds. The PR body carries only the
-   one-line PASS block, naming its Review ticket. The parent gets no copy; the map and the board show
-   the latest verdict, computed. `dydo merge` checks that the named Review is Done with a PASS on the
+   one-line PASS block, naming its Review ticket. The parent gets no copy; the board alone shows
+   the latest verdict, computed (rule 12). `dydo merge` checks that the named Review is Done with a PASS on the
    head, or on an ancestor under DR 065 decision 17.
 8. **Merges on the board (C5 as narrowed by D16; C6).** On Ready to Merge: "What do we gain from
    having ready to merge as a status?"
@@ -178,16 +178,19 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
     recursive" … "there should be the opportunity to dig as deep as the work needs it to be."
     - It opens on the top-level tickets: open ones plus those closed in the last 3 days, faded, the
       view held in the URL. A card shows its current hop ("now: Review r2") and chips: open shoulds, a
-      blocker in another group, liveness.
+      blocker in another group.
     - **As amended by Balazs on 2026-12-29**
       ([DYD-5204](https://linear.app/bodnar-balazs/issue/DYD-5204)): a ticket with sub-tickets opens
       its own map, the same drawing at any depth. A small button also expands it in place, one level
       only. Its card has a bar of how much inside is closed, in review, in progress and not started,
       and shows as in progress when work inside moves, whatever Linear says.
+    - **As amended by Balazs on 2026-12-30** (same ticket): liveness and the verdict are on the board alone:
+      "that's not for me to look at. That is probably for the coordinator to see." A card shows its due
+      date, and an open one past it stands out: "I think they should be deadlines, right?"
     - Order, computed and never stored ("I like this."): within a connected group a blocker sits
       left of what it blocks; groups are ordered by their first ticket's createdAt, oldest left; the
-      longest chain is the top row. Tickets without links stand in blocks by the
-      day they were opened.
+      longest chain is the top row. Tickets without links stand in blocks
+      headed by the day they were `Opened`.
     - Continuous Projects are never rotated: "old tickets should be hidden from the view." Reads
       filter server-side on state and completedAt, never fetch-all-then-filter.
 13. **The board is `dydo survey board <project>` (C13).** "we already have a command called … dydo
@@ -252,7 +255,5 @@ The loop itself is DR 065 decision 7 (B6). C3 says how each outcome shows.
 
 ## Related
 
-- [DR 064 - Claims Build the Skills](./064-claims-build-the-skills.md) - Every rule here is written once, through claims
-- [DR 065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md) - The Merge hop, the review loop and the landing
-- [DR 071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md) - Which merges need him, the recovery plan, depth
+- [DR 071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md)
 - [dydo Glossary](../../reference/dydo-glossary.md) - Ticket

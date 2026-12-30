@@ -36,8 +36,6 @@
   --error-surface: #fef2f2;
   --error-border: #fecaca;
   --error-text: #991b1b;
-  --warn-surface: #ffedd5;
-  --warn-text: #9a3412;
   --stage-closed: #6b74d8;
   --stage-review: #2f9e8f;
   --stage-running: #e0a100;
@@ -91,8 +89,6 @@
   --error-surface: #2a1417;
   --error-border: #5a2027;
   --error-text: #fca5a5;
-  --warn-surface: #33200f;
-  --warn-text: #fdba74;
   --stage-closed: #7d85e0;
   --stage-review: #3fb5a5;
   --stage-running: #e5ab22;
@@ -148,16 +144,45 @@ body,
 
 .toolbar select,
 .toolbar button {
+  height: 30px;
   font: inherit;
-  padding: 4px 8px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
 }
 
-.toolbar select {
+/* The Team and Project choices look alike. */
+.toolbar select,
+.toolbar .picker-trigger {
   max-width: 340px;
+  padding: 0 8px 0 10px;
+}
+
+.select {
+  display: grid;
+  align-items: center;
+}
+
+.select > * {
+  grid-area: 1 / 1;
+}
+
+.toolbar .select > select {
+  appearance: none;
+  padding-right: 28px;
+  cursor: pointer;
+}
+
+.toolbar .select > select:hover {
+  background: var(--surface-hover);
+}
+
+.select > .chevron {
+  justify-self: end;
+  margin-right: 9px;
+  pointer-events: none;
 }
 
 .toolbar button:not(:disabled) {
@@ -176,7 +201,9 @@ body,
 
 .theme-control {
   display: flex;
-  padding: 2px;
+  align-items: center;
+  height: 30px;
+  padding: 0 3px;
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--surface);
@@ -184,7 +211,9 @@ body,
 
 .toolbar .theme-control button {
   display: flex;
-  padding: 3px 6px;
+  align-items: center;
+  height: 22px;
+  padding: 0 6px;
   border: none;
   border-radius: 5px;
   background: transparent;
@@ -215,27 +244,11 @@ body,
   align-items: center;
   gap: 8px;
   min-width: 220px;
-  max-width: 340px;
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
   text-align: left;
-}
-
-.toolbar .picker-trigger:hover:not(:disabled) {
-  background: var(--surface-hover);
 }
 
 .picker-value {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picker-caret {
-  color: var(--text-muted);
-  font-size: 11px;
 }
 
 .picker-popup {
@@ -293,7 +306,8 @@ body,
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
+  height: 27px;
+  padding: 0 8px;
   border-radius: 5px;
   cursor: pointer;
 }
@@ -312,9 +326,6 @@ body,
 
 .picker-name {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .picker-closed,
@@ -334,7 +345,7 @@ body,
 }
 
 .picker-date.overdue {
-  padding: 0 5px;
+  padding: 5px;
   border-radius: 4px;
   color: var(--overdue);
   background: var(--overdue-surface);
@@ -342,7 +353,7 @@ body,
 
 .picker-cue {
   flex: none;
-  padding: 0 5px;
+  padding: 4px 5px;
   font-size: 11px;
   color: var(--text-muted);
   border: 1px solid var(--border-subtle);
@@ -387,17 +398,13 @@ body,
   align-items: center;
 }
 
-.map-path li + li::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  margin: 0 10px 0 8px;
-  border: solid var(--text-faint);
-  border-width: 1.5px 1.5px 0 0;
-  rotate: 45deg;
+.map-path li > .chevron {
+  margin: 0 7px;
+  color: var(--text-faint);
+  rotate: -90deg;
 }
 
-.map-path li > * {
+.map-path li > :not(.chevron) {
   max-width: 420px;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -118,6 +118,7 @@ function issueFields(workspace: Workspace, issue: FakeIssue) {
     archivedAt: null,
     createdAt: issue.createdAt,
     completedAt: issue.state.type === 'completed' ? issue.closedAt : null,
+    dueDate: issue.dueDate,
     canceledAt: issue.state.type === 'completed' ? null : issue.closedAt,
     state: issue.state,
     assignee: issue.assignee === null ? null : { name: issue.assignee },

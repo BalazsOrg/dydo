@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+import { dueOn } from './Due';
+
+describe('dueOn', () => {
+  it.each([
+    ['contract: DYD-5204, Balázs 30 December 2026 (a due date reads like "Due 2 Jan") | names the day and the month', '2027-01-02', '2 Jan', false],
+    ['trap: DYD-5204, a day more than half a year off could be this year\'s or the next one\'s | names the year too', '2027-09-02', '2 Sept 2027', false],
+    ['trap: DYD-5204, so could a day long past | names the year of a long past day', '2026-01-02', '2 Jan 2026', true],
+    ['trap: DYD-5204, a due date read as midnight in Greenwich is the day before west of it | keeps the day itself in time', '2026-12-30', '30 Dec', false],
+    ['contract: DYD-5204 (the day after it is past) | counts the day before as past', '2026-12-29', '29 Dec', true],
+  ])('%s', (_job, dueDate, text, past) => {
+    for (const hour of [0, 23]) expect(dueOn(dueDate, new Date(2026, 11, 30, hour, 30))).toEqual({ text, past });
+  });
+});

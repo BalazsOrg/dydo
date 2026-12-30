@@ -122,14 +122,14 @@ test('a ticket just closed is faded, one closed long ago is only counted, and op
   await expect(node(page, 'DYD-9')).toHaveCount(0);
 });
 
-test('cards say what runs now and the latest verdict, and warn of shoulds, a blocker outside the group and quiet work', async ({ page, map, linear }) => {
+test('contract: DYD-5204, Balázs 30 December 2026 (verdicts and quiet work stay on the board) | cards say what runs now and when it is due, and warn of shoulds and a blocker outside the group, and of nothing else', async ({ page, map, linear }) => {
   const started = { name: 'In Progress', type: 'started', color: '#f2c94c' };
   const done = { name: 'Done', type: 'completed', color: '#5e6ad2' };
   const should = { name: 'should', color: '#f5a623' };
   const review = { name: 'Review', color: '#5e6ad2' };
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
   linear.workspace.issues.push(
-    issue('DYD-4', 'Lay out the map', 'project-map', { state: started }),
+    issue('DYD-4', 'Lay out the map', 'project-map', { state: started, dueDate: '2026-12-01' }),
     issue('DYD-5', 'Route the edges', 'project-map', { state: started, parentId: 'issue-DYD-4', updatedAt: minutesAgo(121) }),
     issue('DYD-6', 'Reword a line', 'project-map', { labels: [should], parentId: 'issue-DYD-4' }),
     issue('DYD-7', 'Drop a helper', 'project-map', { labels: [should], parentId: 'issue-DYD-4' }),
@@ -140,11 +140,13 @@ test('cards say what runs now and the latest verdict, and warn of shoulds, a blo
   await openProjectMap(page, map);
   const card = node(page, 'DYD-4').locator('.plate-header');
   await expect(card.locator('.card-now')).toHaveText('now: DYD-5 Route the edges+1');
-  await expect(card.locator('.card-now')).toHaveAttribute('title', 'DYD-5 Route the edges\nDYD-8 Review r2: DYD-4');
-  await expect(card.locator('.work-chip')).toHaveText(['FAIL', 'liveness', '2 shoulds']);
+  await expect(card.locator('.card-now')).toHaveAttribute('data-tip', 'DYD-5 Route the edges\nDYD-8 Review r2: DYD-4');
+  await expect(card.locator('.work-chip')).toHaveText(['2 shoulds']);
+  await expect(card.locator('.due.overdue')).toHaveText(/^Due 1 Dec/);
+  await expect(node(page, 'DYD-1').locator('.due')).toHaveCount(0);
   await expect(node(page, 'DYD-9')).toHaveCount(0);
   await page.getByRole('button', { name: 'Expand DYD-4' }).click();
-  await expect(node(page, 'DYD-5').locator('.work-chip')).toHaveText(['liveness']);
+  await expect(node(page, 'DYD-5').locator('.work-chip')).toHaveCount(0);
   await expect(node(page, 'DYD-6').locator('.work-chip')).toHaveText(['⛓ DYD-1']);
   await expect(node(page, 'DYD-1').locator('.card-now, .card-chips')).toHaveCount(0);
 });

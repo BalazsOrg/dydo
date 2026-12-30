@@ -106,8 +106,8 @@ describe('the longest chain is the top row (dydo 4.0.0 S20)', () => {
   });
 
   it('trap: DYD-3952, links met cards of different heights at different heights, so the row was uneven | gives its cards one top edge, whatever rows they show, however deep their links come from', async () => {
-    const work = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
-    const issues = [opened('A', 1), { ...opened('B', 2), work }, opened('C', 3), opened('c1', 4, 'C'), opened('D', 5)];
+    const now = [{ identifier: 'T-1', title: 'Build it' }];
+    const issues = [opened('A', 1), { ...opened('B', 2), now }, opened('C', 3), opened('c1', 4, 'C'), opened('D', 5)];
     const { at } = await drawn(makeGraph(issues, links('A>B B>C c1>D')));
     expect(['A', 'B', 'C', 'D'].map((id) => at(id).y)).toEqual(Array(4).fill(at('A').y));
   });

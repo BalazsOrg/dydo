@@ -1,4 +1,5 @@
 import type { Inside, Stage } from '../graph/inside';
+import { StageCount } from './StageCount';
 
 const STAGES: [Stage, string][] = [
   ['closed', 'closed'],
@@ -12,28 +13,26 @@ const STAGES: [Stage, string][] = [
  * everything inside closed, an `open` ticket asks for a look.
  */
 export function InsideBar({ inside, open }: { inside: Inside; open: boolean }) {
+  const allClosed = inside.closed === inside.total;
   const words = `${String(inside.total)} inside: ${inWords(inside)}`;
+  const closed = `${inside.total > 1 ? 'all ' : ''}${String(inside.total)} closed`;
   const filled = STAGES.filter(([stage]) => inside[stage] > 0);
   return (
-    <div className="inside" role="img" aria-label={words} title={words}>
+    <div className="inside" role="img" aria-label={words} {...(allClosed ? {} : { 'data-tip': words, tabIndex: 0 })}>
       <div className="inside-bar">
         {filled.map(([stage]) => (
           <span key={stage} className={`stage-${stage}`} style={{ flexGrow: inside[stage] }} />
         ))}
       </div>
       <div className="inside-counts">
-        {inside.closed === inside.total ? (
-          <span className={open ? 'work-chip good' : 'stage-count stage-closed'}>
-            {inside.total > 1 && 'all '}
-            {inside.total} closed
-          </span>
-        ) : (
+        {allClosed && open && <span className="work-chip good">{closed}</span>}
+        {allClosed && !open && <StageCount stage="closed">{closed}</StageCount>}
+        {!allClosed &&
           filled.map(([stage]) => (
-            <span key={stage} className={`stage-count stage-${stage}`}>
+            <StageCount key={stage} stage={stage}>
               {inside[stage]}
-            </span>
-          ))
-        )}
+            </StageCount>
+          ))}
       </div>
     </div>
   );

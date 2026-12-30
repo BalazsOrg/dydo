@@ -78,7 +78,7 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     served.graph = () => json(makeGraph([makeIssue('P'), ...inside.toReversed(), makeIssue('X')], inside.map(({ id }) => blocks(id, 'P'))));
     open('?team=team-1&project=project-1&at=P');
     await waitFor(() => expect(card('T-A')).not.toBeNull());
-    expect(screen.getByText('waits for T-A, T-B, T-C +1').getAttribute('title')).toContain('T-D Issue D');
+    expect(screen.getByText('waits for T-A, T-B, T-C +1').getAttribute('data-tip')).toContain('T-D Issue D');
     expect(card('T-A')?.textContent).toContain('blocks T-P');
   });
 

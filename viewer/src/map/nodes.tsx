@@ -6,6 +6,7 @@ import { cardSize, isBrief } from '../layout/cardSize';
 import type { MapFlowNode } from '../layout/toFlow';
 import { useTheme } from '../theme/useTheme';
 import { statusPalette } from './colors';
+import { Due } from './Due';
 import { IssueSummary, LinearLink } from './IssueSummary';
 import { LabelChips } from './LabelChips';
 import { RefreshLayers } from './RefreshLayers';
@@ -112,7 +113,12 @@ function ExternalCard({ node, selected, children }: { node: MapNode; selected: b
     <div className={classes('external-card', closed && 'closed', selected && 'selected')} data-identifier={issue.identifier}>
       {children}
       <Name issue={issue} color={color} />
-      <div className="external-project">{node.place}</div>
+      <div className="external-foot">
+        <span className="external-project" data-tip-full={node.place}>
+          {node.place}
+        </span>
+        <Due issue={issue} />
+      </div>
     </div>
   );
 }
@@ -130,7 +136,7 @@ function Name({ issue, color }: { issue: Issue; color: string }) {
         <LabelChips labels={issue.labels} />
         <LinearLink issue={issue} />
       </div>
-      <div className="title" title={issue.title}>
+      <div className="title" data-tip-full={issue.title}>
         {issue.title}
       </div>
     </>

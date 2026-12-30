@@ -55,8 +55,8 @@ The map shows a Project's open tickets and those completed, canceled or marked d
 3 days, the closed ones faded, at every depth. A ticket closed earlier stays, faded, only while a ticket
 shown sits under it. Linear filters the read on state and closing time, so older closed tickets are not
 paged ([DR 070](../project/decisions/070-statuses-as-sub-tickets-shoulds-and-the-map.md), decision 12).
-Of those, only what a ticket shown needs is read: each closed ticket above it, by id, the completed Reviews
-that judge it, for the verdict, the number of closed tickets inside it, and the names of its closed blockers.
+Of those, only what a ticket shown needs is read: each closed ticket above it, by id, the number of closed
+tickets inside it, and the names of its closed blockers.
 A blocker or related ticket in another Project follows the same 3 days, and a relation is drawn only when both
 its ends are. Archived tickets are never shown.
 
@@ -75,33 +75,32 @@ does one link go back to the left. Of two related tickets the older sits left, u
 right. A group's longest blocking chain runs along its top: the chain's cards share one top edge, and no other
 card of the group rises above them. The group with the longest chain of all stands above everything else.
 Below it, left to right is time: a group is as old as its first ticket and never stands right of a newer one,
-and tickets linked to nothing stand in one block a day, four wide, under the day they were opened: in progress
+and tickets linked to nothing stand in one block a day, four wide, under `Opened` and the day: in progress
 first, then in review, waiting and closed. When the row grows too wide, neighbours share a column, the older
 on top; past the height of a screen the map only grows to the right. A map too big to read whole opens at its
 newest end. Nothing stores a position.
 
 
-A card also says what Linear records of the work on its ticket, by the same rules as the [board](#board), so
-the two agree:
+A card also says what Linear records of its ticket. Verdicts and quiet work are not on it: they are for the
+officers, on the [board](#board).
 
 - **The bar** counts what is inside a ticket at any depth: closed, in review, in progress and not started.
   Closed tickets the map leaves out count too. A green `all <n> closed` marks an open ticket with
   nothing open inside.
 - **The status** is Linear's, unless work inside moves it: `In Progress` when anything inside is in progress,
   whatever Linear says, and `In Review` when something inside is in review and the ticket is in neither state.
-  Hovering says what Linear has. A closed ticket with open work inside is not faded.
+  Its tooltip says what Linear has. A closed ticket with open work inside is not faded.
 - **The `now:` line** names the first started sub-ticket or started Review of the ticket, and how many more
   there are.
-- **`PASS` or `FAIL`** is the verdict of its newest completed Review, however old; `review ?` when that is not
-  plain.
-- **`liveness`** marks a ticket that is quiet by the board's rule, and every card it sits under.
+- **`Due 2 Jan`** is the ticket's due date in Linear, red once an open ticket is past it. Without one it says nothing.
 - **`⛓ <KEY>`** is an open blocker without an arrow: one outside the expanded card that holds the ticket, or
   one inside or around the ticket itself. `+<n>` counts the others.
 - **`blocks <KEY>`** names a ticket around it that it blocks.
 - **`✓ <KEY>`** is a closed blocker of the ticket that is not on this map; one inside the ticket is only in its bar.
 - **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
 
-A closed ticket with nothing inside is smaller. Hovering names every ticket and Review behind these signs.
+A closed ticket with nothing inside is smaller. A tooltip, by pointer or keyboard focus, names every ticket and
+Review behind these signs. Labels are drawn with a capital first letter; Linear's keep their names.
 
 The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
 for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so
@@ -179,7 +178,7 @@ form one group, the oldest first. A row reads:
   `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means there is no single started holder to show.
   The ticket may have left In Progress or distinct links may tie for newest. Handover prose is history.
   The `shared-thread` check still considers the newest unambiguous record on each open ticket.
-- `now` names each started sub-ticket, and each started Review of the ticket.
+- `now` names each started sub-ticket, and each started Review of the ticket, as a card on the map does.
 - `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
   last verdict up.
 - `inside` counts the sub-tickets at any depth, as the bar on the [map](#dydo-map) does.
@@ -196,7 +195,7 @@ When the title does not open with a ticket, it is the Review's parent, or, with 
 ticket. So a Review that sits beside its ticket names it in its title. A Review under another Review is a
 seat of it and gives no verdict.
 
-**What the verdict is.** The board and map read verdicts from top-level comments on the Review.
+**What the verdict is.** The board reads verdicts from top-level comments on the Review.
 Start a line with `PASS` or `FAIL`, as in `PASS - rubric/type: …` or `FAIL - 1 blocker`. You can wrap
 that whole line in backticks. Headings such as `## FAIL — 1 blocker`, `## Verdict, round 2: FAIL`
 and `## Round 1 · PASS with one should` also count. Replies do not count.

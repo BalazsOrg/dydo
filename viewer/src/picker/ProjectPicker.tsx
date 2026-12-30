@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Project } from '../api/types';
+import { Chevron } from '../ui/Chevron';
 import { pickerSections, rowKey, targetLabel, type ListState, type Row } from './projectList';
 
 /** How the read of the team's Projects stands. */
@@ -116,12 +117,10 @@ export function ProjectPicker({ projects, read, value, disabled, onSelect }: Pro
           show();
         }}
       >
-        <span id={`${id}-value`} className="picker-value">
+        <span id={`${id}-value`} className="picker-value" data-tip-full={selected?.name}>
           {selected?.name ?? 'Choose a Project'}
         </span>
-        <span className="picker-caret" aria-hidden="true">
-          ▾
-        </span>
+        <Chevron open={open} />
       </button>
       {open && (
         <div className="picker-popup">
@@ -179,10 +178,8 @@ function RowContent({ row, today }: { row: Row; today: Date }) {
   if (row.kind === 'closed') {
     return (
       <>
-        <span className="picker-caret" aria-hidden="true">
-          {row.expanded ? '▾' : '▸'}
-        </span>
         <span className="picker-name">Closed ({row.count})</span>
+        <Chevron open={row.expanded} />
       </>
     );
   }
@@ -191,7 +188,9 @@ function RowContent({ row, today }: { row: Row; today: Date }) {
   const date = project.targetDate === null ? null : targetLabel(project.targetDate, today);
   return (
     <>
-      <span className="picker-name">{project.name}</span>
+      <span className="picker-name" data-tip-full={project.name}>
+        {project.name}
+      </span>
       {row.cue && <span className={`picker-cue cue-${project.status.type}`}>{project.status.name}</span>}
       {date !== null && <span className={`picker-date${date.overdue ? ' overdue' : ''}`}>{date.text}</span>}
     </>

@@ -81,7 +81,7 @@ describe('Toolbar', () => {
   it('offers Refresh beside the Project choice and reports it', () => {
     const props = renderToolbar({ project: 'p' });
     const buttons = screen.getAllByRole('button').map((button) => button.textContent);
-    expect(buttons.indexOf('Refresh')).toBe(buttons.indexOf('Map▾') + 1);
+    expect(buttons.indexOf('Refresh')).toBe(buttons.indexOf('Map') + 1);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(props.onRefresh).toHaveBeenCalledOnce();
     expect(screen.queryByRole('status')).toBeNull();

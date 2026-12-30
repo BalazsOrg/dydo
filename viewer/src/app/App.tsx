@@ -10,6 +10,7 @@ import type { MapFlow } from '../layout/toFlow';
 import { exitCascade, exitHold, planCascade, REDUCED_MOTION, type Cascade } from '../map/cascade';
 import { MapCanvas } from '../map/MapCanvas';
 import { ThemeContext, useThemePreference } from '../theme/useTheme';
+import { Tooltip } from '../ui/Tooltip';
 import { failure, failureOf, NO_GRAPH, ProjectVisit, valueOf, type Loaded, type Refresh, type VisitState } from './ProjectVisit';
 import type { ProjectList } from '../picker/ProjectPicker';
 import { MapPath } from './MapPath';
@@ -215,6 +216,7 @@ export function App({ elk }: { elk: ELK }) {
             </ReactFlowProvider>
           )}
         </main>
+        <Tooltip />
       </div>
     </ThemeContext.Provider>
   );

@@ -35,8 +35,10 @@ export interface Issue {
   /** ISO timestamps; `closedAt` is null while the issue is open. */
   createdAt: string;
   closedAt: string | null;
-  /** Null when there is none to show, and for an issue outside the Project. */
-  work: Work | null;
+  /** A day, such as `2027-01-02`. */
+  dueDate: string | null;
+  /** The started sub-issues and Reviews, as `dydo survey board` names them; null when there is none, and for an issue outside the Project. */
+  now: Part[] | null;
   /** The closed sub-tickets, at any depth, that the map leaves out; each counts at the nearest ticket above it on the map. */
   closedInside: number;
   /** The closed tickets that blocked it and that the map leaves out; null when there is none. */
@@ -47,16 +49,6 @@ export interface Issue {
 export interface Part {
   identifier: string;
   title: string;
-}
-
-/** What Linear records of the work on an issue, computed as `dydo survey board` does. */
-export interface Work {
-  /** The started sub-issues and Reviews. */
-  now: Part[];
-  /** The latest completed Review's, with its key: `PASS DYD-12`, `FAIL DYD-12` or `unknown …`. */
-  verdict: string | null;
-  /** In progress, and no sign of life for two hours. */
-  quiet: boolean;
 }
 
 export interface Relation {

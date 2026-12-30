@@ -102,7 +102,7 @@ const fan = (blocked: number, blockers: number) => {
   );
 };
 
-const running = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
+const work = { now: [{ identifier: 'T-1', title: 'Build it' }], closedBlockers: [{ identifier: 'T-2', title: 'Clear the way' }] };
 
 /** Whether two routes turn at one point, where a reader cannot tell which way each goes on. */
 function meet(one: Point[], two: Point[]): boolean {
@@ -161,7 +161,7 @@ describe('layoutMap', () => {
     ['a card below another in one column', makeGraph(besideTheChain, past)],
     ['a card below a taller one in one column', makeGraph([...besideTheChain, ...wide], past)],
     ['two pairs across two cards', makeGraph(sideBySide, [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'E')])],
-    ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, work: running } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
+    ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, ...work } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
     ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
     ['two cards that block one, inside a card', makeGraph(trunk, shared)],
     ['many lines between two cards of the chain', fan(6, 7)],
@@ -206,8 +206,7 @@ describe('layoutMap', () => {
   });
 
   it('gives a card and a plate header room for the rows they show, and what is inside one for the day above it', async () => {
-    const work = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
-    const { at } = await drawn(makeGraph([{ ...opened('P', 1), work }, opened('A', 2, 'P'), { ...opened('X', 3), work }]));
+    const { at } = await drawn(makeGraph([{ ...opened('P', 1), ...work }, opened('A', 2, 'P'), { ...opened('X', 3), ...work }]));
     expect([at('A').bottom - at('A').y, at('X').bottom - at('X').y, at('A').y - at('P').y]).toEqual([96, 140, 140 + 32 + 14 + 26]);
   });
 

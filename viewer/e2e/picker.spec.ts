@@ -43,7 +43,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     expect(await optionTexts(page, 'Planned')).toEqual(['Docs site refreshAug 31', 'Viewer dark modeNov 20', 'Map export to PNGFeb 12, 2027']);
     expect(await optionTexts(page, 'Paused')).toEqual(['Linear webhooksDec 1', 'Plugin marketplace']);
     expect(await optionTexts(page, 'Backlog')).toEqual(['Windows installerMar 1, 2027', 'Offline cache']);
-    expect(await optionTexts(page, 'Closed')).toEqual(['▸Closed (7)']);
+    expect(await optionTexts(page, 'Closed')).toEqual(['Closed (7)']);
     await expect(listbox(page).locator('.picker-date.overdue')).toHaveText(['Sep 15', 'Aug 31']);
     await expect(listbox(page).locator('.picker-date.overdue').first()).toHaveCSS('color', 'rgb(220, 38, 38)');
     await expect(listbox(page).getByRole('option', { name: 'Dogfood' })).toHaveCount(0);
@@ -64,7 +64,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     await expect(listbox(page).getByRole('option', { name: 'Visual Linear project map' })).toHaveAttribute('aria-selected', 'true');
     await group(page, 'Closed').getByRole('option', { name: 'Closed (7)' }).click();
     expect(await optionTexts(page, 'Closed')).toEqual([
-      '▾Closed (7)',
+      'Closed (7)',
       'Search index rebuild',
       'CLI telemetry opt-out',
       'dydo 3.0 / Simplify the skill model',
@@ -80,7 +80,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     await page.locator('.canvas').click({ position: { x: 20, y: 20 } });
     await expect(listbox(page)).toHaveCount(0);
     await trigger(page).click();
-    expect(await optionTexts(page, 'Closed')).toEqual(['▸Closed (7)']);
+    expect(await optionTexts(page, 'Closed')).toEqual(['Closed (7)']);
   });
 
   await test.step('search: every status by name, Canceled included, each with a status cue', async () => {

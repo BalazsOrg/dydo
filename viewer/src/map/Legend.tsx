@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { EDGE_COLORS } from '../layout/toFlow';
+import { Chevron } from '../ui/Chevron';
+import { StageCount } from './StageCount';
 
 /** Kept for the next visit, like the theme. */
 const LEGEND_KEY = 'dydo-map-legend';
@@ -18,7 +20,10 @@ export function Legend() {
   };
   return (
     <details className="legend" aria-label="Legend" open={open} onToggle={(event) => keep(event.currentTarget.open)}>
-      <summary>Legend</summary>
+      <summary>
+        <span>Legend</span>
+        <Chevron open={open} />
+      </summary>
       <LegendLine color={EDGE_COLORS.blocks} label="blocks (arrow points at the blocked ticket)" arrow />
       <LegendLine color={EDGE_COLORS.muted} label="resolved blocker" arrow />
       <LegendLine color={EDGE_COLORS.related} label="related" dashed />
@@ -34,11 +39,14 @@ export function Legend() {
       <div className="legend-row">
         <span className="legend-swatch chain-swatch">✓</span> its blocker is closed and off this map
       </div>
+      <div className="legend-row">
+        <span className="legend-swatch due overdue">Due</span> open and past its due date
+      </div>
       <div className="legend-row legend-stages">
-        <span className="stage-count stage-closed">closed</span>
-        <span className="stage-count stage-review">in review</span>
-        <span className="stage-count stage-running">in progress</span>
-        <span className="stage-count stage-waiting">not started</span>
+        <StageCount stage="closed">closed</StageCount>
+        <StageCount stage="review">in review</StageCount>
+        <StageCount stage="running">in progress</StageCount>
+        <StageCount stage="waiting">not started</StageCount>
       </div>
     </details>
   );

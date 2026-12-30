@@ -96,13 +96,9 @@ describe('waitsFor', () => {
 
 describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
   const should = [{ name: 'should', color: '#F5A623' }];
-  const quiet = { now: [], verdict: null, quiet: true };
   const signals = (graph: Graph, view: ViewOptions = expanded) =>
     Object.fromEntries(
-      buildMapModel(graph, view).nodes.map(({ id, signals: { shoulds, blockers, quiet: silent } }) => [
-        id,
-        [shoulds, blockers.map((issue) => issue.id).join(), silent.map((issue) => issue.id).join()],
-      ]),
+      buildMapModel(graph, view).nodes.map(({ id, signals: { shoulds, blockers } }) => [id, [shoulds, blockers.map((issue) => issue.id).join()]]),
     );
 
   it('counts the open shoulds under a card at any depth, not itself or a closed one', () => {
@@ -112,7 +108,7 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
       makeIssue('B', { parentId: 'P', labels: should, type: 'completed' }),
       makeIssue('C', { parentId: 'A', labels: should, type: 'backlog' }),
     ]);
-    expect(signals(graph)).toEqual({ P: [2, '', ''], A: [1, '', ''], B: [0, '', ''] });
+    expect(signals(graph)).toEqual({ P: [2, ''], A: [1, ''], B: [0, ''] });
   });
 
   it('names the open blockers of a card that sit outside the card holding it', () => {
@@ -122,15 +118,10 @@ describe('buildMapModel signals (dydo 4.0.0 S19)', () => {
       [blocks('A', 'B'), blocks('X', 'B'), blocks('E', 'B'), blocks('D', 'B'), blocks('P', 'C'), blocks('S', 'P'), related('X', 'A')],
       [makeIssue('E', { project: null })],
     );
-    const none = [0, '', ''];
-    expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E', ''], C: [0, 'P', ''], X: none, D: none, S: none, E: none });
+    const none = [0, ''];
+    expect(signals(graph)).toEqual({ P: none, A: none, B: [0, 'X,E'], C: [0, 'P'], X: none, D: none, S: none, E: none });
     // Collapsed into P, that same block joins P with X on the top level: one group.
     expect(signals(graph, topOnly)).toMatchObject({ P: none });
-  });
-
-  it('marks a card whose own work or a sub-ticket\'s has gone quiet', () => {
-    const graph = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('C', { parentId: 'A', type: 'started', work: quiet }), makeIssue('X', { work: quiet })]);
-    expect(signals(graph)).toEqual({ P: [0, '', 'C'], A: [0, '', 'C'], X: [0, '', 'X'] });
   });
 });
 

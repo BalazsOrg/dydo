@@ -1,4 +1,4 @@
-import { act, render, type RenderResult } from '@testing-library/react';
+import { act, render, screen, type RenderResult } from '@testing-library/react';
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { StrictMode, useEffect } from 'react';
@@ -146,6 +146,7 @@ describe('MapCanvas chrome', () => {
       ['var(--grid-minor)', '24', true],
       ['var(--grid-major)', '120', true],
     ]);
+    expect(screen.getByRole('img', { name: 'Mini map' })).toBeTruthy();
     expect([...document.querySelectorAll('.react-flow__controls button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Zoom In', 'Zoom Out', 'Fit View']);
     expect(document.querySelector('[aria-label="Legend"]')?.parentElement?.className).toBe('react-flow__panel bottom left');
   });

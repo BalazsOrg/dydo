@@ -1,4 +1,4 @@
-import { Background, BackgroundVariant, Controls, MiniMap, Panel, ReactFlow, useReactFlow, useStore, useStoreApi, ViewportPortal, type NodeMouseHandler } from '@xyflow/react';
+import { Background, BackgroundVariant, MiniMap, Panel, ReactFlow, useReactFlow, useStore, useStoreApi, ViewportPortal, type NodeMouseHandler } from '@xyflow/react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { Issue } from '../api/types';
 import type { Day, MapFlow, MapFlowNode } from '../layout/toFlow';
@@ -7,6 +7,7 @@ import { statusPalette } from './colors';
 import { TIMING, type Cascade, type EdgeMark, type NodeMark } from './cascade';
 import { Legend } from './Legend';
 import { MapActionsContext } from './MapActions';
+import { MapControls } from './MapControls';
 import { nodeTypes } from './nodes';
 import { CascadeContext } from './RefreshLayers';
 import { edgeTypes } from './RoutedEdge';
@@ -70,8 +71,12 @@ export function MapCanvas({ flow, focus, fitKey, centreKey, cascade, onReady, on
           <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="var(--grid-minor)" />
           <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="var(--grid-major)" />
           {/* Between the legend and the minimap, which fill the two corners. */}
-          <Controls showInteractive={false} position="bottom-center" orientation="horizontal" />
-          <MiniMap pannable zoomable nodeColor={(node: MapFlowNode) => statusPalette(node.data.node.issue.state.color, theme).frame} nodeStrokeWidth={0} />
+          <MapControls />
+          <MiniMap ariaLabel="" pannable zoomable nodeColor={(node: MapFlowNode) => statusPalette(node.data.node.issue.state.color, theme).frame} nodeStrokeWidth={0} />
+          {/* QUIRK(React Flow): it names the minimap by an svg title, which browsers show as a tooltip; without one it still points here. */}
+          <span id="react-flow__minimap-desc-1" hidden>
+            Mini map
+          </span>
           <Panel position="bottom-left">
             <Legend />
           </Panel>
@@ -164,7 +169,7 @@ function Days({ days }: { days: Day[] }) {
     <ViewportPortal>
       {days.map(({ key, opened, x, y }) => (
         <time key={key} className="day" dateTime={opened} style={{ transform: `translate(${String(x)}px, ${String(y)}px)` }}>
-          {DAY_FORMAT.format(new Date(opened))}
+          Opened {DAY_FORMAT.format(new Date(opened))}
         </time>
       ))}
     </ViewportPortal>

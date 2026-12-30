@@ -1,6 +1,8 @@
 import type { Issue } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
 import { isClosed } from '../graph/rules';
+import { Chevron } from '../ui/Chevron';
+import { Due } from './Due';
 import { InsideBar } from './InsideBar';
 import { LabelChips } from './LabelChips';
 import { useMapActions } from './MapActions';
@@ -23,7 +25,7 @@ export function IssueSummary({ node, color }: IssueSummaryProps) {
         <LinearLink issue={issue} />
       </div>
       {inside === null ? (
-        <div className="title" title={issue.title}>
+        <div className="title" data-tip-full={issue.title}>
           {issue.title}
         </div>
       ) : (
@@ -31,14 +33,19 @@ export function IssueSummary({ node, color }: IssueSummaryProps) {
       )}
       <WorkRows node={node} />
       <div className="card-bottom">
-        <span className="state" style={{ color }} {...(linearState === null ? {} : { title: `Work inside is moving. Linear says ${linearState}.` })}>
+        <span className="state" style={{ color }} {...(linearState === null ? {} : { 'data-tip': `Work inside is moving. Linear says ${linearState}.`, tabIndex: 0 })}>
           <StatusIcon type={issue.state.type} color={color} />
           <span className="state-name">{issue.state.name}</span>
         </span>
+        <Due issue={issue} />
         {pickable ? (
           <span className="pickable-badge">Pickable</span>
         ) : (
-          issue.assignee !== null && <span className="assignee">{issue.assignee}</span>
+          issue.assignee !== null && (
+            <span className="assignee" data-tip-full={issue.assignee}>
+              {issue.assignee}
+            </span>
+          )
         )}
       </div>
       {inside !== null && (
@@ -59,7 +66,7 @@ export function LinearLink({ issue }: { issue: Issue }) {
       href={issue.url}
       target="_blank"
       rel="noopener"
-      title={`Open ${issue.identifier} in Linear`}
+      data-tip={`Open ${issue.identifier} in Linear`}
       aria-label={`Open ${issue.identifier} in Linear`}
       onClick={(event) => event.stopPropagation()}
     >
@@ -75,7 +82,8 @@ function PlateTitle({ issue }: { issue: Issue }) {
     <button
       type="button"
       className="title"
-      title={`${issue.title}\nOpen its map`}
+      data-tip-full={issue.title}
+      data-tip="Open its map"
       onClick={(event) => {
         event.stopPropagation();
         openPlate(issue.id);
@@ -95,13 +103,14 @@ function ExpandButton({ issue, expanded }: { issue: Issue; expanded: boolean }) 
       className="plate-toggle"
       aria-expanded={expanded}
       aria-label={`${action} ${issue.identifier}`}
-      title={expanded ? 'Hide its sub-tickets' : 'Show its sub-tickets here'}
+      data-tip={expanded ? 'Hide its sub-tickets' : 'Show its sub-tickets here'}
       onClick={(event) => {
         event.stopPropagation();
         togglePlate(issue.id);
       }}
     >
-      {action}
+      <span>{action}</span>
+      <Chevron open={expanded} />
     </button>
   );
 }

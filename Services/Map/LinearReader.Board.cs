@@ -89,6 +89,8 @@ internal sealed partial class LinearReader
     {
         var parts = new WorkParts();
         await AddWorkAsync(parts, nodes, ct);
+        foreach (var (id, changed) in await LastChangesAsync(parts.Issues, ct))
+            parts.Details[id] = parts.Details[id] with { Changed = changed };
         return await CompleteAsync(parts, ct);
     }
 
@@ -111,8 +113,6 @@ internal sealed partial class LinearReader
     private async Task<LinearWork> CompleteAsync(WorkParts parts, CancellationToken ct)
     {
         var (issues, relations, details) = parts;
-        foreach (var (id, changed) in await LastChangesAsync(issues, ct))
-            details[id] = details[id] with { Changed = changed };
         var (archived, reviews) = await ReadLinkedAsync(issues, relations, ct);
         return new LinearWork(
             issues,

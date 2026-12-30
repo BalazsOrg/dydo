@@ -1,5 +1,6 @@
 import '@xyflow/react/dist/style.css';
 import './styles.css';
+import './ui/ui.css';
 import './map/map.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

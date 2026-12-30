@@ -60,8 +60,6 @@
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 500;
-  /* Tall enough for the descenders of g, p and y, which the name's overflow would otherwise cut. */
-  line-height: 14px;
   white-space: nowrap;
 }
 
@@ -70,11 +68,6 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-}
-
-.label-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .title {
@@ -104,19 +97,16 @@ button.title {
   text-underline-offset: 3px;
 }
 
-button.title:focus-visible,
-.plate-toggle:focus-visible,
-.map-path button:focus-visible {
-  outline: 2px solid var(--selected);
-  outline-offset: 2px;
-}
-
 .card-bottom {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: auto;
+}
+
+.card-bottom > .due {
+  margin-left: auto;
 }
 
 /* What runs on the ticket, and the chips that ask for a look: each row is there only when it says something. */
@@ -142,6 +132,7 @@ button.title:focus-visible,
 .work-chip,
 .more {
   flex: none;
+  height: 18px;
   padding: 0 4px;
   border: 1px solid var(--label-border);
   border-radius: 5px;
@@ -149,10 +140,9 @@ button.title:focus-visible,
   color: var(--text-secondary);
   font-size: 10px;
   font-weight: 600;
-  line-height: 16px;
 }
 
-/* All four chips fit a card; a longer key or count shortens this one. */
+/* All the chips fit a card; a longer key or count shortens this one. */
 .work-chip.outside {
   flex: 0 1 auto;
   overflow: hidden;
@@ -162,16 +152,6 @@ button.title:focus-visible,
 .work-chip.good {
   background: var(--pickable-surface);
   color: var(--pickable-text);
-}
-
-.work-chip.bad {
-  background: var(--error-surface);
-  color: var(--error-text);
-}
-
-.work-chip.warn {
-  background: var(--warn-surface);
-  color: var(--warn-text);
 }
 
 /* How far the work inside a ticket is: a bar in four stages, and their numbers in the same order. */
@@ -252,7 +232,7 @@ button.title:focus-visible,
   border: 1.5px solid var(--text-faint);
 }
 
-/* The day a group's first ticket was opened. */
+/* When a block's tickets were opened. */
 .day {
   position: absolute;
   top: 0;
@@ -277,9 +257,11 @@ button.title:focus-visible,
 
 .state {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .status-icon {
@@ -288,15 +270,10 @@ button.title:focus-visible,
 
 .assignee {
   color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .linear-link {
-  display: inline-flex;
   flex: none;
-  align-items: center;
   height: 18px;
   margin-left: auto;
   padding: 0 6px;
@@ -319,7 +296,8 @@ button.title:focus-visible,
 
 .pickable-badge {
   flex: none;
-  padding: 1px 6px;
+  height: 17px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--pickable-surface);
   color: var(--pickable-text);
@@ -401,15 +379,17 @@ button.title:focus-visible,
 }
 
 .plate-toggle {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 5px;
   height: 20px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 5px;
   background: var(--card);
   font: inherit;
   font-size: 11px;
-  line-height: 18px;
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -437,9 +417,23 @@ button.title:focus-visible,
 }
 
 .external-card .title {
+  flex: none;
   font-size: 12px;
   -webkit-line-clamp: 1;
   min-height: 0;
+}
+
+.external-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 14px;
+}
+
+.external-foot > .due {
+  height: 14px;
+  font-size: 10.5px;
 }
 
 .external-project {
@@ -458,7 +452,7 @@ button.title:focus-visible,
 /* Legend */
 
 .legend {
-  padding: 6px 10px;
+  padding: 0 8px 0 10px;
   background: var(--legend-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
@@ -466,8 +460,22 @@ button.title:focus-visible,
   color: var(--text-secondary);
 }
 
+.legend[open] {
+  padding-bottom: 8px;
+}
+
 .legend summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  list-style: none;
   cursor: pointer;
+}
+
+.legend summary::-webkit-details-marker {
+  display: none;
 }
 
 .legend-row {
@@ -499,6 +507,12 @@ button.title:focus-visible,
 
 .chain-swatch {
   height: auto;
+  text-align: center;
+}
+
+.legend-swatch.due {
+  height: 16px;
+  padding: 0;
   text-align: center;
 }
 

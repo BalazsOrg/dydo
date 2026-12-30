@@ -23,9 +23,9 @@ export function isBrief({ kind, closed }: MapNode): boolean {
 }
 
 export function isRunning({ issue }: MapNode): boolean {
-  return (issue.work?.now.length ?? 0) > 0;
+  return (issue.now?.length ?? 0) > 0;
 }
 
-export function hasChips({ issue, signals }: MapNode): boolean {
-  return (issue.work?.verdict ?? null) !== null || signals.shoulds > 0 || signals.blockers.length > 0 || signals.blocks.length > 0 || signals.passed.length > 0 || signals.quiet.length > 0;
+export function hasChips({ signals }: MapNode): boolean {
+  return signals.shoulds > 0 || signals.blockers.length > 0 || signals.blocks.length > 0 || signals.passed.length > 0;
 }

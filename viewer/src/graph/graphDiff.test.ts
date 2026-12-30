@@ -53,11 +53,11 @@ describe('diffGraphs', () => {
     expect(describeDiff(diff)).toBe('2 changed');
   });
 
-  it('counts work that starts, ends or goes quiet as a change of the card', () => {
-    const work = { now: [], verdict: 'PASS T-9', quiet: false };
-    const was = makeGraph([makeIssue('A', { work }), makeIssue('B', { work })]);
-    const after = makeGraph([makeIssue('A', { work: { ...work, quiet: true } }), makeIssue('B', { work: { ...work } })]);
-    expect(diffGraphs(was, after).changed).toEqual(new Map([['A', ['work']]]));
+  it('counts work that starts or ends, and another due date, as a change of the card', () => {
+    const now = [{ identifier: 'T-9', title: 'Build it' }];
+    const was = makeGraph([makeIssue('A'), makeIssue('B', { now, dueDate: '2027-01-02' }), makeIssue('C')]);
+    const after = makeGraph([makeIssue('A', { now }), makeIssue('B', { now: [...now], dueDate: '2027-01-02' }), makeIssue('C', { dueDate: '2027-01-02' })]);
+    expect(diffGraphs(was, after).changed).toEqual(new Map([['A', ['now']], ['C', ['due']]]));
   });
 
   it('counts a renamed status as a state change', () => {

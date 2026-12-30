@@ -13,7 +13,7 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
 {
     private const string IssueFields = """
         fragment IssueFields on Issue {
-          id identifier title url archivedAt priority createdAt completedAt canceledAt
+          id identifier title url archivedAt priority createdAt completedAt canceledAt dueDate
           state { name type color }
           assignee { name }
           parent { id identifier }
@@ -141,7 +141,8 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
             Optional(node, "project") is { } project ? new MapIssueProject(Text(project, "id"), Text(project, "name")) : null,
             Labels(node),
             Text(node, "createdAt"),
-            closed is null ? null : OptionalText(node, closed));
+            closed is null ? null : OptionalText(node, closed),
+            OptionalText(node, "dueDate"));
     }
 
     private static List<MapLabel> Labels(JsonElement node) =>

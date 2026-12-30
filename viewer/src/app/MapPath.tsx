@@ -3,10 +3,12 @@ import { insideOf, projectTotals } from '../graph/inside';
 import { pathTo, waitsFor } from '../graph/mapModel';
 import { isClosed } from '../graph/rules';
 import { statusPalette } from '../map/colors';
+import { Due } from '../map/Due';
 import { InsideBar, inWords } from '../map/InsideBar';
 import { LinearLink } from '../map/IssueSummary';
 import { StatusIcon } from '../map/StatusIcon';
 import { useTheme } from '../theme/useTheme';
+import { Chevron } from '../ui/Chevron';
 
 /** So many of the tickets a map waits for are named; hovering names them all. */
 const NAMED = 3;
@@ -31,12 +33,14 @@ export function MapPath({ graph, at, onOpen }: MapPathProps) {
           </li>
           {path.slice(0, -1).map((issue, index) => (
             <li key={issue.id}>
+              <Chevron />
               <Step name={issue.title} onOpen={() => onOpen(issue.id, path[index + 1]?.id ?? here?.id ?? '')} />
             </li>
           ))}
           {here !== undefined && (
             <li>
-              <strong aria-current="page" title={here.title}>
+              <Chevron />
+              <strong aria-current="page" data-tip-full={here.title}>
                 {here.title}
               </strong>
             </li>
@@ -50,7 +54,7 @@ export function MapPath({ graph, at, onOpen }: MapPathProps) {
 
 function Step({ name, onOpen }: { name: string; onOpen: () => void }) {
   return (
-    <button type="button" title={name} onClick={onOpen}>
+    <button type="button" data-tip-full={name} onClick={onOpen}>
       {name}
     </button>
   );
@@ -67,11 +71,12 @@ function Standing({ graph, issue }: { graph: Graph; issue: Issue }) {
       <LinearLink issue={issue} />
       <span className="state" style={{ color }}>
         <StatusIcon type={state.type} color={color} />
-        {state.name}
+        <span className="state-name">{state.name}</span>
       </span>
+      <Due issue={{ ...issue, state }} />
       {inside !== undefined && <InsideBar inside={inside} open={!isClosed({ state })} />}
       {blockers.length > 0 && (
-        <span className="work-chip outside" title={blockers.map(({ identifier, title }) => `${identifier} ${title}`).join('\n')}>
+        <span className="work-chip outside" tabIndex={0} data-tip={blockers.map(({ identifier, title }) => `${identifier} ${title}`).join('\n')}>
           waits for {blockers.slice(0, NAMED).map(({ identifier }) => identifier).join(', ')}
           {blockers.length > NAMED && ` +${String(blockers.length - NAMED)}`}
         </span>

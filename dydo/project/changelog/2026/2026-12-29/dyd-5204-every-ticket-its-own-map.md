@@ -17,6 +17,10 @@ date: 2026-12-29
   inside closed is marked.
 - Closed tickets are smaller, and closed tickets outside the map are no longer drawn. A closed blocker leaves
   a small sign.
+- A card shows its ticket's due date, red once it is past, and labels start with a capital. Review verdicts and
+  quiet work are no longer on the map; `dydo survey board` has them.
+- Tooltips are the map's own, everything that opens has the same chevron, and text stands in the middle of its
+  button.
 - `dydo survey board` says the same of each ticket in text: what is inside and what it waits for.
 
 ## Files Changed
