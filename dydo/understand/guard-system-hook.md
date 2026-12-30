@@ -78,7 +78,8 @@ Decision Record or the check that relies on it, and what an agent needs becomes 
 The lane never blocks: for the hook as `dydo init` writes it, every outcome is exit 0, and a fault (an unreadable file, a link loop) is
 only a `WARNING:` on stderr, which Claude Code does not show the model at exit 0. The whole check,
 reading the payload included, runs under a 5-second deadline (`GuardCommand.PostWriteDeadline`).
-It waits up to 4 seconds for the payload, where a PreToolUse call waits 500 ms. Past the deadline,
+It waits up to 4 seconds for the payload. A PreToolUse call waits 500 ms and refuses a late
+payload with advice to retry. Past the post-write deadline,
 the check is abandoned with a warning, so a FIFO, a slow disk or a slow scan never holds the agent.
 Every file operation, marker writes included, runs inside that deadline. Each comment's marker is
 claimed on its own, and a comment is shown as soon as its marker is claimed. So a check abandoned at

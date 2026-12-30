@@ -150,6 +150,8 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         }
     }
 
+    internal const string CheckTimeout = "The dangerous command check timed out. Run the same command again.";
+
     public (bool IsDangerous, string? Reason) CheckDangerousPatterns(string command)
     {
         if (command.Length > MaxCommandLength)
@@ -171,7 +173,7 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         }
         catch (RegexMatchTimeoutException)
         {
-            return (true, TooComplex);
+            return (true, CheckTimeout);
         }
         return (false, null);
     }
@@ -203,6 +205,7 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
     {
         // The joined layout is shared by every piece; scanning it per body was quadratic.
         var separates = SeparatesCommandLines(layout);
+        result.HasCommandLineBreak = separates;
         foreach (var (check, withoutLiteralData, warning) in BypassChecks)
         {
             if ((withoutLiteralData ? searched : pieces).Any(piece => check(piece.Expanding, separates)))

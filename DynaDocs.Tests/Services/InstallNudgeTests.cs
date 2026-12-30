@@ -13,6 +13,10 @@ public class InstallNudgeTests : GuardHookTestBase
 {
     private static readonly string[] Installs =
     [
+        "dotnet add App.csproj package Example", "dotnet add package reference",
+        "dotnet restore --locked-mode App.csproj extra", "npm ci --ignore-scripts extra",
+        "pnpm -C viewer install --offline --frozen-lockfile extra",
+        "pnpm install --frozen-lockfile --ignore-scripts extra", "npm ci --prefer-offline extra",
         "pnpm add left-pad", "pnpm add -D vitest", "pnpm -C client add x", "pnpm --filter web add x",
         "pnpm -r add x", "pnpm dlx create-vite", "pnpm create vite", "pnpm update", "pnpm up left-pad",
         "pnpm upgrade", "pnpm link ../x", "pnpm install left-pad", "pnpm i left-pad", "npm install left-pad",
@@ -54,6 +58,16 @@ public class InstallNudgeTests : GuardHookTestBase
 
     private static readonly string[] NoInstalls =
     [
+        "dotnet add reference ../Lib/Lib.csproj", "dotnet add src/App/App.csproj reference src/Lib/Lib.csproj",
+        "dotnet restore --locked-mode", "dotnet restore App.csproj --locked-mode",
+        "dotnet restore -v q", "dotnet restore -r linux-x64", "dotnet restore --locked-mode && dotnet build --no-restore",
+        "npm ci --ignore-scripts", "npm ci --no-audit --no-fund",
+        "pnpm -C viewer install --offline --frozen-lockfile", "pnpm install --frozen-lockfile --offline --dir viewer",
+        "pnpm install --frozen-lockfile --prefer-offline",
+        "pnpm install --frozen-lockfile --ignore-scripts", "npm ci --prefer-offline",
+        "pnpm install --frozen-lockfile --store-dir=/tmp/s --offline",
+        "pnpm install --frozen-lockfile --store-dir /tmp/s --offline",
+        "pnpm --store-dir /tmp/s install --offline --frozen-lockfile",
         "pnpm install", "npm install", "pnpm install --frozen-lockfile",
         "pnpm install --frozen-lockfile --dir client", "pnpm install --frozen-lockfile; pnpm test",
         "pnpm install 2>&1 | tail -5", "pnpm install > log.txt", "npm install 2>&1", "npm ci",
@@ -126,9 +140,7 @@ public class InstallNudgeTests : GuardHookTestBase
     [Trait("Job", "contract: DYD-3279 only the documented restore options qualify, with either value separator")]
     [InlineData("dotnet restore --no-cache")]
     [InlineData("npm ci --offline")]
-    [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s --offline")]
-    [InlineData("pnpm install --frozen-lockfile --store-dir /tmp/s --offline")]
-    [InlineData("pnpm --store-dir /tmp/s install --offline --frozen-lockfile")]
+    [InlineData("pnpm install --frozen-lockfile --offline=false")]
     public async Task UnlistedRestoreOption_MeetsTheInstallWarning(string command)
     {
         await InitProjectAsync("none");

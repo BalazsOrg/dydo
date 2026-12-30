@@ -70,6 +70,8 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     // a word the shell would write as a file still does.
     [Theory]
     [Trait("Job", "trap: DYD-640 fd duplication or close and a sink (/dev/null, /dev/std*, /dev/tty, /dev/fd/N, PowerShell's unquoted $null) write no file; any other word the shell writes beside a $ word is refused")]
+    [InlineData("Bash", "command -v \"$TOOL\" >/dev/null || echo missing", false)]
+    [InlineData("Bash", "command -v \"$TOOL\" >result.log || echo missing", true)]
     [InlineData("Bash", "echo $HOME 2>/dev/null", false)]
     [InlineData("Bash", "echo $HOME 1>/dev/null", false)]
     [InlineData("Bash", "echo $HOME 1>/dev/stdout", false)]
