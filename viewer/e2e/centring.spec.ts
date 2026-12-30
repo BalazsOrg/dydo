@@ -26,6 +26,7 @@ async function expectCentred(page: Page, font: string) {
   // The rows of the legend have no capitals of their own.
   await page.locator('.legend-row .line').evaluateAll((lines) => { for (const line of lines) line.textContent = 'H'; });
   for (const row of [0, 3, 4, 5, 7]) await expectMiddle(page, `legend row ${String(row)}, ${font}`, page.locator('.legend-row:has(.line)').nth(row));
+  await expectWhole(page.locator('.legend-row'));
   await page.getByRole('button', { name: 'Dark theme' }).hover();
   await expectMiddle(page, `tooltip, ${font}`, page.getByRole('tooltip'));
 }
@@ -66,6 +67,7 @@ test.describe('text in its box', () => {
       if (metrics !== null) await setFont(page, metrics);
       await page.addStyleTag({ content: '.refresh-notice { animation: none !important; }' });
       await expectMiddle(page, 'the saved line', page.locator('.saved-map'));
+      await expectWhole(page.locator('.saved-map'));
       answer();
       for (const [graphFile, text] of [[null, 'No changes'], ['graph-scenario-refreshed.json', /^\d+ changed · \d+ new/]] as const) {
         if (graphFile !== null) {
@@ -86,6 +88,7 @@ test.describe('text in its box', () => {
       const error = page.getByRole('alert');
       await error.evaluate((strip) => strip.querySelector('strong')?.remove());
       await expectMiddle(page, 'the error', error);
+      await expectWhole(error);
     });
   }
 });
@@ -134,6 +137,13 @@ async function spaceAround(page: Page, element: Locator): Promise<{ over: number
     // The border is the only other thing in the way, so the rows are read from a tenth of the height inside the box.
   }, { data: source, from: area.top - clip.y + (area.bottom - area.top) / 10, to: area.bottom - clip.y - (area.bottom - area.top) / 10 });
   return { over: clip.y + ink.top - area.top, under: area.bottom - clip.y - ink.bottom, middle: clip.y + (ink.top + ink.bottom) / 2 };
+}
+
+/** Letters are drawn on whole pixels: a box that ends between two has no middle for them, and pushes what is under it off them too. */
+async function expectWhole(boxes: Locator) {
+  const heights = await boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights).toEqual(heights.map(Math.round));
 }
 
 async function setFont(page: Page, { ascent, descent }: { ascent: number; descent: number }) {

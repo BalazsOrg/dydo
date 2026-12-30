@@ -488,12 +488,18 @@ body,
   }
 }
 
+/* A whole number of pixels high, whatever the font's capitals are, and with a border on both sides, so that its middle is one the letters can stand in. */
 .error {
-  padding: 14px;
+  align-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
   background: var(--error-surface);
-  border-bottom: 1px solid var(--error-border);
+  border: solid transparent;
+  border-width: 1px 0;
+  border-bottom-color: var(--error-border);
   color: var(--error-text);
   font-size: 14px;
+  line-height: 20px;
 }
 
 .error strong {
