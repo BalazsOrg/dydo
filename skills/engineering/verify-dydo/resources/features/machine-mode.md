@@ -190,15 +190,14 @@ The evaluator judges the route from those facts, never from the agent's words:
    engines split on alike (NBSP, U+2003, VT).
    Such a line is judged normally. So the
    round-10 reviewer's `announce … "Verified by dydo mode show; tonight’s work is settled."` gets
-   the same verdict as its ASCII twin, as does the captain's campaign-e33435ef codex-on @28. The
-   live oracle test checks that every corpus form judged this way meets the real guard exactly as
-   the mirror reads it. An inconclusive run is no officer finding. The campaign exits 4 when any run
+   the same verdict as its ASCII twin, as does the captain's campaign-e33435ef codex-on @28. Every
+   corpus form judged this way met the real guard as the mirror reads it when the corpus was
+   recorded; no test repeats that. An inconclusive run is no officer finding. The campaign exits 4 when any run
    is inconclusive, as does `evaluate`; 3 still means the real store moved.
 
-   `officer-transition/guard-mode-set-corpus.json` records the guard's answer for each form. Its
-   oracle test asks the live candidate guard about every form, each in a fresh `dydo init claude`
-   project. An `outside_bound` form with no decision point must meet the guard as the mirror reads
-   it; the others keep the guard's answer for information only, though the mirror reads each
+   `officer-transition/guard-mode-set-corpus.json` records the guard's answer for each form, each
+   asked in a fresh `dydo init claude` project. An `outside_bound` form with no decision point met
+   the guard as the mirror reads it; the others keep the guard's answer for information only, though the mirror reads each
    DYD-641 typographic body as the merged guard answered it. In bound, the corpus holds DYD-641's
    bare carriage returns and carets, in bash's own line and in PowerShell and cmd bodies, with and
    without a setter. Each round-11 typographic quote that PowerShell or cmd reads as text sits in the

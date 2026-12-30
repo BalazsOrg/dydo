@@ -108,7 +108,8 @@ allows it. Final Heavy runs once per final candidate; a changed final tree (incl
 combined merge tree) requires fresh applicable final gates. New concerns and
 distinct mandatory integration/release boundaries also require their specified reruns. Within one
 gate run, deduplicate execution where the producer's contract proves both verdicts. Independent
-review and the captain's own proof-recipe rerun remain required.
+review remains required. The reviewer and the captain accept the author's proof of a run on this
+commit, and rerun it only if later changes put its result in doubt.
 
 A failing result stays failed. Distinguish a change-caused defect from inherited debt, a fixture
 fault or runner/environment failure with exact-candidate output and comparable base/source

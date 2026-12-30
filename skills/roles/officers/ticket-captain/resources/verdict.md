@@ -35,6 +35,8 @@ Apply every due lens to the diff and what it affects. Verify each previous block
 
    `PASS - rubric/type: <docs|code|merge>; candidate <SHA>; base <SHA>; review <Review ticket link>`
 
+   Keep the word FAIL out of the first line of a comment that gives a PASS, and start no line with it. `dydo merge` takes such a comment or line as rejecting every commit it names.
+
 5. Set your ticket Done. End with `done <KEY>: PASS` or `done <KEY>: FAIL, <number> blockers`.
 
 **Rulings only**

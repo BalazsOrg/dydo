@@ -34,7 +34,7 @@ Leave out credentials, private links and recovery instructions.
 - **Ask.** Verify “Land and close” steps 1–4 in [A writer's handoff](writer-handoff.md),
   green PR CI and, for a one-way PR, the recovery plan. Ask once through the authorised route.
   Only after actually asking, write `Click requested: <PR URL>`.
-  Below it give the full reviewed head and checked target tip SHAs and the Review link.
+  Below it give the full PR head and checked target tip SHAs and the Review link.
 - **Take over.** Verify the succession. The request and its line stand. Never ask again to confirm a transfer.
 - **Withdraw.** After retiring the ask by “Reconcile”, write `Click withdrawn: <PR URL>` and the reason.
   A new candidate needs fresh checks and a new request.
