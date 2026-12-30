@@ -86,9 +86,7 @@ public static class ShellCompletionInstaller
         }
     }
 
-    // Written whole beside its place, then given its name only if nothing has it. A failure leaves neither an empty
-    // profile nor a lost one that another program saved meanwhile. File.Move
-    // promises that on Windows; elsewhere it looks first and then renames, so the link does it.
+    // QUIRK(.NET): off Windows File.Move looks first and then renames, so a profile saved in between would be lost.
     private static void CreateWith(string profilePath, string block)
     {
         EnsureProfileDirectory(profilePath);
@@ -107,9 +105,7 @@ public static class ShellCompletionInstaller
         }
     }
 
-    // The profile is its own lock, so every path that leads to it, links included, meets the same one.
-    // A named mutex would not do: in the native build it reaches no other process. FileShare.None is the lock on
-    // Windows; elsewhere .NET goes on without one where a switch or the file system denies it, so this asks itself.
+    // QUIRK(.NET): in a native build on Linux a named mutex reaches no other process, so the profile is its own lock.
     private static FileStream OpenLocked(string profilePath)
     {
         var profile = new FileStream(profilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
@@ -215,9 +211,7 @@ public static class ShellCompletionInstaller
     public static (string? Shell, string? ProfilePath) DetectShell() => SelectProfile(
         Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows(), Environment.GetFolderPath, File.Exists);
 
-    // A login bash reads the first of .bash_profile, .bash_login and .profile and stops, so a new one of these would
-    // hide the user's next one (DYD-4365). A new .bashrc hides nothing. An existing .profile is not written to:
-    // sh reads it too, and cannot run bash's completions.
+    // QUIRK(bash): a login shell reads only the first it finds of its three profiles, so one put before the user's own would hide it.
     private static readonly string[] BashProfiles = [".bashrc", ".bash_profile", ".bash_login"];
 
     /// <summary>

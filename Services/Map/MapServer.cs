@@ -24,7 +24,7 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
         for (var attempt = 1; ; attempt++)
         {
             var url = $"http://localhost:{nextPort()}/";
-            // A failed Start() disposes the HttpListener instance, so each attempt needs its own.
+            // QUIRK(.NET): a failed Start disposes the HttpListener, so each attempt needs its own.
             var candidate = NetworkGate.Listener();
             candidate.Prefixes.Add(url);
             try

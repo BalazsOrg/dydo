@@ -12,7 +12,7 @@ internal sealed record StoredText(string Text, Encoding Encoding, bool Exact)
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(false);
 
-    // Detected by BOM, as File.ReadAllText does; UTF-32LE first, since its BOM begins with UTF-16LE's.
+    // QUIRK(Unicode): the UTF-32LE mark begins with the UTF-16LE one, so it is asked for first.
     private static readonly Encoding[] BomEncodings =
     [
         new UTF32Encoding(bigEndian: false, byteOrderMark: true),

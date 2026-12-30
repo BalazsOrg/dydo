@@ -105,10 +105,7 @@ public static partial class GuardCommand
 
     private static readonly HashSet<string> SearchTools = new(StringComparer.OrdinalIgnoreCase) { "glob", "grep", "agent" };
 
-    // bash/powershell are Claude's shell tools; shell_command/exec/local_shell/unified_exec are
-    // Codex's, one per mode (issue 0295). Without Codex's names the call reaches the guard but never
-    // the shell analyzer, so off-limits, dangerous-bash and git-safety silently do not bind. Keep in
-    // lockstep with InitCommand.CodexShellTools, which puts the same names in the hook matcher.
+    // QUIRK(Codex): shell calls have come as Bash and as shell_command, and a name missing here or in the hook matcher is never guarded.
     private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
         { "bash", "powershell", "shell_command", "exec", "local_shell", "unified_exec" };
 

@@ -18,8 +18,7 @@ internal sealed partial class LinearReader
         inverseRelations(first: 25) { nodes { {{InverseRelationFields}} } pageInfo { hasNextPage endCursor } }
         """;
 
-    // Everything LinearWork holds of an issue. A page of 55 stays under Linear's 10k points: on 2026-12-23 an issue
-    // cost about 30, plus 2.6 for each relation asked for. The comments of a whole page cost about 200.
+    // QUIRK(Linear): one request may cost 10,000 points at most, and a full page of these issues costs nearly 9,000.
     private const string WorkFields = $$"""
         ...IssueFields
         {{LinkFields}}
@@ -28,9 +27,7 @@ internal sealed partial class LinearReader
         comments(first: 50) { nodes { {{CommentFields}} } pageInfo { hasNextPage endCursor } }
         """;
 
-    // Filters for an `or`. Linear does the filtering, so a Project's old closed work is not paged. The board asks for
-    // the completed Reviews besides, because they hold the verdicts. The inner `and` is needed: Linear reads two fields
-    // side by side in an `or` element as alternatives, and on 2026-12-23 that sent every completed ticket.
+    // QUIRK(Linear): it reads two fields side by side in an or element as alternatives, so the inner and is needed.
     private const string OpenTickets = """{ state: { type: { nin: ["completed", "canceled", "duplicate"] } } }""";
     private const string CompletedReviews =
         """{ and: [{ state: { type: { eq: "completed" } } }, { labels: { some: { name: { eq: "Review" } } } }] }""";

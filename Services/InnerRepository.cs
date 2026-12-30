@@ -85,7 +85,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         return status.Text.Length > 0 || HiddenEdits() ? "has uncommitted or untracked changes" : null;
     }
 
-    // status believes assume-unchanged and skip-worktree; ls-files marks those files with a small letter or an S.
+    // QUIRK(Git): status passes over a file marked assume-unchanged or skip-worktree, whatever was edited in it.
     private bool HiddenEdits()
     {
         if (!Git("ls-files", "-v", "-z").Entries.Any(entry => entry[0] == 'S' || char.IsLower(entry[0])))

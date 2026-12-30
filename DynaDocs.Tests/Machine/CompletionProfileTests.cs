@@ -30,8 +30,9 @@ public sealed class CompletionProfileTests : IDisposable
     [Trait("Job", "contract: dydo-commands-core.md dydo init, init and --join append a dydo completions line to the shell profile they detect, after the profile's own bytes, once")]
     public void InitAndJoin_AppendTheCompletionLineToTheDetectedProfile_Once(string by, string shell, string profile, string? existing, string line)
     {
+        // QUIRK(Windows): the profile lies in a known folder that no HOME moves, so here it is the user's own.
         if (OperatingSystem.IsWindows())
-            return; // there the profile is under the real UserProfile known folder, which no HOME moves
+            return;
 
         var path = Path.Combine(_machine.Home, profile);
         var original = existing == null ? [] : Encoding.UTF8.GetBytes(existing);
@@ -57,8 +58,9 @@ public sealed class CompletionProfileTests : IDisposable
     [Trait("Job", "trap: DYD-4365: with no .bashrc, init created a .bash_profile, and bash login shells then stopped reading the user's .profile or .bash_login")]
     public void Init_WritesNoBashProfile_ThatHidesAnExistingLoginFile(string existing, string written)
     {
+        // QUIRK(Windows): the profile lies in a known folder that no HOME moves, so here it is the user's own.
         if (OperatingSystem.IsWindows())
-            return; // there the profile is under the real UserProfile known folder, which no HOME moves
+            return;
         const string Own = "export PATH=\"$HOME/bin:$PATH\"\n";
         File.WriteAllText(Path.Combine(_machine.Home, existing), Own);
         _machine.Set("SHELL", "/bin/bash");

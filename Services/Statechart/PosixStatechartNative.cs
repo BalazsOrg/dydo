@@ -3,8 +3,7 @@ namespace DynaDocs.Services.Statechart;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-// Each native call reads its errno in the call's own statement. Anything that runs between two statements,
-// a coverage visit included, may make P/Invoke calls of its own and replace that errno.
+// QUIRK(.NET): code that runs between a native call and the read of its error can replace that error.
 internal static class PosixStatechartNative
 {
     // For calls that return 0 on success and -1 with errno on failure.

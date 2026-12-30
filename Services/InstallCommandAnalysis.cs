@@ -101,8 +101,7 @@ internal sealed partial class InstallCommandAnalysis
     [GeneratedRegex("""^(?:'[^']*'|"(?:[^"\\$`]|\\[^\r\n]|\$(?=[A-Za-z_])|\$\{[A-Za-z_]\w*(?::?[-=][^"'\\$`{}]*)?\})*"|\\[^\r\n]|[^'"\\$`*?\[{}])*\z""")]
     private static partial Regex PosixLiteral();
 
-    // PowerShell also reads curly quotes, splats, groups and --%, and can end an argument at its closing quote.
-    // Windows PowerShell drops an empty argument, so a quoted variable is no proof of one there.
+    // QUIRK(Windows PowerShell): it drops an empty argument, so a quoted variable may give none.
     [GeneratedRegex("""^(?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E](?:'[^'\u2018-\u201E]*'|"[^"$`^%\u2018-\u201E]*"|[^'"$`^%@,(){}\u2018-\u201E])*)\z""")]
     private static partial Regex PowerShellLiteral();
 

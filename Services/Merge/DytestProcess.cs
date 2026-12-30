@@ -53,7 +53,7 @@ internal static class DytestProcess
         }
     }
 
-    // dytest alone, never its children: one may be the daemon other work on this machine shares.
+    // QUIRK(DYTEST): a child may be the one daemon that all work on this machine shares, so only dytest itself is stopped.
     private static void Stop(Process process)
     {
         try

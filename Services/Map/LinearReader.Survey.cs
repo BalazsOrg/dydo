@@ -26,9 +26,7 @@ internal sealed partial class LinearReader
         }
         """ + IssueFields;
 
-    // A ticket outside the Project that only its closed tickets block is found from its own side, because asking those
-    // would page every closed ticket. Once either end of a `blocks` link is closed, Linear counts the link under
-    // hasRelatedRelations; hasBlockedByRelations sees open blockers only.
+    // QUIRK(Linear): once either end is closed, a blocking link counts only under hasRelatedRelations.
     private const string FreeLinkedIssuesQuery = $$"""
         query FreeLinkedIssues($after: String) {
           issues(first: 250, after: $after, filter: { and: [{{OpenTickets}}, { assignee: { null: true } }, { hasRelatedRelations: { eq: true } }] }) {

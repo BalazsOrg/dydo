@@ -98,8 +98,7 @@ internal sealed class ModeState(string? root = null)
             : throw new InvalidDataException("It holds bytes that are not text.");
     }
 
-    // A rename needs no permission on the file it replaces, so a store the user may not write is refused
-    // here, by opening it. A linked store stays a link: the file it points at is the one replaced.
+    // QUIRK(Unix): a rename needs no permission on the file it replaces, so a store the user may not write is refused by opening it.
     private string WritableTarget()
     {
         try

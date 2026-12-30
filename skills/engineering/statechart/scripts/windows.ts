@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import path from "node:path";
 
-// By its full path: a bare name starts a powershell.exe the current folder holds, the caller's repository included.
+// QUIRK(Windows): a bare program name starts one from the current folder before PATH, and that folder may be anybody's.
 const powershell = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
 // A Job Object owns the worker and every Java child, including on abrupt CLI death.

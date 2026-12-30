@@ -342,8 +342,7 @@ public static partial class InitCommand
 
         if (content == stored)
             return;
-        // Git reads .gitignore as UTF-8, so a UTF-16 file becomes that. Otherwise the user's bytes stay and
-        // dydo's lines are added after them: bytes that are not UTF-8 would not survive a rewrite.
+        // QUIRK(Git): it reads an ignore file as UTF-8, whatever its byte order mark says.
         if (original is { Exact: true, Encoding: not UTF8Encoding })
             File.WriteAllText(gitignorePath, content.TrimStart('\uFEFF'));
         else
