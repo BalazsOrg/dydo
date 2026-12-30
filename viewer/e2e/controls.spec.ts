@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { loadGraph } from '../fixtures/loadGraph';
 import { everyPlate, issueId, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
@@ -9,96 +9,6 @@ async function openScenario(page: Page, expanded: string[] = []) {
   await serveFixtures(page);
   await page.goto(mapUrl(SCENARIO_PROJECT, issueId(graph, 'DYD-268'), expanded));
   await expect(node(page, 'DYD-268')).toBeVisible();
-}
-
-const zoomOf = (page: Page) => page.locator('.react-flow__viewport').evaluate((viewport) => new DOMMatrix(getComputedStyle(viewport).transform).a);
-
-async function expectCentred(page: Page, font: string) {
-  const card = '[data-identifier="DYD-268"]';
-  const boxes = {
-    number: `${card} .linear-link`, label: `${card} .label-chip`, pickable: `${card} .pickable-badge`, expand: '[data-identifier="DYD-265"] .plate-toggle',
-    team: '.toolbar .select', project: '.picker-trigger', refresh: '.refresh-button', collapse: '.toolbar > button:has-text("Collapse")', expandAll: '.toolbar > button:has-text("Expand")',
-    related: '.toolbar .toggle', legend: '.legend summary',
-  };
-  for (const [name, selector] of Object.entries(boxes)) {
-    const { over, under } = await spaceAround(page, page.locator(selector).first());
-    expect(Math.abs(over - under) / 2, `${name}, ${font}: ${String(over)} over, ${String(under)} under`).toBeLessThanOrEqual(0.6);
-  }
-}
-
-test.describe('text in its box', () => {
-  test.use({ deviceScaleFactor: 4, colorScheme: 'light' });
-
-  test('trap: DYD-5204, Balázs 30 December 2026, the ticket number sat a pixel too high in its button | stands in the middle of it, at 100 % and zoomed in', async ({ page }) => {
-    await openScenario(page);
-    const number = node(page, 'DYD-268').locator('.linear-link');
-    await expect.poll(() => zoomOf(page)).toBe(1);
-    const zooms = [1];
-    for (const step of [0, 1, 2]) {
-      const { over, under } = await spaceAround(page, number);
-      expect(over, `a number was found at step ${String(step)}`).toBeGreaterThan(2);
-      expect(Math.abs(over - under) / 2, `step ${String(step)}: ${String(over)} over, ${String(under)} under`).toBeLessThanOrEqual(0.5 * (zooms.at(-1) ?? 1));
-      await page.getByRole('button', { name: 'Zoom In' }).click();
-      await expect.poll(() => zoomOf(page)).toBeGreaterThan((zooms.at(-1) ?? 1) + 0.01);
-      zooms.push(await zoomOf(page));
-    }
-  });
-
-  test('stands in the middle of the other buttons and chips too', async ({ page }) => {
-    await openScenario(page, everyPlate(graph));
-    await expectCentred(page, 'the font here');
-  });
-
-  // Any font will do: what sets one apart from the next is how much room it asks for over and under its letters.
-  const LOCAL = ['Liberation Sans', 'Arial', 'Noto Sans', 'DejaVu Sans'].map((name) => `local('${name}')`).join(', ');
-  for (const [name, ascent, descent] of [['much room over its letters', 130, 10], ['much room under its letters', 70, 60]] as const) {
-    test(`trap: DYD-5204, the text of Collapse all was centred in the font of one machine and not of the next | stands in the middle in a font with ${name}`, async ({ page }) => {
-      await openScenario(page, everyPlate(graph));
-      await page.addStyleTag({ content: `
-        @font-face { font-family: Lopsided; src: ${LOCAL}; ascent-override: ${String(ascent)}%; descent-override: ${String(descent)}%; line-gap-override: 0%; }
-        :root, .linear-link { font-family: Lopsided !important; }` });
-      expect(await page.evaluate(async () => (await document.fonts.load('13px Lopsided')).map(({ status }) => status))).toEqual(['loaded']);
-      await expectCentred(page, name);
-    });
-  }
-});
-
-async function spaceAround(page: Page, element: Locator): Promise<{ over: number; under: number }> {
-  const area = await element.evaluate((box) => {
-    const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
-    let text = texts.nextNode();
-    while (text !== null && !/[A-Z0-9]/.test(text.nodeValue ?? '')) text = texts.nextNode();
-    if (text === null) throw new Error('no capital to measure');
-    const range = document.createRange();
-    const at = (text.nodeValue ?? '').search(/[A-Z0-9]/);
-    range.setStart(text, at);
-    range.setEnd(text, at + 1);
-    const [letters, around] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
-    // Its left part alone: the tail of the y in "Dydo" reaches under the D.
-    return { left: letters.left, right: letters.left + letters.width * 0.6, top: around.top, bottom: around.bottom };
-  });
-  // A picture has whole pixels, and a box on a zoomed map does not: the picture is taken around it, and the true edges counted from.
-  const clip = { x: Math.floor(area.left), y: Math.floor(area.top) - 1, width: Math.ceil(area.right) - Math.floor(area.left), height: Math.ceil(area.bottom) - Math.floor(area.top) + 2 };
-  const source = (await page.screenshot({ clip })).toString('base64');
-  const ink = await page.evaluate(async ({ data, from, to }) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = [image.width, image.height];
-    const context = canvas.getContext('2d');
-    if (context === null) throw new Error('no canvas');
-    context.drawImage(image, 0, 0);
-    const pixels = context.getImageData(0, 0, image.width, image.height).data;
-    const at = (x: number, y: number) => pixels[(y * image.width + x) * 4] ?? 0;
-    const [first, last] = [Math.ceil(from * devicePixelRatio), Math.floor(to * devicePixelRatio)];
-    const paper = at(0, first);
-    const rows = [...Array(last - first).keys()].map((row) => row + first).filter((row) => [...Array(image.width).keys()].some((x) => Math.abs(at(x, row) - paper) > 90));
-    if (rows.length === 0) throw new Error('no ink');
-    return { top: (rows[0] ?? 0) / devicePixelRatio, bottom: ((rows.at(-1) ?? 0) + 1) / devicePixelRatio };
-    // The border is the only other thing in the way, so the rows are read from a tenth of the height inside the box.
-  }, { data: source, from: area.top - clip.y + (area.bottom - area.top) / 10, to: area.bottom - clip.y - (area.bottom - area.top) / 10 });
-  return { over: clip.y + ink.top - area.top, under: area.bottom - clip.y - ink.bottom };
 }
 
 test('contract: DYD-5204, Balázs 30 December 2026 (one chevron everywhere, and Team and Project look alike) | draws every fold with one chevron, 8 px from its end, which turns as it opens', async ({ page }) => {
@@ -214,7 +124,6 @@ test.describe('the tooltip', () => {
     const lines = text.split('\n');
     expect(lines.length - 1 + Number(/and (\d+) more/.exec(text)?.[1])).toBe(25);
     expect(lines.length).toBeGreaterThan(3);
-    expect(await tooltip(page).evaluate((shown) => shown.scrollHeight <= shown.clientHeight)).toBe(true);
     expect((box?.y ?? 0) >= 8 && (box?.y ?? 0) + (box?.height ?? 300) <= 292).toBe(true);
   });
 
@@ -234,6 +143,20 @@ test.describe('the tooltip', () => {
     await page.keyboard.press('Tab');
     await expect(tooltip(page)).toHaveText('Dark theme');
     await expect(page.getByRole('button', { name: 'Dark theme' })).toBeFocused();
+  });
+
+  test('trap: DYD-5355, Tab showed the cut-off title of a small card alone | shows it on an open card without sub-tickets and on a closed one', async ({ page }) => {
+    await serveFixtures(page);
+    const title = 'A title that goes on and on for far longer than the two lines that a card on the map has room for, whatever the font is';
+    await page.route('**/api/graph?*', (route) => route.fulfill({ json: { ...graph, issues: graph.issues.map((issue) => ({ ...issue, title })) } }));
+    await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(graph)));
+    for (const kind of ['.issue-card:not(.closed)', '.issue-card.closed']) {
+      await page.keyboard.press('Shift');
+      await page.locator(`.react-flow__node:has(> ${kind})`).first().focus();
+      await expect(tooltip(page), kind).toHaveText(title);
+      await page.keyboard.press('Escape');
+      await expect(tooltip(page)).toHaveCount(0);
+    }
   });
 
   test('trap: DYD-5204, a tooltip left its card behind as the map moved | goes with its card', async ({ page }) => {

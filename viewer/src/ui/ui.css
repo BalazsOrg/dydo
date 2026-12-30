@@ -7,9 +7,7 @@
   z-index: 2000;
   width: max-content;
   max-width: min(380px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
-  overflow: hidden;
-  padding: 6px 9px;
+  padding: 10px 9px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface-raised);
@@ -69,7 +67,13 @@
 .picker-date,
 .picker-cue,
 .legend summary > span,
-.map-path li > :not(.chevron) {
+.map-path li > :not(.chevron),
+.refresh-notice,
+.saved-map,
+.error,
+.tooltip,
+.card-now > span:first-child,
+.external-project {
   text-box: trim-both cap alphabetic;
 }
 
@@ -83,6 +87,7 @@
 .work-chip,
 .more,
 .pickable-badge,
+.refresh-notice,
 .due {
   display: block;
   align-content: center;
@@ -93,6 +98,8 @@
 .assignee,
 .picker-value,
 .picker-name,
+.card-now > span:first-child,
+.external-project,
 .map-path li > :not(.chevron) {
   min-width: 0;
   overflow-x: clip;

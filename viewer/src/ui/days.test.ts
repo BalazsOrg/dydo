@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { plannedDay, weekdayText } from './days';
+import { momentText, plannedDay, weekdayText } from './days';
 
 describe('plannedDay', () => {
   it.each([
@@ -10,6 +10,17 @@ describe('plannedDay', () => {
     ['contract: DYD-5204 (the day after it is past) | counts the day before as past', '2026-12-29', '29 Dec', true],
   ])('%s', (_job, date, text, past) => {
     for (const hour of [0, 23]) expect(plannedDay(date, new Date(2026, 11, 30, hour, 30))).toEqual({ text, past });
+  });
+});
+
+it('trap: DYD-5355, half a year with an autumn clock change in it was an hour longer, so its last day named the year | counts days, not hours', () => {
+  expect(plannedDay('2026-12-01', new Date(2026, 5, 1, 12)).text).toBe('1 Dec');
+  expect(plannedDay('2026-12-02', new Date(2026, 5, 1, 12)).text).toBe('2 Dec 2026');
+});
+
+describe('momentText', () => {
+  it('trap: DYD-5204, the line over a saved map gave its time as a machine writes it | says the day as every other date does, and the minute', () => {
+    expect(momentText(new Date(2026, 11, 30, 6, 7, 59), new Date(2026, 11, 30, 9))).toBe('30 Dec, 06:07');
   });
 });
 

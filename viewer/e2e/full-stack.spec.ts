@@ -255,7 +255,7 @@ test('saved lookup captures the old server snapshot before a fast fresh fetch re
   }).toBe(true);
   await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
   await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
-  await expect(page.getByText(/Saved map/)).toContainText(previous.snapshot.fetchedAt);
+  await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', previous.snapshot.fetchedAt);
   await page.clock.runFor(1900);
   await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
   await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);

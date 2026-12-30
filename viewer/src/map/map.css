@@ -124,11 +124,6 @@ button.title {
   color: var(--text-secondary);
 }
 
-.card-now > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .work-chip,
 .more {
   flex: none;
@@ -450,9 +445,6 @@ button.title {
 .external-project {
   font-size: 11px;
   color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .hidden-handle {
@@ -493,6 +485,7 @@ button.title {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 16px;
   margin-top: 4px;
 }
 
@@ -680,7 +673,7 @@ button.title {
 
 .saved-map {
   margin: 0;
-  padding: 6px 12px;
+  padding: 10px 14px;
   font-size: 12px;
   color: var(--text-muted);
 }

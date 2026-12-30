@@ -29,6 +29,13 @@ function Page({ refresh }: { refresh: boolean }) {
       <p>plain</p>
       <p data-tip={named(25)}>many</p>
       <p data-tip={named(16)}>enough</p>
+      <div tabIndex={0} data-testid="open card">
+        <div>
+          <p className="title" data-tip-full="An open card with a long name" style={{ overflowX: 'hidden' }}>
+            An open card
+          </p>
+        </div>
+      </div>
       <div tabIndex={0} data-testid="card">
         <div>
           <div className="card-name">
@@ -93,6 +100,9 @@ describe('Tooltip (DYD-5204)', () => {
     cut('A card', 400);
     focus(screen.getByTestId('card'));
     expect(shown()).toBe('A card with a long name');
+    cut('An open card', 400);
+    focus(screen.getByTestId('open card'));
+    expect(shown()).toBe('An open card with a long name');
   });
 
   it.each([

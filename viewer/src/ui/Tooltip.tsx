@@ -78,7 +78,7 @@ function watch(show: (tip: Tip | null) => void): () => void {
   const onFocus = ({ target }: FocusEvent) => {
     if (!(target instanceof Element) || !target.matches(':focus-visible')) return;
     // A card reached by keyboard says its title in full.
-    const host = target.closest(HOST) ?? target.querySelector(':scope > * > .card-name > .title');
+    const host = target.closest(HOST) ?? target.querySelector(':scope > * > .title[data-tip-full], :scope > * > .card-name > .title');
     if (host === null) return;
     clearTimeout(timer);
     open(host);
@@ -139,6 +139,6 @@ function fill(box: HTMLElement, lines: string[]) {
   for (let shown = first; shown > 0; shown--) {
     const more = lines.length - shown;
     box.textContent = [...lines.slice(0, shown), ...(more === 0 ? [] : [`and ${String(more)} more`])].join('\n');
-    if (box.scrollHeight <= box.clientHeight) return;
+    if (box.getBoundingClientRect().height <= window.innerHeight - 2 * MARGIN) return;
   }
 }

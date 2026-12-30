@@ -10,6 +10,7 @@ import type { MapFlow } from '../layout/toFlow';
 import { exitCascade, exitHold, planCascade, REDUCED_MOTION, type Cascade } from '../map/cascade';
 import { MapCanvas } from '../map/MapCanvas';
 import { ThemeContext, useThemePreference } from '../theme/useTheme';
+import { momentText } from '../ui/days';
 import { Tooltip } from '../ui/Tooltip';
 import { failure, failureOf, NO_GRAPH, ProjectVisit, valueOf, type Loaded, type Refresh, type VisitState } from './ProjectVisit';
 import type { ProjectList } from '../picker/ProjectPicker';
@@ -173,7 +174,6 @@ export function App({ elk }: { elk: ELK }) {
           showRelated={showRelated}
           canRefresh={view.graph !== null}
           refreshing={busy}
-          notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)}
           onRefresh={refreshMap}
           onTeam={(team) => navigate(() => ({ team, project: null, at: null, focus: null, expanded: [] }), 'push')}
           onProject={(project) => navigate((current) => ({ ...current, project, at: null, focus: null, expanded: [] }), 'push')}
@@ -183,7 +183,11 @@ export function App({ elk }: { elk: ELK }) {
           theme={preference}
           onTheme={choose}
         />
-        {view.savedAt !== null && <p className="saved-map">Saved map · <time dateTime={view.savedAt}>{view.savedAt}</time></p>}
+        {view.savedAt !== null && (
+          <p className="saved-map">
+            Saved map · <time dateTime={view.savedAt}>{momentText(new Date(view.savedAt), new Date())}</time>
+          </p>
+        )}
         {failures.map(
           (shown, stage) =>
             shown !== null && (
@@ -192,7 +196,7 @@ export function App({ elk }: { elk: ELK }) {
               </div>
             ),
         )}
-        {graph !== null && <MapPath graph={graph} at={at} onOpen={openMap} />}
+        {graph !== null && <MapPath graph={graph} at={at} notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)} onOpen={openMap} />}
         <main className="canvas">
           {map !== null && map.flow.nodes.length === 0 && <Empty at={at} />}
           {map === null ? (

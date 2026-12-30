@@ -28,19 +28,19 @@ export function Legend() {
       <LegendLine color={EDGE_COLORS.muted} label="resolved blocker" arrow />
       <LegendLine color={EDGE_COLORS.related} label="related" dashed />
       <div className="legend-row">
-        <span className="legend-swatch pickable-swatch" /> pickable
+        <span className="legend-swatch pickable-swatch" /> <span className="line">pickable</span>
       </div>
       <div className="legend-row">
-        <span className="legend-swatch external-swatch" /> ticket outside this map
+        <span className="legend-swatch external-swatch" /> <span className="line">ticket outside this map</span>
       </div>
       <div className="legend-row">
-        <span className="legend-swatch chain-swatch">⛓</span> open blocker without an arrow
+        <span className="legend-swatch chain-swatch">⛓</span> <span className="line">open blocker without an arrow</span>
       </div>
       <div className="legend-row">
-        <span className="legend-swatch chain-swatch">✓</span> its blocker is closed and off this map
+        <span className="legend-swatch chain-swatch">✓</span> <span className="line">its blocker is closed and off this map</span>
       </div>
       <div className="legend-row">
-        <span className="legend-swatch due overdue">Due</span> open and past its due date
+        <span className="legend-swatch due overdue">Due</span> <span className="line">open and past its due date</span>
       </div>
       <div className="legend-row legend-stages">
         <StageCount stage="closed">closed</StageCount>
@@ -68,7 +68,7 @@ function LegendLine({ color, label, arrow = false, dashed = false }: { color: st
         <line x1="1" y1="5" x2={arrow ? 26 : 33} y2="5" stroke={color} strokeWidth="2" {...(dashed ? { strokeDasharray: '5 3' } : {})} />
         {arrow && <path d="M26 1 L33 5 L26 9 z" fill={color} />}
       </svg>
-      {label}
+      <span className="line">{label}</span>
     </div>
   );
 }

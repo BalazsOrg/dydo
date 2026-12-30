@@ -92,9 +92,4 @@ describe('Toolbar', () => {
     renderToolbar({ canRefresh: false });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' }).disabled).toBe(true);
   });
-
-  it('shows what the latest refresh changed', () => {
-    renderToolbar({ notice: '3 changed · 1 new' });
-    expect(screen.getByRole('status').textContent).toBe('3 changed · 1 new');
-  });
 });

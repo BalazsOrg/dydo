@@ -370,6 +370,7 @@ body,
 /* Where the open map stands, and how far the work on it is */
 
 .map-path {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -461,12 +462,14 @@ body,
   }
 }
 
-.toolbar .refresh-notice {
+/* It lies over the end of the bar, in its middle, so that nothing there moves as it comes and goes. */
+.refresh-notice {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 14px;
+  inset: 0 14px 0 auto;
   z-index: 10;
-  padding: 3px 10px;
+  height: 24px;
+  margin: auto 0;
+  padding: 0 10px;
   box-shadow: var(--shadow);
   border-radius: 999px;
   background: var(--surface-active);
@@ -486,7 +489,7 @@ body,
 }
 
 .error {
-  padding: 10px 14px;
+  padding: 14px;
   background: var(--error-surface);
   border-bottom: 1px solid var(--error-border);
   color: var(--error-text);

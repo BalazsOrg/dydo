@@ -15,7 +15,6 @@ interface ToolbarProps {
   showRelated: boolean;
   canRefresh: boolean;
   refreshing: boolean;
-  notice: string | null;
   theme: ThemePreference;
   onTeam: (id: string) => void;
   onProject: (id: string) => void;
@@ -27,7 +26,7 @@ interface ToolbarProps {
 }
 
 export function Toolbar(props: ToolbarProps) {
-  const { teams, projects, team, project, hasPlates, showRelated, notice } = props;
+  const { teams, projects, team, project, hasPlates, showRelated } = props;
   const chosen = teams.find((option) => option.id === team);
   return (
     <header className="toolbar">
@@ -64,11 +63,6 @@ export function Toolbar(props: ToolbarProps) {
         <input type="checkbox" checked={showRelated} onChange={(event) => props.onShowRelated(event.target.checked)} />
         <span className="line">Show related</span>
       </label>
-      {notice !== null && (
-        <span className="refresh-notice" role="status">
-          {notice}
-        </span>
-      )}
       <ThemeControl preference={props.theme} onChoose={props.onTheme} />
     </header>
   );

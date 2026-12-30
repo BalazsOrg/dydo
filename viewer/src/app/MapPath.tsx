@@ -16,12 +16,14 @@ const NAMED = 3;
 interface MapPathProps {
   graph: Graph;
   at: string | null;
+  /** What the latest refresh changed; it fades after a few seconds. */
+  notice: string | null;
   /** Opens the map of a ticket above, or the Project's, on the ticket the path goes on to. */
   onOpen: (at: string | null, from: string) => void;
 }
 
 /** Where the open map stands in the Project, the way back up, and how far the work on it is. */
-export function MapPath({ graph, at, onOpen }: MapPathProps) {
+export function MapPath({ graph, at, notice, onOpen }: MapPathProps) {
   const path = pathTo(graph, at);
   const here = path.at(-1);
   return (
@@ -48,6 +50,11 @@ export function MapPath({ graph, at, onOpen }: MapPathProps) {
         </ol>
       </nav>
       {here === undefined ? <span className="map-totals line">{inWords(projectTotals(graph)) || 'No open tickets'}</span> : <Standing graph={graph} issue={here} />}
+      {notice !== null && (
+        <span className="refresh-notice" role="status">
+          {notice}
+        </span>
+      )}
     </div>
   );
 }
