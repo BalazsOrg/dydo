@@ -82,6 +82,7 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo statechart`** no longer tries every combination of regions that always change together, which
   could use up all memory on a small model. When it draws a counterexample that repeats, it no longer
   shows a way out of the loop that the loop can't take. It also no longer refuses some correct charts.
+  **It says "No rule was checked." when the config names no rule.** That used to read like a pass, and still exits 0.
 - **`dydo token-limit`** lists the files over the size limit. With `--base <branch>` it looks only at what
   changed since that branch. `dydo check --base <branch>` warns about documents that may need a look
   after your change.
@@ -92,13 +93,13 @@ What is different once you run 4.0.0. The steps to get there are in the
     be Done and hold the same PASS.
   - It sees every FAIL: on the Review ticket and in the pull request, also behind markup and in words such as `Round 6: FAIL`.
     That can refuse too much. A fresh Review, and a text without that line, are the way out.
-  - When it can't tell whether a merge landed, it says so and asks for a rerun. It said "refused" before.
+  - When it can't tell whether a merge landed, it says so. It said "refused" before. Before you run it again, look whether the
+    pull request is still open, at the same commit and into the branch you meant. If not, look at that branch instead.
   - It refuses a conflict before it writes anything, and a branch whose earlier merge was reverted
     until that work is back on it.
   - A required check that a GitHub ruleset ties to an app counts only when that app ran it.
   - It stops with an error when GitHub's answer is cut off or incomplete. Earlier versions could miss a
-    failed check that way. Run the same command again. If it said that the merge may have landed, the
-    second run tells you whether it did.
+    failed check that way. Run the same command again, unless it said that the merge may have landed.
   - It can land a pull request on `master` or `main` without your click, if you turn that on. The pull
     request must say it is two-way, meaning a revert undoes it, and its evidence must be complete. One
     that changes a `dydo.json` always waits for you.
@@ -110,15 +111,21 @@ What is different once you run 4.0.0. The steps to get there are in the
   divided by 4. It passes over the skill files dydo ships, until you edit one. With `--opening` it checks a pull request
   whose review is still to come. It also reports a PASS line that names no Review ticket, which `dydo merge` would
   refuse later.
-- **`dydo survey board <project>`** shows a Linear Project's open work: what has gone quiet, what runs,
-  who holds it, and what waits on you. `dydo survey <project>` reads open tickets only. It
+- **`dydo survey board <project>`** shows a Linear Project's open work: what has gone quiet, what runs, who holds it, the
+  latest verdict, what is inside a ticket and what it waits for, and what waits on you.
+  A ticket in progress with nothing open inside counts as quiet two hours after its last change in Linear. A `liveness`
+  comment, or closing a Review or a sub-ticket of it, starts the two hours again.
+- **`dydo survey <project>`** reads open tickets only. It
   calls a ticket `pickable` only when the ticket has the Type Feature, Bug, Review, Enablement or
   Prototype and no `nit` label. A ticket in `FutureFeature` stays out until you move it.
-- **`dydo map`** shows open tickets and those closed in the last 3 days. A card says what runs on its
-  ticket and how its latest review ended. Blockers stand left of what they block, and the longest chain is the top row.
-  Here and on the board, a ticket in progress with nothing open inside counts as quiet two hours after its last change in
-  Linear. A `liveness` comment, or closing a Review or a sub-ticket of it, starts the two hours again. On a very large Project, "Show related" can take half a
-  minute, and with everything expanded the map may not draw. Turn "Show related" off to get it back.
+- **`dydo map`** is a roadmap now. It shows open tickets and those closed in the last 3 days, and left to right is time.
+  - **Every ticket with sub-tickets has a map of its own.** Click the ticket to open it. The path at the top and the browser's
+    Back lead out again. **Expand** shows the inside in place, one level deep.
+  - **A bar on the card counts the work inside:** closed, in review, in progress and not started. A card shows as in progress
+    when work inside it moves, whatever Linear says.
+  - A card shows the ticket's due date from Linear, in red once an open ticket is past it.
+  - A blocker stands left of what it blocks. A map too big to read whole opens at its newest end.
+  - Verdicts and quiet tickets are not on the map. The board has them.
 - **`survey` and `map` read once more** when Linear's answer has a gap, and then stop with an error. A gap could hide a ticket.
 - **`dydo mode show`** says `unknown` and exits 2 when it can't read its file. It used to say `off`.
 - **`dydo guard lift <minutes> [path]`** opens a protected file, such as `dydo.json`, for a limited
