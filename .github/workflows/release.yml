@@ -13,22 +13,21 @@
 #      DynaDocs.Tests/Integration/Setup/DownstreamJoinTests.cs init --join and adopt on
 #      the LC fixture in DynaDocs.Tests/TestData/downstream-lc/.
 #   4. Run this workflow with `workflow_dispatch` on master. It runs every job but the
-#      two that publish: release and nuget run only on a pushed `v*` tag.
-#      `lint-packages` packs dydo, Dydo.Analyzers and eslint-plugin-dydo and checks
-#      their contents, and that dydo's package and the five archives carry the licence
-#      and the third-party notices. Read the full Windows .NET suite's result in `validation`: it
-#      never blocks, and a product bug it shows gets a ticket.
-#   5. Once, before the first tag that carries Dydo.Analyzers, the maintainer readies
-#      NuGet; the package does not exist there yet. nuget.org > Trusted Publishing, the
-#      policy the nuget job logs in with (owner balazsbodnar). Its Repository Owner is
-#      BalazsOrg, Repository dydo, Workflow File release.yml, Environment nuget, and its
-#      scope allows pushing new packages, with a glob that matches Dydo.Analyzers.
-#      Otherwise widen it or add a policy for Dydo.Analyzers. The first tag that carries
-#      dydo's platform packages needs dydo.* too, for seven new names; the one for dydo stays.
+#      two that publish: release and nuget run only on a pushed `v*` tag. Read the full
+#      Windows .NET suite's result in `validation`: it never blocks, and a product bug it
+#      shows gets a ticket.
+#   5. Before the first tag with a new package name, the maintainer readies NuGet:
+#      nuget.org > Trusted Publishing, the policy the nuget job logs in with (owner
+#      balazsbodnar; Repository Owner BalazsOrg, Repository dydo, Workflow File
+#      release.yml, Environment nuget). Its scope allows pushing new packages, with globs
+#      that match dydo, dydo.* (seven platform packages) and Dydo.Analyzers.
 #   6. After the maintainer's go, push the tag and watch the release through NuGet.
-#      A failed nuget job can be rerun alone, never with the build: each push skips a version already there. dydo's
-#      platform packages publish first, then dydo, then Dydo.Analyzers. Until dydo is
-#      there, every user keeps the version they have.
+#      When GitHub finds no machine for a job, it cancels the job after about 15 minutes and
+#      nothing is published. Once the run has ended, `gh run rerun <run> --failed` repeats
+#      that job and what waits for it, and keeps the rest. Never repeat the whole run once
+#      nuget has pushed: a push skips a version already there, and a new build makes other
+#      files. dydo's platform packages publish first, then dydo, then Dydo.Analyzers. Until
+#      dydo is there, every user keeps the version they have.
 #   From 4.0.0 on nothing goes to npm (DYD-4214). To publish there again, revert the commit
 #   "DYD-4214 implement: the release publishes nothing to npm", which took out the job, its
 #   setup steps and its test.
@@ -108,6 +107,7 @@ jobs:
           name: viewer-dist
           path: viewer/dist
           if-no-files-found: error
+          overwrite: true
 
   build:
     needs: viewer
@@ -118,22 +118,24 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            rid: win-x64
-            artifact: dydo-win-x64.zip
+            name: windows
+            platforms: win-x64
+            archives: dydo-win-x64.zip
           - os: ubuntu-latest
-            rid: linux-x64
-            artifact: dydo-linux-x64.tar.gz
-            dotnet: bash lint/linux-dotnet.sh linux-x64
+            name: linux-x64
+            platforms: linux-x64
+            archives: dydo-linux-x64.tar.gz
           - os: ubuntu-latest
-            rid: linux-arm64
-            artifact: dydo-linux-arm64.tar.gz
-            dotnet: bash lint/linux-dotnet.sh linux-arm64
-          - os: macos-15
-            rid: osx-x64
-            artifact: dydo-osx-x64.tar.gz
+            name: linux-arm64
+            platforms: linux-arm64
+            archives: dydo-linux-arm64.tar.gz
+          # One Mac builds both: GitHub seldom has one free.
           - os: macos-latest
-            rid: osx-arm64
-            artifact: dydo-osx-arm64.tar.gz
+            name: macos
+            platforms: osx-arm64 osx-x64
+            archives: |
+              dydo-osx-arm64.tar.gz
+              dydo-osx-x64.tar.gz
 
     runs-on: ${{ matrix.os }}
 
@@ -160,40 +162,40 @@ jobs:
         shell: pwsh
         run: ./.github/workflows/provision-dotnet-runtime.ps1
 
-      # On Linux this runs in the image .NET itself is built in; lint/linux-dotnet.sh says why.
-      - name: Publish AOT
-        run: ${{ matrix.dotnet || 'dotnet' }} publish DynaDocs.csproj -c Release -r ${{ matrix.rid }} --self-contained -o publish
-
-      - name: Package (Windows)
+      - name: Build and package the program (Windows)
         if: matrix.os == 'windows-latest'
-        run: Compress-Archive -Path publish/* -DestinationPath ${{ matrix.artifact }}
         shell: pwsh
+        run: |
+          dotnet publish DynaDocs.csproj -c Release -r win-x64 --self-contained -o publish
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Compress-Archive -Path publish/* -DestinationPath dydo-win-x64.zip
 
-      - name: Package (Unix)
+      # Windows has no NuGet package of its own; ToolPackages.targets says why.
+      - name: Build and package each program (Linux and macOS)
         if: matrix.os != 'windows-latest'
-        run: tar -czvf ${{ matrix.artifact }} -C publish .
+        run: bash lint/build-programs.sh ${{ matrix.platforms }}
 
-      - name: Upload artifact
+      # By name: `release` publishes whatever is in here. A repeated job replaces its last upload.
+      - name: Upload the archives
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: ${{ matrix.artifact }}
+          name: dydo-program-${{ matrix.name }}
+          path: ${{ matrix.archives }}
+          if-no-files-found: error
+          overwrite: true
 
-      # Windows has no package of its own; ToolPackages.targets says why.
-      - name: Pack the NuGet package for this platform
-        if: matrix.os != 'windows-latest'
-        run: ${{ matrix.dotnet || 'dotnet' }} pack DynaDocs.csproj -c Release -r ${{ matrix.rid }} -p:PlatformPackages=true -o nupkg
-
-      - name: Upload the NuGet package
+      - name: Upload the NuGet packages
         if: matrix.os != 'windows-latest'
         uses: actions/upload-artifact@v4
         with:
-          name: tool-${{ matrix.rid }}
+          name: tool-${{ matrix.name }}
           path: nupkg/*.nupkg
           if-no-files-found: error
+          overwrite: true
 
+  # Not after `build`: it uses none of the programs and takes nearly two hours. What publishes needs both.
   validation:
-    needs: build
+    needs: viewer
     runs-on: windows-latest
     permissions:
       contents: read
@@ -304,7 +306,7 @@ jobs:
           released=$(gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName')
           .static-gates/python/Scripts/python.exe DynaDocs.Tests/coverage/release_static.py --released $released
 
-      # A report, not a gate: most of these tests run on Windows nowhere else.
+      # A report: most of these tests run on Windows nowhere else.
       - name: Report the full .NET suite on Windows
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -315,7 +317,7 @@ jobs:
           --logger 'trx;LogFileName=windows-full.trx'
           --results-directory '${{ github.workspace }}/DynaDocs.Tests/TestResults/windows-full'
 
-      # The facade's per-row results and command logs, so a failed row carries its detail.
+      # The facade's results and command logs, so a failed row carries its detail.
       - name: Upload validation evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -325,6 +327,7 @@ jobs:
             DynaDocs.Tests/coverage/results/**
             DynaDocs.Tests/TestResults/**
           if-no-files-found: warn
+          overwrite: true
 
   lint-packages:
     needs: [viewer, build]
@@ -373,7 +376,7 @@ jobs:
           pattern: tool-*
           merge-multiple: true
 
-      # dydo's licence and the third-party notices are part of what it checks.
+      # It also checks dydo's licence and the third-party notices.
       - name: Check package contents
         run: >-
           bash lint/check-packages.sh
@@ -387,13 +390,14 @@ jobs:
           name: nuget-packages
           path: ${{ runner.temp }}/lint-packages/*.nupkg
           if-no-files-found: error
+          overwrite: true
 
-      # Each archive is named, so a missing one fails the check too.
+      # Each archive is named, so a missing one fails too.
       - name: Download the release archives
         uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/archives
-          pattern: dydo-*-*64.*
+          pattern: dydo-program-*
           merge-multiple: true
 
       - name: Check the release archives carry the licence and notices
@@ -402,15 +406,16 @@ jobs:
           '${{ runner.temp }}'/archives/dydo-{linux-x64,linux-arm64,osx-x64,osx-arm64}.tar.gz
           '${{ runner.temp }}'/archives/dydo-win-x64.zip
 
-      # Projects install the plugin from the GitHub release; the stack records give its address.
+      # Projects install it from the GitHub release; the stack records give its address.
       - name: Upload eslint-plugin-dydo
         uses: actions/upload-artifact@v4
         with:
           name: dydo-eslint-plugin
           path: ${{ runner.temp }}/lint-packages/eslint-plugin-dydo-*.tgz
           if-no-files-found: error
+          overwrite: true
 
-  # What is published has been started: every package and archive, from the very files that go out.
+  # Every package and archive is started, from the very files that go out.
   start-packages:
     needs: lint-packages
     strategy:
@@ -441,11 +446,12 @@ jobs:
           name: nuget-packages
           path: published
 
-      - name: Download this system's release archive
+      - name: Download the release archives
         uses: actions/download-artifact@v4
         with:
-          name: ${{ matrix.archive }}
           path: published
+          pattern: dydo-program-*
+          merge-multiple: true
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -478,7 +484,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: artifacts
-          # The binaries and the ESLint plugin; the viewer-dist bundle is already embedded in the binaries.
+          # The binaries and the ESLint plugin; the binaries hold the viewer.
           pattern: dydo-*
           merge-multiple: true
 
@@ -518,7 +524,7 @@ jobs:
         id: version
         run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
 
-      # The very files lint-packages checked and start-packages started; the pins job made their version the tag's.
+      # The very files that were checked and started. The pins job made their version the tag's.
       - name: Download the checked NuGet packages
         uses: actions/download-artifact@v4
         with:

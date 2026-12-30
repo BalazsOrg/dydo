@@ -10,6 +10,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "DynaDocs.csproj"
@@ -21,8 +22,9 @@ NPM_PACKAGES = ("npm/package.json", "lint/eslint-plugin-dydo/package.json")
 
 
 def element(root, path, name):
-    found = re.findall(rf"<{name}>\s*(.*?)\s*</{name}>", (root / path).read_text(encoding="utf-8-sig"), re.S)
-    return found[0] if len(found) == 1 else None
+    """The project's own property. An element of that name may stand elsewhere too, as the version of .NET it asks for."""
+    found = ElementTree.fromstring((root / path).read_bytes()).findall(f"PropertyGroup/{name}")
+    return (found[0].text or "").strip() if len(found) == 1 else None
 
 
 def read_json(root, path):
