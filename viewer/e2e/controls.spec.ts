@@ -108,17 +108,26 @@ test('contract: DYD-5204, Balázs 30 December 2026 (no browser tooltip is left o
 });
 
 test.describe('the tooltip', () => {
-  test('contract: DYD-5204 (it stays inside the window) | lies whole in the window at every edge of it, and over what is open', async ({ page }) => {
+  test('contract: DYD-5204 (it stays inside the window) | lies whole in the window at each edge of it', async ({ page }) => {
     await openScenario(page);
-    const size = page.viewportSize();
-    for (const element of [page.getByRole('button', { name: 'Dark theme' }), page.getByRole('button', { name: 'Fit View' }), node(page, 'DYD-268').locator('.linear-link')]) {
-      await element.hover();
-      await expect(tooltip(page)).toBeVisible();
+    const link = node(page, 'DYD-268').locator('.linear-link');
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+    // Where the middle of the number goes: close to the left edge, to the right one and to the lower one.
+    for (const [x, y] of [[12, height / 2], [width - 12, height / 2], [width / 4, height - 8]] as const) {
+      const from = await link.boundingBox();
+      if (from === null) throw new Error('no number');
+      await page.locator('.react-flow__viewport').evaluate((viewport, [dx, dy]) => {
+        const { a, d, e, f } = new DOMMatrix(getComputedStyle(viewport).transform);
+        viewport.style.transform = `translate(${String(e + dx)}px, ${String(f + dy)}px) scale(${String(Math.min(a, d))})`;
+      }, [x - from.x - from.width / 2, y - from.y - from.height / 2] as const);
+      await page.mouse.move(x, y);
+      await expect(tooltip(page)).toHaveText('Open DYD-268 in Linear');
       const box = await tooltip(page).boundingBox();
-      if (box === null || size === null) throw new Error('no tooltip');
-      expect([box.x >= 8, box.y >= 8, box.x + box.width <= size.width - 8, box.y + box.height <= size.height - 8]).toEqual([true, true, true, true]);
+      if (box === null) throw new Error('no tooltip');
+      expect([box.x >= 8, box.y >= 8, box.x + box.width <= width - 8, box.y + box.height <= height - 8], `at ${String(x)}, ${String(y)}`).toEqual([true, true, true, true]);
       await page.keyboard.press('Escape');
       await expect(tooltip(page)).toHaveCount(0);
+      await page.mouse.move(width / 2, height / 3);
     }
   });
 

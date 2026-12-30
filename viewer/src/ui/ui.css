@@ -34,7 +34,11 @@
   transition: rotate 150ms ease-out;
 }
 
-.chevron.open,
+.chevron.open {
+  rotate: 180deg;
+}
+
+/* A rule of its own: a browser that does not know :open drops every selector beside it. */
 .select > select:open + .chevron {
   rotate: 180deg;
 }

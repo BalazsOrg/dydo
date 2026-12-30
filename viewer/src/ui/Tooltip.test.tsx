@@ -27,14 +27,21 @@ function Page({ refresh }: { refresh: boolean }) {
         A title
       </p>
       <p>plain</p>
+      <div tabIndex={0} data-testid="card">
+        <div>
+          <p className="title" data-tip-full="A card with a long name" style={{ overflowX: 'hidden' }}>
+            A card
+          </p>
+        </div>
+      </div>
       <Tooltip />
     </>
   );
 }
 
 /** jsdom lays nothing out, so the paragraph is told how wide its text is. */
-function cutTitle(width: number) {
-  Object.defineProperty(screen.getByText('A title'), 'scrollWidth', { configurable: true, value: width });
+function cut(text: string, width: number) {
+  Object.defineProperty(screen.getByText(text), 'scrollWidth', { configurable: true, value: width });
 }
 
 /** jsdom matches no :focus-visible of its own. */
@@ -75,6 +82,13 @@ describe('Tooltip (DYD-5204)', () => {
     expect(button.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('trap: DYD-5204, the title of a card without sub-tickets takes no focus of its own | says it in full when the card is reached by keyboard', () => {
+    page();
+    cut('A card', 400);
+    focus(screen.getByTestId('card'));
+    expect(shown()).toBe('A card with a long name');
+  });
+
   it.each([
     ['contract: DYD-5204 (it closes on Escape) | closes on Escape and stays closed there', () => fireEvent.keyDown(document.body, { key: 'Escape' })],
     ['contract: DYD-5204 (it does not stand in the way of a click or a drag) | closes as a button goes down', () => fireEvent.pointerDown(screen.getByText('Refresh'))],
@@ -106,7 +120,7 @@ describe('Tooltip (DYD-5204)', () => {
     wait(500);
     expect(shown()).toBeNull();
     pointAt('plain');
-    cutTitle(400);
+    cut('A title', 400);
     pointAt('A title');
     wait(500);
     expect(shown()).toBe('A title that goes on');
