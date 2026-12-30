@@ -296,7 +296,7 @@ button.title {
 
 .pickable-badge {
   flex: none;
-  height: 17px;
+  height: 18px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--pickable-surface);
@@ -417,10 +417,21 @@ button.title {
 }
 
 .external-card .title {
-  flex: none;
   font-size: 12px;
   -webkit-line-clamp: 1;
   min-height: 0;
+}
+
+.card-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-name > .title {
+  min-width: 0;
 }
 
 .external-foot {

@@ -34,7 +34,7 @@ function IssueCard({ node, selected, children }: { node: MapNode; selected: bool
       data-identifier={issue.identifier}
     >
       {children}
-      {isBrief(node) ? <Name issue={issue} color={palette.readable} /> : <IssueSummary node={node} color={palette.readable} />}
+      {isBrief(node) ? <Name issue={issue} color={palette.readable} due /> : <IssueSummary node={node} color={palette.readable} />}
     </div>
   );
 }
@@ -127,8 +127,8 @@ function classes(...names: (string | false)[]): string {
   return names.filter(Boolean).join(' ');
 }
 
-/** All a small card says of its ticket: the status as an icon, its labels, key and title. */
-function Name({ issue, color }: { issue: Issue; color: string }) {
+/** All a small card says of its ticket: the status as an icon, its labels, key and title, and where it has no line for it, when it is `due`. */
+function Name({ issue, color, due = false }: { issue: Issue; color: string; due?: boolean }) {
   return (
     <>
       <div className="card-top">
@@ -136,8 +136,11 @@ function Name({ issue, color }: { issue: Issue; color: string }) {
         <LabelChips labels={issue.labels} />
         <LinearLink issue={issue} />
       </div>
-      <div className="title" data-tip-full={issue.title}>
-        {issue.title}
+      <div className="card-name">
+        <div className="title" data-tip-full={issue.title}>
+          {issue.title}
+        </div>
+        {due && <Due issue={issue} />}
       </div>
     </>
   );

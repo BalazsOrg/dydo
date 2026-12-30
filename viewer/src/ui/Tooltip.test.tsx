@@ -27,17 +27,23 @@ function Page({ refresh }: { refresh: boolean }) {
         A title
       </p>
       <p>plain</p>
+      <p data-tip={named(25)}>many</p>
+      <p data-tip={named(16)}>enough</p>
       <div tabIndex={0} data-testid="card">
         <div>
-          <p className="title" data-tip-full="A card with a long name" style={{ overflowX: 'hidden' }}>
-            A card
-          </p>
+          <div className="card-name">
+            <p className="title" data-tip-full="A card with a long name" style={{ overflowX: 'hidden' }}>
+              A card
+            </p>
+          </div>
         </div>
       </div>
       <Tooltip />
     </>
   );
 }
+
+const named = (count: number) => [...Array(count).keys()].map((n) => `T-${String(n + 1)}`).join('\n');
 
 /** jsdom lays nothing out, so the paragraph is told how wide its text is. */
 function cut(text: string, width: number) {
@@ -124,6 +130,16 @@ describe('Tooltip (DYD-5204)', () => {
     pointAt('A title');
     wait(500);
     expect(shown()).toBe('A title that goes on');
+  });
+
+  it('trap: DYD-5354, a long list ended at the edge of the window without a word | names the first and says how many more there are', () => {
+    page();
+    pointAt('many');
+    wait(500);
+    expect(shown()).toBe(`${named(15)}\nand 10 more`);
+    pointAt('enough');
+    wait(500);
+    expect(shown()).toBe(named(16));
   });
 
   it('trap: a screen reader read a name twice where the tooltip says the same | leaves an element named by its tooltip without a second description', () => {

@@ -47,7 +47,7 @@ export function MapPath({ graph, at, onOpen }: MapPathProps) {
           )}
         </ol>
       </nav>
-      {here === undefined ? <span className="map-totals">{inWords(projectTotals(graph)) || 'No open tickets'}</span> : <Standing graph={graph} issue={here} />}
+      {here === undefined ? <span className="map-totals line">{inWords(projectTotals(graph)) || 'No open tickets'}</span> : <Standing graph={graph} issue={here} />}
     </div>
   );
 }

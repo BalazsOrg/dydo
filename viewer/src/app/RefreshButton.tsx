@@ -26,7 +26,7 @@ export function RefreshButton({ disabled, busy, onRefresh }: RefreshButtonProps)
         <path d="M13.25 8a5.25 5.25 0 1 1-1.54-3.71" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         <path d="M13.5 2v3.25h-3.25" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span>Refresh</span>
+      <span className="line">Refresh</span>
     </button>
   );
 }

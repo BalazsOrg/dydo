@@ -6,6 +6,8 @@ const DELAY = 400;
 /** The space kept to the element and to the edge of the window. */
 const GAP = 6;
 const MARGIN = 8;
+/** A longer list ends in how many more there are, and so does one with no room for this many. */
+const LINES = 16;
 
 interface Tip {
   host: Element;
@@ -34,6 +36,7 @@ export function Tooltip() {
       }
     };
     frame = requestAnimationFrame(follow);
+    fill(drawn, text.split('\n'));
     place(drawn, host);
     if (host.getAttribute('aria-label') !== text) host.setAttribute('aria-describedby', id);
     return () => {
@@ -43,9 +46,7 @@ export function Tooltip() {
   }, [tip, id]);
 
   return tip === null ? null : (
-    <div ref={box} id={id} role="tooltip" className="tooltip">
-      {tip.text}
-    </div>
+    <div ref={box} id={id} role="tooltip" className="tooltip" />
   );
 }
 
@@ -77,7 +78,7 @@ function watch(show: (tip: Tip | null) => void): () => void {
   const onFocus = ({ target }: FocusEvent) => {
     if (!(target instanceof Element) || !target.matches(':focus-visible')) return;
     // A card reached by keyboard says its title in full.
-    const host = target.closest(HOST) ?? target.querySelector(':scope > * > .title[data-tip-full]');
+    const host = target.closest(HOST) ?? target.querySelector(':scope > * > .card-name > .title');
     if (host === null) return;
     clearTimeout(timer);
     open(host);
@@ -119,12 +120,25 @@ function isInView(host: Element): boolean {
 /** Under the element, or above it where there is more room, and always whole inside the window. */
 function place(box: HTMLElement, host: Element) {
   const at = host.getBoundingClientRect();
-  const { offsetWidth: width, offsetHeight: height } = box;
+  const { width, height } = box.getBoundingClientRect();
   const under = at.bottom + GAP;
   const fits = under + height + MARGIN <= window.innerHeight || at.top < window.innerHeight - at.bottom;
   const x = clamp(at.left + at.width / 2 - width / 2, window.innerWidth - width);
   const y = clamp(fits ? under : at.top - GAP - height, window.innerHeight - height);
-  box.style.transform = `translate(${String(Math.round(x))}px, ${String(Math.round(y))}px)`;
+  box.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
 }
 
-const clamp = (wanted: number, last: number) => Math.max(MARGIN, Math.min(wanted, last - MARGIN));
+/** A whole pixel, so that the text is sharp, and never past the last one there is room for. */
+function clamp(wanted: number, last: number): number {
+  return Math.max(MARGIN, Math.min(Math.round(wanted), Math.floor(last - MARGIN)));
+}
+
+/** Writes as many of the lines as have room in the window. */
+function fill(box: HTMLElement, lines: string[]) {
+  const first = lines.length <= LINES ? lines.length : LINES - 1;
+  for (let shown = first; shown > 0; shown--) {
+    const more = lines.length - shown;
+    box.textContent = [...lines.slice(0, shown), ...(more === 0 ? [] : [`and ${String(more)} more`])].join('\n');
+    if (box.scrollHeight <= box.clientHeight) return;
+  }
+}

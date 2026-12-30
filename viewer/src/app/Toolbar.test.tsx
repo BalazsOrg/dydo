@@ -62,7 +62,8 @@ describe('Toolbar', () => {
 
   it('shows the chosen team and whether related links are shown', () => {
     renderToolbar({ showRelated: true });
-    expect(screen.getByRole<HTMLSelectElement>('combobox').selectedOptions[0]?.textContent).toBe('Team (T)');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Team' }).selectedOptions[0]?.textContent).toBe('Team (T)');
+    expect(document.querySelector('.select .picker-value')?.textContent).toBe('Team (T)');
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Show related' }).checked).toBe(true);
   });
 

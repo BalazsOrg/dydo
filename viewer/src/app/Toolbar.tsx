@@ -28,36 +28,41 @@ interface ToolbarProps {
 
 export function Toolbar(props: ToolbarProps) {
   const { teams, projects, team, project, hasPlates, showRelated, notice } = props;
+  const chosen = teams.find((option) => option.id === team);
   return (
     <header className="toolbar">
-      <span className="brand">dydo map</span>
+      <span className="brand line">dydo map</span>
       <label>
-        Team
+        <span className="line">Team</span>
+        {/* The browser draws a select's text where its font puts it, so the choice is drawn here and the select lies over it unseen. */}
         <span className="select">
+          <span className="picker-value" aria-hidden="true">
+            {chosen === undefined ? 'Choose a team' : nameOf(chosen)}
+          </span>
+          <Chevron />
           <select value={team ?? ''} onChange={(event) => props.onTeam(event.target.value)}>
             <option value="" disabled>
               Choose a team
             </option>
             {teams.map((option) => (
               <option key={option.id} value={option.id}>
-                {option.name} ({option.key})
+                {nameOf(option)}
               </option>
             ))}
           </select>
-          <Chevron />
         </span>
       </label>
       <ProjectPicker projects={projects} read={props.projectList} value={project} disabled={team === null} onSelect={props.onProject} />
       <RefreshButton disabled={!props.canRefresh} busy={props.refreshing} onRefresh={props.onRefresh} />
       <button type="button" disabled={!hasPlates} onClick={props.onCollapseAll}>
-        Collapse all
+        <span className="line">Collapse all</span>
       </button>
       <button type="button" disabled={!hasPlates} onClick={props.onExpandAll}>
-        Expand all
+        <span className="line">Expand all</span>
       </button>
       <label className="toggle">
         <input type="checkbox" checked={showRelated} onChange={(event) => props.onShowRelated(event.target.checked)} />
-        Show related
+        <span className="line">Show related</span>
       </label>
       {notice !== null && (
         <span className="refresh-notice" role="status">
@@ -68,3 +73,5 @@ export function Toolbar(props: ToolbarProps) {
     </header>
   );
 }
+
+const nameOf = ({ name, key }: Team) => `${name} (${key})`;

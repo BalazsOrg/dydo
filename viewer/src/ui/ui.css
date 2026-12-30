@@ -39,7 +39,7 @@
 }
 
 /* A rule of its own: a browser that does not know :open drops every selector beside it. */
-.select > select:open + .chevron {
+.select:has(> select:open) > .chevron {
   rotate: 180deg;
 }
 
@@ -53,6 +53,7 @@
  * A line of text has more room under its letters than over them, and how much is up to the font, so a centred line
  * looks too high. These boxes end at the top of the capitals and at the line the letters stand on, and are centred by that.
  */
+.line,
 .linear-link,
 .label-name,
 .work-chip,
@@ -68,8 +69,13 @@
 .picker-date,
 .picker-cue,
 .legend summary > span,
-.toolbar .refresh-button > span {
+.map-path li > :not(.chevron) {
   text-box: trim-both cap alphabetic;
+}
+
+/* Only a block is trimmed, and a span in a plain button is none. */
+.line {
+  display: block;
 }
 
 /* A text with a box of its own is centred in it. */
@@ -86,7 +92,8 @@
 .label-name,
 .assignee,
 .picker-value,
-.picker-name {
+.picker-name,
+.map-path li > :not(.chevron) {
   min-width: 0;
   overflow-x: clip;
   text-overflow: ellipsis;

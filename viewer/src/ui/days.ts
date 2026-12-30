@@ -14,7 +14,7 @@ export function weekdayText(moment: Date, now: Date): string {
 }
 
 /** Every date the page writes: `2 Jan`, with the year when the day alone could mean another one, over half a year away. */
-export function dayText(day: Date, now: Date): string {
+function dayText(day: Date, now: Date): string {
   const far = Math.abs(startOf(day).getTime() - startOf(now).getTime()) > HALF_A_YEAR;
   return day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(far ? { year: 'numeric' } : {}) });
 }

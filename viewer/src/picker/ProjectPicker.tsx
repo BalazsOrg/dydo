@@ -102,7 +102,9 @@ export function ProjectPicker({ projects, read, value, disabled, onSelect }: Pro
   const selected = projects.find((project) => project.id === value);
   return (
     <div className="picker" ref={root}>
-      <span id={`${id}-label`}>Project</span>
+      <span id={`${id}-label`} className="line">
+        Project
+      </span>
       <button
         ref={trigger}
         type="button"

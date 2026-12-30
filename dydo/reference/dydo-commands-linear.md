@@ -99,8 +99,8 @@ officers, on the [board](#board).
 - **`✓ <KEY>`** is a closed blocker of the ticket that is not on this map; one inside the ticket is only in its bar.
 - **`<n> shoulds`** counts the Project's open `should` tickets under the card, at any depth.
 
-A closed ticket with nothing inside is smaller. A tooltip, by pointer or keyboard focus, names every ticket and
-Review behind these signs. Labels are drawn with a capital first letter; Linear's keep their names.
+A closed ticket with nothing inside is smaller. A tooltip, by pointer or keyboard focus, names the tickets and
+Reviews behind these signs. Labels are drawn with a capital first letter; Linear's keep their names.
 
 The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
 for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so

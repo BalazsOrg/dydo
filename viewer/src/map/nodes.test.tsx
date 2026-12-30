@@ -198,10 +198,16 @@ describe('map nodes', () => {
   });
 
   it('says of a closed ticket with nothing inside no more than its status as an icon, its labels, key and title', () => {
-    draw({ ...base, closed: true, issue: makeIssue('a', { type: 'completed', dueDate: '2026-12-01' }) });
+    draw({ ...base, closed: true, issue: makeIssue('a', { type: 'completed' }) });
     const card = document.querySelector('.issue-card');
     expect(card?.textContent).toBe('T-a ↗Issue a');
     expect(card?.querySelector('.status-icon')?.getAttribute('data-state-type')).toBe('completed');
+  });
+
+  it('trap: DYD-5354, a small closed card hid its due date, where no date means there is none | says when it was due, and never as overdue', () => {
+    draw({ ...base, closed: true, issue: makeIssue('a', { type: 'completed', dueDate: '2020-12-01' }) });
+    expect(document.querySelector('.issue-card.closed .due')?.textContent).toBe('Due 1 Dec 2020');
+    expect(document.querySelector('.overdue')).toBeNull();
   });
 
   it('marks a pickable plate and tells whether it is expanded', () => {
