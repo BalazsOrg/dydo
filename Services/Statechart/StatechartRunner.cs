@@ -2,6 +2,7 @@ namespace DynaDocs.Services.Statechart;
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 internal static class StatechartRunner
 {
@@ -44,8 +45,12 @@ internal static class StatechartRunner
         if (verdict is not (0 or 1) || status != verdict && !File.Exists(Path.Combine(done, "render-error.json"))) return 2;
         token.ThrowIfCancellationRequested();
         Publish(done, destination);
-        await output.WriteLineAsync(await File.ReadAllTextAsync(Path.Combine(destination, "report.md"), CancellationToken.None));
+        var report = await File.ReadAllTextAsync(Path.Combine(destination, "report.md"), CancellationToken.None);
+        await output.WriteLineAsync(report);
         await output.WriteLineAsync("Wrote " + destination);
+        // The report says it below its counts, as passes/scope.ts writes it; last it cannot be missed.
+        if (Regex.Match(report, @"^(?:No rule was checked|Only the deadlock check ran)\.", RegexOptions.Multiline) is { Success: true } said)
+            await output.WriteLineAsync(said.Value);
         return status;
     }
 

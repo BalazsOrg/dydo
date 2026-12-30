@@ -187,6 +187,19 @@ for (const [name, verdict, completed] of [["Login", 0, false], ["CounterJump", 1
       assert.equal(fs.existsSync(path.join(root, "stage", "done")), false);
     });
 
+test("trap: DYD-5245, a run that checked no rule read like a pass. | the POSIX owner handoff ends with: No rule was checked.",
+  { skip: noOwner || noTlc || noPele }, async (context) => {
+    const root = scratch(context);
+    const config = path.join(root, "Login.cfg");
+    fs.writeFileSync(config, "SPECIFICATION Spec\nCHECK_DEADLOCK FALSE\n");
+    const check = ownedCheck(root, null);
+
+    const { code, stdout, stderr } = await owned(root, { ...check, request: { ...check.request, Config: { Path: config } } });
+
+    assert.equal(code, 0, stderr);
+    assert.ok(stdout.endsWith(`\nWrote ${path.join(root, "out")}\nNo rule was checked.\n`), stdout);
+  });
+
 test("the POSIX owner handoff refuses an inherited channel it cannot trust", { skip: noOwner }, async (context) => {
   const root = scratch(context);
 
