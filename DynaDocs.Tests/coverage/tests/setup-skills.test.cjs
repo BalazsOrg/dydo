@@ -232,3 +232,22 @@ test('contract: skill-mechanics Distribution, after a skill sync links to delete
     assert.equal(linked(root, host, 'alpha'), kept);
   }
 });
+
+test('trap: DYD-4832, a local file that kept a retired skill\'s folder stopped the run without a word on the cause | every folder without a skill is named once, with the way out, and nothing is linked', (t) => {
+  const root = project(t);
+  skill(root, 'engineering/alpha');
+  const leftovers = ['roles/officers/admiral/resources', 'engineering/old/scripts/node_modules/package'].map((folder) => path.join(root, 'skills', ...folder.split('/')));
+  for (const folder of leftovers) {
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, '.DS_Store'), 'local');
+  }
+  const before = snapshot(root);
+
+  const result = setup(root);
+
+  assert.notEqual(result.status, 0);
+  const named = ['engineering/old', 'roles'].map((folder) => path.join(root, 'skills', ...folder.split('/'))).join(', ');
+  assert.ok(result.stderr.includes(`No canonical skills found in ${named}. Nothing was linked.`), result.stderr);
+  assert.match(result.stderr, /move what you need out of skills\/, remove the folder and run this again/);
+  assert.deepEqual(snapshot(root), before);
+});

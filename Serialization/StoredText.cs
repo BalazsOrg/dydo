@@ -32,4 +32,17 @@ internal sealed record StoredText(string Text, Encoding Encoding, bool Exact)
         var text = encoding.GetString(bytes);
         return new StoredText(text, encoding, encoding.GetBytes(text).AsSpan().SequenceEqual(bytes));
     }
+
+    internal static void Replace(string path, StoredText? previous, string text)
+    {
+        var temp = path + "." + Guid.NewGuid() + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, text, previous?.Encoding ?? Utf8);
+            if (Read(path) != previous)
+                throw new IOException($"{path} changed during repair.");
+            File.Move(temp, path, overwrite: previous != null);
+        }
+        finally { File.Delete(temp); }
+    }
 }

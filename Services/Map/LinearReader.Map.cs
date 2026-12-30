@@ -29,7 +29,10 @@ internal sealed partial class LinearReader
     /// open or just closed tickets those relations reach outside the Project. Each says what runs on it at
     /// <paramref name="now"/> and its latest Review verdict.
     /// </summary>
-    public async Task<MapGraph> GetGraphAsync(string projectId, DateTimeOffset now, CancellationToken ct)
+    public Task<MapGraph> GetGraphAsync(string projectId, DateTimeOffset now, CancellationToken ct) =>
+        ReadConsistentlyAsync(() => ReadGraphOnceAsync(projectId, now, ct));
+
+    private async Task<MapGraph> ReadGraphOnceAsync(string projectId, DateTimeOffset now, CancellationToken ct)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
@@ -39,7 +42,7 @@ internal sealed partial class LinearReader
                 project = Found(data, "project", $"Linear has no project {projectId}.");
                 return project.GetProperty("issues");
             },
-            nodes.Add, ct);
+            UniqueTickets(nodes.Add), ct);
         var drawn = await WithAncestorsAsync(Text(project, "id"), nodes, ct);
         var shown = drawn.Select(node => Text(node, "id")).ToHashSet();
         var parts = new WorkParts();
@@ -160,7 +163,7 @@ internal sealed partial class LinearReader
               }
             }
             """ + (fields.Contains("...IssueFields", StringComparison.Ordinal) ? IssueFields : "");
-        await PageAsync(query, [], data => data.GetProperty("issues"), found.Add, ct);
+        await PageAsync(query, [], data => data.GetProperty("issues"), UniqueTickets(found.Add), ct);
         return found;
     }
 }

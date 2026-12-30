@@ -26,12 +26,12 @@ public partial class BashCommandAnalyzer
     // fd duplication or close (>&2, 2>&1, 3>&1-, 2>&-) names a descriptor, not a file; >&$fd is a write,
     // since bash writes a file when the expanded word is no number. A redirection read only since DYD-640
     // (a digit before the operator, >| or >&) into a sink writes no file either: as a write it would
-    // refuse a stderr silencer beside a $ word. PowerShell's sink is its unquoted $null. > >> &> and &>>
-    // keep their reading, /dev/null included.
+    // refuse a stderr silencer beside a $ word. A plain Bash > to literal /dev/null discards stdout too.
     private static bool WritesNoFile(bool newlyRead, string op, string target, bool powerShell)
     {
         var word = ShellEndedWord(target, powerShell);
-        return (op[^1] == '&' && word.Length > 0 && word.TrimEnd('-').All(char.IsAsciiDigit))
+        return (!powerShell && op == ">" && target == "/dev/null")
+            || (op[^1] == '&' && word.Length > 0 && word.TrimEnd('-').All(char.IsAsciiDigit))
             || (newlyRead && (OutputSinkRegex().IsMatch(word)
                 || (powerShell && target.StartsWith("$null", StringComparison.OrdinalIgnoreCase)
                     && word.Equals("$null", StringComparison.OrdinalIgnoreCase))));

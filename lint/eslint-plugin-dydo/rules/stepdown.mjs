@@ -143,6 +143,19 @@ function unsafeReason(source, statements, moves, opaque) {
     if (opaque) return 'Implicit or hoisted references may read this binding early.';
     if (regions[fn.index] !== regions[slot.index]) return 'Moving an initializer across executable code could change evaluation.';
   }
+  if (reordersExports(statements, moves)) return 'The exports of a CommonJS build could change order.';
+}
+
+function reordersExports(statements, moves) {
+  const moved = new Map(moves.map(({ fn, slot }) => [slot.statement, fn.statement]));
+  const after = statements.map(statement => moved.get(statement) ?? statement).filter(exportsValue);
+  return statements.filter(exportsValue).some((statement, i) => statement !== after[i]);
+}
+
+function exportsValue({ type, exportKind, declaration: node, specifiers }) {
+  if (!type.startsWith('Export') || exportKind === 'type') return false;
+  if (node) return !['TSDeclareFunction', 'TSInterfaceDeclaration'].includes(node.type);
+  return !specifiers || specifiers.some(specifier => specifier.exportKind !== 'type');
 }
 
 /** TypeScript can give these tags to the function below the comment, whatever else it says and whatever lines stand between. */

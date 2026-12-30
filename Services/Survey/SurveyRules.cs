@@ -13,13 +13,14 @@ internal static class SurveyRules
     private static readonly HashSet<string> AutoOfferTypes = new(StringComparer.OrdinalIgnoreCase)
         { "Feature", "Bug", "Review", "Enablement", "Prototype" };
 
-    public static List<SurveyFinding> Find(LinearProjectRead read)
+    public static List<string> Find(LinearProjectRead read)
     {
         var blockers = read.Blockers;
         var unblocked = read.Open.Concat(read.Outside)
+            .Where(Scheduled)
             .Where(issue => issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();
-        var offerable = read.Open.Where(CanOffer).ToList();
+        var offerable = read.Open.Where(Scheduled).Where(issue => CanOffer(issue, read)).ToList();
 
         IEnumerable<SurveyFinding> findings =
         [
@@ -29,14 +30,18 @@ internal static class SurveyRules
                 .Select(issue => Finding("pickable", issue, "unstarted, unassigned, no open blocker")),
             .. offerable.Where(issue => issue.State.Type == "backlog" && issue.Assignee is null && blockers[issue.Id].All(IsClosed))
                 .Select(issue => Finding("uncontracted", issue, "Backlog, unassigned, no open blocker")),
-            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0 && issue.HasLabel("Question"))
+            .. read.Open.Where(issue => read.Priorities[issue.Id] == 0 && issue.HasLabel("Question") && !issue.HasLabel("AFK"))
                 .Select(issue => Finding("question-no-priority", issue, "an open Question with no priority")),
         ];
 
-        return [.. findings
+        var lines = findings
             .OrderBy(finding => finding.Kind, StringComparer.Ordinal)
             .ThenBy(finding => KeyPrefix(finding.Key), StringComparer.Ordinal)
-            .ThenBy(finding => KeyNumber(finding.Key))];
+            .ThenBy(finding => KeyNumber(finding.Key)).Select(finding => finding.ToString()).ToList();
+        var top = read.Open.Count(issue => issue.ParentId is null || !read.Parents[issue.ParentId].InProject);
+        if (top > 12)
+            lines.Add($"{top} tickets stand at the top of this Project. Only its outcomes belong there, a dozen at most: put the others below the outcome they serve.");
+        return lines;
     }
 
     // A ticket outside the Project may have blockers the survey does not see, so its reason says so.
@@ -50,9 +55,12 @@ internal static class SurveyRules
 
     private static bool IsClosed(MapIssue issue) => !issue.IsOpen();
 
-    private static bool CanOffer(MapIssue issue)
+    private static bool Scheduled(MapIssue issue) => !issue.State.Name.Equals("FutureFeature", StringComparison.OrdinalIgnoreCase);
+
+    private static bool CanOffer(MapIssue issue, LinearProjectRead read)
     {
-        var rootInquisition = issue.ParentId is null && issue.HasLabel("Review") && issue.HasLabel("Inquisition");
+        var rootInquisition = issue.HasLabel("Review") && issue.HasLabel("Inquisition")
+            && (issue.ParentId is null || !read.Parents[issue.ParentId].IsReview);
         return !rootInquisition && !issue.HasLabel("nit") && issue.Labels.Any(label => AutoOfferTypes.Contains(label.Name));
     }
 

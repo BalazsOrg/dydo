@@ -79,7 +79,9 @@ public class ConfigService : IConfigService
             return false;
         try
         {
-            return PathContainment.Within(DocsFolder.RootOf(Path.GetDirectoryName(config)!), folder);
+            var project = Path.GetDirectoryName(config)!;
+            var root = DocsFolder.FindInProject(project, ReadFile(config).Structure) ?? DocsFolder.RootOf(project);
+            return PathContainment.Within(root, folder);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {

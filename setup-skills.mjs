@@ -50,25 +50,26 @@ function underCanonicalRoot(candidate) {
 }
 
 // The walk rule: a folder holding SKILL.md is a skill (its own subfolders are never walked); any
-// other folder under skills/ is a category to walk into, at any depth. A category with no
-// subfolder at all is an error, and so is one skill name reached through two categories.
+// other folder under skills/ is a category to walk into, at any depth. Returns the topmost folders
+// that hold no skill at all. One skill name reached through two categories is an error.
 async function walkCategory(categoryRoot, skills, seen) {
   const entries = (await readdir(categoryRoot, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
     .sort((left, right) => left.name.localeCompare(right.name));
-  if (entries.length === 0) throw new Error(`No canonical skills found in ${categoryRoot}`);
-
   const category = path.relative(canonicalRoot, categoryRoot).split(path.sep).join("/");
+  const before = skills.length;
+  const empty = [];
   for (const entry of entries) {
     const source = path.join(categoryRoot, entry.name);
     if (!(await existing(path.join(source, "SKILL.md")))?.isFile()) {
-      await walkCategory(source, skills, seen);
+      empty.push(...(await walkCategory(source, skills, seen)));
       continue;
     }
     if (seen.has(entry.name)) throw new Error(`Duplicate skill name across categories: ${entry.name} (${seen.get(entry.name)} and ${category})`);
     seen.set(entry.name, category);
     skills.push({ name: entry.name, source });
   }
+  return skills.length === before ? [categoryRoot] : empty;
 }
 
 async function canonicalSkills() {
@@ -81,7 +82,10 @@ async function canonicalSkills() {
   }
 
   const skills = [];
-  await walkCategory(canonicalRoot, skills, new Map());
+  const empty = await walkCategory(canonicalRoot, skills, new Map());
+  if (empty.length > 0)
+    throw new Error(`No canonical skills found in ${empty.join(", ")}. Nothing was linked. When an update removes or moves a skill, ` +
+      "local files that Git does not track keep its old folder. Look at what is left there, move what you need out of skills/, remove the folder and run this again.");
   return skills.sort((left, right) => left.name.localeCompare(right.name));
 }
 

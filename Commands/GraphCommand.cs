@@ -59,7 +59,7 @@ public static class GraphCommand
             if (graph == null)
                 return ExitCodes.ToolError;
 
-            var targetPath = ResolveTargetFile(file, projectRoot!, graph.Documents);
+            var targetPath = ResolveTargetFile(file, projectRoot!, graph.Documents, root == null);
             if (targetPath == null)
             {
                 ConsoleOutput.WriteError($"File not found: {file}");
@@ -99,11 +99,16 @@ public static class GraphCommand
         }
     }
 
-    private static string? ResolveTargetFile(string file, string root, DocumentLookup docs)
+    private static string? ResolveTargetFile(string file, string root, DocumentLookup docs, bool fromHere)
     {
         var input = PathUtils.DocumentPath(file);
         if (!input.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
             input += ".md";
+
+        var local = Path.GetFullPath(input, root);
+        if (fromHere) root = DocsFolder.ProjectDirectory(root);
+        if (File.Exists(local))
+            return docs.Find(PathUtils.DocumentPath(Path.GetRelativePath(docs.BasePath, local)))?.RelativePath;
 
         var prefix = PathUtils.DocumentPath(Path.GetRelativePath(root, docs.BasePath)) + "/";
         var projectPath = PathUtils.DocumentPath(Path.GetRelativePath(root, Path.GetFullPath(input, root)));

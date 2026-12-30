@@ -1,5 +1,5 @@
 ---
-explains: ["Commands/PrReadyCommand.cs", "Services/PrReadyCheck.cs", "Services/ExplainsCheck.cs", "Services/Merge/IndependentReview.cs", "Commands/TokenLimitCommand.cs", "Services/TokenLimit*.cs"]
+explains: ["Commands/PrReadyCommand.cs", "Services/PrReadyCheck.cs", "Services/ExplainsCheck.cs", "Services/Merge/IndependentReview.cs", "Commands/TokenLimitCommand.cs", "Services/TokenLimit*.cs", "Services/ShippedFiles.cs"]
 area: reference
 type: reference
 ---
@@ -32,7 +32,9 @@ bytes ÷ 4) is a problem; an unchanged or deleted file is not checked. The ignor
 (`token-limit.ignore` at the project root by default) skips a file nobody writes by hand. Each entry
 is an exact path from the project root, or a generated-directory glob ending in `/**`, under its own
 `#` reason line holding text; a blank line ends a reason. An entry without a reason, of another
-shape, or matching no file is a problem too. Both numbers are
+shape, or matching no file is a problem too. A file of `skills/`, `third-party-notices/` or
+`setup-skills.mjs` that a project holds as this dydo ships it, line endings aside, needs no entry; once
+the project edits it, it counts. In dydo's own repository every file counts. Both numbers are
 [configuration](./configuration.md#fields). A target that cannot be compared is a problem, never a
 pass: no `--base` and no `origin/HEAD`, a `--base` that does not resolve to a commit, or one that
 shares no history with HEAD. Each says what to pass instead.

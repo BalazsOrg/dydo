@@ -53,7 +53,7 @@ function getPlatformInfo() {
 }
 
 function getDownloadUrl(version, platformInfo) {
-  const baseUrl = 'https://github.com/bodnarbalazs/dydo/releases/download';
+  const baseUrl = 'https://github.com/BalazsOrg/dydo/releases/download';
   const assetName = `dydo-${platformInfo.rid}${platformInfo.archiveExt}`;
   return `${baseUrl}/v${version}/${assetName}`;
 }

@@ -14,10 +14,20 @@ public class DocScanner : IDocScanner
         _configService = configService ?? new ConfigService();
     }
 
+    internal static readonly EnumerationOptions ScanOptions = new()
+    {
+        RecurseSubdirectories = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+        IgnoreInaccessible = false
+    };
+
+    internal bool Excluded(string root, string path) =>
+        IsExcluded(root, Path.GetRelativePath(root, path) + (Directory.Exists(path) ? "/" : ""), GetScanExcludes(root));
+
     public List<DocFile> ScanDirectory(string path)
     {
         var docs = new List<DocFile>();
-        var mdFiles = Directory.GetFiles(path, "*.md", SearchOption.AllDirectories);
+        var mdFiles = Directory.GetFiles(path, "*.md", ScanOptions);
         var excludes = GetScanExcludes(path);
 
         foreach (var file in mdFiles)
@@ -35,7 +45,7 @@ public class DocScanner : IDocScanner
     {
         var excludes = GetScanExcludes(path);
         var folders = new List<string> { path };
-        foreach (var dir in Directory.GetDirectories(path, "*", SearchOption.AllDirectories))
+        foreach (var dir in Directory.GetDirectories(path, "*", ScanOptions))
         {
             if (!IsExcluded(path, Path.GetRelativePath(path, dir) + "/", excludes))
                 folders.Add(dir);

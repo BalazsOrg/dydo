@@ -127,7 +127,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
                 throw new InvalidDataException($"Archived file is missing or damaged: {file.Kind}/{file.Path}");
         }
 
-        if (manifest.Files!.Any(file => file.Kind == "tracked") && !File.Exists(TrackedPatch(entry)) && !File.Exists(StagedPatch(entry)))
+        // A newer entry names its trees, which only its patches make. It has no patch when Git sees no change in its files.
+        if (manifest.WorkingTree == null && manifest.Files!.Any(file => file.Kind == "tracked") && !File.Exists(TrackedPatch(entry)) && !File.Exists(StagedPatch(entry)))
             throw new InvalidDataException("Archived patch is missing");
         var trees = UncommittedSnapshot.Of(directory, manifest.Head!, entry, manifest);
         if ((manifest.WorkingTree ?? trees.WorkingTree) == trees.WorkingTree && (manifest.StagedTree ?? trees.StagedTree) == trees.StagedTree)

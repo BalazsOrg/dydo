@@ -11,7 +11,7 @@ internal static partial class LinkExtractor
 {
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
 
-    public static List<LinkInfo> Extract(string content)
+    public static List<LinkInfo> Extract(string content, bool includeReferences = false)
     {
         var links = new List<LinkInfo>();
         var body = FrontmatterExtractor.MarkdownBody(content);
@@ -38,10 +38,10 @@ internal static partial class LinkExtractor
             nextLineStart += line.Length + 1;
 
             // The H1 is the title, where link-shaped text is quoted verbatim.
-            if (TitleLineRegex().IsMatch(line)) continue;
+            if (!includeReferences && TitleLineRegex().IsMatch(line)) continue;
 
             foreach (var link in destinations[i])
-                AddMarkdownLink(links, markdown, link, lineNumber);
+                AddMarkdownLink(links, markdown, link, lineNumber, includeReferences);
             if (syntax != null && !codeLines.Contains(i))
                 AddWikilinks(links, line, lineNumber, bodyOffset + lineStart, syntax.AsSpan(lineStart, line.Length));
         }
@@ -80,13 +80,14 @@ internal static partial class LinkExtractor
         }
     }
 
-    private static void AddMarkdownLink(List<LinkInfo> links, string markdown, LinkInline link, int lineNumber)
+    private static void AddMarkdownLink(List<LinkInfo> links, string markdown, LinkInline link, int lineNumber, bool includeReferences)
     {
         if (string.IsNullOrEmpty(link.Url)) return;
         var raw = markdown[link.Span.Start..(link.Span.End + 1)];
         var labelEnd = raw.IndexOf("](", StringComparison.Ordinal);
-        if (labelEnd < 0) return;
-        var display = raw[(link.IsImage ? 2 : 1)..labelEnd];
+        if (labelEnd < 0 && !includeReferences) return;
+        var start = link.IsImage ? 2 : 1;
+        var display = labelEnd < 0 ? raw : raw[start..labelEnd];
         var target = link.Url;
         var (path, anchor) = SplitAnchor(target);
         var linkType = target.StartsWith("http://") || target.StartsWith("https://")

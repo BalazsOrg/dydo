@@ -16,7 +16,11 @@ internal sealed partial class LinearReader
             id name
             issues(first: 80, after: $after, filter: {{OpenTickets}}) {
               pageInfo { hasNextPage endCursor }
-              nodes { ...IssueFields inverseRelations(first: 25) {{BlockersPage}} }
+              nodes {
+                ...IssueFields
+                parent { project { id } labels(first: 10) { nodes { name color } } }
+                inverseRelations(first: 25) {{BlockersPage}}
+              }
             }
           }
         }
@@ -37,7 +41,10 @@ internal sealed partial class LinearReader
     /// and what blocks each. Linear filters both, and a closed blocker is looked up by its id, so the Project's
     /// closed tickets are never paged.
     /// </summary>
-    public async Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct)
+    public Task<LinearProjectRead> ReadProjectAsync(string projectId, CancellationToken ct) =>
+        ReadConsistentlyAsync(() => ReadProjectOnceAsync(projectId, ct));
+
+    private async Task<LinearProjectRead> ReadProjectOnceAsync(string projectId, CancellationToken ct)
     {
         JsonElement project = default;
         var nodes = new List<JsonElement>();
@@ -47,7 +54,7 @@ internal sealed partial class LinearReader
                 project = Found(data, "project", $"Linear has no project {projectId}.");
                 return project.GetProperty("issues");
             },
-            nodes.Add, ct);
+            UniqueTickets(nodes.Add), ct);
         nodes.RemoveAll(IsArchived);
         var open = nodes.Select(ToIssue).ToList();
 
@@ -69,7 +76,10 @@ internal sealed partial class LinearReader
             [.. outside.Where(issues.ContainsKey).Select(id => issues[id])],
             // Linear leaves an archived ticket out of the answer, and its link goes with it.
             blocks.Where(block => issues.ContainsKey(block.Blocker)).ToLookup(block => block.Blocked, block => issues[block.Blocker]),
-            nodes.ToDictionary(node => Text(node, "id"), Priority));
+            nodes.ToDictionary(node => Text(node, "id"), Priority),
+            nodes.Select(node => Optional(node, "parent")).OfType<JsonElement>()
+                .DistinctBy(parent => Text(parent, "id")).ToDictionary(parent => Text(parent, "id"),
+                    parent => new LinearProjectRead.Parent(ProjectOf(parent) == Text(project, "id"), Labels(parent).Any(IssueRules.IsReviewLabel))));
     }
 
     // The Project's tickets that block a free ticket outside it. Few tickets have more than ten links into them; those
@@ -78,11 +88,11 @@ internal sealed partial class LinearReader
     {
         var free = new List<JsonElement>();
         await PageAsync(FreeLinkedIssuesQuery, [], data => data.GetProperty("issues"),
-            node =>
+            UniqueTickets(node =>
             {
                 if (ProjectOf(node) != projectId)
                     free.Add(node);
-            }, ct);
+            }), ct);
         var byLength = free.ToLookup(node => PageState(node.GetProperty("inverseRelations")).More);
         var longer = await IssuesByIdAsync("LongLinkedIssues", 25, [.. byLength[true].Select(node => Text(node, "id"))],
             $"id inverseRelations(first: 100) {BlockersPage}", ct);

@@ -71,12 +71,10 @@ public static partial class InitCommand
 
             var hostSettings = CheckedHostSettings(projectRoot, integrations);
 
-            var configPath = Path.Combine(projectRoot, ConfigService.ConfigFileName);
-            configService.SaveConfig(config, configPath);
-            Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
-
             ScaffoldProject(config, projectRoot, integrations);
             WriteHostSettings(hostSettings, projectRoot, integrations);
+            configService.SaveConfig(config, Path.Combine(projectRoot, ConfigService.ConfigFileName));
+            Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
             PrintInitSummary(integrations);
 
             return ExitCodes.Success;

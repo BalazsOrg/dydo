@@ -81,7 +81,7 @@ that thinks with the user to the `co-thinker` skill, and every role is a skill. 
 come with the package, and `dydo init` does not write them.
 
 1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the
-   [dydo repository](https://github.com/bodnarbalazs/dydo) into the project root. A skill is one
+   [dydo repository](https://github.com/BalazsOrg/dydo) into the project root. A skill is one
    plain `skills/<category>/<name>/` folder: the roles under `roles/officers/`,
    every other skill under `engineering/` or `productivity/`. The notices carry the MIT licences of
    the adapted skills and travel with them.
@@ -121,24 +121,21 @@ under `[features]` in `~/.codex/config.toml`.
 ## 5. Bring the workspace to the standard
 
 The [Linear Workspace Standard](../reference/linear-workspace-standard.md) is the target. Compare
-the team against it over the MCP and fix the differences. The MCP creates labels; statuses, project
-statuses and templates are the user's clicks, so list exactly what is missing, with the standard's
-names and order for statuses and names and colours for labels, and walk the user through it.
+the team against it over the MCP and fix the differences. The MCP creates labels; statuses are the
+user's clicks, so list exactly what is missing, with the standard's names and order, and walk the
+user through it.
 
 1. **Ticket statuses.** Use the standard's
    [seven statuses](../reference/linear-workspace-standard.md#setting-up) in the order listed.
    If the team still has any of the three statuses marked for removal, leave them in place until
    the Enablement at ship. Keep Sub-issue auto-close off.
-2. **Project statuses.** `Backlog`, `Planning`, `Planned`, `In Progress`, `Completed`, `Canceled`.
-3. **Labels.** The `Type` group with its ten labels, the `Mode` group with `AFK` and `HITL`,
-   and the `Severity` group with `blocker` `#E5484D`, `should` `#FFB224` and `nit` `#8B8D98`;
-   colours as listed in the standard. Retire what the standard does not name.
-4. **Ticket templates.** One per Type, its body from the standard.
-5. **Priority.** Nothing to create; the standard's guide says how the map holder uses it.
+2. **Labels.** The `Type` group with its ten labels, the `Scope` group with its four, the `Mode` group
+   with `AFK` and `HITL`, and the `Severity` group with `blocker`, `should` and `nit`. The colours are
+   yours to choose. Keep any other label the team uses.
+3. **Priority.** Nothing to create; the standard's guide says how the map holder uses it.
 
-Done when the MCP read-back shows the standard's seven ticket statuses in order and matches the
-standard for labels and templates. The workspace's project settings must also list the six Project
-statuses, which no MCP tool reads.
+Done when the MCP read-back shows the standard's seven ticket statuses in order and its four label
+groups. dydo asks for no ticket templates and no Project statuses of its own.
 
 Until the Enablement at ship, an existing team can complete setup while keeping whichever of
 `Implementing`, `In Review` and `Ready to Merge` it already has. No other extra ticket statuses
