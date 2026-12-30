@@ -1,7 +1,8 @@
 import type { Graph, Issue, Relation } from '../api/types';
+import { insideOf } from './inside';
 import { pickableIds } from './rules';
 
-export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'work';
+export type ChangedField = 'state' | 'assignee' | 'title' | 'parent' | 'labels' | 'pickable' | 'now' | 'due' | 'inside';
 
 /** A blocking relation: `from` blocks `to`. */
 export interface Block {
@@ -23,11 +24,13 @@ export function diffGraphs(before: Graph, after: Graph): GraphDiff {
   const old = issuesById(before);
   const now = issuesById(after);
   const pickable = { before: pickableIds(before), after: pickableIds(after) };
+  const inside = { before: insideOf(before), after: insideOf(after) };
   const changed = new Map<string, ChangedField[]>();
   for (const [id, issue] of now) {
     const was = old.get(id);
     if (was === undefined) continue;
     const fields = changedFields(was, issue, pickable.before.has(id) !== pickable.after.has(id));
+    if (JSON.stringify(inside.before.get(id)) !== JSON.stringify(inside.after.get(id))) fields.push('inside');
     if (fields.length > 0) changed.set(id, fields);
   }
   const oldBlocks = blocksOf(before.relations);
@@ -66,7 +69,8 @@ function changedFields(was: Issue, now: Issue, pickable: boolean): ChangedField[
     ['parent', was.parentId !== now.parentId],
     ['labels', labelSet(was) !== labelSet(now)],
     ['pickable', pickable],
-    ['work', JSON.stringify(was.work) !== JSON.stringify(now.work)],
+    ['now', JSON.stringify(was.now) !== JSON.stringify(now.now)],
+    ['due', was.dueDate !== now.dueDate],
   ];
   return differs.filter(([, differ]) => differ).map(([field]) => field);
 }

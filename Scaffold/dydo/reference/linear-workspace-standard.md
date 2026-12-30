@@ -48,7 +48,7 @@ type: reference
 
 ## Communication and evidence
 
-- The verdict lives on the Review ticket: PASS or FAIL, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict; the parent gets no copy, and `dydo map` and `dydo survey board` show the latest verdict on its card.
+- The verdict lives on the Review ticket: PASS or FAIL, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict; the parent gets no copy, and `dydo survey board` shows the latest verdict on its row.
 - The round-3 checkpoint is one line on the Review: `checkpoint: one more round, because …` or `escalated: …`.
 - A nit is one line on its record; an inquisition round's nits go on that round's nit ticket.
 

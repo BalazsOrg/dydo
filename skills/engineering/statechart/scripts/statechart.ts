@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { killGroup } from "./kill.ts";
+import { closing } from "./passes/scope.ts";
 import { messageOf } from "./run.ts";
 import { guardWorker } from "./windows.ts";
 
@@ -193,8 +194,9 @@ async function cleanupOnWindows(run: Run) {
 }
 
 function showReport(dest: string, out: string) {
-  process.stdout.write(fs.readFileSync(path.join(dest, "report.md")));
-  console.log(`\nWrote ${out}`);
+  const report = fs.readFileSync(path.join(dest, "report.md"), "utf8");
+  process.stdout.write(report);
+  console.log(closing(report, out));
 }
 
 type Host = {

@@ -2,7 +2,7 @@ import type { GraphDiff } from '../graph/graphDiff';
 import { edgeId, type MapNode } from '../graph/mapModel';
 import type { MapFlow } from '../layout/toFlow';
 
-/** The refresh's timing, in milliseconds; MapCanvas hands each to styles.css as a custom property. */
+/** The refresh's timing, in milliseconds; MapCanvas hands each to map.css as a custom property. */
 export const TIMING = {
   /** Removed issues and links fade out on the old map before the new layout lands. */
   exit: 300,

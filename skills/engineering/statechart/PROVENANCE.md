@@ -53,6 +53,9 @@ Local changes:
   recorded reports (`LoginGuarded`, `LoginParallel`, `MediaPlayer`, `MediaPlayerFixed`,
   `MediaPlayerProps`, `TwoPhase`, `TwoPhaseFixed`) changed in their step notes only.
   `test/wording.test.ts` covers both.
+- `passes/scope.ts`, called from `pipeline.ts`, says below the report's counts when the config
+  named no rule, so nothing or only a deadlock was checked. The command repeats it as its
+  last line. `test/scope.test.ts` covers both.
 - CLI output validation, worker launch and publication are local functions
   to meet the cognitive-complexity limit; verdict classification avoids a nested ternary.
   Native lifecycle tests retain real tool execution with absolute, relative, bare and

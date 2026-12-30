@@ -48,14 +48,14 @@ public sealed class BoardAndMapTests : IDisposable
         void Check(int number, string expected)
         {
             var key = $"DYD-{number}";
-            Assert.Equal(expected, map[key]);
+            Assert.Equal(state == "completed" || number == 6 ? "" : current, map[key]);
             var row = Assert.Single(board.Lines, line => line.StartsWith($"  {key} ", StringComparison.Ordinal));
             Assert.Equal(expected, string.Join(" | ", row.Split(" | ").Skip(4)));
         }
     }
 
     [Fact]
-    [Trait("Job", "contract: grilling C C13 (the board and the map share one reader and one computation, so they cannot disagree)")]
+    [Trait("Job", "contract: grilling C C13 (the board and the map share one computation of what runs on a ticket, so they cannot disagree)")]
     public async Task TheMap_SaysOfEveryOpenTicket_WhatTheBoardSays()
     {
         _board.Add(1, "started").Quiet(1, 300).Add(2, "started").Quiet(2, 300).Under(1, 2).Add(3, "started").Under(2, 3)
@@ -67,15 +67,15 @@ public sealed class BoardAndMapTests : IDisposable
 
         var board = SurveyRun.Run("board", "25acbbb9a90b").Lines.SkipWhile(line => !line.StartsWith("Group", StringComparison.Ordinal))
             .TakeWhile(line => !line.StartsWith("Open shoulds", StringComparison.Ordinal)).Where(line => line.StartsWith("  DYD-", StringComparison.Ordinal))
-            .ToDictionary(line => line.Trim().Split(' ')[0], line => string.Join(" | ", line.Split(" | ").Skip(4).Select(part => part.StartsWith("quiet ", StringComparison.Ordinal) ? "quiet" : part)));
+            .ToDictionary(line => line.Trim().Split(' ')[0], line => string.Join(" | ", line.Split(" | ").Skip(4).Where(part => part.StartsWith("now: ", StringComparison.Ordinal))));
         Assert.Equal(6, board.Count);
         Assert.Equal("now: DYD-3 Issue 3", board["DYD-2"]);
-        Assert.DoesNotContain("quiet", board["DYD-5"]);
+        Assert.Equal("now: DYD-7 Review DYD-5", board["DYD-5"]);
         Assert.All(board, row => Assert.Equal(row.Value, map[row.Key]));
     }
 
     [Theory]
-    [Trait("Job", "trap: DYD-4463, the board and map missed a verdict set as code or headed Verdict, round 1")]
+    [Trait("Job", "trap: DYD-4463, the board missed a verdict set as code or headed Verdict, round 1")]
     [InlineData("Scope: Ticket review\r\n  " + PassInCode + "\r\nNo blockers.", "PASS")]
     [InlineData("`FAIL - 1 blocker`", "FAIL")]
     [InlineData("## Verdict, round 1: PASS", "PASS")]
@@ -105,31 +105,29 @@ public sealed class BoardAndMapTests : IDisposable
     [InlineData("## Verdict, round 2: `FAIL` (1 blocker)", "FAIL")]
     [InlineData("`PASS` would need another round.", "unknown")]
     [InlineData("`FAIL - 1 blocker", "unknown")]
-    public async Task BothShowOnlyTheVerdictDeclaredOutsideReplies(string comment, string verdict)
+    public void TheBoardShowsOnlyTheVerdictDeclaredOutsideReplies(string comment, string verdict)
     {
         _board.Add(1).Review(2, "Review DYD-1").Comment(2, comment).Comment(2, "`FAIL - 1 blocker`", reply: true);
 
-        await AssertVerdictOnBoardAndMap($"review: {verdict} DYD-2");
+        AssertVerdictOnTheBoard($"review: {verdict} DYD-2");
     }
 
     [Fact]
     [Trait("Job", "trap: DYD-4463, reading only one of two conflicting declarations gives an old Review a definite verdict")]
-    public async Task AnOlderReview_WithConflictingComments_HasAnUnknownVerdict()
+    public void AnOlderReview_WithConflictingComments_HasAnUnknownVerdict()
     {
         _board.Add(1).Review(2, "Review DYD-1").Closed(2, hours: 500)
             .Comment(2, "## Verdict, round 2: FAIL")
             .Comment(2, PassInCode, minute: 1);
 
-        await AssertVerdictOnBoardAndMap("review: unknown DYD-2");
+        AssertVerdictOnTheBoard("review: unknown DYD-2");
     }
 
-    private static async Task AssertVerdictOnBoardAndMap(string expected)
+    private static void AssertVerdictOnTheBoard(string expected)
     {
-        var map = await MapWorkTests.Work();
         var board = SurveyRun.Run("board", "25acbbb9a90b");
         Assert.True(board.Code == 0, board.Stderr);
 
-        Assert.Equal(expected, map["DYD-1"]);
         var row = Assert.Single(board.Lines, line => line.StartsWith("  DYD-1 ", StringComparison.Ordinal));
         Assert.Equal(expected, string.Join(" | ", row.Split(" | ").Skip(4)));
     }

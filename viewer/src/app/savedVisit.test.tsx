@@ -84,7 +84,7 @@ it.each(['lookup', 'fetch', 'hold', 'layout'])('A to B to A ignores the old A vi
 });
 
 it.each([
-  ['reveals it once the fresh map places it under its plate', null, '?team=t&project=project-1&focus=E&expanded=Q'],
+  ['opens the map that holds it once the fresh map places it', null, '?team=t&project=project-1&at=Q&focus=E'],
   ['leaves it hidden after the user focuses another card', 'Q', '?team=t&project=project-1&focus=Q'],
 ])('a focused card the saved map lacks: %s', async (_, refocus, search) => {
   const fresh = deferred<Response>();
@@ -141,7 +141,7 @@ it('Refresh stays disabled until the first fresh layout has landed', async () =>
   const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => { requested.resolve(graph); return laid.promise; } } as unknown as import('elkjs/lib/elk-api').ELK;
   window.history.replaceState(null, '', '/?team=t&project=project-1');
   render(<App elk={elk} />);
-  await screen.findByText('Project One: 2 tickets, 0 plates');
+  await screen.findByText('2 not started');
   const input = await requested.promise;
   expect(screen.getByRole('button', { name: 'Refresh' }).hasAttribute('disabled')).toBe(true);
   await act(async () => { laid.resolve(input); await laid.promise; });

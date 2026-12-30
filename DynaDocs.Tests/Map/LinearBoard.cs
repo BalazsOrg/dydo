@@ -81,6 +81,12 @@ internal sealed class LinearBoard
         return this;
     }
 
+    public LinearBoard Due(int number, string day)
+    {
+        _issues[number] = _issues[number] with { Due = day };
+        return this;
+    }
+
     public LinearBoard Blocks(int from, int to, string? id = null) => Relate("blocks", from, to, id);
 
     public LinearBoard Related(int from, int to) => Relate("related", from, to, null);
@@ -133,11 +139,10 @@ internal sealed class LinearBoard
                 "id":"id-{{issue.Number}}","history":{"nodes":[{"updatedAt":"{{Changed(issue):O}}"}]}
                 """)]);
 
-        if (call.Operation == "MapReviewsOf")
-            return Whole(_issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && LinearQueries.AsksForTheReview(call, issue.Number, issue.Title ?? "", issue.Parent)
-                && OnBoard(issue) && !OnMap(issue)));
+        if (NotShown(call) is { } issues)
+            return Whole(issues);
 
-        if (call.Operation is "MapAncestors" or "MapOlderReviews" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
+        if (call.Operation is "MapAncestors" or "MapLinkedIssues" or "LongLinkedIssues" or "SurveyLinkedIssues")
             return Whole(Named(call.Query).Where(issue => !window || OnMap(issue)));
 
         if (call.Operation == "FreeLinkedIssues")
@@ -152,6 +157,16 @@ internal sealed class LinearBoard
         var answer = IssuesPage(string.Join(",", nodes.Skip(page * PageSize).Take(PageSize)), more, more ? $"c{page + 1}" : null);
         return board ? answer.Replace("\"issues\":", ProjectFields() + "\"issues\":", StringComparison.Ordinal) : answer;
     }
+
+    // What the map and the board count or name without showing it (DYD-5204).
+    private IEnumerable<Item>? NotShown(LinearCall call) => call.Operation switch
+    {
+        "ClosedInside" => _issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && !IsOpen(issue)
+            && issue.Parent is { } parent && LinearQueries.AsksForClosedUnder(call, parent)),
+        "BoardBlockers" => Named(call.Query).Where(IsOpen),
+        "MapClosedBlockers" => Named(call.Query),
+        _ => null,
+    };
 
     private string Whole(IEnumerable<Item> issues, int links = int.MaxValue) =>
         LinkedPage([.. issues.Select(issue => NodeOf(issue, links).Trim()[1..^1])]);
@@ -221,6 +236,8 @@ internal sealed class LinearBoard
             labels: issue.Labels.Length == 0 ? Labels() : Labels(issue.Labels.Split(',')),
             priority: issue.Priority);
         json = json.Replace(Times, TimesOf(issue), StringComparison.Ordinal);
+        if (issue.Due is { } day)
+            json = json.Replace("\"dueDate\":null", $"\"dueDate\":\"{day}\"", StringComparison.Ordinal);
         if (issue.Title is { } title)
             json = json.Replace($"\"title\":\"Issue {issue.Number}\"", $"\"title\":\"{title}\"", StringComparison.Ordinal);
         return issue.Archived ? Archived(json) : json;
@@ -251,6 +268,8 @@ internal sealed class LinearBoard
         public int? Parent { get; init; }
 
         public string? Title { get; init; }
+
+        public string? Due { get; init; }
 
         public int DaysOld { get; init; }
 

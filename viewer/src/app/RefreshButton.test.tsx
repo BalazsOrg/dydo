@@ -23,7 +23,7 @@ describe('RefreshButton', () => {
     const onRefresh = renderButton();
     fireEvent.click(button());
     expect(onRefresh).toHaveBeenCalledOnce();
-    expect(button().title).toBe('Refresh the map in place (R)');
+    expect(button().getAttribute('data-tip')).toBe('Refresh the map in place (R)');
     expect(button().getAttribute('aria-busy')).toBe('false');
   });
 

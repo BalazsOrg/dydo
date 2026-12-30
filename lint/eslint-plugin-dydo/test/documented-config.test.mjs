@@ -25,9 +25,10 @@ const firstWholeConfig = (page) => {
 const project = (t, config, files) => {
   const folder = mkdtempSync(join(realpathSync(tmpdir()), 'dydo-config-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
-  mkdirSync(join(folder, 'node_modules'));
+  mkdirSync(join(folder, 'node_modules/@typescript-eslint'), { recursive: true });
   symlinkSync(plugin, join(folder, 'node_modules/eslint-plugin-dydo'), 'junction');
-  symlinkSync(join(tools, '@typescript-eslint'), join(folder, 'node_modules/@typescript-eslint'), 'junction');
+  // The real folder: pnpm's own entry is a link, and Windows does not find the parser through two links.
+  symlinkSync(realpathSync(join(tools, '@typescript-eslint/parser')), join(folder, 'node_modules/@typescript-eslint/parser'), 'junction');
   for (const [name, text] of Object.entries({ 'package.json': '{"private":true,"type":"module"}', 'eslint.config.js': config, ...files }))
     writeFileSync(join(folder, name), text);
   return {

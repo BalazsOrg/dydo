@@ -21,8 +21,10 @@ const node = (kind: MapNode['kind'], overrides: Partial<MapNode> = {}): MapNode 
   parentId: null,
   pickable: false,
   closed: false,
-  collapsed: false,
-  descendants: kind === 'plate' ? 2 : 0,
+  inside: kind === 'plate' ? { closed: 0, review: 0, running: 0, waiting: 2, total: 2, state: inReview } : null,
+  expanded: kind === 'plate' ? true : null,
+  place: null,
+  linearState: null,
   signals: NO_SIGNALS,
   ...overrides,
 });
@@ -36,7 +38,7 @@ function tree(shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') {
     <ThemeContext.Provider value={theme}>
       <CascadeContext.Provider value={cascade}>
         <ReactFlowProvider>
-          <MapActionsContext.Provider value={{ togglePlate: vi.fn() }}>
+          <MapActionsContext.Provider value={{ openPlate: vi.fn(), togglePlate: vi.fn() }}>
             <Component id={shown.id} data={{ node: shown }} selected={false} />
           </MapActionsContext.Provider>
         </ReactFlowProvider>
@@ -57,12 +59,11 @@ describe('RefreshLayers', () => {
     expect(ring()?.className).toBe('refresh-ring refresh-card');
   });
 
-  it('lays a changed plate\'s whole old look over it, pill included, and rings its header', () => {
+  it('lays a changed plate\'s whole old look over it, out of reach of the keyboard, and rings its header', () => {
     draw(node('plate'), { kind: 'changed', delay: 0, previous: previous('plate') });
     const old = ghost()?.querySelector('.plate');
     expect(old?.querySelector('.plate-header .title')?.textContent).toBe('Old title');
-    expect(old?.querySelector('.plate-toggle')?.textContent).toBe('▾ 2 sub-tickets');
-    expect(old?.querySelector('button')).toBeNull();
+    expect(ghost()?.hasAttribute('inert')).toBe(true);
     expect(ring()?.className).toBe('refresh-ring refresh-header');
   });
 

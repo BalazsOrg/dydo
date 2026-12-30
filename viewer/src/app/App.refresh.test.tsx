@@ -93,7 +93,7 @@ describe('App refresh in place', () => {
     expect(transform()).toBe(viewport);
     expect(window.location.search).toBe(search);
     await waitFor(() => expect(refreshButton().disabled).toBe(false));
-    expect(screen.getByText('Project One: 5 tickets, 1 plate')).toBeTruthy();
+    expect(screen.getByText('1 in progress, 3 not started')).toBeTruthy();
   });
 
   it('fades a removed ticket out on the old map before the new one replaces it', async () => {
@@ -254,7 +254,7 @@ describe('App refresh in place', () => {
       answer.resolve(json(withoutX));
       await new Promise((settle) => setTimeout(settle, 20));
     });
-    expect(screen.getByText('Project Two: 1 ticket, 0 plates')).toBeTruthy();
+    expect(screen.getByText('1 not started')).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
   });
 

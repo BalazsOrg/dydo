@@ -3,20 +3,21 @@ import { blocks, makeGraph, makeIssue, related } from '../graph/testIssues';
 import { createElk } from './layout';
 import { drawn, opened, type Point } from './testMap';
 
-/** The same tickets on the top level, and as the children of a card two levels down. */
+/** The same tickets on the Project's map, in a card expanded on it, and on the map of a ticket two levels down. */
 const levels = [
-  { level: 'on the top level', parent: null, above: [] },
-  { level: 'inside an expanded card two levels down', parent: 'inner', above: [opened('outer', 1), opened('inner', 1, 'outer')] },
+  { level: "on the Project's map", parent: null, above: [], map: null },
+  { level: 'inside an expanded card', parent: 'outer', above: [opened('outer', 1)], map: null },
+  { level: "on a ticket's own map, two levels down", parent: 'inner', above: [opened('outer', 1), opened('inner', 1, 'outer')], map: 'inner' },
 ] as const;
 
-describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above }) => {
+describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above, map }) => {
   it('puts a blocker left of what it blocks, and unconnected groups oldest left', async () => {
     // Opened on days 2 to 6, handed over newest first: C blocks B, though B is the older one.
-    const { at } = await drawn(makeGraph([...above, opened('E', 6, parent), opened('D', 5, parent), opened('A', 4, parent)]));
+    const { at } = await drawn(makeGraph([...above, opened('E', 6, parent), opened('D', 5, parent), opened('A', 4, parent)]), false, map);
     expect([at('A').right < at('D').x, at('D').right < at('E').x]).toEqual([true, true]);
     expect([at('A').y, at('D').y, at('E').y]).toEqual([at('A').y, at('A').y, at('A').y]);
 
-    const linked = await drawn(makeGraph([...above, opened('B', 2, parent), opened('C', 3, parent)], [blocks('C', 'B')]));
+    const linked = await drawn(makeGraph([...above, opened('B', 2, parent), opened('C', 3, parent)], [blocks('C', 'B')]), false, map);
     expect(linked.at('C').right).toBeLessThan(linked.at('B').x);
   });
 
@@ -26,7 +27,7 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above 
       [...above, ...['M1', 'M2', 'M3'].map((id) => opened(id, 10, parent)), opened('X', 9, parent), opened('Z', 3, parent), opened('Y', 2, parent)],
       [blocks('M1', 'M2'), blocks('M2', 'M3'), blocks('X', 'Y')],
     );
-    const { at } = await drawn(graph);
+    const { at } = await drawn(graph, false, map);
     expect(at('X').right).toBeLessThan(at('Y').x);
     expect(at('Y').right).toBeLessThan(at('Z').x);
   });
@@ -40,16 +41,31 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above 
       [...above, ...beside.map((id) => opened(id, 5, parent)), ...['D', 'C', 'B', 'A'].map((id) => opened(id, 8, parent)), ...star.map((id) => opened(id, 2, parent))],
       [blocks('S', 'C'), ...beside.slice(1).map((id) => blocks(id, 'D')), blocks('A', 'B'), blocks('B', 'C'), blocks('C', 'D'), ...star.slice(1).map((id) => blocks('H1', id))],
     );
-    const { at } = await drawn(graph);
+    const { at } = await drawn(graph, false, map);
     expect(['A', 'B', 'C', 'D'].map((id) => at(id).y)).toEqual(Array(4).fill(at('A').y));
     expect(['A', 'B', 'C'].map((id, index) => at(id).right < at(['B', 'C', 'D'][index] ?? '').x)).toEqual([true, true, true]);
     expect(Math.min(...beside.map((id) => at(id).y))).toBeGreaterThanOrEqual(at('A').bottom);
     expect(Math.min(...star.map((id) => at(id).y))).toBeGreaterThan(Math.max(...beside.map((id) => at(id).bottom)));
   });
 
+  it('contract: DYD-5204, point 2 (one day\'s tickets as a block four or five wide, never one long column) | puts the unlinked tickets of one day in one block, at least four wide, right of the day before', async () => {
+    const day = (on: number, count: number) => Array.from({ length: count }, (_, index) => ({ ...opened(`d${String(on)}-${String(index)}`, on, parent), createdAt: `2026-12-0${String(on)}T1${String(index % 10)}:00:00` }));
+    const [first, second] = [day(3, 10), day(4, 9)];
+    const { at, flow } = await drawn(makeGraph([...above, ...first, ...second]), false, map);
+    const across = (issues: { id: string }[]) => new Set(issues.map(({ id }) => at(id).x)).size;
+    expect([across(first) >= 4, across(second) >= 4]).toEqual([true, true]);
+    expect(Math.max(...first.map(({ id }) => at(id).right)) < Math.min(...second.map(({ id }) => at(id).x))).toBe(true);
+    expect(flow.days.filter(({ key }) => key.startsWith('d')).map(({ opened: time }) => time.slice(0, 10))).toEqual(['2026-12-03', '2026-12-04']);
+  });
+
+  it('puts no day over linked tickets, which go by their links', async () => {
+    const { flow } = await drawn(makeGraph([...above, opened('A', 4, parent), opened('B', 3, parent)], [blocks('A', 'B')]), false, map);
+    expect(flow.days.filter(({ key }) => ['A', 'B'].includes(key))).toEqual([]);
+  });
+
   it('never puts an older ticket right of a newer one, however many there are', async () => {
     const days = Array.from({ length: 28 }, (_, index) => index + 1);
-    const { at } = await drawn(makeGraph([...above, ...days.map((day) => opened(`d${String(day)}`, day, parent))]));
+    const { at } = await drawn(makeGraph([...above, ...days.map((day) => opened(`d${String(day)}`, day, parent))]), false, map);
     const xs = days.map((day) => at(`d${String(day)}`).x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
     // Rows and columns, not one column or one endless row.
@@ -59,22 +75,19 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above 
 });
 
 // P holds A, B and the plate Q, which holds C. X blocks C from outside, C blocks Y, and A blocks B beside them.
-// P blocks its own child A, and C its own grandparent P.
 const nested = makeGraph(
   [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('Q', 5, 'P'), opened('C', 6, 'Q'), opened('Y', 7)],
-  [blocks('X', 'C'), blocks('C', 'Y'), blocks('A', 'B'), blocks('P', 'A'), blocks('C', 'P')],
+  [blocks('X', 'C'), blocks('C', 'Y'), blocks('A', 'B')],
 );
 
 // In P, A blocks B and N, and B blocks C, so N sits below B in one column, though ELK does not line their sides up. N
-// blocks Y and is blocked by X, both outside P. In the second graph an expanded card stands in B's place.
+// blocks Y and is blocked by X, both outside P. In the second graph a card with a bar stands in B's place.
 const besideTheChain = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('N', 6, 'P'), opened('Y', 7)];
 const past = [blocks('A', 'B'), blocks('B', 'C'), blocks('A', 'N'), blocks('N', 'Y'), blocks('X', 'N')];
 const wide = [opened('W1', 8, 'B'), opened('W2', 9, 'B'), opened('W3', 10, 'B')];
 
 // A blocks C and B blocks D, each pair across two cards. A blocks E too, so A's own lines may run together.
 const sideBySide = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('S', 4), opened('C', 5, 'S'), opened('D', 6, 'S'), opened('E', 7)];
-// P blocks its own child A, while its child B blocks X outside.
-const own = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('X', 4)];
 
 // P holds A, B, C and D. A and B both block D, and A blocks C too; X and Y are outside P.
 const trunk = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('D', 6, 'P'), opened('Y', 7)];
@@ -89,7 +102,7 @@ const fan = (blocked: number, blockers: number) => {
   );
 };
 
-const running = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
+const work = { now: [{ identifier: 'T-1', title: 'Build it' }], closedBlockers: [{ identifier: 'T-2', title: 'Clear the way' }] };
 
 /** Whether two routes turn at one point, where a reader cannot tell which way each goes on. */
 function meet(one: Point[], two: Point[]): boolean {
@@ -146,10 +159,9 @@ describe('layoutMap', () => {
   it.each([
     ['nested cards', nested],
     ['a card below another in one column', makeGraph(besideTheChain, past)],
-    ['a card below a wide one in one column', makeGraph([...besideTheChain, ...wide], past)],
+    ['a card below a taller one in one column', makeGraph([...besideTheChain, ...wide], past)],
     ['two pairs across two cards', makeGraph(sideBySide, [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'E')])],
-    ['a card that blocks its own child', makeGraph(own, [blocks('P', 'A'), blocks('B', 'X')])],
-    ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, work: running } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
+    ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, ...work } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
     ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
     ['two cards that block one, inside a card', makeGraph(trunk, shared)],
     ['many lines between two cards of the chain', fan(6, 7)],
@@ -193,10 +205,9 @@ describe('layoutMap', () => {
     }
   });
 
-  it('gives a card and a plate header room for the rows they show', async () => {
-    const work = { now: [{ identifier: 'T-1', title: 'Build it' }], verdict: 'PASS T-2', quiet: false };
-    const { at } = await drawn(makeGraph([{ ...opened('P', 1), work }, opened('A', 2, 'P'), { ...opened('X', 3), work }]));
-    expect([at('A').bottom - at('A').y, at('X').bottom - at('X').y, at('A').y - at('P').y]).toEqual([96, 140, 140 + 34]);
+  it('gives a card and a plate header room for the rows they show, and what is inside one for the day above it', async () => {
+    const { at } = await drawn(makeGraph([{ ...opened('P', 1), ...work }, opened('A', 2, 'P'), { ...opened('X', 3), ...work }]));
+    expect([at('A').bottom - at('A').y, at('X').bottom - at('X').y, at('A').y - at('P').y]).toEqual([96, 140, 140 + 32 + 14 + 26]);
   });
 
   it('keeps a blocker left when a related link points the other way', async () => {

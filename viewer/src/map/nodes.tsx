@@ -2,13 +2,13 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { ReactNode } from 'react';
 import type { Issue } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
-import { cardSize } from '../layout/cardSize';
+import { cardSize, isBrief } from '../layout/cardSize';
 import type { MapFlowNode } from '../layout/toFlow';
 import { useTheme } from '../theme/useTheme';
 import { statusPalette } from './colors';
+import { Due } from './Due';
 import { IssueSummary, LinearLink } from './IssueSummary';
 import { LabelChips } from './LabelChips';
-import { useMapActions } from './MapActions';
 import { RefreshLayers } from './RefreshLayers';
 import { StatusIcon } from './StatusIcon';
 
@@ -34,62 +34,43 @@ function IssueCard({ node, selected, children }: { node: MapNode; selected: bool
       data-identifier={issue.identifier}
     >
       {children}
-      <IssueSummary node={node} color={palette.readable} />
+      {isBrief(node) ? <Name issue={issue} color={palette.readable} due /> : <IssueSummary node={node} color={palette.readable} />}
     </div>
   );
 }
 
 function PlateNode({ id, data, selected }: NodeProps<MapFlowNode>) {
-  const { issue, collapsed } = data.node;
-  const { togglePlate } = useMapActions();
-  const ring = statusPalette(issue.state.color, useTheme()).readable;
+  const ring = statusPalette(data.node.issue.state.color, useTheme()).readable;
   return (
     <>
       <Plate node={data.node} selected={selected}>
         <Handles />
-        <PlateHeader node={data.node} />
-        <button
-          type="button"
-          className="plate-toggle"
-          aria-expanded={!collapsed}
-          aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${issue.identifier}`}
-          onClick={() => togglePlate(issue.id)}
-        >
-          {pill(data.node)}
-        </button>
       </Plate>
-      <RefreshLayers
-        id={id}
-        ring={ring}
-        region={{ header: cardSize(data.node).height }}
-        drawOld={(previous) => (
-          <Plate node={previous} selected={selected}>
-            <PlateHeader node={previous} />
-            <span className="plate-toggle">{pill(previous)}</span>
-          </Plate>
-        )}
-      />
+      <RefreshLayers id={id} ring={ring} region={{ header: cardSize(data.node).height }} drawOld={(previous) => <Plate node={previous} selected={selected} />} />
     </>
   );
 }
 
-function Plate({ node, selected, children }: { node: MapNode; selected: boolean; children: ReactNode }) {
-  const { issue, pickable, closed, collapsed } = node;
+function Plate({ node, selected, children }: { node: MapNode; selected: boolean; children?: ReactNode }) {
+  const { issue, pickable, closed, expanded } = node;
   const palette = statusPalette(issue.state.color, useTheme());
   return (
     <div
       className={classes(
         'plate',
         issue.state.type === 'started' && 'started',
-        collapsed && 'collapsed',
+        expanded !== true && 'collapsed',
         closed && 'closed',
         pickable && 'pickable',
         selected && 'selected',
       )}
-      style={{ borderColor: palette.frame, background: collapsed ? undefined : palette.plate, ...headerHeight(node), ...started(issue) }}
+      style={{ borderColor: palette.frame, background: expanded === true ? palette.plate : undefined, ...headerHeight(node), ...started(issue) }}
       data-identifier={issue.identifier}
     >
       {children}
+      <div className="plate-header" style={{ borderLeftColor: issue.state.color, background: palette.card }}>
+        <IssueSummary node={node} color={palette.readable} />
+      </div>
     </div>
   );
 }
@@ -99,23 +80,9 @@ function started(issue: Issue): React.CSSProperties {
   return issue.state.type === 'started' ? ({ '--status': issue.state.color } as React.CSSProperties) : {};
 }
 
-/** The stylesheet sizes the header and places the pill by it. */
+/** The stylesheet sizes the header by it. */
 function headerHeight(node: MapNode): React.CSSProperties {
   return { '--header': `${String(cardSize(node).height)}px` } as React.CSSProperties;
-}
-
-function PlateHeader({ node }: { node: MapNode }) {
-  const { issue } = node;
-  const palette = statusPalette(issue.state.color, useTheme());
-  return (
-    <div className="plate-header" style={{ borderLeftColor: issue.state.color, background: palette.card }}>
-      <IssueSummary node={node} color={palette.readable} />
-    </div>
-  );
-}
-
-function pill({ collapsed, descendants }: MapNode): string {
-  return `${collapsed ? '▸' : '▾'} ${String(descendants)} sub-ticket${descendants === 1 ? '' : 's'}`;
 }
 
 function ExternalNode({ id, data, selected }: NodeProps<MapFlowNode>) {
@@ -145,21 +112,38 @@ function ExternalCard({ node, selected, children }: { node: MapNode; selected: b
   return (
     <div className={classes('external-card', closed && 'closed', selected && 'selected')} data-identifier={issue.identifier}>
       {children}
-      <div className="card-top">
-        <StatusIcon type={issue.state.type} color={color} />
-        <LabelChips labels={issue.labels} />
-        <LinearLink issue={issue} />
+      <Name issue={issue} color={color} />
+      <div className="external-foot">
+        <span className="external-project" data-tip-full={node.place}>
+          {node.place}
+        </span>
+        <Due issue={issue} />
       </div>
-      <div className="title" title={issue.title}>
-        {issue.title}
-      </div>
-      <div className="external-project">{issue.project?.name ?? 'No project'}</div>
     </div>
   );
 }
 
 function classes(...names: (string | false)[]): string {
   return names.filter(Boolean).join(' ');
+}
+
+/** All a small card says of its ticket: the status as an icon, its labels, key and title, and where it has no line for it, when it is `due`. */
+function Name({ issue, color, due = false }: { issue: Issue; color: string; due?: boolean }) {
+  return (
+    <>
+      <div className="card-top">
+        <StatusIcon type={issue.state.type} color={color} />
+        <LabelChips labels={issue.labels} />
+        <LinearLink issue={issue} />
+      </div>
+      <div className="card-name">
+        <div className="title" data-tip-full={issue.title}>
+          {issue.title}
+        </div>
+        {due && <Due issue={issue} />}
+      </div>
+    </>
+  );
 }
 
 export const nodeTypes = { issue: IssueNode, plate: PlateNode, external: ExternalNode };

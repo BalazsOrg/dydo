@@ -26,7 +26,7 @@ export function ThemeControl({ preference, onChoose }: { preference: ThemePrefer
   return (
     <div className="theme-control" role="group" aria-label="Theme">
       {OPTIONS.map(([value, label, icon]) => (
-        <button key={value} type="button" aria-label={`${label} theme`} title={label} aria-pressed={preference === value} onClick={() => onChoose(value)}>
+        <button key={value} type="button" aria-label={`${label} theme`} data-tip={`${label} theme`} aria-pressed={preference === value} onClick={() => onChoose(value)}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             {icon}
           </svg>

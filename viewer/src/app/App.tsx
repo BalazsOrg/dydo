@@ -4,14 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchProjects, fetchTeams } from '../api/client';
 import type { Graph, Issue, Project, Team } from '../api/types';
 import { describeDiff } from '../graph/graphDiff';
-import { buildMapModel, platesAbove } from '../graph/mapModel';
+import { buildMapModel, homeOf, pathTo, platesOn } from '../graph/mapModel';
 import { layoutMap } from '../layout/layout';
 import type { MapFlow } from '../layout/toFlow';
 import { exitCascade, exitHold, planCascade, REDUCED_MOTION, type Cascade } from '../map/cascade';
 import { MapCanvas } from '../map/MapCanvas';
 import { ThemeContext, useThemePreference } from '../theme/useTheme';
+import { momentText } from '../ui/days';
+import { Tooltip } from '../ui/Tooltip';
 import { failure, failureOf, NO_GRAPH, ProjectVisit, valueOf, type Loaded, type Refresh, type VisitState } from './ProjectVisit';
 import type { ProjectList } from '../picker/ProjectPicker';
+import { MapPath } from './MapPath';
 import { Toolbar } from './Toolbar';
 import { readUrlState, toSearch, type UrlState } from './urlState';
 
@@ -24,7 +27,7 @@ interface View extends VisitState {
 /** A laid-out graph, and the marks of the refresh it landed, if it did. */
 interface Layout {
   graph: Graph;
-  loaded: Loaded<{ flow: MapFlow; fitKey: number; centreKey: number }>;
+  loaded: Loaded<{ flow: MapFlow; fitKey: string; centreKey: number }>;
   cascade: Cascade | null;
 }
 
@@ -33,7 +36,7 @@ export function App({ elk }: { elk: ELK }) {
   const [teams, setTeams] = useState<Loaded<Team[]> | null>(null);
   const [showRelated, setShowRelated] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
-  const [fitKey, setFitKey] = useState(0);
+  const [fits, setFits] = useState(0);
   const [centreKey, setCentreKey] = useState(0);
   const [drawn, setDrawn] = useState<Graph>();
   const { preference, theme, choose } = useThemePreference();
@@ -41,10 +44,11 @@ export function App({ elk }: { elk: ELK }) {
   const { url, refresh, refreshing, visit } = view;
   const activeVisit = useRef<ProjectVisit | null>(null);
   const graph = valueOf(view.graph);
-  const plateIds = useMemo(() => new Set(graph?.issues.flatMap((issue) => (issue.parentId === null ? [] : [issue.parentId]))), [graph]);
-  const allPlates = useMemo(() => new Set(graph?.issues.filter((issue) => plateIds.has(issue.id)).map((issue) => issue.id)), [graph, plateIds]);
-  // Every plate the URL does not name as expanded is collapsed, so a Project opens on its top-level tickets.
-  const collapsed = useMemo(() => new Set([...allPlates].filter((id) => !url.expanded.includes(id))), [allPlates, url.expanded]);
+  // A ticket the map does not have opens the Project's own.
+  const at = useMemo(() => (graph === null ? null : (pathTo(graph, url.at).at(-1)?.id ?? null)), [graph, url.at]);
+  const plates = useMemo(() => (graph === null ? [] : platesOn(graph, at)), [graph, at]);
+  const expanded = useMemo(() => new Set(url.expanded), [url.expanded]);
+  const fitKey = `${at ?? ''} ${String(fits)}`;
   // While a refresh lays out, the map it replaces stays, its removals fading.
   const replacing = refresh !== null && layout?.graph === refresh.from;
   const exiting = useMemo(() => (refresh === null ? null : exitCascade(refresh.diff)), [refresh]);
@@ -92,11 +96,11 @@ export function App({ elk }: { elk: ELK }) {
     const currentVisit = new ProjectVisit(url.project, (state) => {
       setView((current) => current.visit === visit ? { ...current, ...state } : current);
       const shown = valueOf(state.graph);
+      // Only a fresh read says that a ticket has left the map; a saved one may be older than the ticket.
+      if (shown !== null && state.savedAt === null && namesTheGone(shown, readUrlState(window.location.search))) navigate((current) => withoutTheGone(shown, current), 'replace');
       if (revealed || requested === null || shown === null || !shown.issues.some((issue) => issue.id === requested)) return;
       revealed = true;
-      const { focus, expanded } = readUrlState(window.location.search);
-      const hidden = focus === requested ? platesAbove(shown, requested).filter((id) => !expanded.includes(id)) : [];
-      if (hidden.length > 0) navigate((current) => ({ ...current, expanded: [...current.expanded, ...hidden] }), 'replace');
+      navigate((current) => (current.focus === requested && !isDrawn(shown, current) ? { ...current, at: homeOf(shown, requested) } : current), 'replace');
     });
     activeVisit.current = currentVisit;
     return () => { currentVisit.dispose(); activeVisit.current = null; };
@@ -119,38 +123,42 @@ export function App({ elk }: { elk: ELK }) {
     if (graph === null) return undefined;
     const reduced = prefersReducedMotion();
     const hold = refresh !== null && shownLayout.current?.graph === refresh.from ? exitHold(refresh.diff, reduced) : 0;
-    const laid = layoutMap(elk, buildMapModel(graph, { collapsed, showRelated }));
+    const laid = layoutMap(elk, buildMapModel(graph, { at, expanded, showRelated }));
     const request = (hold === 0 ? laid : Promise.all([laid, pause(hold)]).then(([flow]) => flow)).then((flow) => ({ flow, fitKey, centreKey }));
     return settle(request, (loaded) => {
       setLayout((shown) => ({ graph, loaded, cascade: landed(refresh, shown, loaded, reduced) }));
       if ('failure' in loaded) activeVisit.current?.layoutFailed(graph);
     });
-  }, [elk, graph, collapsed, showRelated, fitKey, centreKey, refresh, visit]);
+  }, [elk, graph, at, expanded, showRelated, fitKey, centreKey, refresh, visit]);
 
   const focus = useCallback((id: string) => navigate((current) => ({ ...current, focus: id }), 'replace'), [navigate]);
-  // The pill's click also reaches its plate, which focuses it. Its centring lands with the layout the
-  // toggle asks for, as the plate moves there: centred on the old layout, it could end off screen.
+  const openMap = useCallback((id: string | null, focused: string | null) => navigate((current) => ({ ...current, at: id, focus: focused }), 'push'), [navigate]);
+  const openPlate = useCallback((id: string) => openMap(id, null), [openMap]);
+  // The centring lands with the layout the toggle asks for, as the plate moves there: centred on the old layout, it
+  // could end off screen.
   const togglePlate = useCallback((id: string) => {
     navigate((current) => {
-      const expanded = current.expanded.filter((shown) => shown !== id);
-      return { ...current, expanded: expanded.length === current.expanded.length ? [...expanded, id] : expanded };
+      const others = current.expanded.filter((shown) => shown !== id);
+      return { ...current, focus: id, expanded: others.length === current.expanded.length ? [...others, id] : others };
     }, 'replace');
     setCentreKey((key) => key + 1);
   }, [navigate]);
   const openExternal = useCallback(
     (issue: Issue) => navigate((current) => {
       const project = issue.project?.id ?? null;
-      return { team: issue.team.id, project, focus: issue.id, expanded: project === current.project ? current.expanded : [] };
+      if (project === current.project && graph !== null) return { ...current, at: homeOf(graph, issue.id), focus: issue.id };
+      return { team: issue.team.id, project, at: null, focus: issue.id, expanded: [] };
     }, 'push'),
-    [navigate],
+    [navigate, graph],
   );
   const setAll = (change: (current: UrlState) => UrlState) => {
     navigate(change, 'replace');
-    setFitKey((key) => key + 1);
+    setFits((key) => key + 1);
   };
+  const elsewhere = (current: UrlState) => current.expanded.filter((id) => !plates.includes(id));
   const collapseAll = (current: UrlState): UrlState => {
-    const kept = current.focus !== null && graph !== null && onTop(graph, current.focus);
-    return { ...current, expanded: [], focus: kept ? current.focus : null };
+    const next = { ...current, expanded: elsewhere(current) };
+    return { ...next, focus: graph !== null && isDrawn(graph, next) ? next.focus : null };
   };
 
   return (
@@ -162,22 +170,24 @@ export function App({ elk }: { elk: ELK }) {
           projectList={readOf(view.projects)}
           team={url.team}
           project={url.project}
-          hasPlates={allPlates.size > 0}
+          hasPlates={plates.length > 0}
           showRelated={showRelated}
-          summary={graph === null ? null : summarize(graph, allPlates.size)}
           canRefresh={view.graph !== null}
           refreshing={busy}
-          notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)}
           onRefresh={refreshMap}
-          onTeam={(team) => navigate(() => ({ team, project: null, focus: null, expanded: [] }), 'push')}
-          onProject={(project) => navigate((current) => ({ ...current, project, focus: null, expanded: [] }), 'push')}
+          onTeam={(team) => navigate(() => ({ team, project: null, at: null, focus: null, expanded: [] }), 'push')}
+          onProject={(project) => navigate((current) => ({ ...current, project, at: null, focus: null, expanded: [] }), 'push')}
           onCollapseAll={() => setAll(collapseAll)}
-          onExpandAll={() => setAll((current) => ({ ...current, expanded: [...allPlates] }))}
+          onExpandAll={() => setAll((current) => ({ ...current, expanded: [...elsewhere(current), ...plates] }))}
           onShowRelated={setShowRelated}
           theme={preference}
           onTheme={choose}
         />
-        {view.savedAt !== null && <p className="saved-map">Saved map · <time dateTime={view.savedAt}>{view.savedAt}</time></p>}
+        {view.savedAt !== null && (
+          <p className="saved-map">
+            Saved map · <time dateTime={view.savedAt}>{momentText(new Date(view.savedAt), new Date())}</time>
+          </p>
+        )}
         {failures.map(
           (shown, stage) =>
             shown !== null && (
@@ -186,7 +196,9 @@ export function App({ elk }: { elk: ELK }) {
               </div>
             ),
         )}
+        {graph !== null && <MapPath graph={graph} at={at} notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)} onOpen={openMap} />}
         <main className="canvas">
+          {map !== null && map.flow.nodes.length === 0 && <Empty at={at} />}
           {map === null ? (
             <Placeholder url={url} loading={mapFailure === null} />
           ) : (
@@ -202,11 +214,13 @@ export function App({ elk }: { elk: ELK }) {
                 cascade={replacing ? exiting : (layout?.cascade ?? null)}
                 onFocus={focus}
                 onOpenExternal={openExternal}
+                onOpenPlate={openPlate}
                 onTogglePlate={togglePlate}
               />
             </ReactFlowProvider>
           )}
         </main>
+        <Tooltip />
       </div>
     </ThemeContext.Provider>
   );
@@ -242,6 +256,26 @@ function settle<T>(request: Promise<T>, done: (loaded: Loaded<T>) => void): () =
   };
 }
 
+const namesTheGone = (graph: Graph, url: UrlState) => toSearch(withoutTheGone(graph, url)) !== toSearch(url);
+
+/** The view without the tickets that are neither on the Project's maps nor beside them. */
+function withoutTheGone(graph: Graph, url: UrlState): UrlState {
+  const known = new Set([...graph.issues, ...graph.external].map((issue) => issue.id));
+  return {
+    ...url,
+    at: pathTo(graph, url.at).length === 0 ? null : url.at,
+    focus: url.focus !== null && known.has(url.focus) ? url.focus : null,
+    expanded: url.expanded.filter((id) => known.has(id)),
+  };
+}
+
+/** Whether the view draws the focused ticket: on the open map, or in a plate expanded there; an external one is taken to be. */
+function isDrawn(graph: Graph, { at, focus, expanded }: UrlState): boolean {
+  if (focus === null || !graph.issues.some((issue) => issue.id === focus)) return true;
+  const home = homeOf(graph, focus);
+  return home === at || (home !== null && expanded.includes(home) && homeOf(graph, home) === at);
+}
+
 const prefersReducedMotion = () => window.matchMedia(REDUCED_MOTION).matches;
 const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
@@ -253,18 +287,15 @@ function landed(refresh: Refresh | null, shown: Layout | null, loaded: Layout['l
   return planCascade(refresh.diff, before.flow, after.flow, reduced);
 }
 
-function onTop(graph: Graph, id: string): boolean {
-  return graph.external.some((issue) => issue.id === id) || (graph.issues.some((issue) => issue.id === id) && platesAbove(graph, id).length === 0);
-}
-
 function readOf(projects: Loaded<Project[]> | null): ProjectList {
   if (projects === null) return 'loading';
   return failureOf(projects) === null ? 'ready' : 'failed';
 }
 
-function summarize(graph: Graph, plates: number): string {
-  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-  return `${graph.project.name}: ${count(graph.issues.length, 'ticket')}, ${count(plates, 'plate')}`;
+/** A map with nothing on it says why: closed work leaves the map after three days. */
+function Empty({ at }: { at: string | null }) {
+  const what = at === null ? 'This Project has no open tickets.' : 'Everything inside this ticket is closed.';
+  return <p className="placeholder">{what} The map leaves out what closed more than 3 days ago; Linear still has it.</p>;
 }
 
 function Placeholder({ url, loading }: { url: UrlState; loading: boolean }) {

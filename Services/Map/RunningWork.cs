@@ -4,7 +4,8 @@ using DynaDocs.Services.Map.Contract;
 
 /// <summary>
 /// What runs on each ticket now, what its Reviews say, and which work has gone quiet (dydo 4.0.0 S19, S22, S24). The
-/// survey board and the map both take it from here, so they cannot disagree.
+/// survey board and the map both take what runs from here, so they cannot disagree; the rest is the board's alone, and
+/// the map's read has not all it takes (DR 070 §12).
 /// </summary>
 internal sealed class RunningWork
 {

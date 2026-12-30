@@ -164,8 +164,10 @@ answer such as a `403`, `422` or ruleset rejection, with GitHub's message, or a 
 fetch or read. An answer that broke off counts as none, whatever its status. So does a
 whole one without what the merge decides on: a list, all its rows, or a field such as the PR's
 `state`. An empty list is an answer. A comparison GitHub answers with `404` is unknown and stops the merge. When the
-answer to the write is lost and the branch does not show what became of it, the line says the merge may have landed: rerun,
-which says whether it did. A merge that landed with another first parent (the branch moved between the re-read and
+answer to the write is lost and the branch does not show what became of it, the line says the merge may have landed.
+The two SHAs don't name the target branch, so before you rerun, check that the PR is still open at the pinned
+head and still targets the branch you meant. If not, stop and read that branch. If the second answer is lost
+too, read the branch instead of a third run. A merge that landed with another first parent (the branch moved between the re-read and
 GitHub's merge), another second parent or another tree also exits `2`: its `error:` line names the
 merge, what it holds and what was expected, and says the merge landed and needs merge review. Never
 retry it. A merge that succeeded exits `0` even when the PR could not be reread

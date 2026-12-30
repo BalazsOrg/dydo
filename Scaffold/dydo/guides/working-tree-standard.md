@@ -38,7 +38,7 @@ type: guide
 - More depth is a separate request. A level-0 captain dispatches no captains. A captain that needs more depth hands its ticket back to its officer with `needs level <m>`. No agent raises its own level.
 - A parent at level n can assign or raise a child's level up to n−1. If the child needs more, the parent asks its own officer for more depth. Repeat up the chain as needed.
 - A sub-captain works inside its ticket's contract, owned paths and gates, and commits its own work.
-- A sub-captain opens no PR and merges nothing unless its brief says it merges.
+- A sub-captain whose brief wires its work into a larger change opens no PR and returns the proved head. Any other opens a PR for its change. Either way its officer merges it, never the writer.
 - There is no global cap on depth. The practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers. Treat harmful nesting or a deeper sub-captain's failure as a finding.
 
 ## Merging

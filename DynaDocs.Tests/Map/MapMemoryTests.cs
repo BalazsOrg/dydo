@@ -196,7 +196,7 @@ public sealed class MapMemoryTests : IDisposable
         switch (damage)
         {
             case "corrupt": File.WriteAllText(file, "broken"); break;
-            case "incompatible": File.WriteAllText(file, json.Replace("\"version\":3", "\"version\":2", StringComparison.Ordinal)); break;
+            case "incompatible": File.WriteAllText(file, json.Replace("\"version\":5", "\"version\":4", StringComparison.Ordinal)); break;
             case "for another Project": File.WriteAllText(file, json.Replace(ProjectId, OtherProjectId, StringComparison.Ordinal)); break;
             case "unreadable": File.Delete(file); Directory.CreateDirectory(file); break;
             default: Directory.Delete(Env.Cache, true); File.WriteAllText(Env.Cache, "a file where the cache folder goes"); break;

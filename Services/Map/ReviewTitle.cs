@@ -34,15 +34,6 @@ internal sealed partial class ReviewTitle
         && long.TryParse(identifier.AsSpan(_team.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
         && _named.Any(range => range.First <= number && number <= range.Last);
 
-    /// <summary>What Linear can look for in a title that names one of <paramref name="identifiers"/>: a wider net than the rule itself.</summary>
-    public static IEnumerable<string> SearchesFor(IReadOnlyCollection<string> identifiers) =>
-    [
-        .. identifiers.Select(identifier => identifier[Team(identifier).Length..]).Distinct(),
-        // A ticket inside a range does not stand in the title.
-        "–", "—", " through ",
-        .. identifiers.Select(Team).Distinct().SelectMany(team => new[] { $" to {team}", $"-{team}", $"- {team}" }),
-    ];
-
     private static string Team(string identifier) => identifier[..(identifier.LastIndexOf('-') + 1)];
 
     private static string NamedPart(string title)

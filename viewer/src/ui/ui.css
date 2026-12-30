@@ -1,0 +1,126 @@
+/* The parts the whole page shares: the tooltip, the chevron, and how a control's text stands in its box. */
+
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 2000;
+  width: max-content;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 10px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+:is([data-tip], [data-tip-full]):focus-visible {
+  outline: 2px solid var(--selected);
+  outline-offset: 1px;
+}
+
+/* Every control that opens something ends 8 px after its chevron. */
+.chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: rotate 150ms ease-out;
+}
+
+.chevron.open {
+  rotate: 180deg;
+}
+
+/* A rule of its own: a browser that does not know :open drops every selector beside it. */
+.select:has(> select:open) > .chevron {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+/*
+ * A line of text has more room under its letters than over them, and how much is up to the font, so a centred line
+ * looks too high. These boxes end at the top of the capitals and at the line the letters stand on, and are centred by that.
+ */
+.line,
+.linear-link,
+.label-name,
+.work-chip,
+.more,
+.pickable-badge,
+.due,
+.state-name,
+.assignee,
+.stage-count > span,
+.plate-toggle > span,
+.picker-value,
+.picker-name,
+.picker-date,
+.picker-cue,
+.legend summary > span,
+.map-path li > :not(.chevron),
+.refresh-notice,
+.saved-map,
+.error,
+.tooltip,
+.card-now > span:first-child,
+.external-project {
+  text-box: trim-both cap alphabetic;
+}
+
+/* Only a block is trimmed, and a span in a plain button is none. */
+.line {
+  display: block;
+}
+
+/* A text with a box of its own is centred in it. */
+.linear-link,
+.work-chip,
+.more,
+.pickable-badge,
+.refresh-notice,
+.due {
+  display: block;
+  align-content: center;
+}
+
+/* Cut off at the side alone, or the letters that reach below the line would go too. */
+.label-name,
+.assignee,
+.picker-value,
+.picker-name,
+.card-now > span:first-child,
+.external-project,
+.map-path li > :not(.chevron) {
+  min-width: 0;
+  overflow-x: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A due date; an open ticket past it stands out as an overdue Project does. */
+.due {
+  flex: none;
+  height: 18px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.due.overdue {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--overdue-surface);
+  color: var(--overdue);
+}
