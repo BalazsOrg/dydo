@@ -34,14 +34,12 @@ public static partial class GuardCommand
 
     private const string CreditNotice =
         "NOTICE: A skill file carries a credit comment. Move each credit to its upstream's file under "
-        + "third-party-notices/ and delete it from the skill; a repository test fails CI on any comment left "
-        + "in a skill file:";
+        + "third-party-notices/ and delete it from the skill.";
 
     private const string CommentNotice =
         "NOTICE: A skill file carries a comment. Comments don't belong in skill files: they clutter the skill "
         + "for the agent reading it. Move a provenance or maintenance note to a doc, a Decision Record or the "
-        + "check that relies on it, write what an agent needs as plain skill prose, and delete the rest; a "
-        + "repository test fails CI on any comment left in a skill file:";
+        + "check that relies on it, write what an agent needs as plain skill prose, and delete the rest.";
 
     private static bool IsPostToolUseHook(GuardContext ctx) =>
         !ctx.HasCliArgs && ctx.HookEventName == "PostToolUse";

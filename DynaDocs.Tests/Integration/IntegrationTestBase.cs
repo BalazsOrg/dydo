@@ -143,7 +143,7 @@ public abstract class IntegrationTestBase : IDisposable
     }
 
     /// <summary>The DynaDocs checkout the test assembly was built from.</summary>
-    protected static string RepositoryRoot()
+    protected internal static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "DynaDocs.csproj"))) return directory.FullName;

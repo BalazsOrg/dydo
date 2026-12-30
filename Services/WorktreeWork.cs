@@ -71,7 +71,7 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
         return branchGoes ? named.Concat(branch) : named.Except(branch);
     }
 
-    // git branch -d drops a branch's settings with it, and this one is text somebody wrote.
+    // QUIRK(Git): branch -d drops the branch's settings with it.
     private static string[] Description(string directory, string branch) =>
         SafeDeleteGit.Read(directory, "config", "--get", $"branch.{branch}.description") is { Ok: true } text ? [$"the description of branch {branch}: {text.Text.Trim()}"] : [];
 

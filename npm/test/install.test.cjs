@@ -87,7 +87,7 @@ if (require.main === module) {
     const result = app.install();
     assert.equal(result.status, 1, result.stderr);
     assert.match(result.stderr, /HTTP 404/);
-    assert.ok(result.stderr.includes(`https://github.com/bodnarbalazs/dydo/releases/tag/v${pkg.version}\n`), result.stderr);
+    assert.ok(result.stderr.includes(`https://github.com/BalazsOrg/dydo/releases/tag/v${pkg.version}\n`), result.stderr);
     assert.match(result.stderr, /dotnet tool install -g dydo/);
     assert.deepEqual(fs.readdirSync(app.native), ['.version']);
   });

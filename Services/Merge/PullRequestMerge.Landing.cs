@@ -12,9 +12,7 @@ internal sealed partial class PullRequestMerge
     private const string MayHaveLanded = "may have landed - rerun, which says whether it did";
     private const string CompareWhatLanded = "compare what landed with the reviewed head and get a Review of any difference";
 
-    // GitHub cannot make POST /merges conditional on a tip: the ref is read again just before it, and
-    // CheckLanded reads the merge's first parent after it; a move in between still lands, and says so.
-    /// <summary>The merge commit's SHA, or null when the SHA is in the base already.</summary>
+    // QUIRK(GitHub): a merge request takes no condition on the tip, so the ref is read right before it and the parents after it.
     private string? PostMerge(string target, string message)
     {
         var tip = TipOf(ReadBranch(target) ?? throw Moved(target), target);
@@ -145,16 +143,14 @@ internal sealed partial class PullRequestMerge
             ["tree"] = tree,
             ["parents"] = new JsonArray(_pin, _sha)
         }), 201, "could not write the merge commit");
-        // An all-zero afterOid would delete the ref.
+        // QUIRK(GitHub): an all-zero afterOid deletes the ref.
         var merge = Text(created, "sha") is { } sha && FullShaRegex().IsMatch(sha) && sha.Trim('0').Length > 0
             ? sha
             : throw MergeStop.ToolError("GitHub named no merge commit");
         return MoveFromThePin(repositoryId, target, merge);
     }
 
-    // An unforced PATCH git/refs takes any fast-forward, so a tip another merge moved into the SHA's history
-    // would still pass; updateRefs with beforeOid moves the ref atomically, only from the pin. On any other
-    // answer the ref itself decides, never GitHub's wording.
+    // QUIRK(GitHub): an unforced ref update takes any fast-forward; only beforeOid holds it to the pin.
     private string? MoveFromThePin(string repositoryId, string target, string merge)
     {
         var reply = _github.Send("POST", "graphql", new JsonObject

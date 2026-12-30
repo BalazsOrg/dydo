@@ -36,9 +36,14 @@ for ($try = 1; ; $try++) {
         $cause = $_.Exception
         while ($cause.InnerException) { $cause = $cause.InnerException }
         $reason = ($_.Exception.Message, $cause.Message | Select-Object -Unique) -join ' '
-        $added | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
-        if ($try -gt $Pauses.Count) {
-            throw "The .NET runtime 10.0.16 did not install from $address in $try tries. The last one failed in the ${step}: $reason"
+        $left = ''
+        try {
+            $added | Where-Object { Test-Path $_ } | Remove-Item -Recurse -Force
+        } catch {
+            $left = " What it left could not be removed: $($_.Exception.Message)"
+        }
+        if ($left -or $try -gt $Pauses.Count) {
+            throw "The .NET runtime 10.0.16 did not install from $address. Try $try was the last and failed in the ${step}: $reason$left"
         }
         $pause = $Pauses[$try - 1]
         Write-Host "Try $try to install the .NET runtime from $address failed in the $step; the next one starts in $pause seconds. $reason"

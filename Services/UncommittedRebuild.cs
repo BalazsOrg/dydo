@@ -30,8 +30,7 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
                 Directory.CreateSymbolicLink(Target(link.Path), link.Target);
             else
                 File.CreateSymbolicLink(Target(link.Path), link.Target);
-        // Once every file is there: an untracked .gitattributes decides whether Git finds a file changed, and Git does not look
-        // again at one it has recorded as unchanged. The exit code only says that some file differs from the index.
+        // QUIRK(Git): it does not look again at a file it has recorded as unchanged, so the attributes have to be there first.
         Run("update-index", "-q", "--refresh");
         Verify();
     }
@@ -78,8 +77,7 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
             Copy(file);
     }
 
-    // A required filter that cannot run, such as a locked git-crypt or a missing Git LFS, ends the whole checkout. It must
-    // not keep the entry's work back: the changed files have their own bytes, and the others are in the commit.
+    // QUIRK(Git): a required filter that cannot run ends the whole checkout.
     private void CheckOut()
     {
         var checkedOut = Run("checkout-index", "--all", "--quiet");

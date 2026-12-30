@@ -10,8 +10,7 @@ using DynaDocs.Services.Map.Contract;
 internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root = null)
 {
     private const int Version = 4;
-    // Without DoNotVerify a missing local application data folder comes back empty, and the maps would land in the
-    // working directory (DYD-3752), as the mode store once did.
+    // QUIRK(.NET): without DoNotVerify a missing folder comes back empty, and the maps would land in the working directory.
     private readonly string directory = Path.Combine(
         root ?? Path.Combine(Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo", "map"),

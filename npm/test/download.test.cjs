@@ -36,7 +36,7 @@ for (const [system, cpu, asset] of [
     const result = app.install('release');
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(fs.readFileSync(app.requests, 'utf8').trim().split('\n'), [
-      `https://github.com/bodnarbalazs/dydo/releases/download/v${version}/${asset}`,
+      `https://github.com/BalazsOrg/dydo/releases/download/v${version}/${asset}`,
       'https://fixture.invalid/moved',
       'https://fixture.invalid/release',
     ]);

@@ -245,9 +245,7 @@ public static partial class GuardCommand
             && WorkTreeOf(parent) == tree;
     }
 
-    // The work tree holding the directory. An exported GIT_DIR or GIT_WORK_TREE names one tree for
-    // every directory, and a repository's core.worktree may name a tree its directory lies outside,
-    // so git runs without inherited GIT_* variables and must find the directory inside the tree.
+    // QUIRK(Git): an inherited GIT_DIR or GIT_WORK_TREE overrules the folder that git is started in.
     private static string? WorkTreeOf(string directory)
     {
         var top = GitRunner.RunIsolated(directory, NoGitEnvironment, "rev-parse", "--is-inside-work-tree", "--show-toplevel");

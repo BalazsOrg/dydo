@@ -34,10 +34,10 @@ Because it should reflect:
 
 So I suggest you cherry pick ideas, fork the project, point your agent at it, steal what you need.
 You can use it as is (as I use it), but it will reflect MY values and not necessarily yours.
-It is built to be customizable, but only to a degree. If you still want to give it a try as is point your agent to [Getting Started](https://github.com/bodnarbalazs/dydo/blob/master/dydo/guides/getting-started.md) and follow their instructions.
+It is built to be customizable, but only to a degree. If you still want to give it a try as is point your agent to [Getting Started](https://github.com/BalazsOrg/dydo/blob/master/dydo/guides/getting-started.md) and follow their instructions.
 
 ## Axioms
-Everything in Dydo follows from seven axioms, and every change is judged against them ([the full page](https://github.com/bodnarbalazs/dydo/blob/master/dydo/law/dydo/axioms.md)):
+Everything in Dydo follows from seven axioms, and every change is judged against them ([the full page](https://github.com/BalazsOrg/dydo/blob/master/dydo/law/dydo/axioms.md)):
 1. I can't scale; agents can.
 2. Align intent: the system is an extension of my will, values and taste.
 3. An agent's context is finite.
@@ -123,7 +123,7 @@ flowchart TD
   end
 ```
 
-and here's the Linear setup dydo and the agents expect: [Linear Workspace Standard](https://github.com/bodnarbalazs/dydo/blob/master/dydo/reference/linear-workspace-standard.md)
+and here's the Linear setup dydo and the agents expect: [Linear Workspace Standard](https://github.com/BalazsOrg/dydo/blob/master/dydo/reference/linear-workspace-standard.md)
 
 ## Installation
 
@@ -180,12 +180,12 @@ Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then a
 `dydo.json` to the project. Use `dydo init <integration> --join`
 when wiring another host or machine into an existing project. The full checklist, Linear workspace
 and host configuration included, is
-[Getting Started](https://github.com/bodnarbalazs/dydo/blob/master/dydo/guides/getting-started.md).
+[Getting Started](https://github.com/BalazsOrg/dydo/blob/master/dydo/guides/getting-started.md).
 
 ## Install the skills
 
 The skills do not come with the package, and `dydo init` does not write them. Each skill
-is one plain `skills/<category>/<name>/` folder in the [dydo repository](https://github.com/bodnarbalazs/dydo).
+is one plain `skills/<category>/<name>/` folder in the [dydo repository](https://github.com/BalazsOrg/dydo).
 Before the first agent session:
 
 1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the dydo repository into
@@ -194,7 +194,7 @@ Before the first agent session:
    the project root, `<tag>` being the release to install:
 
    ```bash
-   git clone https://github.com/bodnarbalazs/dydo <clone>
+   git clone https://github.com/BalazsOrg/dydo <clone>
    git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
    tar -xf <clone>/dydo-skills.tar
    ```
@@ -222,8 +222,8 @@ dydo has no OpenCode init mode.
 | `dydo init <integration> --join` | Wire another host or machine into an existing project |
 | `dydo adopt <version>` | Record the dydo release the project adopted (`dydoVersion` in `dydo.json`) |
 | `dydo check [path]` | Validate documentation |
-| `dydo fix [path]` | Apply supported documentation repairs |
-| `dydo index [path]` | Overwrite `index.md` with a fixed navigation page |
+| `dydo fix [path]` | Repair docs only, including with `fix .` at the project root |
+| `dydo index [path]` | Refresh an unedited generated index or list links missing from an authored page |
 | `dydo graph <file>` | Show document graph connections |
 | `dydo graph stats [--top N]` | Rank documents by incoming links |
 | `dydo guard` | Evaluate one tool call against the hook rules and nudges (run by the hooks) |
@@ -243,7 +243,7 @@ dydo has no OpenCode init mode.
 | `dydo help` | Print the command summary |
 
 Options, examples and exit codes are in the
-[command reference](https://github.com/bodnarbalazs/dydo/blob/master/dydo/reference/dydo-commands.md).
+[command reference](https://github.com/BalazsOrg/dydo/blob/master/dydo/reference/dydo-commands.md).
 
 ## License
 

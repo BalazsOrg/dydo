@@ -105,10 +105,7 @@ public static partial class GuardCommand
 
     private static readonly HashSet<string> SearchTools = new(StringComparer.OrdinalIgnoreCase) { "glob", "grep", "agent" };
 
-    // bash/powershell are Claude's shell tools; shell_command/exec/local_shell/unified_exec are
-    // Codex's, one per mode (issue 0295). Without Codex's names the call reaches the guard but never
-    // the shell analyzer, so off-limits, dangerous-bash and git-safety silently do not bind. Keep in
-    // lockstep with InitCommand.CodexShellTools, which puts the same names in the hook matcher.
+    // QUIRK(Codex): shell calls have come as Bash and as shell_command, and a name missing here or in the hook matcher is never guarded.
     private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
         { "bash", "powershell", "shell_command", "exec", "local_shell", "unified_exec" };
 
@@ -141,7 +138,7 @@ public static partial class GuardCommand
         bool HasCliArgs, string? AgentId, string? AgentType,
         IReadOnlyList<WriteTarget> WriteTargets, string? Cwd, string? HookEventName,
         string? Host, bool FromCodex, string? ToolCwd,
-        IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect);
+        IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect, bool InputTimedOut);
 
     // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
     // reads its payload from stdin and answers as a hook.
@@ -157,7 +154,8 @@ public static partial class GuardCommand
         IReadOnlyList<string>? commandArgv = null;
         ShellDialect? envelopeDialect = null;
 
-        if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json) && json != null)
+        var timedOut = false;
+        if (!hasCliArgs && TryReadStdinJson(stdinWait ?? TimeSpan.FromMilliseconds(500), out var json, out timedOut) && json != null)
         {
             try
             {
@@ -202,7 +200,7 @@ public static partial class GuardCommand
             action ?? cliAction ?? "edit",
             bashCommand ?? cliCommand,
             toolName, sessionId, searchPath, hasCliArgs,
-            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect);
+            agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect, timedOut);
     }
 
     // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
@@ -268,7 +266,9 @@ public static partial class GuardCommand
 
         if (!ctx.HasCliArgs && string.IsNullOrEmpty(ctx.SessionId))
         {
-            Console.Error.WriteLine("BLOCKED: No session_id in hook input.");
+            Console.Error.WriteLine(ctx.InputTimedOut
+                ? "BLOCKED: The guard timed out waiting for hook input. Submit the same call again."
+                : "BLOCKED: No session_id in hook input.");
             return ExitCodes.ToolError;
         }
 
@@ -381,7 +381,7 @@ public static partial class GuardCommand
         if (context.ToolName == "enterplanmode" || context.ToolName == "exitplanmode")
         {
             Console.Error.WriteLine("BLOCKED: Dydo agents don't use Claude Code's built-in plan mode.");
-            Console.Error.WriteLine("  To plan: write a plan record into the repo or Linear, applying the Wayfinder or Code Writer skill.");
+            Console.Error.WriteLine("  Use the wayfinder or implement skill and record the plan in the repository or Linear.");
             return ExitCodes.ToolError;
         }
 

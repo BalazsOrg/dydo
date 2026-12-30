@@ -60,6 +60,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         var context = Context(noticed);
         Assert.Contains("A skill file carries a credit comment.", context);
         Assert.Contains("A skill file carries a comment.", context);
+        Assert.DoesNotContain("fails CI", context);
         Assert.Contains("A file you wrote is past the token limit", context);
         Assert.True(silent is { ExitCode: 0, Stdout: "", Stderr: "" }, $"exit {silent.ExitCode}\n{silent.Stdout}{silent.Stderr}");
     }
@@ -130,6 +131,20 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}\n{result.Stderr}");
         Assert.Null(Context(result));
         Assert.DoesNotContain("deadline", result.Stderr);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4850 a late hook payload was called a missing session")]
+    public void PreToolUse_OpenStdin_RefusesWithRetryAdvice()
+    {
+        var result = RunIn(Project(), "", Bound, "dotnet", Dydo(["guard", "--host", "claude"]));
+        Assert.Equal(0, result.ExitCode);
+        using var json = JsonDocument.Parse(result.Stdout);
+        var output = json.RootElement.GetProperty("hookSpecificOutput");
+        Assert.Equal("deny", output.GetProperty("permissionDecision").GetString());
+        var reason = output.GetProperty("permissionDecisionReason").GetString();
+        Assert.Contains("timed out", reason);
+        Assert.Contains("again", reason);
     }
 
     [SkippableFact]

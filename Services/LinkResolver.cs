@@ -14,12 +14,17 @@ public class LinkResolver : ILinkResolver
         if (link.Target.Length == 0)
             return ValidateAnchor(link.Anchor, sourceDoc);
 
+        return ResolveDocument(sourceDoc, link, allDocs, basePath) != null;
+    }
+
+    internal DocFile? ResolveDocument(DocFile sourceDoc, LinkInfo link, List<DocFile> allDocs, string basePath)
+    {
         var target = ResolveToRelativeKey(sourceDoc, link, basePath);
-        if (target == null) return false;
+        if (target == null) return null;
         if (_documents?.Docs != allDocs || _documents.BasePath != basePath)
             _documents = new DocumentLookup(allDocs, basePath);
         var targetDoc = _documents.Find(target);
-        return targetDoc != null && ValidateAnchor(link.Anchor, targetDoc);
+        return targetDoc != null && ValidateAnchor(link.Anchor, targetDoc) ? targetDoc : null;
     }
 
     public string? ResolveToRelativeKey(DocFile sourceDoc, LinkInfo link, string basePath)

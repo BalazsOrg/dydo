@@ -187,7 +187,7 @@ internal sealed record ArchivePlan(
         {
             current = Path.Combine(current, segment);
             walked.Add(segment);
-            // A missing path reports every attribute bit (-1), so existence is checked first.
+            // QUIRK(.NET): a missing path reports every attribute bit, so it looks like a link.
             var info = new FileInfo(LinkSafeDelete.Extended(current));
             if ((int)info.Attributes != -1 && LinkSafeDelete.IsLink(info))
                 return new ArchiveLink(string.Join('/', walked),

@@ -148,7 +148,7 @@ PR title, and the trailers `Dydo-Merge: dydo <version>; build <id>; commit <sha>
 `Reviewed-Candidate` is the commit the PASS names. `Dydo-Merge` names the build that ran: its id is
 the module version id the compiler derives from the assembly's content, and its commit is HEAD at the build,
 which says nothing of uncommitted changes, or `unknown` without a git checkout. A conflict (`409`) is
-refused, to be resolved on the ticket branch by the change's own captain, and the resolution gets a new Review ([Linear Workspace Standard](./linear-workspace-standard.md#tickets)).
+refused, to be resolved on the ticket branch by the change's own captain, and the resolution gets a new Review ([Linear Workspace Standard](./linear-workspace-standard.md)).
 
 Stdout is the merge receipt:
 `merged PR #<n> (<sha12>) into <base> at <pin12> as <merge12>; PR marked merged: yes|pending|unverified`,

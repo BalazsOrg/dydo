@@ -177,7 +177,7 @@ internal sealed partial class PullRequestMerge
     private string? DefaultNamed(string name, string defaultBranch) =>
         new[] { defaultBranch, _checkout.OriginHead }.FirstOrDefault(named => string.Equals(named, name, StringComparison.OrdinalIgnoreCase));
 
-    // The tip comes from the branch ref: a PR's base.sha can be stale long after the branch advanced.
+    // QUIRK(GitHub): a pull request's base SHA can be stale; only the branch ref tells the tip.
     private MergeStop Closed() => MergeStop.Refused($"PR #{_number} is closed");
 
     private MergeStop OffThePin(string name, string tip) =>
@@ -222,9 +222,7 @@ internal sealed partial class PullRequestMerge
             Console.WriteLine($"warning: {_checkout.Origin.FullName}'s default branch changed during the run, from {defaultBranch} to {current}");
     }
 
-    // GitHub marks a PR merged asynchronously, so a good write can still read merged:false at first. Each
-    // answer decides: true is yes, a failed read is unverified, and false is read again after a pause until
-    // the pauses run out, then pending. It only reads, and never reports no after a successful write.
+    // QUIRK(GitHub): it marks a pull request merged some time after the merge, so a good write can still read as not merged.
     private string MarkedMerged()
     {
         for (var attempt = 0; ; attempt++)

@@ -48,7 +48,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         var (tree, snapshot, plan) = (work.Tree, work.Snapshot, work.Plan);
         ThrowIfLinked();
         var name = Path.GetFileName(entry);
-        // git rm --cached leaves a file that is both a tracked deletion and an untracked or ignored file: one copy is enough.
+        // QUIRK(Git): after rm --cached a file is both a tracked deletion and an untracked file.
         var elsewhere = plan.Untracked.Concat(plan.Evidence).Concat(plan.Ignored).ToHashSet(StringComparer.Ordinal);
         var staging = Path.Combine(_root, ".incomplete-" + name + "-" + Guid.NewGuid().ToString("N")[..8]);
         string? anchor = null;
@@ -127,7 +127,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
                 throw new InvalidDataException($"Archived file is missing or damaged: {file.Kind}/{file.Path}");
         }
 
-        if (manifest.Files!.Any(file => file.Kind == "tracked") && !File.Exists(TrackedPatch(entry)) && !File.Exists(StagedPatch(entry)))
+        // A newer entry names its trees, which only its patches make. It has no patch when Git sees no change in its files.
+        if (manifest.WorkingTree == null && manifest.Files!.Any(file => file.Kind == "tracked") && !File.Exists(TrackedPatch(entry)) && !File.Exists(StagedPatch(entry)))
             throw new InvalidDataException("Archived patch is missing");
         var trees = UncommittedSnapshot.Of(directory, manifest.Head!, entry, manifest);
         if ((manifest.WorkingTree ?? trees.WorkingTree) == trees.WorkingTree && (manifest.StagedTree ?? trees.StagedTree) == trees.StagedTree)
@@ -197,7 +198,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         foreach (var folder in new[] { Path.GetDirectoryName(_former)!, _former, Path.GetDirectoryName(_root)!, _root })
         {
             var info = new FileInfo(LinkSafeDelete.Extended(folder));
-            // A missing path reports every attribute bit (-1), so existence is checked first.
+            // QUIRK(.NET): a missing path reports every attribute bit, so it looks like a link.
             if ((int)info.Attributes != -1 && LinkSafeDelete.IsLink(info))
                 throw new IOException($"{folder} is a link, and dydo archive does not follow it out of the git directory; "
                     + "replace it with a real folder");
@@ -273,8 +274,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         }
     }
 
-    // The patch holds what Git makes of a file (LFS, line endings, ident), so the file's own bytes are kept beside it.
-    // A path behind a link has none: a folder replaced by a link leads out of the worktree.
+    // QUIRK(Git): a patch holds what git makes of a file, line endings and LFS included, not the bytes on disk.
     private static bool HasOwnBytes(string worktree, string path) =>
         File.Exists(LinkSafeDelete.Extended(Path.Combine(worktree, path))) && ArchivePlan.LinkOnPath(worktree, path) == null;
 

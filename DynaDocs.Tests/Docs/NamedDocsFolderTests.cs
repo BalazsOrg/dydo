@@ -21,6 +21,8 @@ public sealed class NamedDocsFolderTests : IDisposable
 
     [Theory]
     [Trait("Job", "trap: DYD-5111 fix and index wrote to an unrelated docs/, and graph answered from it, when the folder dydo.json names was missing or had no index.md")]
+    [InlineData(false, "fix", "docs/guides/a.md")]
+    [InlineData(false, "index", "docs")]
     [InlineData(false, "fix")]
     [InlineData(false, "fix", "docs")]
     [InlineData(false, "index")]
@@ -57,13 +59,10 @@ public sealed class NamedDocsFolderTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "edge: DYD-5111 a folder or file given by hand is still used, and so is docs/ when no folder is named")]
-    [InlineData(Named, "index", "docs")]
-    [InlineData(Named, "fix", "docs/guides/a.md")]
+    [Trait("Job", "edge: DYD-5111 docs/ is used when no folder is named")]
     [InlineData(Unnamed, "fix")]
-    [InlineData(Unnamed, "index")]
     [InlineData(Unnamed, "graph", "stats")]
-    public void DocsIsUsed_WhenItIsAskedFor_OrNoFolderIsNamed(string config, params string[] command)
+    public void DocsIsUsed_WhenNoFolderIsNamed(string config, params string[] command)
     {
         _docs.WriteFile("dydo.json", config);
 
@@ -91,9 +90,9 @@ public sealed class NamedDocsFolderTests : IDisposable
         _docs.Expect(0, "graph", "docs/guides/b.md", "--incoming");
         _docs.Expect(0, "graph", "stats");
         var before = File.ReadAllText(_docs.At("docs/index.md"));
-        _docs.Expect(0, "index");
+        _docs.Expect(2, "index");
 
-        Assert.NotEqual(before, File.ReadAllText(_docs.At("docs/index.md")));
+        Assert.Equal(before, File.ReadAllText(_docs.At("docs/index.md")));
         Assert.False(_docs.Exists("index.md"));
     }
 

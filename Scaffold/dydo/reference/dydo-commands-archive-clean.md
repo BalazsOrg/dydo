@@ -47,13 +47,15 @@ failed worktree always keeps its branch, and its line says so.
   begun in a tracked folder, and every one of these inside another. Work is a staged, unstaged, hidden or
   untracked change, or a commit that a HEAD or any ref names, except `refs/remotes/` and `refs/prefetch/`, which only copy what a remote held.
   It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
-  So is a linked worktree that such a repository has outside this one, which would lose its repository.
+  So is what a paused rebase, a stopped `git am` or another unfinished Git operation in one holds, and the part of a committed file that a filter leaves out.
+  So is a linked worktree that such a repository has outside this one, which would lose its repository. A locked worktree of another repository keeps the worktree too.
   Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
   The same goes for a repository inside that is set to read its files from another place (`core.worktree`, `core.bare`, `commondir`).
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
   one that does not answer [in time](./dydo-commands-worktrees.md#dydo-archive) keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
-  hidden by `assume-unchanged` or `skip-worktree` included; untracked files; files ignored one by one, such as `.env`, in every folder;
+  hidden by `assume-unchanged` or `skip-worktree` and files outside a sparse checkout included; every other tracked file with bytes that Git would not write again,
+  as when a clean filter leaves the outputs of a notebook out, also when `git status` calls it unchanged (other line endings alone do not count); untracked files; files ignored one by one, such as `.env`, in every folder;
   dydo's ignored evidence under `<root>/agents/` for every dydo root (the one
   `dydo.json` names at HEAD, the one the worktree's `dydo.json` names, and `dydo`); and the commits nothing else will hold.
   Those are the commits that the worktree's HEAD, its `refs/worktree/` and their logs name, and a branch this run deletes with its log, unless a branch the run leaves, a tag

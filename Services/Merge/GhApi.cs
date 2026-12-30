@@ -78,7 +78,7 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
             : new GitHubReply(code, json, error);
     }
 
-    // gh also exits 1 for GraphQL errors, which come in a whole answer. Only a 204 has no body.
+    // QUIRK(gh): it also exits 1 for GraphQL errors, which come in a whole answer.
     private static string? Broken(int code, JsonNode? json, int exitCode, string error, bool graphQl)
     {
         if (exitCode != 0 && !(graphQl && exitCode == 1 && GitHubJson.Items(json, "errors").Any()))
