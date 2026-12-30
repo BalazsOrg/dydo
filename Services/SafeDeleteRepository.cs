@@ -231,9 +231,9 @@ internal sealed class SafeDeleteRepository
             throw new InvalidDataException("Ambiguous local branch spelling; use the exact canonical ref name");
     }
 
-    /// <summary>The file or folder that says a merge, of notes too, a rebase, bisect or other Git command is under way, or null.</summary>
+    /// <summary>The file or folder that says a merge, of notes too, a rebase, bisect or other Git command is under way, or null. Git leaves REBASE_HEAD behind when a rebase is over, so that says nothing.</summary>
     internal static string? InProgress(string gitDirectory) =>
-        new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "BISECT_START", "rebase-merge", "rebase-apply", "sequencer", "NOTES_MERGE_REF", "index.lock", "HEAD.lock" }
+        new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START", "rebase-merge", "rebase-apply", "sequencer", "NOTES_MERGE_REF", "index.lock", "HEAD.lock" }
             .FirstOrDefault(name => File.Exists(Path.Combine(gitDirectory, name)) || System.IO.Directory.Exists(Path.Combine(gitDirectory, name)));
 
     internal static void SupportedState(string cwd)
