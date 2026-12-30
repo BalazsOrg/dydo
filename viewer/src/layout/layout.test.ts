@@ -48,8 +48,7 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above,
     expect(Math.min(...star.map((id) => at(id).y))).toBeGreaterThan(Math.max(...beside.map((id) => at(id).bottom)));
   });
 
-  // Job: contract: DYD-5204, point 2 (one day's tickets as a block four or five wide, never one long column)
-  it('puts the unlinked tickets of one day in one block, at least four wide, right of the day before', async () => {
+  it('contract: DYD-5204, point 2 (one day\'s tickets as a block four or five wide, never one long column) | puts the unlinked tickets of one day in one block, at least four wide, right of the day before', async () => {
     const day = (on: number, count: number) => Array.from({ length: count }, (_, index) => ({ ...opened(`d${String(on)}-${String(index)}`, on, parent), createdAt: `2026-12-0${String(on)}T1${String(index % 10)}:00:00` }));
     const [first, second] = [day(3, 10), day(4, 9)];
     const { at, flow } = await drawn(makeGraph([...above, ...first, ...second]), false, map);

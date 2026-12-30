@@ -128,8 +128,7 @@ describe('map nodes', () => {
     document.removeEventListener('click', select);
   });
 
-  // Job: contract: DYD-5204, point 5 (how much inside is closed, in review, in progress and not started, with the numbers)
-  it('says how far the work inside a plate is, as a bar and in numbers', () => {
+  it('contract: DYD-5204, point 5 (how much inside is closed, in review, in progress and not started, with the numbers) | says how far the work inside a plate is, as a bar and in numbers', () => {
     draw({ ...base, ...holding, expanded: false }, true);
     expect(document.querySelector('.plate')?.className).toBe('plate collapsed selected');
     expect(screen.getByRole('img', { name: '4 inside: 2 closed, 1 in progress, 1 not started' })).toBeTruthy();
@@ -141,8 +140,7 @@ describe('map nodes', () => {
     ]);
   });
 
-  // Job: contract: DYD-5204, point 6 (everything inside closed under an open ticket is visible, and so is a status Linear does not have)
-  it('asks for a look at an open ticket with everything inside closed, and says when its status is not Linear\'s own', () => {
+  it('contract: DYD-5204, point 6 (everything inside closed under an open ticket is visible, and so is a status Linear does not have) | asks for a look at an open ticket with everything inside closed, and says when its status is not Linear\'s own', () => {
     const inside = { closed: 3, review: 0, running: 0, waiting: 0, total: 3, state: base.issue.state };
     draw({ ...base, ...holding, inside });
     draw({ ...base, ...holding, inside, issue: makeIssue('b', { type: 'completed' }), closed: true });

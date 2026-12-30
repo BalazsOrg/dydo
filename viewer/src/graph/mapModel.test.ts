@@ -54,8 +54,7 @@ describe('buildMapModel levels (DYD-5204, points 3 and 4)', () => {
     expect(kinds(buildMapModel(makeGraph([makeIssue('A', { parentId: 'elsewhere' })]), topOnly))).toEqual({ A: 'issue' });
   });
 
-  // Job: trap: DYD-5262, a blocking link between a ticket and one inside it was on no map at all
-  it('draws no arrow between a ticket and one inside it, but names each blocking link where either stands', () => {
+  it('trap: DYD-5262, a blocking link between a ticket and one inside it was on no map at all | draws no arrow between a ticket and one inside it, but names each blocking link where either stands', () => {
     // C, in B in P, and B itself block P; P blocks A2, which blocks it back. X is linked to nothing.
     const open = [...tree, makeIssue('A2', { parentId: 'P' })];
     const graph = makeGraph(open, [blocks('C', 'P'), blocks('B', 'P'), blocks('P', 'A2'), blocks('A2', 'P'), blocks('P', 'A')]);
@@ -173,8 +172,7 @@ describe('buildMapModel edges', () => {
     expect(model.edges).toEqual([{ id: 'blocks:P->X', type: 'blocks', source: 'P', target: 'X', muted: false }]);
   });
 
-  // Job: contract: DYD-5204, point 7 (old closed tickets stay out of the way, and a blocker out of view leaves a small sign)
-  it('names a closed blocker from outside on the card it blocked, and does not draw it', () => {
+  it('contract: DYD-5204, point 7 (old closed tickets stay out of the way, and a blocker out of view leaves a small sign) | names a closed blocker from outside on the card it blocked, and does not draw it', () => {
     const outside = makeIssue('E', { type: 'completed', project: null });
     const old = { identifier: 'T-9', title: 'Closed long ago' };
     const issues = tree.map((issue) => (issue.id === 'B' ? { ...issue, closedBlockers: [old] } : issue));
@@ -199,9 +197,7 @@ describe('buildMapModel edges', () => {
 });
 
 describe('the columns of a level', () => {
-  // Job: trap: DYD-4685 and DYD-4696, two forms of this step stopped the page on this shape for 26 seconds and longer. It
-  // takes about a tenth of a second, against the runner's limit of 5 seconds.
-  it('stand every late blocker of a long chain right before the first ticket it blocks, also behind a long side chain', () => {
+  it('trap: DYD-4685 and DYD-4696, two forms of this step stopped the page on this shape for 26 seconds and longer, where a tenth of a second is due | stand every late blocker of a long chain right before the first ticket it blocks, also behind a long side chain', () => {
     // Named so that the late blockers come last, as the newest: only then did the step go over the side chain again for each.
     const named = (letter: string, length: number) => Array.from({ length }, (_, index) => `${letter}${String(index).padStart(4, '0')}`);
     const [chain, side, late] = [named('a', 1200), named('b', 600), named('c', 600)];
@@ -215,15 +211,13 @@ describe('the columns of a level', () => {
     expect(late.map((id) => columns?.get(id))).toEqual(late.map((_, index) => firstBlocked(index) - 1));
   });
 
-  // Job: trap: DYD-4726, a ticket gave up on more than 64 others behind it, and a piece that gains only as a whole stayed at
-  // the start. Their lines then crossed the whole chain, and the map took up to minutes to draw or was not drawn at all.
   it.each([
     ['behind one ticket', [['hub', 27], ['row0-', 28]], 0],
     ['in rows of three behind one', [['hub', 25], ['row0-', 26], ['row1-', 27], ['row2-', 28]], 0],
     ['behind another such row', [['hub', 25], ['row0-', 26], ['second', 27], ['row1-', 28]], 0],
     ['all blocking the one before the end', [['row0-', 27], ['join', 28]], 0],
     ['which first come up to a row of ten that blocks the same ticket', [['hub', 26], ['row0-', 27], ['join', 28]], 10],
-  ] as [string, [string, number][], number][])('stand 80 tickets off a chain of 30 right before its end, %s', (_, due, slow) => {
+  ] as [string, [string, number][], number][])('trap: DYD-4726, a ticket gave up on more than 64 others behind it and a piece that gains only as a whole stayed at the start, so their lines crossed the whole chain and the map took minutes to draw, if at all | stand 80 tickets off a chain of 30 right before its end, %s', (_, due, slow) => {
     const row = (name: string, length: number) => Array.from({ length }, (_id, index) => `${name}${String(index)}`);
     const inARow = (ids: string[]) => ids.slice(1).map((id, index) => blocks(ids[index] ?? '', id));
     const [chain, beside] = [row('chain', 30), row('slow', slow)];

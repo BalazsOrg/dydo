@@ -46,8 +46,7 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     expect([path(), at()]).toEqual([['Project One'], null]);
   });
 
-  // Job: trap: DYD-5280, an address copied after a refresh still named tickets that had left the Project
-  it('drops from the address what a fresh read no longer has, and nothing else', async () => {
+  it('trap: DYD-5280, an address copied after a refresh still named tickets that had left the Project | drops from the address what a fresh read no longer has, and nothing else', async () => {
     const wide = makeGraph([...deep.issues, makeIssue('Q'), makeIssue('q', { parentId: 'Q' }), makeIssue('A2', { parentId: 'P' })], [...deep.relations, blocks('E', 'D')], [makeIssue('E', { project: null })]);
     served.graph = () => json(wide);
     open('?team=team-1&project=project-1&at=P&focus=A2&expanded=A&expanded=Q');
@@ -74,8 +73,7 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     expect(window.location.search).toBe('?team=team-1&project=project-1&focus=X');
   });
 
-  // Job: trap: DYD-5262, the head of a ticket's own map kept quiet about what blocks the ticket from inside
-  it('names in the head what the ticket waits for, inside it too, three by name and the rest as a number', async () => {
+  it('trap: DYD-5262, the head of a ticket\'s own map kept quiet about what blocks the ticket from inside | names in the head what the ticket waits for, inside it too, three by name and the rest as a number', async () => {
     const inside = ['A', 'B', 'C', 'D'].map((id) => makeIssue(id, { parentId: 'P' }));
     served.graph = () => json(makeGraph([makeIssue('P'), ...inside.toReversed(), makeIssue('X')], inside.map(({ id }) => blocks(id, 'P'))));
     open('?team=team-1&project=project-1&at=P');

@@ -70,8 +70,7 @@ describe('MapCanvas viewport', () => {
     expect(fitView.mock.calls).toEqual([[WHOLE]]);
   });
 
-  // Job: contract: DYD-5204, points 2 and 7 (time runs to the right, and recent work counts most)
-  it('shows the newest end of a map too big to read whole, unless a card is focused', () => {
+  it('contract: DYD-5204, points 2 and 7 (time runs to the right, and recent work counts most) | shows the newest end of a map too big to read whole, unless a card is focused', () => {
     const big = { x: 0, y: 0, width: 20000, height: 1400 };
     getNodesBounds.mockReturnValueOnce(big).mockReturnValueOnce({ ...big, x: 19000, y: 200, width: 1000 });
     const { unmount } = render(canvas(null, 0));
