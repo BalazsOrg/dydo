@@ -3,14 +3,15 @@
 # Starts what is about to be published, from the very files, because reading a file cannot prove that it starts:
 #   the package `dotnet tool` picks for this machine, the archive, and on Linux the packages that run on the installed .NET.
 set -euo pipefail
+# shellcheck source=lint/release-machine.sh
+. "$(dirname "$0")/release-machine.sh"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 packages="$(cd "$1" && pwd)"
 archive="${2:-}"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
-# `dydo init` may add its completion to the user's shell profile, and a NuGet cache could hold another dydo of this version.
-export HOME="$scratch/home"
-mkdir "$HOME"
+# A NuGet cache of the user's could hold another dydo of this version.
+own_home "$scratch"
 
 # The guard must refuse, and `init all` and `check` load the libraries that a guard call does not. dydo warns on a .NET it takes
 # for an old one, and its network commands refuse there, so it must warn exactly where the .NET is old: <warnings> is 0 or 1.
@@ -21,8 +22,9 @@ start() {
   if (cd "$project" && git init -q && "$@" version 2> "$project.stderr" &&
     [ "$(grep -c '^WARNING: ' "$project.stderr")" = "$warnings" ] &&
     echo '{"session_id":"start-tool","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf /"}}' |
-    "$@" guard --host claude | grep '"permissionDecision":"deny"' >/dev/null &&
-    "$@" init all >/dev/null && "$@" check >/dev/null); then
+    "$@" guard --host claude | is_refusal &&
+    # With a shell it does not know, dydo adds its completion to no profile.
+    SHELL=none "$@" init all >/dev/null && "$@" check >/dev/null); then
     echo "start-tool: $name starts, and its guard refuses"
   else
     echo "start-tool: $name does not work on $(uname -sm)" >&2
@@ -67,3 +69,4 @@ if [ "$(uname -s)" = Linux ]; then
     start "dydo.$platform on .NET $oldest" 1 "$scratch/dotnet-$oldest/dotnet" "$program"
   done
 fi
+profiles_untouched || { echo "start-tool: a shell profile outside this check's own folder was changed" >&2; exit 1; }
