@@ -77,9 +77,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo test`** runs your tests through DYTEST, if you have it installed (see below).
 - **`dydo check`** finds more: a docs folder that isn't there, a folder name such as `api.V2_Draft`, a date that is no real day.
   A page it can't parse no longer stops it. It names that page and checks the others.
-  Without a project or indexed docs it exits `2`. It checks links to package READMEs and, like
-  `dydo graph`, follows reference links. It skips footnote markers and task checkboxes.
-  Heading anchors keep code and emphasis.
+  Without a project or indexed docs it exits `2`. It checks links to package READMEs.
+  Heading anchors keep the words in inline code and emphasis.
   Empty fences no longer hide links. Examples and comments cannot supply a title.
   Warnings name duplicate decision keys and the actual path of `files-off-limits.md`.
   Even with inherited docs, `check --base` and `pr-ready` compare the linked branch.
