@@ -78,6 +78,6 @@ public static class ClaudeGuardWiring
     {
         Severity = "warning",
         File = SettingsPath,
-        Message = $"Claude agents run without the dydo guard: {detail}"
+        Message = $"Cannot confirm the dydo guard for a fresh clone because {detail} Local settings were not checked."
     };
 }

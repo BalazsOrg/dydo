@@ -12,6 +12,27 @@ public static partial class InitCommand
 {
     private const string ClaudeSettings = ".claude/settings.json";
 
+    private static void CheckClaudeFiles(string projectRoot)
+    {
+        var shared = PathContainment.Real(ClaudeSettings, projectRoot);
+        var local = PathContainment.Real(ClaudeSettingsEntry, projectRoot);
+        const string advice = $"{ClaudeSettings} and {ClaudeSettingsEntry} must be separate files so the allow list stays local. Separate them, then repeat the same command.";
+        if (PathContainment.Same(shared, local))
+            throw new InvalidDataException(advice);
+
+        if (!File.Exists(shared) || !File.Exists(local) || new FileInfo(shared).Length != new FileInfo(local).Length)
+            return;
+        try
+        {
+            using var exclusive = File.OpenHandle(local, FileMode.Open, FileAccess.Read, FileShare.None);
+            using var other = File.OpenHandle(shared);
+        }
+        catch (IOException ex)
+        {
+            throw new InvalidDataException($"Close any open settings files. {advice}", ex);
+        }
+    }
+
     private static string? EditClaudeSettings(JsonObject root)
     {
         const string relativePath = ClaudeSettings;
@@ -78,6 +99,8 @@ public static partial class InitCommand
         "PowerShell(dydo:*)",
         "Bash(dydo clean:*)",
         "PowerShell(dydo clean:*)",
+        "Bash(dydo archive clean:*)",
+        "PowerShell(dydo archive clean:*)",
         "Bash(dydo merge:*)",
         "PowerShell(dydo merge:*)"
     };

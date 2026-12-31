@@ -92,7 +92,7 @@ public static partial class InitCommand
     private static void ScaffoldProject(DydoConfig config,
         string projectRoot, string[] integrations)
     {
-        if (!WriteEntryPoint(projectRoot))
+        if (!WriteEntryPoint(projectRoot, config.Structure.Root))
             ConsoleOutput.WriteWarning("  ! Kept your existing AGENTS.md. If it has no link to the docs, add [dydo/index.md](dydo/index.md).");
         if (integrations.Contains("claude"))
             ReconcileClaudeEntryFiles(projectRoot);
@@ -152,15 +152,16 @@ public static partial class InitCommand
             var projectRoot = Path.GetDirectoryName(configPath)!;
             var integrations = ExpandIntegrations(integration);
             var config = configService.LoadConfig(projectRoot);
+            var docsRoot = ConfigFileLocator.RootFolder(config?.Structure.Root ?? "");
             var hostSettings = CheckedHostSettings(projectRoot, integrations);
 
             if (integrations.Contains("claude") || integrations.Contains("codex"))
-                WriteEntryPoint(projectRoot);
+                WriteEntryPoint(projectRoot, docsRoot);
 
             if (integrations.Contains("claude"))
                 ReconcileClaudeEntryFiles(projectRoot);
 
-            UpdateGitignore(projectRoot, ConfigFileLocator.RootFolder(config?.Structure.Root ?? ""), integrations);
+            UpdateGitignore(projectRoot, docsRoot, integrations);
 
             var pendingConfig = config != null && integrations.Any(name => !config.Integrations.GetValueOrDefault(name))
                 ? config
@@ -221,6 +222,7 @@ public static partial class InitCommand
         var edits = new List<Func<HostSetting?>>();
         if (integrations.Contains("claude"))
         {
+            CheckClaudeFiles(projectRoot);
             edits.Add(() => PrepareJsonSettings(projectRoot, ClaudeSettingsEntry, EditClaudeLocalSettings));
             edits.Add(() => PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings));
         }
@@ -249,7 +251,7 @@ public static partial class InitCommand
         if (integrations.Contains("codex"))
         {
             WriteCodexRules(projectRoot);
-            Console.WriteLine("  - Codex hooks configured");
+            Console.WriteLine("  ✓ Codex hooks configured");
         }
         foreach (var warning in ValidationService.IgnoredHooks(projectRoot, integrations))
             ConsoleOutput.WriteWarning($"  ! {warning.File}: {warning.Message}");
@@ -257,7 +259,8 @@ public static partial class InitCommand
 
     private static void WriteHostSetting(HostSetting setting, string projectRoot)
     {
-        string[] others = setting.Path == Path.Combine(projectRoot, CodexHooks) ? [ClaudeSettings, ClaudeSettingsEntry] : [CodexHooks];
+        var others = new[] { ClaudeSettings, ClaudeSettingsEntry, CodexHooks }
+            .Where(other => Path.Combine(projectRoot, other) != setting.Path);
         var before = others.Select(other => (Name: other, Content: ContentOf(Path.Combine(projectRoot, other)))).ToList();
         var original = ContentOf(setting.Path);
         Directory.CreateDirectory(Path.GetDirectoryName(setting.Path)!);
@@ -267,7 +270,7 @@ public static partial class InitCommand
         if (original == null || shared == null)
             return;
         File.WriteAllBytes(setting.Path, Convert.FromBase64String(original));
-        throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file, which cannot hold each host's own guard hook. It is as it was. Make them two files, then repeat the same command.");
+        throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file. It is as it was. Make them two files, then repeat the same command.");
     }
 
     private static string? ContentOf(string path)
@@ -308,19 +311,21 @@ public static partial class InitCommand
 
         var original = StoredText.Read(gitignorePath);
         var stored = original?.Text ?? "";
+        var lines = stored.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
+        var newline = stored.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var content = stored;
 
         foreach (var (comment, entry) in sections)
         {
-            if (content.Contains(entry))
+            if (lines.Contains(entry) || lines.Contains("!" + entry))
                 continue;
 
             if (content.Length > 0 && !content.EndsWith('\n'))
-                content += '\n';
+                content += newline;
             if (content.Length > 0)
-                content += '\n';
+                content += newline;
 
-            content += $"{comment}\n{entry}\n";
+            content += $"{comment}{newline}{entry}{newline}";
         }
 
         if (content == stored)
@@ -341,9 +346,9 @@ public static partial class InitCommand
         return true;
     }
 
-    private static bool WriteEntryPoint(string projectRoot) =>
+    private static bool WriteEntryPoint(string projectRoot, string docsRoot) =>
         WriteIfNotExists(
             Path.Combine(projectRoot, "AGENTS.md"),
-            () => ScaffoldTree.EntryPoint(Path.GetFileName(projectRoot)),
+            () => ScaffoldTree.EntryPoint(Path.GetFileName(projectRoot), docsRoot),
             "AGENTS.md (entry point)");
 }

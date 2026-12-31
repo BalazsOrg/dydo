@@ -31,7 +31,7 @@ public static class ValidateCommand
         List<ValidationIssue> issues;
         try
         {
-            issues = new ValidationService(checkIgnoredHooks: true).ValidateSystem(basePath);
+            issues = ValidationService.ValidateSystem(basePath, checkIgnoredHooks: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

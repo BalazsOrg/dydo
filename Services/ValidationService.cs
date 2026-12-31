@@ -3,9 +3,11 @@ namespace DynaDocs.Services;
 using System.Text.RegularExpressions;
 using DynaDocs.Models;
 
-public class ValidationService(bool checkIgnoredHooks = false) : IValidationService
+public class ValidationService : IValidationService
 {
-    public List<ValidationIssue> ValidateSystem(string basePath)
+    public List<ValidationIssue> ValidateSystem(string basePath) => ValidateSystem(basePath, checkIgnoredHooks: false);
+
+    internal static List<ValidationIssue> ValidateSystem(string basePath, bool checkIgnoredHooks)
     {
         var issues = new List<ValidationIssue>();
 
