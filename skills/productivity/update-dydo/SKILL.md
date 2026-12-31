@@ -17,15 +17,12 @@ user to handle, like protected files, and continue.
 Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
 `dydo adopt`, and the CLI install and protected-file merges need the user.
 
-**Choose the safe way yourself.** Where a step leaves a choice, keep what the project has: its edited
-text, its files and folders, its settings. Say so in the report and go on; the user can change it any
-time. Ask only about where local rules go when retiring or rewriting a skill or page, applying
-protected changes (including the entry file and `dydo.json`), trusting changed hooks, their
-own files over the token limit and changes outside the project, such as a shared host profile.
-Ask for these together, in as few turns as the
-steps allow. **In Linear,** add missing labels and label groups yourself, and the Linear projects an
-Upgrade step tells you to create, and report them. Ask before you rename, delete or move anything
-there, and leave the ticket statuses to the user.
+**Choose the safe way yourself.** When free to choose, keep the project's edits, files, folders
+and settings. Report the choice and continue. Ask only about newly drafted principle text, local
+rule destinations, protected edits (including the entry file and `dydo.json`), hook trust,
+over-limit project files and changes outside the project, such as a shared host profile.
+**In Linear,** add missing labels and label groups. Create projects only as Upgrade steps
+direct. Report both. Ask before renaming, deleting or moving anything. Leave statuses to the user.
 
 Report to the user even if you stop early. In every report, including step 4's "current" message,
 name the comparison release or explain why you couldn't identify it. Use only the evidence you
@@ -123,8 +120,12 @@ changes as outstanding. Limit "current" to files you proved current against that
    merge results, after step 6; on `init` output or the new wiring, after step 7; else before step 6.
 6. **Merge** file by file. Skip all paths step 4 holds or the user chose to keep.
 
-   Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
-   and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
+   **Principles.** Verbatim imports and unchanged local text are automatic. If you compose
+   principle text during the merge, keep the draft outside the project. Get the project owner's
+   approval of its exact text before writing it, activating or adopting the update.
+
+   Merge each proven file three ways using step 4's base, the project as ours and the new tag
+   as theirs. Include upstream deletions.
 
    Normalise line endings to LF first; a CRLF checkout against `git show`'s LF otherwise reads as
    an edit on every line. Write each result back with the project file's line endings.
@@ -184,7 +185,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    with the ticket or the reason. Write an entry only on the user's yes. Move or drop, without
    asking, the entry of a file the update moved or removed.
 
-   **Ask once.** Group rule choices, protected diffs and over-limit files with sizes and proposals.
+   **Ask once.** Group principle drafts, rule choices, protected diffs and over-limit files
+   with sizes and proposals.
 7. **Activate** the update's own checkout. In every checkout, including after landing, if
    `AGENTS.md` is absent by choice or awaiting a decision, defer activation and adoption.
    `--join` would recreate it. Report the block and stop.
