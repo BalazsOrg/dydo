@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -14,6 +15,7 @@ public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
         $"{Ours} --dry-run; git push origin HEAD:main");
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 061 §7 (a raw merge or a push to the default branch is refused behind dydo merge on the same line too)")]
     [Trait("Job", "contract: DR 061 §7 (a raw merge or a push to the default branch is refused behind dydo merge on the same line too)")]
     [MemberData(nameof(AfterDydoMerge))]
     public async Task ARawRouteBehindDydoMerge_IsRefused(string lane, string command)
@@ -25,6 +27,7 @@ public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("the refusal names dydo merge's route into the default branch, what waits for the user's click there and what does not")]
     [Trait("Job", "contract: DYD-1207 (the refusal names dydo merge's route into the default branch, what waits for the user's click there and what does not)")]
     public async Task ARefusedMerge_NamesTheRouteIntoTheDefaultBranch()
     {

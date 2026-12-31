@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Docs;
 using System.Text;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class RepositoryGateTests : IDisposable
 {
@@ -45,6 +46,7 @@ public sealed class RepositoryGateTests : IDisposable
     public void Dispose() => LinkSafeDelete.DeleteTree(_gitHome);
 
     [Fact]
+    [Feature("dydo.assurance"), UnitTest(needs: "an isolated checkout and its tracked files", notBuilt: "the release tool does not run the repository checks"), Trap("a failed config write leaked the new Git home before the caller could dispose it")]
     [Trait("Job", "trap: DYD-3351 a failed config write leaked the new Git home before the caller could dispose it")]
     public void FailedConfigWrite_RemovesOnlyTheNewHome()
     {
@@ -55,6 +57,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.assurance"), UnitTest(needs: "an isolated checkout and its tracked files", notBuilt: "the release tool does not run the repository checks"), Trap("a failed git init leaked the new repository before the caller could dispose it")]
     [Trait("Job", "trap: DYD-3351 a failed git init leaked the new repository before the caller could dispose it")]
     public void FailedGitInit_RemovesOnlyTheNewRepository()
     {
@@ -68,6 +71,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.assurance"), UnitTest(needs: "an isolated checkout and its tracked files", notBuilt: "the release tool does not run the repository checks"), Trap("a cleanup failure hid the original repository fixture setup error")]
     [Trait("Job", "trap: DYD-3619 a cleanup failure hid the original repository fixture setup error")]
     [InlineData(true)]
     [InlineData(false)]
@@ -100,6 +104,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(SkillComments)), Contract("DR 074 (no file under skills/ carries an HTML comment; credits live in third-party-notices/)")]
     [Trait("Job", "contract: DR 074 and DYD-1909 (no file under skills/ carries an HTML comment; credits live in third-party-notices/)")]
     public void NoSkillFileCarriesAComment()
     {
@@ -115,6 +120,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(SkillComments)), Contract("an HTML comment in a skill file fails the gate, wrapped or unclosed; in Markdown a comment shown in fenced code or an inline code span is an example and passes")]
     [Trait("Job", "contract: DYD-1909 (an HTML comment in a skill file fails the gate, wrapped or unclosed; in Markdown a comment shown in fenced code or an inline code span is an example and passes)")]
     [InlineData("SKILL.md", "<!-- dydo's doctrine here is DR 067. -->", 1)]
     [InlineData("SKILL.md", "Prose, then <!-- a note --> and more prose.", 1)]
@@ -147,6 +153,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(SkillComments)), Trap("the gate skipped an extensionless file, a UTF-16 file with or without a BOM in either byte order, a file under node_modules, and put a carriage-return file's comments on line 1")]
     [Trait("Job", "trap: DYD-1872/DYD-1875/DYD-1887/DYD-1910 the gate skipped an extensionless file, a UTF-16 file with or without a BOM in either byte order, a file under node_modules, and put a carriage-return file's comments on line 1")]
     public void TheGate_ReadsEveryListedFile_InAnyTextEncoding_OnItsLine()
     {
@@ -176,6 +183,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(SkillComments)), Trap("the gate printed text a link pointed to: a linked file, a linked directory, or skills/ itself")]
     [Trait("Job", "trap: DYD-1872/DYD-1875 the gate printed text a link pointed to: a linked file, a linked directory, or skills/ itself")]
     [InlineData("file")]
     [InlineData("directory")]
@@ -207,6 +215,7 @@ public sealed class RepositoryGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.assurance"), UnitTest(needs: "an isolated checkout and its tracked files", notBuilt: "the release tool does not run the repository checks"), Trap("added three rows to npm/third-party-notices/cursor-pstack.md alone, and no test compared the two copies")]
     [Trait("Job", "trap: DYD-2464 DYD-1684 added three rows to npm/third-party-notices/cursor-pstack.md alone, and no test compared the two copies")]
     public void TheRootAndNpmNoticeFolders_HoldTheSameFiles_ByteForByte()
     {

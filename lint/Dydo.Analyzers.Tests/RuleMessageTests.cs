@@ -1,3 +1,4 @@
+using Dytest.TestTags;
 using Microsoft.CodeAnalysis;
 
 namespace Dydo.Analyzers.Tests;
@@ -5,6 +6,7 @@ namespace Dydo.Analyzers.Tests;
 public sealed class RuleMessageTests
 {
     [Fact]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("the rule is on at error by default")]
     [Trait("Job", "contract: DYD-1609 acceptance 6 - the rule is on at error by default")]
     public void The_rule_is_an_error_enabled_by_default()
     {
@@ -14,6 +16,7 @@ public sealed class RuleMessageTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("the message says where the prose belongs, names what failed and cites dydo DR 074")]
     [Trait("Job", "contract: DYD-1609 acceptance 5 - the message says where the prose belongs, names what failed and cites dydo DR 074")]
     [InlineData("// Why.\nclass C { }", "This comment is not an allowed form.")]
     [InlineData("#pragma warning disable CS0618\nclass C { }", "This tool directive needs a one-line reason after its separator (' -- ', or '//' after a #pragma warning), with at least one word.")]

@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class InitHostFileEditTests : SetupCaseBase
 {
@@ -7,6 +9,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     private const string DydoKeys = "max_depth = 3\nmax_concurrent_threads_per_session = 16\n";
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a line starting with [ inside a multi-line array or string passed for a table header, so init wrote its keys into the user's value and exited 0, at times leaving a file that no longer parses")]
     [InlineData(MemoriesOff + "[agents]\nallowed = [\n  [1, 2],\n  [3, 4],\n]\n", DydoKeys)]
     [InlineData(MemoriesOff + "[agents]\nnote = \"\"\"\n[important] do x\n\"\"\"\n", DydoKeys)]
     [InlineData(MemoriesOff + "[notes]\nold = '''\n[agents]\nmine = 1\n'''\n", "\n[agents]\n" + DydoKeys)]
@@ -21,6 +24,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("sharing Claude's settings put the local allow list in the committed file")]
     [InlineData(".claude/settings.json", ".claude/settings.local.json", false)]
     [InlineData(".claude/settings.local.json", ".claude/settings.json", false)]
     [InlineData(".claude/settings.json", ".claude/settings.local.json", true)]
@@ -43,6 +47,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("the error blamed a nonexistent line in valid TOML")]
     [InlineData("features.web_search = true")]
     [InlineData("features = { web_search = true }")]
     [InlineData("[features]\n\"memories\" = true")]
@@ -62,6 +67,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("the error for dotted keys also rejected a table whose parent is implicit")]
     [Trait("Job", "trap: DYD-4754: the error for dotted keys also rejected a table whose parent is implicit")]
     public async Task CodexFeaturesSubtable_AllowsAnExplicitParent()
     {
@@ -79,6 +85,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("adding a second limit silently overrode the user's lower max_threads")]
     [Trait("Job", "trap: DYD-4755: adding a second limit silently overrode the user's lower max_threads")]
     public async Task CodexLegacyLimitBelowMinimum_StopsBeforeWriting()
     {
@@ -93,6 +100,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a higher thread limit stays effective, with the current name taking precedence")]
     [InlineData("max_threads = 24")]
     [InlineData("max_threads = 4\nmax_concurrent_threads_per_session = 24")]
     [Trait("Job", "trap: DYD-4755: a higher thread limit stays effective, with the current name taking precedence")]
@@ -108,6 +116,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("replacing a managed hook dropped the user's timeout and other settings")]
     [InlineData(".claude/settings.json", "dydo guard --host claude")]
     [InlineData(".codex/hooks.json", "dydo guard")]
     [Trait("Job", "trap: DYD-4524: replacing a managed hook dropped the user's timeout and other settings")]
@@ -138,6 +147,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("fresh init suggested --join after a shared settings file stopped it before dydo.json existed")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-5402: fresh init suggested --join after a shared settings file stopped it before dydo.json existed")]
@@ -162,6 +172,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("where .codex/hooks.json is Claude's settings file, wiring one host replaced the other host's guard command and reported success")]
     [InlineData("claude", "codex")]
     [InlineData("codex", "claude")]
     [InlineData("none", "all")]

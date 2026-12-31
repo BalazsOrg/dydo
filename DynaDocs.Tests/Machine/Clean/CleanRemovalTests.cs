@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanRemovalTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [SkippableFact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("archive clean deleted the folder itself after git worktree remove refused; a refusal keeps the folder, links in it included, the registration and the branch")]
     [Trait("Job", "trap: DYD-4848 archive clean deleted the folder itself after git worktree remove refused; a refusal keeps the folder, links in it included, the registration and the branch")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void WhenGitRefusesTheRemoval_NothingGoes()
@@ -34,6 +36,7 @@ public sealed class CleanRemovalTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("once git had dropped the registration, archive clean deleted whatever folder was at the path, a new one too")]
     [InlineData("git removed the worktree", 0)]
     [InlineData("somebody else removed the worktree", 2)]
     [InlineData("git could not finish", 2)]
@@ -60,6 +63,7 @@ public sealed class CleanRemovalTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a removal that git began and could not finish is failed, says so, and keeps the branch")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a removal that git began and could not finish is failed, says so, and keeps the branch")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void ARemovalThatCannotBeFinished_IsFailed_AndKeepsTheBranch()
@@ -80,6 +84,7 @@ public sealed class CleanRemovalTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("archive clean deleted a branch git had just refused to delete because another worktree had it checked out, which left that one with a zero HEAD, and one that no longer pointed at the commit judged on origin")]
     [InlineData("checked out in another worktree", "another worktree has it checked out")]
     [InlineData("moved to a commit origin lacks", "it moved after it was judged")]
     [Trait("Job", "trap: DYD-4867, DYD-4868 archive clean deleted a branch git had just refused to delete because another worktree had it checked out, which left that one with a zero HEAD, and one that no longer pointed at the commit judged on origin")]

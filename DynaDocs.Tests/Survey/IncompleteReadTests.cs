@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Survey;
 
 using System.Net;
 using DynaDocs.Tests.Map;
+using Dytest.TestTags;
 
 public sealed class IncompleteReadTests : IDisposable
 {
@@ -27,6 +28,7 @@ public sealed class IncompleteReadTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("overlapping pages replace a ticket without changing the count")]
     [Trait("Job", "trap: DYD-5258 overlapping pages replace a ticket without changing the count")]
     [InlineData(true)]
     [InlineData(false)]
@@ -42,6 +44,7 @@ public sealed class IncompleteReadTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("removing a duplicate cannot recover the displaced ticket")]
     [Trait("Job", "trap: DYD-5258 removing a duplicate cannot recover the displaced ticket")]
     public void ANewRead_ReplacesTheWholeBoard()
     {
@@ -55,6 +58,7 @@ public sealed class IncompleteReadTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the map can lose a ticket before building its graph")]
     [Trait("Job", "trap: DYD-5258 the map can lose a ticket before building its graph")]
     public async Task PersistentOverlap_ReturnsAnErrorInsteadOfAGraph()
     {
@@ -68,6 +72,7 @@ public sealed class IncompleteReadTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a ticket archived between the board and history reads must disappear on retry")]
     [Trait("Job", "trap: DYD-5257 a ticket archived between the board and history reads must disappear on retry")]
     public void MissingHistory_RereadsTheProjectFromScratch()
     {
@@ -85,6 +90,7 @@ public sealed class IncompleteReadTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a missing history result looks like days of silence")]
     [Trait("Job", "trap: DYD-5257 a missing history result looks like days of silence")]
     public void MissingStartedTicket_RefusesTheBoardButEmptyHistoryUsesCreationTime()
     {

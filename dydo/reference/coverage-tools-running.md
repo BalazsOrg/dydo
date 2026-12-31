@@ -192,27 +192,76 @@ For an optional Linux campaign, follow [Mutation Testing](../guides/testing-muta
 
 ## DYTEST profile
 
-`dytest.profile.json` at the repository root is dydo's own DYTEST profile (`dytest.profile/v1`),
-read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
-holds the feature registry, the `dotnet-xunit` route over `DynaDocs.Tests` and the gate's source
-and producer mappings. The `Feature` attribute in `DynaDocs.Tests/DytestTags/` names a test's owner.
-DYTEST runs owned tests and writes evidence under the git-ignored `.dytest/`. Untagged tests
-still run through `run_tests.py`.
+On Linux, run dydo's C# tests through [`dydo test`](./dydo-commands-utilities.md#dydo-test).
+Install DYTEST `v0.2.0` as linked there. Use a clean checkout and the .NET 10 SDK.
+Both xUnit routes run with `--no-build`, so build the solution again after edits.
+If you are working on the CLI itself, use `dotnet bin/Debug/net10.0/dydo.dll` in place of
+`dydo` to exercise this checkout.
 
-Set `PR_TARGET` to the PR's target ref for `--base`. The gate compares HEAD with the merge base.
-The profile maps `Commands/TestCommand.cs` to `dydo.test`. Without changed maintained source, the gate exits 2
-(`evidence-missing`) before checking tags, even if the feature tests pass. Otherwise it checks
-changed test files across features. Each suite test needs exactly one level and at least one job.
-Ticket IDs in tag text are refused.
-
-On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
-any DYTEST install or version change, run `dytest gate setup-producers --language csharp`.
+Keep TypeScript and JavaScript changes outside the test roots in a separate PR from
+covered C# changes. When a covered file changes, DYTEST judges every changed source.
+This profile has no TypeScript producer, so a mixed PR stops with
+`missing declared typescript producer tooling`, even when all C# tests pass.
 
 ```bash
-dotnet build DynaDocs.Tests/DynaDocs.Tests.csproj -c Debug
-dydo test --feature dydo.test
-dydo test gate --base "$PR_TARGET" --feature dydo.test
+dytest --version
+dytest gate setup-producers --language csharp   # once per install
+dotnet build DynaDocs.sln -c Debug
+dydo test --feature dydo.completions
+dydo test --feature dydo.test --feature dydo.merge
+reports=$(mktemp -d)
+dytest discover > "$reports/discovery.json"
+python3 DynaDocs.Tests/DytestTags/check_owners.py "$reports/discovery.json"
+dydo test --full --fresh --output "$reports/full.json"
+python3 DynaDocs.Tests/DytestTags/check_owners.py "$reports/discovery.json" "$reports/full.json"
 ```
+
+Look up the changed sources in `gate.sources` in `dytest.profile.json`. Select their owners
+and any other features your change reaches. The `dotnet` route runs `DynaDocs.Tests` and the
+`analyzers` route runs `lint/Dydo.Analyzers.Tests`. There are no Reqnroll scenarios in these
+projects today. Both use the attributes in `DynaDocs.Tests/DytestTags/`.
+Put them directly on each test method, including theories and skippable tests.
+
+```csharp
+using Dytest.TestTags;
+
+[Fact]
+[Feature("dydo.completions"), EndToEndTest, Contract("the shell can ask for commands")]
+```
+
+Choose [one level and at least one job](../guides/turn-on-dytest.md) and give the reason
+in words without a ticket ID. Keep the xUnit job trait. The gate checks levels and jobs in
+changed test files, but 0.2.0 can silently leave out a test without a feature. Give every new
+maintained C# file a source pattern and check the owner. For a test with a line separator or
+supplementary character in its theory data, put a printable name in the row and restore the
+character inside the test so discovery can match the result.
+
+DYTEST stores its evidence under the ignored `.dytest/`. For a gate, set `PR_TARGET` to the
+target tip. DYTEST compares HEAD with the merge base. For example, after a change to
+`Commands/TestCommand.cs`, run `dydo test gate --base "$PR_TARGET" --feature dydo.test`
+in the [detached combined tree](./dydo-merge-dytest.md). With no changed maintained
+source the gate exits 2 (`evidence-missing`) before checking tags, even if the feature
+tests pass.
+
+After combining branches, rebuild and repeat discovery. The first check names each refused
+test or method without exactly one registered owner. The second matches the run to discovery
+and lists skipped cases by owner. Run it even if the full command exits 2. A missing result
+or a non-passing run fails the check.
+
+See [platform skips and the merge gate](../guides/testing-strategy.md#platform-skips-and-the-merge-gate)
+for the three separate families, where each runs and how to add a platform test.
+
+To check the count after changing selection, run the following on the same committed tree,
+with a new empty results folder outside the checkout.
+
+```bash
+python3 DynaDocs.Tests/coverage/run_tests.py -- --logger trx --results-directory "$reports/native"
+```
+
+Compare every `UnitTestResult` in both native reports with the TRX files under the fresh
+DYTEST attempt in `.dytest/results/`. Match test IDs, display names and outcomes, including
+skips. xUnit shortens long arguments, so several native cases can share one display name.
+DYTEST lists that name once in `result.json`. The TRX files retain the separate IDs.
 
 ---
 

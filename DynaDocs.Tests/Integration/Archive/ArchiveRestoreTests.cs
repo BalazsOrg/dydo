@@ -1,10 +1,13 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRestoreTests : ArchiveCaseBase
 {
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore (never overwrites a branch, a path or a conflicting recovery ref; the archive remains)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (never overwrites a branch, a path or a conflicting recovery ref; the archive remains)")]
     [InlineData("branch")]
     [InlineData("path")]
@@ -43,6 +46,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore (every captured tip under refs/dydo-restored/<id>/<tip-id>, listed; identical recovery refs accepted)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (every captured tip under refs/dydo-restored/<id>/<tip-id>, listed; identical recovery refs accepted)")]
     public async Task EveryCapturedTip_IsRecoverable_AndARepeatRestoreAcceptsItsOwnRefs()
     {
@@ -74,6 +78,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("a restore refused after ignore rules changed must preserve the rules and refs and say where to find the work")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-1133 and DYD-4454 a restore refused after ignore rules changed must preserve the rules and refs and say where to find the work")]
@@ -104,6 +109,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore --branch (renames only the primary branch)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --branch (renames only the primary branch)")]
     public async Task BranchOption_RenamesOnlyThePrimaryBranch()
     {
@@ -117,6 +123,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore (an originally detached worktree stays detached unless --branch attaches it)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (an originally detached worktree stays detached unless --branch attaches it)")]
     [InlineData(null)]
     [InlineData("attached")]
@@ -135,6 +142,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore --path (reconstructs the worktree in a new location)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --path (reconstructs the worktree in a new location)")]
     public async Task PathOption_RebuildsTheWorktreeElsewhere()
     {
@@ -152,6 +160,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("a restore refused part-way left its branch, recovery refs and worktree, so the retry collided")]
     [Trait("Job", "trap: DYD-3407 (a restore refused part-way left its branch, recovery refs and worktree, so the retry collided)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -188,6 +197,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (entries live in the git common dir, shared by linked worktrees)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (entries live in the git common dir, shared by linked worktrees)")]
     public async Task ArchiveMadeInALinkedWorktree_IsListedAndRestoredFromAnother()
     {

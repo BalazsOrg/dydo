@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Statechart;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("EndToEnd")]
@@ -24,6 +25,7 @@ public sealed class StatechartSkillCheckTests : IDisposable
     private string Skill => Path.Combine(_sandbox.Project, "skills", "engineering", "statechart");
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart --skill accepts this release's unedited installed skill and goes on to the prerequisites")]
     [Trait("Job", "contract: dydo-commands-utilities.md statechart --skill accepts this release's unedited installed skill and goes on to the prerequisites")]
     public void ThisReleasesInstalledSkill_IsAccepted()
     {
@@ -33,6 +35,7 @@ public sealed class StatechartSkillCheckTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart --skill refuses an installed skill that fails verification, before any plan; an unchanged skill whose release, protocol, payload or lock identity is not this release's is refused with the install-skill command")]
     [InlineData("edited")]
     [InlineData("release")]
     [InlineData("protocol")]

@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -35,6 +36,7 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
     private Task<CommandResult> Call(string command) => GuardWithStdinAsync(Hook("Bash", new { command }, cwd: TestDir));
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the refusal of gh pr ready NUMBER did not say that naming the branch checks the worktree holding it, so agents in another checkout stopped there")]
     [Trait("Job", "trap: DYD-2274 the refusal of gh pr ready NUMBER did not say that naming the branch checks the worktree holding it, so agents in another checkout stopped there")]
     public async Task ReadyByNumberFromAnotherCheckout_IsToldTheFormThatPasses()
     {
@@ -51,6 +53,7 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the refusal over an earlier agent's worktree left behind the pushed branch gave no command that clears it, so each one waited for the coordinator")]
     [Trait("Job", "trap: DYD-2504 the refusal over an earlier agent's worktree left behind the pushed branch gave no command that clears it, so each one waited for the coordinator")]
     public async Task AWorktreeLeftBehind_IsRefusedWithTheCommandThatClearsIt()
     {
@@ -70,6 +73,7 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the offered fast-forward silently replaced an ignored local file with the incoming one")]
     [Trait("Job", "trap: DYD-3736 the offered fast-forward silently replaced an ignored local file with the incoming one")]
     public async Task TheOfferedFastForward_KeepsAnIgnoredFileInTheWay()
     {
@@ -90,6 +94,7 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md the fast-forward command is offered only to a checkout strictly behind; one with commits of its own gets none")]
     [Trait("Job", "contract: guard-system-enforcement.md the fast-forward command is offered only to a checkout strictly behind; one with commits of its own gets none")]
     public async Task ADivergedWorktree_IsOfferedNoFastForward()
     {

@@ -4,12 +4,14 @@ using System.Runtime.Versioning;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("StatechartProcess")]
 public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
 {
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume + DR 062 §4 an approved resume installs the locked components, proves them ready with SANY and TLC, writes their receipts and continues the captured chart")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §4 an approved resume installs the locked components, proves them ready with SANY and TLC, writes their receipts and continues the captured chart")]
     public async Task AnApprovedResume_InstallsProvesReadyWritesReceiptsAndContinues()
     {
@@ -34,6 +36,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 §5 a resume whose installed components do not prove ready places none of them, starts no checker and keeps the request")]
     [InlineData("the renderer")]
     [InlineData("SANY")]
     [InlineData("TLC")]
@@ -58,6 +61,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart + DR 062 §1 a verified ready run checks without installing, downloading or saving a plan, and proves only the quick readiness")]
     [Trait("Job", "contract: dydo-commands-utilities.md statechart + DR 062 §1 a verified ready run checks without installing, downloading or saving a plan, and proves only the quick readiness")]
     public async Task AReadyRun_ChecksWithoutInstallingOrAskingAgain()
     {
@@ -85,6 +89,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart only complete checker verdicts 0 and 1 complete a resumed request; any other status leaves it pending")]
     [InlineData(0, true)]
     [InlineData(1, true)]
     [InlineData(2, false)]
@@ -103,6 +108,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 Consequences an update that keeps the lock re-verifies the install with SANY and TLC and re-stamps its receipts, with no download and no plan")]
     [Trait("Job", "contract: DR 062 Consequences an update that keeps the lock re-verifies the install with SANY and TLC and re-stamps its receipts, with no download and no plan")]
     public async Task AnUpdateThatKeepsTheLock_ReverifiesAndRestamps_WithoutDownloading()
     {
@@ -128,6 +134,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a run that waited on the install lock rescans before it re-stamps")]
     [Trait("Job", "trap: DYD-415 a run that waited on the install lock rescans before it re-stamps")]
     public async Task ARunThatWaitedOnTheInstallLock_FindsTheHoldersRestamp_AndDoesNothing()
     {
@@ -152,6 +159,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a managed runtime that lost its execute bit is not ready, and is planned for repair and left in place")]
     [UnsupportedOSPlatform("windows")]
     [Trait("Job", "trap: a managed runtime that lost its execute bit is not ready, and is planned for repair and left in place")]
     public async Task AManagedRuntimeThatCannotExecute_IsPlannedForRepair_AndLeftInPlace()
@@ -172,6 +180,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("crash-left install stages and receipt temp files are swept under the install lock")]
     [Trait("Job", "trap: DYD-415 crash-left install stages and receipt temp files are swept under the install lock")]
     public async Task AnInstall_SweepsTheStagesAndReceiptTempFilesACrashLeft()
     {
@@ -192,6 +201,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 Clarification on Linux TLC runs only through the payload's sealed loopback bootstrap, never as raw TLC")]
     [Trait("Job", "contract: DR 062 Clarification on Linux TLC runs only through the payload's sealed loopback bootstrap, never as raw TLC")]
     public async Task TlcRunsOnlyThroughTheSealedLoopbackBootstrap()
     {
@@ -206,6 +216,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a runtime that does not answer the exact ready frame must never be released (DR 062 §6 startup gates)")]
     [Trait("Job", "trap: a runtime that does not answer the exact ready frame must never be released (DR 062 §6 startup gates)")]
     public async Task ARuntimeThatAnswersAnotherReadyFrame_IsNeverReleased_AndNothingIsPlaced()
     {
@@ -221,6 +232,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("an installed link whose followed path leaves the root must be rejected")]
     [Trait("Job", "trap: an installed link whose followed path leaves the root must be rejected")]
     public async Task AManagedComponentWhoseLinkLeavesIt_IsPlannedForRepair()
     {
@@ -246,6 +258,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 Consequences installed content changed under a valid receipt is planned for repair and left in place until approved; the approved resume replaces only that component, verified")]
     [Trait("Job", "contract: DR 062 Consequences installed content changed under a valid receipt is planned for repair and left in place until approved; the approved resume replaces only that component, verified")]
     public async Task ChangedInstalledContent_IsRepairedOnlyOnApproval_AndOnlyThatComponent()
     {
@@ -273,6 +286,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume + DR 062 §5 inputs that change while the resume installs stop it before the chart continues: no checker starts and the request is kept")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §5 inputs that change while the resume installs stop it before the chart continues: no checker starts and the request is kept")]
     public async Task InputsChangedWhileTheResumeInstalls_StopItBeforeTheChartContinues()
     {
@@ -289,6 +303,7 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("an extraction a crash left behind is swept by the next run")]
     [Trait("Job", "trap: DYD-415 an extraction a crash left behind is swept by the next run")]
     public async Task AnExtractionACrashLeftBehind_IsSweptByTheNextRun()
     {

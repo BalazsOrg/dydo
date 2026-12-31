@@ -4,7 +4,7 @@ using DynaDocs.Models;
 
 internal sealed class DocumentLookup(List<DocFile> docs, string basePath)
 {
-    private readonly ILookup<string, DocFile> _byPath = docs.ToLookup(d => d.RelativePath, StringComparer.OrdinalIgnoreCase);
+    private readonly ILookup<string, DocFile> _byPath = IndexByPath(docs);
     private readonly DocumentSpelling _spelling = new();
 
     public List<DocFile> Docs => docs;
@@ -35,4 +35,7 @@ internal sealed class DocumentLookup(List<DocFile> docs, string basePath)
         var requested = relative[..(prefix.Length - 1)];
         return Directory.Exists(Path.Combine(root, requested)) && _spelling.SameEntry(root, requested, prefix[..^1]);
     }
+
+    private static ILookup<string, DocFile> IndexByPath(List<DocFile> docs) =>
+        docs.ToLookup(d => d.RelativePath, StringComparer.OrdinalIgnoreCase);
 }

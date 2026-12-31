@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json;
 using DynaDocs.Commands;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
@@ -25,6 +26,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("a Write, Edit or MultiEdit that lands a credit comment in a skill file is told once to move it to third-party-notices")]
     [Trait("Job", "contract: DYD-1885 a Write, Edit or MultiEdit that lands a credit comment in a skill file is told once to move it to third-party-notices/")]
     [InlineData("Write")]
     [InlineData("Edit")]
@@ -45,6 +47,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("a second credit in the same skill file is shown, the one already shown is not")]
     [Trait("Job", "contract: DYD-1885 a second credit in the same skill file is shown, the one already shown is not")]
     public async Task ANewCredit_IsShown_TheShownOneIsNot()
     {
@@ -62,6 +65,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("a comment that is no credit is shown too, saying comments don't belong in skill files and where its note goes; a credit beside it keeps its own notice")]
     [Trait("Job", "contract: DYD-1909 a comment that is no credit is shown too, saying comments don't belong in skill files and where its note goes; a credit beside it keeps its own notice")]
     public async Task AnyLandedComment_IsShown_ACreditWithItsOwnNotice()
     {
@@ -81,6 +85,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("no nudge on an ordinary write: a skill without a comment, a comment shown as a Markdown example, a credit outside skills/, a deleted file")]
     [Trait("Job", "contract: DYD-1885/DYD-1909 no nudge on an ordinary write: a skill without a comment, a comment shown as a Markdown example, a credit outside skills/, a deleted file")]
     [InlineData("skills/grill/SKILL.md", "# Grill\n\nPlain prose.\n")]
     [InlineData("skills/grill/SKILL.md", "# Grill\n\n```html\n" + Credit + "\n```\n\nWrite `<!-- x -->` to hide a line.\n")]
@@ -100,6 +105,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("a skill file over 8 MiB is not read for comments; its size alone gets the token nudge")]
     [Trait("Job", "contract: DYD-1882 a skill file over 8 MiB is not read for comments; DYD-342 its size alone gets the token nudge")]
     public async Task ASkillFileOver8MiB_GetsNoCommentNotice_OnlyTheTokenNudge()
     {
@@ -115,6 +121,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("a Codex apply_patch is judged by the files it landed, a relative path resolving at the hook's cwd")]
     [Trait("Job", "contract: DYD-1885 a Codex apply_patch is judged by the files it landed, a relative path resolving at the hook's cwd")]
     public async Task ACodexPatch_IsJudgedByTheLandedFiles()
     {
@@ -134,6 +141,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("a write through a host's skill projection (.claude/skills/<name>, a relative link) is judged where it landed, under skills")]
     [Trait("Job", "contract: DYD-1885 a write through a host's skill projection (.claude/skills/<name>, a relative link) is judged where it landed, under skills/")]
     public async Task AWriteThroughTheProjection_IsJudgedUnderSkills()
     {
@@ -151,6 +159,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("a PostToolUse payload whose typed reading failed lost its event and was denied as a PreToolUse call")]
     [Trait("Job", "trap: DYD-1892 a PostToolUse payload whose typed reading failed lost its event and was denied as a PreToolUse call")]
     public async Task AMalformedPostToolUsePayload_IsNeverDenied()
     {
@@ -166,6 +175,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("a payload too deep for either parser lost its PostToolUse event and was denied as a PreToolUse call")]
     [Trait("Job", "trap: DYD-1895 a payload too deep for either parser lost its PostToolUse event and was denied as a PreToolUse call")]
     public async Task APayloadTooDeepToParse_IsNeverDenied_OnTheWiredHook()
     {
@@ -179,6 +189,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("a working directory that cannot resolve could throw out of the hook")]
     [Trait("Job", "trap: DYD-1895 a working directory that cannot resolve could throw out of the hook")]
     public async Task AnUnresolvableWorkingDirectory_StillExitsZero()
     {
@@ -192,6 +203,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("an unreadable target dropped the notice of another file in the same patch, whose marker was already written")]
     [Trait("Job", "trap: DYD-1892 an unreadable target dropped the notice of another file in the same patch, whose marker was already written")]
     public async Task AnUnreadableTarget_CostsNoOtherFileItsNotice()
     {
@@ -211,6 +223,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("on Linux the root-level file 'skills\\outside.md' was read as skills/outside.md")]
     [Trait("Job", "trap: DYD-1892 on Linux the root-level file 'skills\\outside.md' was read as skills/outside.md")]
     public async Task ABackslashInAFileName_IsNoSeparator()
     {
@@ -224,6 +237,7 @@ public sealed class GuardHookSkillCommentTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("the PostToolUse hook never denies: a write to an off-limits path, or an unreadable skill file, still exits 0 with no decision")]
     [Trait("Job", "contract: DYD-1885 the PostToolUse hook never denies: a write to an off-limits path, or an unreadable skill file, still exits 0 with no decision")]
     public async Task ThePostToolUseHook_NeverDenies()
     {

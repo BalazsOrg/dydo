@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text;
+using Dytest.TestTags;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -15,6 +16,7 @@ public sealed class CombinedDocumentIdentityTests
     private const string Guide = "---\narea: guides\ntype: guide\n---\n\n# Guide\n\n";
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an excluded lookalike can hide the eligible link target or steal its graph edge")]
     [Trait("Job", "trap: DYD-1817 an excluded lookalike can hide the eligible link target or steal its graph edge")]
     [InlineData("Guides", "guides", "./guides/target.md")]
     [InlineData("notes/a/b", @"notes/a\b", "./notes/a%5Cb/target.md")]

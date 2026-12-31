@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Statechart;
 
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("EndToEnd")]
@@ -18,6 +19,7 @@ public sealed class StatechartResumeTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume + DR 062 §5 and Consequences a resume whose download fails exits non-success, keeps the pending request, installs no component, asks only for the locked URL and leaves another lock's folder alone")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §5 and Consequences a resume whose download fails exits non-success, keeps the pending request, installs no component, asks only for the locked URL and leaves another lock's folder alone")]
     public void AResumeWhoseDownloadFails_KeepsTheRequest_AndInstallsNothing()
     {
@@ -43,6 +45,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume changed inputs require a fresh plan: refused before any download, request kept")]
     [InlineData("spec")]
     [InlineData("config")]
     [InlineData("view")]
@@ -64,6 +67,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 resume verifies the saved request's identity: a request edited after planning is refused before any download, and kept")]
     [Trait("Job", "contract: DR 062 §4 resume verifies the saved request's identity: a request edited after planning is refused before any download, and kept")]
     public void AnEditedSavedRequest_IsRefused_BeforeAnyDownload()
     {
@@ -79,6 +83,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume takes the absolute saved request: any other path is an error that downloads nothing")]
     [InlineData("relative")]
     [InlineData("outside the request store")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume takes the absolute saved request: any other path is an error that downloads nothing")]
@@ -99,6 +104,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume a completed request returns its recorded verdict while its output still matches, preparing nothing")]
     [InlineData(0)]
     [InlineData(1)]
     [Trait("Job", "contract: dydo-commands-utilities.md resume a completed request returns its recorded verdict while its output still matches, preparing nothing")]
@@ -116,6 +122,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume + DR 062 §3 a completion receipt whose output changed is no success: non-success, request kept")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §3 a completion receipt whose output changed is no success: non-success, request kept")]
     public void ACompletedRequestWhoseOutputChanged_IsNoSuccess()
     {
@@ -130,6 +137,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 resume verifies the saved request's release, payload and lock identities: a request that names another, its bytes and destination intact, is refused before any download, and kept")]
     [InlineData("Release", "0.0.1")]
     [InlineData("PayloadDigest", "an earlier payload")]
     [InlineData("LockDigest", "an earlier lock")]
@@ -149,6 +157,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume a completed request recorded under another payload or lock replays no verdict: non-success, request and receipt kept")]
     [InlineData("PayloadDigest", "an earlier payload")]
     [InlineData("LockDigest", "an earlier lock")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume a completed request recorded under another payload or lock replays no verdict: non-success, request and receipt kept")]
@@ -168,6 +177,7 @@ public sealed class StatechartResumeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 resume verifies the permitted dependency destination: a request planned for another dependency root is refused before any download or install, and kept")]
     [Trait("Job", "contract: DR 062 §4 resume verifies the permitted dependency destination: a request planned for another dependency root is refused before any download or install, and kept")]
     public void ARequestPlannedForAnotherDependencyRoot_IsRefused_BeforeAnyDownload()
     {

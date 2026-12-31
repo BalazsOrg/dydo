@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Statechart;
 using System.Text.Json.Nodes;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class StatechartInstallSkillTests : IDisposable
@@ -26,6 +27,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
     private IReadOnlyList<string> NodeCalls => StatechartStandInRuntimes.Calls(_sandbox.Bin, "node");
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md install-skill installs the embedded skill into the named project and projects it")]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill installs the embedded skill into the named project and projects it")]
     public void IntoAFreshProject_InstallsTheSkillWithItsReceiptAndRunsTheProjection()
     {
@@ -44,6 +46,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md install-skill replaces an unchanged skill from an earlier release")]
     [InlineData(true)]
     [InlineData(false)]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill replaces an unchanged skill from an earlier release")]
@@ -70,6 +73,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md install-skill leaves a local edit untouched and names the changed files and the remedy")]
     [InlineData(true)]
     [InlineData(false)]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill leaves a local edit untouched and names the changed files and the remedy")]
@@ -94,6 +98,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md install-skill leaves a foreign skill untouched and names the remedy")]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill leaves a foreign skill untouched and names the remedy")]
     public void AForeignSkill_IsRefusedAndLeftAsItWas()
     {
@@ -113,6 +118,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md install-skill needs an explicitly named absolute project; a tool error exits 2")]
     [InlineData("missing")]
     [InlineData("relative")]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill needs an explicitly named absolute project; a tool error exits 2")]
@@ -131,6 +137,7 @@ public sealed class StatechartInstallSkillTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md install-skill leaves the project's own setup script untouched and projects through this release's embedded installer, not the project's")]
     [Trait("Job", "contract: dydo-commands-utilities.md install-skill leaves the project's own setup script untouched and projects through this release's embedded installer, not the project's")]
     public void AProjectsOwnSetupScript_IsLeftUntouched_AndTheEmbeddedInstallerRuns()
     {

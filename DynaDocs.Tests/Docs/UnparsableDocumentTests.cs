@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 [Trait("Job", "trap: DYD-4509 one doc nested too deep to parse stopped every command that scans the docs, and the error named no file")]
 public sealed class UnparsableDocumentTests
 {
@@ -8,6 +10,7 @@ public sealed class UnparsableDocumentTests
     private static readonly string Deep = "\n" + new string('>', 1_000) + " x\n";
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("one doc nested too deep to parse stopped every command that scans the docs, and the error named no file")]
     public void Check_NamesIt_AndChecksEveryOtherDoc()
     {
         using var docs = new DocsCase();
@@ -23,6 +26,7 @@ public sealed class UnparsableDocumentTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("one doc nested too deep to parse stopped every command that scans the docs, and the error named no file")]
     public void Check_NamesALegacyFutureFeature()
     {
         using var docs = new DocsCase();
@@ -32,6 +36,7 @@ public sealed class UnparsableDocumentTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("one doc nested too deep to parse stopped every command that scans the docs, and the error named no file")]
     [InlineData("acme Axioms")]
     [InlineData("acme Principles")]
     public void Check_NeverRefutesASlugThatAnUnparsableListMayDeclare(string title)
@@ -52,6 +57,7 @@ public sealed class UnparsableDocumentTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("one doc nested too deep to parse stopped every command that scans the docs, and the error named no file")]
     public void Fix_LeavesItAlone_AndRepairsTheOthers()
     {
         using var docs = new DocsCase();
@@ -67,6 +73,7 @@ public sealed class UnparsableDocumentTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("one doc nested too deep to parse stopped every command that scans the docs, and the error named no file")]
     public void Graph_SaysWhoseLinksAreMissing_AndIndexIsStillWritten()
     {
         using var docs = new DocsCase();

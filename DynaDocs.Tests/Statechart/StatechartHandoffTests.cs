@@ -4,12 +4,14 @@ using System.ComponentModel;
 using System.Diagnostics;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("StatechartProcess")]
 public sealed class StatechartHandoffTests(EndToEndFixture fixture)
 {
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §5 §6 a run whose checking runtime cannot exec reaches the handoff, surfaces its error, publishes nothing, and its owner cleans the scratch")]
     [Trait("Job", "contract: DR 062 §5 §6 a run whose checking runtime cannot exec reaches the handoff, surfaces its error, publishes nothing, and its owner cleans the scratch")]
     public async Task ARunWhoseRuntimeCannotExec_SurfacesTheHandoffError_AndTheOwnerCleansUp()
     {
@@ -22,6 +24,7 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §5 §6 a cancelled run never hands off, publishes nothing, and its owner cleans the scratch")]
     [Trait("Job", "contract: DR 062 §5 §6 a cancelled run never hands off, publishes nothing, and its owner cleans the scratch")]
     public async Task ACancelledRun_NeverHandsOff_AndTheOwnerCleansUp()
     {
@@ -33,6 +36,7 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a fixture that leaves this process's temp folder ambient lets the owner's scratch and sockets land outside the row")]
     [Trait("Job", "trap: DYD-1781 a fixture that leaves this process's temp folder ambient lets the owner's scratch and sockets land outside the row")]
     public async Task EveryOwnersScratch_LiesInTheRowsTempFolder()
     {
@@ -47,6 +51,7 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a temp folder too long for a socket sends dydo's control sockets to the shared /tmp/dydo-statechart-UID")]
     [Trait("Job", "trap: DYD-1781 a temp folder too long for a socket sends dydo's control sockets to the shared /tmp/dydo-statechart-UID")]
     public void ATempFolderTooLongForASocket_IsRefusedBeforeAnythingStarts()
     {
@@ -57,6 +62,7 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a row folder whose path, direct or through a link, holds a colon splits the sandbox PATH, so dydo finds a sibling's runtime")]
     [Trait("Job", "trap: DYD-1781 a row folder whose path, direct or through a link, holds a colon splits the sandbox PATH, so dydo finds a sibling's runtime")]
     public void AFolderWhosePathHoldsAColon_IsRefused_DirectOrThroughALink()
     {
@@ -74,6 +80,7 @@ public sealed class StatechartHandoffTests(EndToEndFixture fixture)
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a sandbox over a temp folder whose real path holds a colon is refused, leaves that folder empty and runs no sibling's runtime")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-1781 a sandbox over a temp folder whose real path holds a colon is refused, leaves that folder empty and runs no sibling's runtime")]

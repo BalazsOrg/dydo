@@ -8,7 +8,7 @@ internal sealed class StatechartFlow(StatechartHome home, StatechartAssets asset
     Func<StatechartRequest, StatechartDependencies, string, StatechartHome, TextWriter, CancellationToken, StatechartContinuation?, Task<int>>? run = null)
 {
     private readonly Func<StatechartRequest, StatechartDependencies, string, StatechartHome, TextWriter, CancellationToken,
-        StatechartContinuation?, Task<int>> _run = run ?? StatechartRunner.RunAsync;
+        StatechartContinuation?, Task<int>> _run = SelectRunner(run);
 
     public async Task<int> StartAsync(string[] arguments, string caller, TextWriter output, CancellationToken token)
     {
@@ -58,6 +58,11 @@ internal sealed class StatechartFlow(StatechartHome home, StatechartAssets asset
             throw;
         }
     }
+
+    private static Func<StatechartRequest, StatechartDependencies, string, StatechartHome, TextWriter, CancellationToken,
+        StatechartContinuation?, Task<int>> SelectRunner(
+            Func<StatechartRequest, StatechartDependencies, string, StatechartHome, TextWriter, CancellationToken,
+                StatechartContinuation?, Task<int>>? run) => run ?? StatechartRunner.RunAsync;
 
     private async Task ReadyAsync(StatechartManaged managed, StatechartDependencies dependencies, string payload, CancellationToken token)
     {

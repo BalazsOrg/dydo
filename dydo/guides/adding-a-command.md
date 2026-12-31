@@ -15,7 +15,8 @@ When you add a command or required option, update the command tree, tests, help 
 | `Commands/GuardCommand.WorkerLane.cs` | Classify the command: add it to `WorkerAllowedDydoSubcommands` or to `TopLevelOnlyDydoSubcommands`. |
 | `Commands/<Name>Command.cs` | Define the command and handler behavior. |
 | `Commands/HelpCommand.cs` | Include the command path in agent-facing help when appropriate. |
-| `DynaDocs.Tests/` | Exercise the command factory. Choose focused behavior tests based on the command's risks. |
+| `DynaDocs.Tests/` | Exercise the command factory. Give every test a `Feature`, one level and at least one job. |
+| `dytest.profile.json` | Register a new feature if needed and check that `gate.sources` gives each new C# source the right owner. |
 | `dydo/reference/dydo-commands.md` | Link the command to its reference page. Document each option there and show required flags in examples. |
 | `Scaffold/dydo/reference/dydo-commands.md` | Update the matching index entry and linked reference page. |
 
@@ -83,11 +84,13 @@ owns them and the guard blocks direct writes.
 
 ## Verification
 
-Run the command's focused behavior tests through the worktree-isolated runner. Then check help and classification.
+On Linux, follow the [DYTEST setup](../reference/coverage-tools-running.md#dytest-profile).
+Run the command's feature together with the help, graph and worker classification tests.
+Replace `dydo.example` with the owner you chose. Keep the .NET static gate.
 
 ```bash
-py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~IndexGraphHelpTests
-py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~GuardRoutesWorkerLaneTests
+dotnet build DynaDocs.sln -c Debug
+dydo test --feature dydo.example --feature dydo.cli --feature dydo.docs --feature dydo.guard.routes
 ```
 
 For the .NET static verdict on Linux, use the [prepared interpreter](./testing-facade.md).

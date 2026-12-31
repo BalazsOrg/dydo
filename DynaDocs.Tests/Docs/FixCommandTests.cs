@@ -1,11 +1,14 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class FixCommandTests
 {
     private const string Guide = DocsCase.Guide;
     private const string Target = "---\narea: reference\ntype: reference\n---\n\n# Target\n";
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo fix (filename normalization to writing-docs.md kebab-case)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo fix (filename normalization to writing-docs.md kebab-case)")]
     public void AFileName_IsNormalizedToKebabCase()
     {
@@ -22,6 +25,7 @@ public sealed class FixCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("dydo fix renamed a file onto an existing kebab-case file and lost it")]
     [Trait("Job", "trap: dydo fix renamed a file onto an existing kebab-case file and lost it")]
     public void ARename_NeverOverwritesAnExistingFile()
     {
@@ -36,6 +40,7 @@ public sealed class FixCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo fix (wikilink conversion to writing-docs.md relative links)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo fix (wikilink conversion to writing-docs.md relative links)")]
     public void AResolvableWikilink_BecomesARelativeLink()
     {
@@ -53,6 +58,7 @@ public sealed class FixCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md (folder meta pages are optional and authored) and documentation-model.md (dydo fix applies supported repairs only): fix on a valid project writes nothing")]
     [Trait("Job", "contract: writing-docs.md (folder meta pages are optional and authored) and documentation-model.md (dydo fix applies supported repairs only): fix on a valid project writes nothing")]
     public void AValidProject_IsLeftByteForByte()
     {
@@ -70,6 +76,7 @@ public sealed class FixCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("documentation-model.md (a document without frontmatter needs a manual repair; fix leaves it)")]
     [Trait("Job", "contract: documentation-model.md (a document without frontmatter needs a manual repair; fix leaves it)")]
     public void ADocumentWithoutFrontmatter_IsLeftForAManualRepair()
     {
@@ -82,6 +89,7 @@ public sealed class FixCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a dydo fix that failed, even with a scan exclusion to restore, or one that changed nothing in it, still rewrote dydo.json and dropped members it does not model")]
     [Trait("Job", "trap: DYD-134 a dydo fix that failed, even with a scan exclusion to restore, or one that changed nothing in it, still rewrote dydo.json and dropped members it does not model")]
     [InlineData(false)]
     [InlineData(true)]
@@ -104,6 +112,7 @@ public sealed class FixCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a malformed dydo.json read as absent made dydo fix drop the project's scanExclude and rename an excluded file, or find no docs under a custom root")]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent made dydo fix drop the project's scanExclude and rename an excluded file, or find no docs under a custom root")]
     [InlineData("dydo")]
     [InlineData("docs")]
@@ -121,6 +130,7 @@ public sealed class FixCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a structure.root running through a file sent fix to the legacy docs/ fallback, and made dydo index <folder> rewrite that file")]
     [Trait("Job", "trap: DYD-1743 a structure.root running through a file sent fix to the legacy docs/ fallback, and made dydo index <folder> rewrite that file")]
     [InlineData("fix")]
     [InlineData("index", "docs")]
@@ -137,6 +147,7 @@ public sealed class FixCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo fix <path> (a file: only it is repaired; its links resolve against the whole tree)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo fix <path> (a file: only it is repaired; its links resolve against the whole tree)")]
     public void AFileScope_RepairsOnlyThatFile()
     {
@@ -154,6 +165,7 @@ public sealed class FixCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo fix <path> (a folder: only its docs are repaired, scanExclude still applies, and a path outside the docs tree is exit 2)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo fix <path> (a folder: only its docs are repaired, scanExclude still applies, and a path outside the docs tree is exit 2)")]
     [InlineData("dydo/guides", 0)]
     [InlineData("outside", 2)]
@@ -175,6 +187,7 @@ public sealed class FixCommandTests
     }
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("on a case-sensitive filesystem fix on dydo/guides also renamed in its case twin dydo/Guides, or chose the twin's file")]
     [Trait("Job", "trap: DYD-1744 on a case-sensitive filesystem fix on dydo/guides also renamed in its case twin dydo/Guides, or chose the twin's file")]
     [InlineData("dydo/guides")]
     [InlineData("dydo/guides/same-name.md")]
@@ -193,6 +206,7 @@ public sealed class FixCommandTests
     }
 
     [SkippableFact]
+    [Feature("dydo.casefold"), EndToEndTest, Trap("on a case-folding volume a file scope spelled in another case selected nothing")]
     [Trait("Job", "trap: DYD-1810 on a case-folding volume a file scope spelled in another case selected nothing")]
     public void AFileScopeSpelledInAnotherCase_SelectsTheStoredFile()
     {
@@ -207,6 +221,7 @@ public sealed class FixCommandTests
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("off Windows fix on a folder named a\\b also renamed in the nested folder a/b")]
     [Trait("Job", "trap: DYD-1813 off Windows fix on a folder named a\\b also renamed in the nested folder a/b")]
     public void AFolderWithABackslashInItsName_IsNotTheNestedLookalike()
     {

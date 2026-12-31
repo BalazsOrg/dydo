@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -9,6 +10,7 @@ public sealed class ArchiveCleanSpaceTests : ArchiveCaseBase
     private const int Size = 3 * 1024 * 1024;
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("archive clean started a copy that the disk had no room for; twin: a copy that just fits is made")]
     [Trait("Job", "trap: DYD-3914, archive clean started a copy that the disk had no room for; twin: a copy that just fits is made")]
     public async Task AWorktreeWhoseWorkDoesNotFitTheDisk_Stays()
     {
@@ -32,6 +34,7 @@ public sealed class ArchiveCleanSpaceTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Edge("a volume that cannot be told, as a network path on Windows, does not stop archive clean")]
     [Trait("Job", "edge: a volume that cannot be told, as a network path on Windows, does not stop archive clean")]
     public async Task AnUnknownVolume_DoesNotStopIt()
     {

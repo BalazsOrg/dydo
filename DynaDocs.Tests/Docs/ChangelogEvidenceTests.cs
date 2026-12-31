@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text;
-using DynaDocs.Commands;
 using Dytest.TestTags;
 
 public sealed class ChangelogEvidenceTests : IDisposable
@@ -26,7 +25,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Fact]
-    [Feature("dydo"), IntegrationTest(typeof(GuardCommand)), Trap("a changelog refusal blamed a branch mismatch even on a clean, pushed branch")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a changelog refusal blamed a branch mismatch even on a clean, pushed branch")]
     [Trait("Job", "trap: DYD-4482 the PR guard blamed the branch for a tracked picture in the changelog")]
     public void ThePrGuard_NamesTheChangelogOnACleanPushedBranch()
     {
@@ -41,7 +40,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo"), IntegrationTest(typeof(CheckCommand)), Trap("a staged changelog problem was missing from the error count")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a staged changelog problem was missing from the error count")]
     [Trait("Job", "trap: DYD-4485 check counted only document errors even when a staged changelog file failed")]
     public void TheSummary_CountsChangelogProblemsAlongsideDocumentErrors()
     {
@@ -58,7 +57,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("a non-UTF-8 record was called gate evidence even after conversion in the working tree")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a non-UTF-8 record was called gate evidence even after conversion in the working tree")]
     [Trait("Job", "trap: DYD-4482 the refusal hid the encoding and the need to stage a converted changelog page")]
     public void AConvertedRecord_NeedsStaging()
     {
@@ -82,6 +81,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("committed gate receipts in the changelog passed check and pr-ready, even under a check scoped elsewhere")]
     [Trait("Job", "trap: DYD-1206 committed gate receipts in the changelog passed check and pr-ready, even under a check scoped elsewhere")]
     [InlineData("gate.log", 0)]
     [InlineData("results.trx", 0)]
@@ -111,6 +111,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (regular, non-executable UTF-8 Markdown outside the reserved folders is a human record, allowed; ignored local output is not tracked evidence)")]
     [Trait("Job", "contract: changelog-evidence.md (regular, non-executable UTF-8 Markdown outside the reserved folders is a human record, allowed; ignored local output is not tracked evidence)")]
     [InlineData("record.md")]
     [InlineData("2026/2026-11-18/record.md")]
@@ -127,6 +128,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (an executable Markdown file is rejected)")]
     [Trait("Job", "contract: changelog-evidence.md (an executable Markdown file is rejected)")]
     public void AnExecutableMarkdownFile_IsRefused()
     {
@@ -144,6 +146,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (the check reads Git's index: deleting or replacing the working file does not hide a tracked receipt, a staged one counts, and a staged removal stops tracking it)")]
     [Trait("Job", "contract: changelog-evidence.md (the check reads Git's index: deleting or replacing the working file does not hide a tracked receipt, a staged one counts, and a staged removal stops tracking it)")]
     [InlineData("deleted", "gate.log", 1)]
     [InlineData("replaced", "receipt.md", 1)]
@@ -169,6 +172,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (the configured docs root's project/changelog/, not only the default)")]
     [Trait("Job", "contract: changelog-evidence.md (the configured docs root's project/changelog/, not only the default)")]
     public void TheConfiguredDocsRoot_IsChecked()
     {
@@ -185,6 +189,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (applies to a command run from a subdirectory)")]
     [Trait("Job", "contract: changelog-evidence.md (applies to a command run from a subdirectory)")]
     public void ACommandRunFromASubdirectory_IsRefused()
     {
@@ -200,6 +205,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a project reached through a symbolic link, itself or its parent, hid committed evidence from check and pr-ready")]
     [Trait("Job", "trap: DYD-1206 a project reached through a symbolic link, itself or its parent, hid committed evidence from check and pr-ready")]
     [InlineData(false)]
     [InlineData(true)]
@@ -219,6 +225,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (a nested repository without its own project is checked at its own dydo/project/changelog/, without the outer project's configuration)")]
     [Trait("Job", "contract: changelog-evidence.md (a nested repository without its own project is checked at its own dydo/project/changelog/, without the outer project's configuration)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -236,6 +243,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (a project's own docs root linked into another repository is still refused)")]
     [Trait("Job", "contract: changelog-evidence.md (a project's own docs root linked into another repository is still refused)")]
     public void OwnDocsLinkedIntoAnotherRepository_AreRefused()
     {

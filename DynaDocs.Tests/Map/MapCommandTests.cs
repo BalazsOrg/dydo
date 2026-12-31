@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using DynaDocs.Services.Map;
+using Dytest.TestTags;
 
 public sealed class MapCommandTests : IDisposable
 {
@@ -14,6 +15,7 @@ public sealed class MapCommandTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map, DR 052 §2 (no key: the key help, exit 2, before any network call)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map, DR 052 §2 (no key: the key help, exit 2, before any network call)")]
     [InlineData(null, "--no-browser")]
     [InlineData("", "--no-browser")]
@@ -37,6 +39,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (serves localhost, prints the URL, --no-browser, runs until Ctrl+C)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (serves localhost, prints the URL, --no-browser, runs until Ctrl+C)")]
     public async Task WithAKey_ItServesLocalhost_PrintsTheUrl_AndRunsUntilCtrlC()
     {
@@ -57,6 +60,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (without --no-browser it opens the URL in the default browser)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (without --no-browser it opens the URL in the default browser)")]
     public async Task WithoutNoBrowser_ItOpensTheServedUrl()
     {
@@ -74,6 +78,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (the server answers GET only; any other method is refused)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (the server answers GET only; any other method is refused)")]
     [InlineData("POST", "/api/teams")]
     [InlineData("PUT", "/")]
@@ -90,6 +95,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) not_found 404 for a path the server does not serve")]
     [Trait("Job", "contract: plan API contract (b995a19) not_found 404 for a path the server does not serve")]
     [InlineData("/api/nothing")]
     [InlineData("/assets/missing.js")]
@@ -103,6 +109,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (a dydo built without the viewer says so at / and in --help)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (a dydo built without the viewer says so at / and in --help)")]
     public async Task TheRootPage_AndHelp_SayWhetherTheViewerWasBuilt()
     {
@@ -118,6 +125,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §3 (the server holds the key, so it answers only requests addressed to localhost)")]
     [Trait("Job", "contract: DR 052 §3 (the server holds the key, so it answers only requests addressed to localhost)")]
     public async Task ARequestNamingAnotherHost_IsRefused()
     {
@@ -131,6 +139,7 @@ public sealed class MapCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Trap("a failed bind disposed the listener, so the retry on the next free port failed too (MapServer bind retry)")]
     [Trait("Job", "trap: a failed bind disposed the listener, so the retry on the next free port failed too (MapServer bind retry)")]
     public void APortTakenBetweenProbeAndBind_IsRetriedOnAnother()
     {

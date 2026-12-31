@@ -1,8 +1,10 @@
 namespace DynaDocs.Tests.Commands;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 [Trait("Job", "contract: DR 066 §4 and DYD-2943, dydo check reads each slug a decision record cites and fails only for one its project certainly lacks")]
-public sealed class DecisionCitationTests : IDisposable
+public sealed partial class DecisionCitationTests : IDisposable
 {
     private const string Reference = "---\narea: general\ntype: reference\n---\n\n";
     private const string Register = "| Slug | Statement | Retired or superseded by <slug> | Reason |\n| --- | --- | --- | --- |\n";
@@ -19,6 +21,7 @@ public sealed class DecisionCitationTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     [InlineData("area: project")]
     [InlineData("applies: []")]
     [InlineData("applies: new-ground")]
@@ -39,6 +42,7 @@ public sealed class DecisionCitationTests : IDisposable
     public void KnownSuppliedCitationsPass(string fields) => Check(Decide(fields), errors: 0, warnings: 0);
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     [InlineData("applies: acme-no", "Line 6: applies cites 'acme-no'")]
     [InlineData("applies: [acme-time, 'acme-no']", "Line 6: applies cites 'acme-no'")]
     [InlineData("applies: acme-design", "Line 6: applies cites 'acme-design'")]
@@ -64,6 +68,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void AMentionNeitherDeclaresNorRulesOutASlug()
     {
         var output = Check(Decide("applies: [acme-prose, acme-example, acme-listed]"), errors: 0, warnings: 3);
@@ -72,6 +77,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     [InlineData("SKILL.md", "  - [acme-more](resources/acme-more.md) - Nested.\n")]
     [InlineData("SKILL.md", "\n## More\n\n| Slug | When |\n| --- | --- |\n| [acme-more](resources/acme-more.md) | Now |\n")]
     [InlineData("SKILL.md", "\n## More\n\n[acme-more](resources/acme-more.md) - No bullet.\n")]
@@ -95,6 +101,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void APrincipleWhoseIndexEntryIsMissingIsNeverAnError()
     {
         Write("skills/engineering/acme-principles/resources/acme-more.md", "# More\n");
@@ -103,6 +110,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an index entry dydo does not read was reported as absent")]
     [InlineData("  - [acme-more](resources/acme-more.md) - Nested.\n")]
     [InlineData("\n> - [acme-more](resources/acme-more.md) - Quoted.\n")]
     [InlineData("- [acme-more](./resources/acme-more.md) - Dotted.\n")]
@@ -119,6 +127,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an index nested too deep to parse, or without end, stopped the check with exit 2")]
     [InlineData(">", 1_000)]
     [InlineData("\n", 2_000_000)]
     [Trait("Job", "trap: DYD-3909 an index nested too deep to parse, or without end, stopped the check with exit 2")]
@@ -130,6 +139,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("documents sharing a title repeated every reason for every slug")]
     [Trait("Job", "trap: DYD-3905 documents sharing a title repeated every reason for every slug")]
     public void DocumentsSharingATitleAreOneReasonHoweverManyThereAre()
     {
@@ -140,6 +150,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a list dydo cannot read doubled the check's time with each entry")]
     [InlineData("acme-time , ", 40, "")]
     [InlineData("acme-time , ", 40, "# why\n  acme-time")]
     [InlineData("  acme-time ,\n", 40, "  # why\n  acme-time\n")]
@@ -152,6 +163,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a slug of 40,000 characters exhausted memory")]
     [InlineData("applies: [{0}]")]
     [InlineData("weighed: acme-time over {0}, because now")]
     [Trait("Job", "trap: DYD-3851 a slug of 40,000 characters exhausted memory")]
@@ -162,6 +174,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     [InlineData("skills/engineering/acme-principles/SKILL.md", null)]
     [InlineData("skills/engineering/acme-principles/SKILL.md", "# Principles\n\n- **A title.** Without a slug.\n")]
     [InlineData("manual/law/acme/axioms.md", null)]
@@ -179,6 +192,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void AKnownSlugPassesWhateverElseIsMissing()
     {
         Directory.Delete(Path.Combine(_root, "skills"), recursive: true);
@@ -187,6 +201,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a list kept only in its skill folder, or only in a document with a capitalised title, must still be looked up, or its declared slugs warn")]
     [InlineData("skills/engineering/acme-principles/SKILL.md", "# Principles\n\n## Design\n\n- [acme-simple](resources/acme-simple.md) - Now.\n", "acme-simple")]
     [InlineData("manual/law/axioms.md", Reference + "# Acme Axioms\n\n## acme-time\n", "acme-time")]
     [Trait("Job", "trap: DYD-4642 a list kept only in its skill folder, or only in a document with a capitalised title, must still be looked up, or its declared slugs warn")]
@@ -199,10 +214,12 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void ASlugOfNoListInTheProjectIsAWarning() =>
         Assert.Contains("applies cites 'tech-simple'", Check(Decide("applies: [tech-simple, acme-time]"), errors: 0, warnings: 1));
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void ARetiredSlugStillResolvesButWeighingItIsAWarning()
     {
         Write("manual/law/acme/retired.md", Reference + "# acme Retired Principles\n\n" + Register +
@@ -213,6 +230,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void TheShippedDydoReferenceConfirmsDydoSlugsButCannotRefuteOne()
     {
         Write("manual/reference/dydo-principles.md", Reference +
@@ -222,6 +240,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void AProductNameMayHoldAHyphen()
     {
         Law("acme-shop");
@@ -230,6 +249,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     [InlineData("applies: [acme-time")]
     [InlineData("applies: {acme: time}")]
     [InlineData("applies:\n  acme: time")]
@@ -246,10 +266,12 @@ public sealed class DecisionCitationTests : IDisposable
     public void AnUnreadableEntryIsAWarning(string fields) => Check(Decide(fields), errors: 0, warnings: 1);
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 066 §4 checks the cited slugs")]
     public void AnUnreadableEntryHidesNoOther() =>
         Check(Decide("weighed:\n  - 'unfinished\n  - acme-one over acme-two, because now"), errors: 2, warnings: 1);
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo check <path> reports only on the decision records it selects")]
     [Trait("Job", "contract: dydo check <path> reports only on the decision records it selects")]
     public void OnlySelectedDecisionRecordsAreReported()
     {
@@ -265,6 +287,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("duplicate keys sent writers looking for an unreadable entry")]
     [InlineData("applies", "acme-time")]
     [InlineData("weighed", "acme-time over acme-design-simple, because now")]
     [Trait("Job", "trap: DYD-4412 duplicate keys sent writers looking for an unreadable entry")]
@@ -276,6 +299,7 @@ public sealed class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("examples in the law pages hid unknown citations")]
     [InlineData("~~~\n# acme Axioms\n~~~\n\n# Example\n")]
     [InlineData("# Example\n\n```\n```\n")]
     [Trait("Job", "trap: DYD-4998 and DYD-5149 examples in the law pages hid unknown citations")]
@@ -287,42 +311,4 @@ public sealed class DecisionCitationTests : IDisposable
         Check(Decide("applies: acme-no"), errors: 1, warnings: 0);
     }
 
-
-    private string Source(string name) =>
-        Path.Combine(_root, name == "SKILL.md" ? "skills/engineering/acme-principles" : "manual/law/acme", name);
-
-    private static string Named(string source) => source switch
-    {
-        "SKILL.md" => "skills/engineering/acme-principles/SKILL.md",
-        "axioms.md" => "the document titled 'acme Axioms'",
-        _ => "the document titled 'acme Retired Principles'",
-    };
-
-    private void Law(string name)
-    {
-        Write($"skills/engineering/{name}-principles/SKILL.md",
-            $"---\nname: {name}-principles\n---\n\n# Principles\n\nSee `{name}-prose`, not `counter{name}-part`.\n\n```\n- [{name}-example](resources/{name}-example.md)\n```\n\n" +
-            $"## Design\n\n- [{name}-design-simple](resources/{name}-design-simple.md) - When choosing. Prefer simplicity.\n");
-        Write($"manual/law/{name}/axioms.md", Reference + $"# {name} Axioms\n\n## {name}-time\n\n- `{name}-listed`\n\n## Related\n");
-        Write($"manual/law/{name}/retired.md", Reference + $"# {name} Retired Principles\n\n{Register}\n## Related\n");
-    }
-
-    private string Decide(string fields, string path = Record) =>
-        Write("manual/" + path, $"---\narea: project\ntype: decision\nstatus: accepted\ndate: 2026-11-18\n{fields}\n---\n\n# Choice\n\napplies: acme-body\n");
-
-    private string Write(string path, string content)
-    {
-        var file = Path.Combine(_root, path);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, content);
-        return file;
-    }
-
-    private string Check(string scope, int errors, int warnings, int files = 1)
-    {
-        var (code, output) = DydoCli.RunCombined("check", "--root", _root, scope);
-        Assert.True(code == (errors > 0 ? 1 : 0), $"exit {code}\n{output}");
-        Assert.Contains($"Found {errors} errors, {warnings} warnings in {files} files.", output);
-        return output;
-    }
 }

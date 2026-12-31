@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.EndToEnd;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class SetupProcessTests : IDisposable
@@ -18,6 +19,7 @@ public sealed class SetupProcessTests : IDisposable
         Assert.True(result.ExitCode == expected, $"{step}: exit {result.ExitCode}, expected {expected}\n{result.Stdout}\n{result.Stderr}");
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("getting-started.md steps 1-2: a fresh dydo init claude records the release dydo version prints, wires the committed guard, and validates clean")]
     [Trait("Job", "contract: getting-started.md steps 1-2: a fresh dydo init claude records the release dydo version prints, wires the committed guard, and validates clean")]
     public void FreshInstall_InitsValidatesAndRecordsTheRelease()
     {
@@ -36,6 +38,7 @@ public sealed class SetupProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Edge("the built CLI starts, prints dydo and exits 0 for root and subcommand --help")]
     [InlineData("--help")]
     [InlineData("init", "--help")]
     [InlineData("adopt", "--help")]
@@ -54,6 +57,7 @@ public sealed class SetupProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md Exit Codes: validation errors exit 1, a tool error exits 2, through the process")]
     [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes: validation errors exit 1, a tool error exits 2, through the process")]
     public void ExitCodes_ReachTheShell()
     {

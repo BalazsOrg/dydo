@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-342 L1 the edit-time nudge: scope, hysteresis and the one-thing question")]
@@ -24,6 +25,7 @@ public sealed class GuardHookTokenNudgeTests : GuardHookCaseBase
     private void Grow(string relative, int bytes) => WriteFile(relative, new string('x', bytes));
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("the edit-time nudge: scope, hysteresis and the one-thing question")]
     public async Task AFileCrossingTheLimit_IsAskedWhetherItIsOneThing_Once_ThenAgainAfter1kMoreTokens()
     {
         await InitProjectAsync("none");
@@ -47,6 +49,7 @@ public sealed class GuardHookTokenNudgeTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("the edit-time nudge: scope, hysteresis and the one-thing question")]
     public async Task AShrinkAndRegrowAroundTheLimit_DoesNotReFire()
     {
         await InitProjectAsync("none");
@@ -60,6 +63,7 @@ public sealed class GuardHookTokenNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("the edit-time nudge: scope, hysteresis and the one-thing question")]
     [InlineData("dydo/agents/Adele/notes.md")]
     [InlineData("artifacts/run/log.txt")]
     [InlineData("vendored/lib.js")]

@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Map;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Map.LinearJson;
 
 public sealed partial class SurveyCommandTests : IDisposable
@@ -19,6 +20,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (a Project UUID, slugId or Linear Project URL names the Project)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Project UUID, slugId or Linear Project URL names the Project)")]
     [InlineData("4e6aa9da-f325-4b53-a318-deba4b1b4d26", "4e6aa9da-f325-4b53-a318-deba4b1b4d26")]
     [InlineData("4E6AA9DA-F325-4B53-A318-DEBA4B1B4D26", "4E6AA9DA-F325-4B53-A318-DEBA4B1B4D26")]
@@ -35,6 +37,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (anything but one Project UUID, slugId or URL is a usage error, exit 2)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (anything but one Project UUID, slugId or URL is a usage error, exit 2)")]
     [InlineData]
     [InlineData("25acbbb9a90b", "25acbbb9a90c")]
@@ -61,6 +64,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey, DR 063 §1 (no key: dydo map's key help, exit 2, before any request)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 (no key: dydo map's key help, exit 2, before any request)")]
     [InlineData(null)]
     [InlineData("")]
@@ -80,6 +84,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (an unknown Project is a usage error, exit 2, naming what Linear lacked)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (an unknown Project is a usage error, exit 2, naming what Linear lacked)")]
     [InlineData(NoProjectAnswer, "Linear has no project 25acbbb9a90b")]
     [InlineData("""{"errors":[{"message":"Entity not found: Project","extensions":{"type":"invalid input"}}],"data":null}""", "Entity not found: Project")]
@@ -95,6 +100,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (an API or network failure exits 2 with a message naming it)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (an API or network failure exits 2 with a message naming it)")]
     [InlineData("HTTP 500", "HTTP 500")]
     [InlineData("a rejected key", "LINEAR_API_KEY")]
@@ -125,6 +131,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (a Linear that never answers is a network failure: exit 2, named)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a Linear that never answers is a network failure: exit 2, named)")]
     public async Task ALinearThatNeverAnswers_Exits2_NamingIt()
     {
@@ -151,6 +158,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("DR 063 §5 (a ticket that vanishes mid-read is named as that ticket, not as an unknown Project)")]
     [Trait("Job", "contract: DR 063 §5 (a ticket that vanishes mid-read is named as that ticket, not as an unknown Project)")]
     public void ATicketGoneMidRead_IsNamed_NotCalledAnUnknownProject()
     {
@@ -170,6 +178,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (exit 0; the first line names the Project, the UTC time and the count; one line per finding)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (exit 0; the first line names the Project, the UTC time and the count; one line per finding)")]
     public void ARead_Exits0_WithAHeader_AndOneLinePerFinding()
     {
@@ -191,6 +200,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (a successful read exits 0 with no findings too)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a successful read exits 0 with no findings too)")]
     public void AQuietProject_Exits0_WithZeroFindings()
     {
@@ -203,6 +213,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey, DR 063 §1 §2 (reads once with the user's key; writes nothing, keeps nothing)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey, DR 063 §1 §2 (reads once with the user's key; writes nothing, keeps nothing)")]
     public void ASurvey_OnlyReads_Once_AndWritesNothing()
     {
@@ -223,6 +234,7 @@ public sealed partial class SurveyCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a run cancelled by Ctrl+C printed a digest as though Linear had answered")]
     [Trait("Job", "trap: DYD-530 a run cancelled by Ctrl+C printed a digest as though Linear had answered")]
     public async Task ACancelledRun_PrintsNoDigest()
     {

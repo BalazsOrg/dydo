@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardShellHostMemoryTests : GuardShellFileCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 an agent's shell write to a host memory folder is refused, in the top-level and the worker lane: projects/*/memory and agent-memory* under ~/.claude, any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user, project or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories")]
     [Trait("Job", "contract: DR 055 an agent's shell write to a host memory folder is refused, in the top-level and the worker lane: projects/*/memory and agent-memory* under ~/.claude, any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user, project or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories")]
     [InlineData("echo x > ~/.claude/projects/my-proj/memory/MEMORY.md", null)]
     [InlineData("echo x > ~/.claude/agent-memory/reviewer/MEMORY.md", null)]
@@ -37,6 +39,7 @@ public sealed class GuardShellHostMemoryTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 and guard-system-bash.md part 5 every extracted operation that can change a host memory file is refused - write, delete, move either way, copy in, permission change - in the top-level and the worker lane")]
     [Trait("Job", "contract: DR 055 and guard-system-bash.md part 5 every extracted operation that can change a host memory file is refused - write, delete, move either way, copy in, permission change - in the top-level and the worker lane")]
     [InlineData("Bash", "tee -a .claude/agent-memory/r/MEMORY.md", null)]
     [InlineData("Bash", "touch ~/.claude/agent-memory/r/MEMORY.md", null)]
@@ -70,6 +73,7 @@ public sealed class GuardShellHostMemoryTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 and guard-system-paths.md host memory folders are readable through the shell, past the off-limits patterns, a copy out of one included, in both lanes; a write beside a memory folder is no memory write")]
     [Trait("Job", "contract: DR 055 and guard-system-paths.md host memory folders are readable through the shell, past the off-limits patterns, a copy out of one included, in both lanes; a write beside a memory folder is no memory write")]
     [InlineData("Bash", "cat ~/.claude/projects/my-proj/memory/MEMORY.md", null)]
     [InlineData("Bash", "head -n 5 .claude/agent-memory/r/MEMORY.md", null)]
@@ -95,6 +99,7 @@ public sealed class GuardShellHostMemoryTests : GuardShellFileCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 Codex memory is $CODEX_HOME/memories, ~/.codex/memories when CODEX_HOME is unset, through the shell too")]
     [Trait("Job", "contract: DR 055 Codex memory is $CODEX_HOME/memories, ~/.codex/memories when CODEX_HOME is unset, through the shell too")]
     public async Task ShellWriteToTheDefaultCodexMemory_WithoutCodexHome_IsRefused()
     {

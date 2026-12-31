@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ArchiveFixtureTests : ArchiveCaseBase
@@ -16,6 +17,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     ];
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a changed untracked .gitignore leaves Git status and diffs unchanged")]
     [Trait("Job", "trap: DYD-3542 (a changed untracked .gitignore leaves Git status and diffs unchanged)")]
     public void Snapshot_SeesChangedIgnoreRules_EvenOnDetachedHead()
     {
@@ -31,6 +33,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("file comparisons skipped .github alongside the linked worktree's .git file")]
     [Trait("Job", "trap: DYD-3542 (file comparisons skipped .github alongside the linked worktree's .git file)")]
     public void FileComparison_IncludesGitHubFiles_AndOmitsTheGitLink()
     {
@@ -45,6 +48,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("file comparisons followed links and missed different links to identical bytes")]
     [Trait("Job", "trap: DYD-3641 (file comparisons followed links and missed different links to identical bytes)")]
     public void FileComparison_RecordsTheLinkInsteadOfItsTargetBytes()
     {
@@ -69,6 +73,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a similarly named tag satisfied a missing branch lookup")]
     [Trait("Job", "trap: DYD-3642 (a similarly named tag satisfied a missing branch lookup)")]
     public void Ref_OnlyObservesTheExactBranchWhenATagSharesItsName()
     {
@@ -84,6 +89,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a failed HEAD read looked like an empty snapshot field")]
     [Trait("Job", "trap: DYD-3542 (a failed HEAD read looked like an empty snapshot field)")]
     public void Snapshot_ReportsAnUnreadableHead()
     {
@@ -97,6 +103,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a ref that cannot resolve to a commit looked absent")]
     [Trait("Job", "trap: DYD-3542 (a ref that cannot resolve to a commit looked absent)")]
     public void Ref_OnlyReportsAbsenceForAMissingRef()
     {
@@ -112,6 +119,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (the fake gh is the only gh, answers by request and page, refuses the unscripted)")]
     [Trait("Job", "contract: DYD-3322 hermetic (the fake gh is the only gh, answers by request and page, refuses the unscripted)")]
     public void FakeGh_AnswersByRequestAndPage_AndIsTheOnlyGh()
     {
@@ -135,6 +143,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (the fake gh, like GitHub, answers only for the repository and ref it was asked about)")]
     [Trait("Job", "contract: DYD-3322 hermetic (the fake gh, like GitHub, answers only for the repository and ref it was asked about)")]
     [InlineData("the scripted repository and ref", 0, new[] { "api", "graphql", "-f", "query=query { repository { pullRequests { totalCount } } }", "-f", "owner=owner", "-f", "name=repo", "-f", "qualifiedName=refs/heads/topic", "-F", "endCursor=null" })]
     [InlineData("another repository's metadata", 98, new[] { "api", "--hostname", "github.com", "repos/owner/other" })]
@@ -149,6 +158,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (a GitHub remote is a bare repository the case serves; no ssh on PATH)")]
     [Trait("Job", "contract: DYD-3322 hermetic (a GitHub remote is a bare repository the case serves; no ssh on PATH)")]
     public void GitHubRemote_IsServedFromTheCase()
     {
@@ -161,6 +171,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (git reads the case's own config, not the user's)")]
     [Trait("Job", "contract: DYD-3322 hermetic (git reads the case's own config, not the user's)")]
     public void Git_ReadsTheScratchConfig()
     {
@@ -171,6 +182,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (a GitHub remote that git would push elsewhere is refused before the first push)")]
     [Trait("Job", "contract: DYD-3322 hermetic (a GitHub remote that git would push elsewhere is refused before the first push)")]
     public void RewrittenGitHubRemote_IsRefusedBeforeAnyPush()
     {
@@ -186,6 +198,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (each host variable that reaches git, gh, ssh, a shell, a proxy or T3 is cleared)")]
     [Trait("Job", "contract: DYD-3322 hermetic (each host variable that reaches git, gh, ssh, a shell, a proxy or T3 is cleared)")]
     [MemberData(nameof(HostVariables))]
     public void HostVariable_IsCleared(string name)
@@ -205,6 +218,7 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Contract("hermetic (a fixture folder PATH cannot carry, or one the T3 policy retains, is refused before allocating)")]
     [Trait("Job", "contract: DYD-3322 hermetic (a fixture folder PATH cannot carry, or one the T3 policy retains, is refused before allocating)")]
     [InlineData("holds:a-separator")]
     [InlineData(".t3/worktrees/project")]

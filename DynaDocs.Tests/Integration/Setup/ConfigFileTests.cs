@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ConfigFileTests : SetupCaseBase
@@ -37,6 +38,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     private static byte[] Utf8(string text) => new UTF8Encoding(false).GetBytes(text);
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("configuration.md dydo.json: a malformed dydo.json is an error, never a default: validate reports it, exit 1")]
     [MemberData(nameof(Malformed))]
     [Trait("Job", "contract: configuration.md dydo.json: a malformed dydo.json is an error, never a default: validate reports it, exit 1")]
     public async Task AMalformedConfig_IsAValidationError(string shape, byte[] config)
@@ -51,6 +53,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("configuration.md dydo.json: dydo check stops with an error naming dydo.json when it is malformed")]
     [MemberData(nameof(Malformed))]
     [Trait("Job", "contract: configuration.md dydo.json: dydo check stops with an error naming dydo.json when it is malformed")]
     public async Task AMalformedConfig_StopsCheck(string shape, byte[] config)
@@ -65,6 +68,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("configuration.md dydo.json: UTF-8 with or without a mark, marked UTF-16 or UTF-32, an empty root and a root not yet made are not malformed")]
     [MemberData(nameof(WellFormed))]
     [Trait("Job", "contract: configuration.md dydo.json: UTF-8 with or without a mark, marked UTF-16 or UTF-32, an empty root and a root not yet made are not malformed")]
     public async Task AWellFormedConfig_Validates(string shape, byte[] config)
@@ -78,6 +82,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("configuration.md Fields: 2.x fields (work paths, skills, frameworkHashes) are unknown properties the runtime ignores safely")]
     [Trait("Job", "contract: configuration.md Fields: 2.x fields (work paths, skills, frameworkHashes) are unknown properties the runtime ignores safely")]
     public async Task A2xConfig_StillValidates()
     {
@@ -103,6 +108,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate --root: the project containing the folder is the nearest dydo.json above it")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo validate --root: the project containing the folder is the nearest dydo.json above it")]
     public async Task TheNearestConfig_IsTheOneRead()
     {
@@ -118,6 +124,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("de501340: a worktree inside the project resolved the main project's dydo root, not its own; the guard reads the worktree's own off-limits file")]
     [Trait("Job", "trap: de501340: a worktree inside the project resolved the main project's dydo root, not its own; the guard reads the worktree's own off-limits file")]
     public async Task AWorktreeInsideTheProject_ReadsItsOwnTree()
     {
@@ -137,6 +144,7 @@ public sealed class ConfigFileTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("de501340: a worktree in dydo/_system/.local/worktrees resolved the main project's dydo root; a warn nudge's pass-through marker lands under the worktree's own root")]
     [Trait("Job", "trap: de501340: a worktree in dydo/_system/.local/worktrees resolved the main project's dydo root; a warn nudge's pass-through marker lands under the worktree's own root")]
     public async Task AWorktreeInTheMainProjectsSystemFolder_KeepsItsOwnWarnMarker()
     {

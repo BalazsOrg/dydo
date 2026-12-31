@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class ArchiveBackslashNameTests : ArchiveCaseBase
 {
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("archive silently turns a literal Linux backslash into a directory separator")]
     [Trait("Job", "trap: DYD-1816 archive silently turns a literal Linux backslash into a directory separator")]
     [InlineData(true)]
     [InlineData(false)]
@@ -29,6 +32,7 @@ public sealed class ArchiveBackslashNameTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Trap("refusing literal backslashes must still allow ordinary nested directories")]
     [Trait("Job", "trap: DYD-1816 refusing literal backslashes must still allow ordinary nested directories")]
     public async Task DryRun_AllowsOrdinaryNestedDirectory()
     {

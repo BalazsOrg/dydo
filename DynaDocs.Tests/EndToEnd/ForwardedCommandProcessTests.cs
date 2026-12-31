@@ -4,6 +4,7 @@ using System.CommandLine;
 using System.Diagnostics;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDisposable
@@ -31,6 +32,7 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
         spelled.Split(' ').Aggregate((Command)DydoRootCommand.Create(), (above, name) => above.Subcommands.Single(sub => sub.Name == name));
 
     [Theory]
+    [Feature("dydo.cli"), EndToEndTest, Trap("a code-check or statechart call with another word before it reached the command tree, ran nothing and exited with a verdict's code")]
     [MemberData(nameof(Names))]
     [Trait("Job", "trap: DYD-4609 and DYD-4616, a code-check or statechart call with another word before it reached the command tree, ran nothing and exited with a verdict's code")]
     public void ANameTheTreeDoesNotRun_IsNeverAVerdict(string spelled)

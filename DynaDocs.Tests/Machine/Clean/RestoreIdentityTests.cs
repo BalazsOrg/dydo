@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class RestoreIdentityTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("a refused dydo archive restore deleted the worktree it had made by its path, with what others had put there or inside meanwhile, and then its branch")]
     [InlineData("clean", "locked")]
     [InlineData("clean", "replaced by a clone")]
     [InlineData("clean", "replaced by another worktree on its branch")]
@@ -41,6 +43,7 @@ public sealed class RestoreIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("a restore that stopped in the middle deleted a file somebody else had put in its way; and the twin: files the restore itself had written, the last one cut short, do not keep the worktree")]
     [InlineData("clean", true)]
     [InlineData("clean", false)]
     [InlineData("worktree", true)]
@@ -67,6 +70,7 @@ public sealed class RestoreIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("a refused dydo archive restore deleted the branch it had made although another worktree had it checked out by then, which left that one with a zero HEAD")]
     [InlineData("clean")]
     [InlineData("worktree")]
     [Trait("Job", "trap: DYD-4867 a refused dydo archive restore deleted the branch it had made although another worktree had it checked out by then, which left that one with a zero HEAD")]
@@ -89,6 +93,7 @@ public sealed class RestoreIdentityTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("a refused dydo archive restore deleted a worktree that took the place of its own while it compared the files in it; which one it is gets asked again after that")]
     [Trait("Job", "trap: DYD-4863 a refused dydo archive restore deleted a worktree that took the place of its own while it compared the files in it; which one it is gets asked again after that")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void AWorktreeSwappedWhileTheUndoingCompares_Stays()
@@ -110,6 +115,7 @@ public sealed class RestoreIdentityTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a refused dydo archive restore did not know a tracked file it had written as a symlink for its own, and left its worktree and branch in the way of the next try")]
     [Trait("Job", "trap: DYD-4887 a refused dydo archive restore did not know a tracked file it had written as a symlink for its own, and left its worktree and branch in the way of the next try")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void ARestoredSymlink_DoesNotKeepTheWorktree()

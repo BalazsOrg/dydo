@@ -23,11 +23,7 @@ public static class CompletionProvider
         ["survey"] = ["board"],
     };
 
-    private static readonly Dictionary<string, Func<IEnumerable<string>>> OptionValueHandlers = new()
-    {
-        ["--area"] = () => Frontmatter.ValidAreas,
-        ["--action"] = () => GuardActions,
-    };
+    private static readonly Dictionary<string, Func<IEnumerable<string>>> OptionValueHandlers = CreateOptionValueHandlers();
 
     public static IEnumerable<string> GetCompletions(int position, string[] words)
     {
@@ -62,4 +58,9 @@ public static class CompletionProvider
             : null;
     }
 
+    private static Dictionary<string, Func<IEnumerable<string>>> CreateOptionValueHandlers() => new()
+    {
+        ["--area"] = () => Frontmatter.ValidAreas,
+        ["--action"] = () => GuardActions,
+    };
 }

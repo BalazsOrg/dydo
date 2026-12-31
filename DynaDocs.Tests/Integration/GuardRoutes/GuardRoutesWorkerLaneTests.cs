@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Commands;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
@@ -17,6 +18,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
         "merge 12 --match-head-commit 0123456789abcdef0123456789abcdef01234567 --match-base-commit fedcba9876543210fedcba9876543210fedcba98";
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md a call carrying agent_id is a sub-agent (Claude's Agent tool, Codex's spawn_agent); a T3 delegate_task child sends none and is read as top-level")]
     [Trait("Job", "contract: guard-system-hook.md a call carrying agent_id is a sub-agent (Claude's Agent tool, Codex's spawn_agent); a T3 delegate_task child sends none and is read as top-level (DYD-1072)")]
     [InlineData("claude-bash", "Claude Agent-tool sub-agent", "deny")]
     [InlineData("codex-shell", "Codex spawn_agent sub-agent", "deny")]
@@ -46,6 +48,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md a sub-agent may run each command on the allowed list; statechart's install-skill and resume, and test's gate and dashboard, pass with it, the guard reading only the first word")]
     [Trait("Job", "contract: guard-system-hook.md a sub-agent may run each command on the allowed list; statechart's install-skill and resume, and test's gate and dashboard, pass with it, the guard reading only the first word")]
     [MemberData(nameof(AllowedCommands))]
     public async Task AllowedCommand_PassesInTheWorkerLane(string command)
@@ -56,6 +59,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md setup, generation and hook commands stay with the top-level session; the refusal prints both lists")]
     [Trait("Job", "contract: guard-system-hook.md setup, generation and hook commands stay with the top-level session; the refusal prints both lists")]
     [InlineData("dydo adopt 3.7.0", "adopt")]
     [InlineData("dydo map --no-browser", "map")]
@@ -76,6 +80,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md every command the CLI registers sits on exactly one of the two lists; a registry test fails on a command on neither")]
     [Trait("Job", "contract: guard-system-hook.md every command the CLI registers sits on exactly one of the two lists; a registry test fails on a command on neither")]
     public async Task EveryRegisteredCommand_SitsOnExactlyOneList()
     {
@@ -90,6 +95,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md a command the 3.3.0 pattern does not match (dydo at the start or after ;, & or |) is allowed exactly as in 3.3.0")]
     [Trait("Job", "contract: guard-system-hook.md a command the 3.3.0 pattern does not match (dydo at the start or after ;, & or |) is allowed exactly as in 3.3.0")]
     [InlineData("claude-bash", "git diff --stat \\\n  dydo src")]
     [InlineData("claude-bash", "rg -n \"dydo init\" Commands")]
@@ -105,6 +111,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     public static TheoryData<string, string> LaneCommands => Cross(ShellLanes, "dydo map", "dydo validate", "dydo " + Merge);
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md the worker lane holds under Claude's Bash and PowerShell tools and every Codex shell tool; guard-system-enforcement.md dydo merge in the worker lane passes the merge-route check")]
     [Trait("Job", "contract: guard-system-hook.md the worker lane holds under Claude's Bash and PowerShell tools and every Codex shell tool; guard-system-enforcement.md dydo merge in the worker lane passes the merge-route check (DYD-424)")]
     [MemberData(nameof(LaneCommands))]
     public async Task WorkerLane_HoldsUnderEveryShellTool(string lane, string command)
@@ -118,6 +125,7 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md every dydo token is checked after line continuations are joined, in PowerShell too, so ./dydo.exe merge after a check passes")]
     [Trait("Job", "contract: guard-system-hook.md every dydo token is checked after line continuations are joined, in PowerShell too, so ./dydo.exe merge after a check passes")]
     [InlineData("dydo `\ninit claude", "deny")]
     [InlineData("dydo `\r\ninit claude", "deny")]

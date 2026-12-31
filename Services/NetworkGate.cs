@@ -13,8 +13,7 @@ internal static partial class NetworkGate
 
     private static readonly string Hole = $"{Runtime} is not known to have the fix for CVE-2026-133284, a hole in .NET's certificate checks";
 
-    public static string? Refusal { get; } =
-        IsCurrent(Runtime) ? null : $"nothing ran. This command uses the network, and {Hole}. {Cure}";
+    public static string? Refusal { get; } = RuntimeRefusal();
 
     public static bool Refuses(string command)
     {
@@ -62,6 +61,9 @@ internal static partial class NetworkGate
             11 => version >= new Version(11, 0, 1),
             _ => false,
         };
+
+    private static string? RuntimeRefusal() =>
+        IsCurrent(Runtime) ? null : $"nothing ran. This command uses the network, and {Hole}. {Cure}";
 
     private static void RequireCurrentRuntime()
     {

@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
 {
@@ -11,6 +13,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md every unquoted match counts, arguments of rg, echo and unfamiliar wrappers included; unknown quoted operands count; a line that cannot be read for certain matches as its text does")]
     [Trait("Job", "contract: guard-system-nudges.md every unquoted match counts, arguments of rg, echo and unfamiliar wrappers included; unknown quoted operands count; a line that cannot be read for certain matches as its text does")]
     [InlineData("echo zap-it")]
     [InlineData("rg zap-it docs")]
@@ -24,6 +27,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetZap("Bash", command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md quoted-data relief holds for the four recorded forms: rg -n '…' with its --glob values and paths, git grep -n [-i] -E '…', grep -iE \"…\", and the quoted -match operand of the recorded Get-CimInstance Win32_Process | Where-Object predicates")]
     [Trait("Job", "contract: guard-system-nudges.md quoted-data relief holds for the four recorded forms: rg -n '…' with its --glob values and paths, git grep -n [-i] -E '…', grep -iE \"…\", and the quoted -match operand of the recorded Get-CimInstance Win32_Process | Where-Object predicates")]
     [InlineData("Bash", "rg -n 'zap-it' docs")]
     [InlineData("Bash", "rg -n 'zap-it' --glob '!archive/**' docs src")]
@@ -36,6 +40,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("passed", await MeetZap(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md other operands, option forms and quoted text do not inherit the relief; interpolation and concatenation earn no exemption")]
     [Trait("Job", "contract: guard-system-nudges.md other operands, option forms and quoted text do not inherit the relief; interpolation and concatenation earn no exemption")]
     [InlineData("Bash", "grep 'zap-it' notes.md")]
     [InlineData("Bash", "grep -iE 'zap-it' notes.md")]
@@ -48,6 +53,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetZap(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md comments and literal data bodies keep their relief; a known shell, eval or remote command string is read recursively, so its recorded data operand stays exempt")]
     [Trait("Job", "contract: guard-system-nudges.md comments and literal data bodies keep their relief; a known shell, eval or remote command string is read recursively, so its recorded data operand stays exempt")]
     [InlineData("Bash", "echo ready # zap-it")]
     [InlineData("Bash", "cat > notes.md <<'EOF'\nzap-it\nEOF")]
@@ -60,6 +66,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("passed", await MeetZap(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md executable or unknown script bodies count; other code in a recursively read command string counts; quoted executable paths and substitutions keep their warnings")]
     [Trait("Job", "contract: guard-system-nudges.md executable or unknown script bodies count; other code in a recursively read command string counts; quoted executable paths and substitutions keep their warnings")]
     [InlineData("cat <<'EOF' | bash\nzap-it\nEOF")]
     [InlineData("cat <<'EOF' | unknown-wrapper\nzap-it\nEOF")]
@@ -75,6 +82,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetZap("Bash", command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md closing and reopening a Bash quote cannot acquire relief from a harmless inner body; guard-system-nudges.md every unquoted match counts, and concatenation earns no exemption")]
     [Trait("Job", "contract: guard-system-bash.md closing and reopening a Bash quote cannot acquire relief from a harmless inner body; guard-system-nudges.md every unquoted match counts, and concatenation earns no exemption")]
     [InlineData("bash -c 'rg -n '\"'\"'zap-it'\"'\"' docs'")]
     [InlineData("bash -c rg\\ -n\\ \\'zap-it\\'\\ docs")]
@@ -82,6 +90,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetZap("Bash", command));
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the message's capture comes from the first match that counts: in rg -n 'text; npm install example' docs; npm install real it belongs to the real launch")]
     [Trait("Job", "contract: guard-system-nudges.md the message's capture comes from the first match that counts: in rg -n 'text; npm install example' docs; npm install real it belongs to the real launch")]
     public async Task Capture_BelongsToTheRealLaunch()
     {
@@ -95,6 +104,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the shipped indirect-dydo nudges block dydo run through npx, dotnet, python or a shell (bash, sh, pwsh, powershell), however the line spells the wrapper")]
     [Trait("Job", "contract: guard-system-nudges.md the shipped indirect-dydo nudges block dydo run through npx, dotnet, python or a shell (bash, sh, pwsh, powershell), however the line spells the wrapper")]
     [InlineData("Bash", "npx dydo check")]
     [InlineData("Bash", "npx -q dydo check")]
@@ -122,6 +132,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else nor dydo from PATH")]
     [Trait("Job", "contract: guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else nor dydo from PATH")]
     [InlineData("dydo check")]
     [InlineData("npx prettier --check .")]
@@ -138,6 +149,7 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a nudge match that times out is refused, not waved through")]
     [Trait("Job", "trap: DYD-610 a nudge match that times out is refused, not waved through")]
     [InlineData("block", "command")]
     [InlineData("warn", "command")]

@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 a Python program on stdin (python - or py -, or python given no script while a heredoc, here-string, pipe or < feeds it) is refused, and the refusal points to the file tools or a script file and sends a protected change to the user")]
     [Trait("Job", "contract: guard-system-bash.md part 1 a Python program on stdin (python - or py -, or python given no script while a heredoc, here-string, pipe or < feeds it) is refused, and the refusal points to the file tools or a script file and sends a protected change to the user")]
     [InlineData("Bash", "python -")]
     [InlineData("Bash", "py -")]
@@ -26,6 +28,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Hook(tool, new { command }, agentId));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the Python a runner's run subcommand starts is read by one shape: run is the first operand, Python the first after it, options before each, an option's value allowed")]
     [Trait("Job", "contract: guard-system-paths.md the Python a runner's run subcommand starts is read by one shape: run is the first operand, Python the first after it, options before each, an option's value allowed")]
     [InlineData("uv run python - <<'EOF'\nprint(1)\nEOF")]
     [InlineData("poetry run python3 -")]
@@ -40,6 +43,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the shape names no tool, so a fed python word another tool's run receives is refused")]
     [Trait("Job", "contract: guard-system-paths.md the shape names no tool, so a fed python word another tool's run receives is refused")]
     [InlineData("echo x | cargo run -- python")]
     [InlineData("printf x | npm run python")]
@@ -47,6 +51,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a run subcommand whose Python takes a script or module, or whose first operand after run is not Python, passes")]
     [Trait("Job", "contract: guard-system-paths.md a run subcommand whose Python takes a script or module, or whose first operand after run is not Python, passes")]
     [InlineData("uv run python script.py")]
     [InlineData("uv run python -m pytest")]
@@ -64,6 +69,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 Python is read at command position or as the program a runner's run subcommand starts, so a python - that is another command's argument passes")]
     [Trait("Job", "contract: guard-system-bash.md part 1 Python is read at command position or as the program a runner's run subcommand starts, so a python - that is another command's argument passes")]
     [InlineData("echo example python -")]
     [InlineData("echo uv run python -")]
@@ -75,6 +81,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md an install (uv pip install ...) runs no Python program and meets no hard refusal; an install nudge may warn once")]
     [Trait("Job", "contract: guard-system-paths.md an install (uv pip install ...) runs no Python program and meets no hard refusal; an install nudge may warn once")]
     [InlineData("uv pip install python-dotenv")]
     [InlineData("pip install python-dateutil")]
@@ -82,11 +89,13 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertNoHardRefusal(command);
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("look-alike, the first operand after run is a script, so the python - after it is that script's argument and meets no hard refusal")]
     [Trait("Job", "trap: DYD-509 look-alike, the first operand after run is a script, so the python - after it is that script's argument and meets no hard refusal")]
     public async Task ScriptARunSubcommandStartsWithPythonAfterIt_IsNoHardRefusal() =>
         await AssertNoHardRefusal("uv run --with=requests tools/gen.py python -");
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a pipe feeds the first command of a ( ) or { } group and the inside of a $(...) or backtick substitution, quoted or not")]
     [Trait("Job", "contract: guard-system-paths.md a pipe feeds the first command of a ( ) or { } group and the inside of a $(...) or backtick substitution, quoted or not")]
     [InlineData("printf 'print(1)' | (python3)")]
     [InlineData("printf 'print(1)' | { python3; }")]
@@ -97,6 +106,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the line is read as its shell reads it: a < inside a substitution feeds Python, and a comment after a real feed takes nothing away")]
     [Trait("Job", "contract: guard-system-paths.md the line is read as its shell reads it: a < inside a substitution feeds Python, and a comment after a real feed takes nothing away")]
     [InlineData("echo \"$(python3 < prog.py)\"")]
     [InlineData("printf 'print(1)' | python3 # feeds it")]
@@ -104,6 +114,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a < or | in a comment or quoted text feeds nothing, and a quoted mention or data body runs no Python")]
     [Trait("Job", "contract: guard-system-paths.md a < or | in a comment or quoted text feeds nothing, and a quoted mention or data body runs no Python")]
     [InlineData("python # < input")]
     [InlineData("python # input | python")]
@@ -119,6 +130,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 nothing reads stdin when nothing feeds it: a bare python prompts")]
     [Trait("Job", "contract: guard-system-bash.md part 1 nothing reads stdin when nothing feeds it: a bare python prompts")]
     [InlineData("python")]
     [InlineData("python3 -q; echo done")]
@@ -130,6 +142,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 a command that only names python runs no Python program: command -v or -V looks it up, which and grep search for it, fed or not")]
     [Trait("Job", "contract: guard-system-bash.md part 1 a command that only names python runs no Python program: command -v or -V looks it up, which and grep search for it, fed or not")]
     [InlineData("command -v python3")]
     [InlineData("command -V python3")]
@@ -144,6 +157,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 xargs python3 gets its script from xargs, so the pipe into xargs feeds Python no program")]
     [Trait("Job", "contract: guard-system-bash.md part 1 xargs python3 gets its script from xargs, so the pipe into xargs feeds Python no program")]
     [InlineData("ls *.py | xargs python3")]
     [InlineData("ls *.py | xargs uv run python")]
@@ -155,6 +169,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a Python given a script file or a module reads no program from stdin, even when something feeds it")]
     [Trait("Job", "contract: guard-system-paths.md a Python given a script file or a module reads no program from stdin, even when something feeds it")]
     [InlineData("python tools/gen.py < input.json")]
     [InlineData("printf x | python3 tools/gen.py")]
@@ -171,6 +186,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a real session's Python program on stdin (a protected rewrite, declarations whose bodies say pass) is refused as a Python program on stdin")]
     [Trait("Job", "trap: DYD-406 GS-04/GS-05, a real session's Python program on stdin (a protected rewrite, declarations whose bodies say pass) is refused as a Python program on stdin")]
     [InlineData("Bash", GuardRetroCommands.Gs05ProtectedRewrite)]
     [InlineData("Bash", GuardRetroCommands.Gs05ProtectedRewrap)]
@@ -180,6 +196,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Hook(tool, new { command }));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("Python fed inside a shell's command string or stdin, a nested group, an assignment's substitution or a |& pipe")]
     [Trait("Job", "trap: DYD-406 GS-05, Python fed inside a shell's command string or stdin, a nested group, an assignment's substitution or a |& pipe")]
     [InlineData("bash -c \"python - <<'EOF'\nprint(1)\nEOF\"")]
     [InlineData("bash -c \"cat prog.py | python3\"")]
@@ -191,11 +208,13 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("pythonw, the windowless Python launcher, reading its program from -")]
     [Trait("Job", "trap: DYD-406 GS-05, pythonw, the windowless Python launcher, reading its program from -")]
     public async Task PythonwDash_IsRefused() =>
         await AssertStdinRefusal(Bash("pythonw -"));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the Python a run subcommand starts behind sudo, inside a shell's command string, or after an option whose value is python or run")]
     [Trait("Job", "trap: DYD-509, the Python a run subcommand starts behind sudo, inside a shell's command string, or after an option whose value is python or run")]
     [InlineData("sudo uv run python -")]
     [InlineData("bash -c \"cat x.py | uv run python\"")]
@@ -208,6 +227,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a line no shell reading can finish still refuses the python - its text names")]
     [Trait("Job", "trap: DYD-406 GS-05, a line no shell reading can finish still refuses the python - its text names")]
     [InlineData("echo 'python - <<EOF' | bash")]
     [InlineData("pwsh -EncodedCommand ZQBjAGgAbwA= # then python -")]
@@ -215,6 +235,7 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         await AssertStdinRefusal(Bash(command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("pwsh ends a statement at a bare carriage return and closes a string at a typographic quote, so the python - after one runs")]
     [Trait("Job", "trap: DYD-641, pwsh ends a statement at a bare carriage return and closes a string at a typographic quote, so the python - after one runs")]
     [InlineData("echo x\rpython -")]
     [InlineData("echo \u2018a'; python -; \u2019b'")]

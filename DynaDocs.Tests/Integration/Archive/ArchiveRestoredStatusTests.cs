@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Tests.Machine.Clean;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Machine.Clean.CleanCase;
 
 [Collection("Integration")]
@@ -11,6 +12,7 @@ public sealed class ArchiveRestoredStatusTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("a restore refreshed the index before the untracked .gitattributes came back, so git add -A left out a file the entry lists as changed; twin: an attribute that changes nothing lists nothing")]
     [InlineData("*.txt text\n", " M crlf.txt\n?? .gitattributes\n")]
     [InlineData("*.md text\n", "?? .gitattributes\n")]
     [Trait("Job", "trap: DYD-3961, a restore refreshed the index before the untracked .gitattributes came back, so git add -A left out a file the entry lists as changed; twin: an attribute that changes nothing lists nothing")]

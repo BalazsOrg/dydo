@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
+using Dytest.TestTags;
 
 public sealed class MapWindowTests : IDisposable
 {
@@ -31,6 +32,7 @@ public sealed class MapWindowTests : IDisposable
         [.. graph.GetProperty("relations").EnumerateArray().Select(r => $"{r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Trap("the map lost started children in another Project and could repeat a child reached by a link")]
     [Trait("Job", "trap: DYD-4462, the map lost started children in another Project and could repeat a child reached by a link")]
     public async Task OpenChildrenInAnotherProject_AreExternal_AndRunOnTheirParent()
     {
@@ -48,6 +50,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Edge("the parent after a full batch has dozens of children in the next Project")]
     [Trait("Job", "edge: DYD-4462, the parent after a full batch has dozens of children in the next Project")]
     public async Task ChildrenInTheNextProject_AreReadInBatches()
     {
@@ -65,6 +68,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo 4.0.0 S19, S21 (a ticket completed, canceled or marked duplicate in the last 3 days is shown with when it closed; an older one is not)")]
     [Trait("Job", "contract: dydo 4.0.0 S19, S21 (a ticket completed, canceled or marked duplicate in the last 3 days is shown with when it closed; an older one is not)")]
     [InlineData("completed")]
     [InlineData("canceled")]
@@ -81,6 +85,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo 4.0.0 S21 (Linear filters on state and completion time, so a Project's old closed tickets are never paged)")]
     [Trait("Job", "contract: dydo 4.0.0 S21 (Linear filters on state and completion time, so a Project's old closed tickets are never paged)")]
     public async Task OldClosedTickets_CostNoRequest()
     {
@@ -93,6 +98,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("every closed ticket above a shown one stays, at any depth and however old; nothing else under them does")]
     [Trait("Job", "contract: DYD-3248 Balázs 19 December (every closed ticket above a shown one stays, at any depth and however old; nothing else under them does)")]
     public async Task ClosedTicketsAboveAShownOne_Stay_HoweverOldAndDeep()
     {
@@ -110,6 +116,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("how much inside a ticket is closed: every closed ticket the map leaves out counts, at any depth, at the nearest one above it that is shown")]
     [Trait("Job", "contract: DYD-5204, point 5 (how much inside a ticket is closed: every closed ticket the map leaves out counts, at any depth, at the nearest one above it that is shown)")]
     public async Task ClosedTicketsTheMapLeavesOut_AreCounted_WhereTheySit()
     {
@@ -129,6 +136,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §5, (the map is one Project's non-archived tickets, so an archived parent or one in another Project is not drawn, nor what is above it)")]
     [Trait("Job", "contract: DR 052 §5, DYD-3248 (the map is one Project's non-archived tickets, so an archived parent or one in another Project is not drawn, nor what is above it)")]
     [InlineData(true)]
     [InlineData(false)]
@@ -142,6 +150,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §5 as DR 070 §12 amends it (a resolved blocker keeps its relation while both ends are shown, in the Project or outside it)")]
     [Trait("Job", "contract: DR 052 §5 as DR 070 §12 amends it (a resolved blocker keeps its relation while both ends are shown, in the Project or outside it)")]
     public async Task ARelation_IsKept_WhileBothEndsAreShown()
     {

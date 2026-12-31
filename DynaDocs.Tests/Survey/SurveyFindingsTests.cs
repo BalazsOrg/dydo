@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Map.LinearJson;
 
 public sealed class SurveyFindingsTests : IDisposable
@@ -22,6 +23,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a move during the read duplicated a finding and a canceled target still appeared unblocked")]
     [Trait("Job", "trap: DYD-5054, a move during the read duplicated a finding and a canceled target still appeared unblocked")]
     public void Unblocked_ListsAMovedTicketOnce_AndLeavesOutOneSinceCanceled()
     {
@@ -39,6 +41,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey unblocked (open, unassigned, every blocker closed; listed once)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey unblocked (open, unassigned, every blocker closed; listed once)")]
     [InlineData("triage")]
     [InlineData("backlog")]
@@ -56,6 +59,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey unblocked (a linked issue counts; only blockers in the Project's graph are seen)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey unblocked (a linked issue counts; only blockers in the Project's graph are seen)")]
     [InlineData(InOther)]
     [InlineData(NoProject)]
@@ -72,6 +76,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey unblocked (not while a blocker is open, nor when assigned, closed or only related)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey unblocked (not while a blocker is open, nor when assigned, closed or only related)")]
     [InlineData("one blocker open")]
     [InlineData("assigned")]
@@ -92,6 +97,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("an archived blocker still counted as a blocker (DR 052 §5 drops it with its relation)")]
     [Trait("Job", "trap: an archived blocker still counted as a blocker (DR 052 §5 drops it with its relation)")]
     public void AnArchivedBlocker_IsNoBlocker()
     {
@@ -103,6 +109,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey pickable (unstarted, unassigned Project issue, no open blocker, not already unblocked)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey pickable (unstarted, unassigned Project issue, no open blocker, not already unblocked)")]
     public void Pickable_IsTheMapsRule_MinusUnblocked()
     {
@@ -117,6 +124,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey uncontracted (unassigned Backlog Project issue, no open blocker; never pickable)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey uncontracted (unassigned Backlog Project issue, no open blocker; never pickable)")]
     public void Uncontracted_IsAnUnassignedBacklogIssue_WithNoOpenBlocker()
     {
@@ -133,6 +141,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey question-no-priority (an open Project issue labelled Question with no priority)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey question-no-priority (an open Project issue labelled Question with no priority)")]
     public void AnOpenQuestion_WithNoPriority_IsListed()
     {
@@ -145,6 +154,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("DR 063 §2 (labels are read as the map reads them, the first ten per issue, so a tenth label counts)")]
     [Trait("Job", "contract: DR 063 §2 (labels are read as the map reads them, the first ten per issue, so a tenth label counts)")]
     public void ATenthLabel_Counts()
     {
@@ -158,6 +168,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("pickable and uncontracted offer only captain-held Types, never a nit")]
     [Trait("Job", "contract: DYD-964 and DYD-1704 rulings (pickable and uncontracted offer only captain-held Types, never a nit)")]
     [InlineData("Feature", true)]
     [InlineData("bug", true)]
@@ -180,6 +191,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("root Inquisitions must be commissioned even when all blockers close")]
     [Trait("Job", "trap: DYD-2947 root Inquisitions must be commissioned even when all blockers close")]
     public void RootInquisitions_AreNeverOffered_ButStillBecomeUnblocked()
     {
@@ -195,6 +207,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the survey told officers to give continuous lists outcomes")]
     [Trait("Job", "trap: DYD-5464, the survey told officers to give continuous lists outcomes")]
     [InlineData("Papercuts")]
     [InlineData("CI findings")]
@@ -212,6 +225,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the grouping hint imposed a quota on unrelated outcomes")]
     [Trait("Job", "trap: DYD-5585, the grouping hint imposed a quota on unrelated outcomes")]
     public void TheThirteenthTopLevelTicket_SuggestsCheckingTheGrouping()
     {
@@ -229,6 +243,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("ordinary Reviews and sub-reviews inheriting Inquisition scope lose their offers")]
     [Trait("Job", "trap: DYD-2947 ordinary Reviews and sub-reviews inheriting Inquisition scope lose their offers")]
     [InlineData("unstarted", "pickable")]
     [InlineData("backlog", "uncontracted")]
@@ -246,6 +261,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey (findings sorted by kind and then key)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (findings sorted by kind and then key)")]
     public void Findings_AreSortedByKind_ThenByKey()
     {
@@ -259,6 +275,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo 4.0.0 S21 (Linear filters on state, so a Project's closed tickets are never paged; a closed blocker is looked up by id)")]
     [Trait("Job", "contract: dydo 4.0.0 S21 (Linear filters on state, so a Project's closed tickets are never paged; a closed blocker is looked up by id)")]
     public void ClosedTickets_CostNoPage()
     {
@@ -271,6 +288,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a ticket outside the Project with more links than one read holds loses the Project's blocker among them")]
     [Trait("Job", "trap: DYD-4189 a ticket outside the Project with more links than one read holds loses the Project's blocker among them")]
     public void ALinkedIssue_WithManyLinks_IsStillUnblocked()
     {
@@ -283,6 +301,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("DR 063 §2 (the survey reads every page of the Project's open tickets, and every page of what blocks one)")]
     [Trait("Job", "contract: DR 063 §2 (the survey reads every page of the Project's open tickets, and every page of what blocks one)")]
     public void TheSurvey_ReadsEveryIssuePage_AndEveryRelationPage()
     {

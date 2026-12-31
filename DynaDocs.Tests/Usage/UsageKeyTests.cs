@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Usage;
 using System.Net;
 using System.Text.Json;
 using DynaDocs.Commands;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class UsageKeyTests : IDisposable
@@ -14,6 +15,7 @@ public sealed class UsageKeyTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("the key goes into two read calls only, listing the accounts and each provider's fixed usage URL")]
     [Trait("Job", "contract: DYD-1146 the key goes into two read calls only, listing the accounts and each provider's fixed usage URL")]
     public void TheCommand_MakesOnlyTheTwoReadCalls()
     {
@@ -33,6 +35,7 @@ public sealed class UsageKeyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("a redirect is never followed, so the key stays with the proxy")]
     [Trait("Job", "contract: DYD-1146 a redirect is never followed, so the key stays with the proxy")]
     public void ARedirect_IsNotFollowed()
     {
@@ -47,6 +50,7 @@ public sealed class UsageKeyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("the key goes to loopback only, so an HTTP proxy the environment names is not used")]
     [Trait("Job", "contract: DYD-1146 the key goes to loopback only, so an HTTP proxy the environment names is not used")]
     public void AnEnvironmentProxy_NeverSeesTheKey()
     {
@@ -68,6 +72,7 @@ public sealed class UsageKeyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("no option or argument names a host, a port, a path or a key")]
     [Trait("Job", "contract: DYD-1146 no option or argument names a host, a port, a path or a key")]
     public void TheCommand_TakesOnlyJson()
     {
@@ -79,6 +84,7 @@ public sealed class UsageKeyTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, without a usable key file it names the file, exit 2, before any call and without printing what the file holds")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, without a usable key file it names the file, exit 2, before any call and without printing what the file holds")]
     [InlineData(null)]
     [InlineData(" \n")]
@@ -98,6 +104,7 @@ public sealed class UsageKeyTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("it never prints the key, an account name, an e-mail address or text a provider sent")]
     [Trait("Job", "contract: DYD-1146 it never prints the key, an account name, an e-mail address or text a provider sent")]
     [InlineData(200)]
     [InlineData(401)]
@@ -120,6 +127,7 @@ public sealed class UsageKeyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(UsageCommand)), Contract("dydo-commands-utilities.md dydo usage --json, the documented object")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage --json, the documented object")]
     public void Json_IsTheDocumentedObject()
     {

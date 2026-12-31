@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanFetchTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo archive clean fetched with --prune by the user's own setting, so in a mirror it deleted every branch never pushed, and elsewhere tags and notes")]
     [InlineData("a mirror", "refs/heads/mine")]
     [InlineData("a mirror whose branch went another way than origin's", "refs/heads/topic")]
     [InlineData("a bare clone that fetches branches onto its own", "refs/heads/mine")]
@@ -42,6 +44,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the same loss one step further in: the fetch reached into the main checkout's submodules")]
     [Trait("Job", "trap: DYD-4092, the same loss one step further in: the fetch reached into the main checkout's submodules")]
     public void ASubmoduleOfTheMainCheckout_IsLeftAlone()
     {
@@ -57,6 +60,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md Branches, a repository that keeps no copy of origin's branches keeps its own, in a dry run too")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md Branches, a repository that keeps no copy of origin's branches keeps its own, in a dry run too")]
     public void AMirrorsBranch_IsKept_WithTheReason()
     {
@@ -76,6 +80,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo archive clean judged a branch merged by a copy of origin's default that its fetch setting no longer takes, and took that copy for a holder of commits; twin: a setting that takes the default still tells, also beside a ^ line that Git matches with no full name and so ignores")]
     [InlineData("+refs/heads/topic:refs/remotes/origin/topic", null, false)]
     [InlineData("+refs/heads/*:refs/remotes/origin/*", "^refs/heads/master", false)]
     [InlineData("+refs/heads/master:refs/remotes/origin/copy", null, false)]
@@ -113,6 +118,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a remote.origin setting in the user's own config made a repository without origin say that git cannot read origin's settings")]
     [InlineData("prune = true")]
     [InlineData("tagOpt = --no-tags")]
     [InlineData("fetch = +refs/heads/*:refs/remotes/origin/*")]
@@ -130,6 +136,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Edge("a ^ line that Git refuses keeps the branch, and the reason is Git's own")]
     [InlineData("^refs/heads/master:refs/remotes/origin/master")]
     [InlineData("^refs/heads/no..name")]
     [Trait("Job", "edge: DYD-4713, a ^ line that Git refuses keeps the branch, and the reason is Git's own")]
@@ -148,6 +155,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("after git remote set-branches origin topic the old copy of a rewritten default counted as holding a commit, and dydo archive clean dropped the last thing that named it")]
     [InlineData("an ordinary branch")]
     [InlineData("a detached worktree")]
     [InlineData("a detached worktree's reflog")]
@@ -182,6 +190,7 @@ public sealed class CleanFetchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("twin, the check of origin's fetch setting must not keep a merged branch where that setting takes the default")]
     [InlineData("merged since the last fetch")]
     [InlineData("a single-branch clone")]
     [InlineData("a shallow clone")]

@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 using static LinearJson;
 
 public sealed class MapWriterTests : IDisposable
@@ -26,6 +27,7 @@ public sealed class MapWriterTests : IDisposable
         JsonNode.Parse(saved.Json.GetProperty("snapshot").GetProperty("graph").GetRawText());
 
     [SkippableFact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (failed writes leave a valid old snapshot intact; cache I/O never fails a fresh read)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (failed writes leave a valid old snapshot intact; cache I/O never fails a fresh read)")]
     public async Task AFailedWrite_KeepsTheOldSnapshot_AndLeavesNoTemporaryFile()
     {
@@ -55,6 +57,7 @@ public sealed class MapWriterTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (across processes the last successful complete commit wins: one complete map, no temporary file)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (across processes the last successful complete commit wins: one complete map, no temporary file)")]
     public async Task SeparateProcessesSavingAtOnce_LeaveOneCompleteMap()
     {

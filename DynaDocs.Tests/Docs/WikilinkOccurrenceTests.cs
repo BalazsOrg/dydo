@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text;
+using Dytest.TestTags;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -14,6 +15,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     private readonly DocsCase _project = new();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix rewrote identical inline code and let malformed aliases consume neighboring links")]
     [InlineData("`[[target]]` then [[target]]", "`[[target]]` then [target](./target.md)")]
     [InlineData("[[target]] then `[[target]]`", "[target](./target.md) then `[[target]]`")]
     [InlineData("``a ` [[target]] ` b`` then [[target]]", "``a ` [[target]] ` b`` then [target](./target.md)")]
@@ -21,17 +23,18 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     [InlineData("Text ```a `` [[target]] `` b``` [[target]]", "Text ```a `` [[target]] `` b``` [target](./target.md)")]
     [InlineData("An unmatched ` then [[target]]", "An unmatched ` then [target](./target.md)")]
     [InlineData(@"An escaped \` then [[target]]", @"An escaped \` then [target](./target.md)")]
-    [InlineData("🌍 ``code\r\n[[target]]\r\nmore`` then [[target]]", "🌍 ``code\r\n[[target]]\r\nmore`` then [target](./target.md)")]
+    [InlineData("{U+1F30D} ``code\r\n[[target]]\r\nmore`` then [[target]]", "{U+1F30D} ``code\r\n[[target]]\r\nmore`` then [target](./target.md)")]
     [InlineData("A `code\r\n[[target]]` then [[target]]", "A `code\r\n[[target]]` then [target](./target.md)")]
     [InlineData("> ``a\r\n> [[target]]`` then [[target]]", "> ``a\r\n> [[target]]`` then [target](./target.md)")]
     [InlineData("~~~ [[target]]\r\n[[target]]\r\n~~~\r\n[[target]]", "~~~ [[target]]\r\n[[target]]\r\n~~~\r\n[target](./target.md)")]
     [InlineData("`[[target]]`[[target]]``[[target]]``", "`[[target]]`[target](./target.md)``[[target]]``")]
     public void Fix_ConvertsOnlyTheLiveOccurrenceAroundCode(string before, string expected)
     {
-        VerifyRewrite(before, expected, "./target.md");
+        VerifyRewrite(before.Replace("{U+1F30D}", "🌍"), expected.Replace("{U+1F30D}", "🌍"), "./target.md");
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix rewrote identical inline code and let malformed aliases consume neighboring links")]
     [InlineData("[[one|]] then [[two]]", "[[one|]] then [two](./two.md)")]
     [InlineData("[[one|]][[two]]", "[[one|]][two](./two.md)")]
     [InlineData("[[one|   ]] [[two]]", "[[one|   ]] [two](./two.md)")]
@@ -46,6 +49,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix rewrote identical inline code and let malformed aliases consume neighboring links")]
     public void Fix_RepeatedLinksKeepTheirOwnLabelsOffsetsAndAnchors()
     {
         VerifyRewrite(
@@ -56,6 +60,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix rewrote identical inline code and let malformed aliases consume neighboring links")]
     public void Fix_CodeOnlyAndMalformedLinksNeedNoChanges()
     {
         const string text = "``[[target]]`` and [[one|]] and `[[two]]`";
@@ -63,6 +68,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("lost literal code or closing brackets from the clickable alias")]
     [Trait("Job", "trap: DYD-2646 lost literal code or closing brackets from the clickable alias")]
     [InlineData("Run `dydo check`", @"Run \`dydo check\`")]
     [InlineData("list[i[j]]", @"list\[i\[j\]\]")]
@@ -79,6 +85,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("counted escaped examples as live occurrences")]
     [Trait("Job", "trap: DYD-2646 counted escaped examples as live occurrences")]
     [InlineData(@"\[[target]] then [[target]]", @"\[[target]] then [target](./target.md)")]
     [InlineData(@"\\[[target]] then \\\[[target]]", @"\\[target](./target.md) then \\\[[target]]")]
@@ -91,6 +98,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rewrote a literal example in an existing Markdown title")]
     [Trait("Job", "trap: DYD-2646 rewrote a literal example in an existing Markdown title")]
     [InlineData("[read](./one.md \"[[target]]\")")]
     [InlineData("[read](./one.md '[[target]]')")]
@@ -105,6 +113,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("literal Markdown titles can also appear in reference definitions")]
     [Trait("Job", "trap: DYD-2646 literal Markdown titles can also appear in reference definitions")]
     public void Fix_LeavesReferenceTitlesIntact()
     {
@@ -113,6 +122,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("recovering from a malformed neighbor must retain alias boundaries")]
     [Trait("Job", "trap: DYD-2646 recovering from a malformed neighbor must retain alias boundaries")]
     public void Fix_MixedLiteralAndLiveAliasesStayIndependent()
     {
@@ -124,6 +134,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("unfinished aliases absorbed links created by the previous fix")]
     [Trait("Job", "trap: DYD-2656 unfinished aliases absorbed links created by the previous fix")]
     [InlineData("[[one|unfinished [[two]] then ]]", "[[one|unfinished [two](./two.md) then ]]")]
     [InlineData("[[one|`[[target]]`[[two]]]]", "[[one|`[[target]]`[two](./two.md)]]")]
@@ -135,6 +146,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an existing Markdown link vanished into an unfinished wikilink")]
     [Trait("Job", "trap: DYD-2656 an existing Markdown link vanished into an unfinished wikilink")]
     [InlineData("[[one|unfinished [read](./two.md \"[[target]]\") then ]]")]
     [InlineData("[[one|unfinished [read](./two.md) then ]]")]
@@ -148,6 +160,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a later bracket expression extended the clickable alias")]
     [Trait("Job", "trap: DYD-2656 a later bracket expression extended the clickable alias")]
     [InlineData(" and [array[i]] then ")]
     [InlineData("[array[i]]")]
@@ -162,6 +175,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("multiple unmatched brackets must not claim a later expression")]
     [Trait("Job", "trap: DYD-2656 multiple unmatched brackets must not claim a later expression")]
     public void Fix_PreservesTheFirstClosingPairWhenNoLaterDelimiterExists()
     {
@@ -172,6 +186,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("Markdown links only separate the neighboring tokens, not the whole line")]
     [Trait("Job", "trap: DYD-2656 Markdown links only separate the neighboring tokens, not the whole line")]
     public void Fix_KeepsLiveLinksOnBothSidesOfAnExistingLink()
     {
@@ -184,6 +199,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("closing an alias too early cuts balanced groups and literal code short")]
     [Trait("Job", "trap: DYD-2656 closing an alias too early cuts balanced groups and literal code short")]
     public void Fix_BalancedGroupsCanContinuePastClosingPairs()
     {
@@ -194,6 +210,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an unfinished alias redirected a CommonMark autolink to a local document")]
     [Trait("Job", "trap: DYD-2665 an unfinished alias redirected a CommonMark autolink to a local document")]
     [InlineData("https://example.com", "https://example.com")]
     [InlineData("https://example.com/read?q=1#part", "https://example.com/read?q=1#part")]
@@ -209,6 +226,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("wikilink syntax inside an autolink belongs to its URI")]
     [Trait("Job", "trap: DYD-2665 wikilink syntax inside an autolink belongs to its URI")]
     public void Fix_LeavesTheAutolinkItselfIntactBetweenLiveNeighbors()
     {
@@ -220,6 +238,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an unfinished target must also stop at an autolink")]
     [Trait("Job", "trap: DYD-2665 an unfinished target must also stop at an autolink")]
     public void Fix_AnAutolinkCannotBecomePartOfTheWikilinkTarget()
     {
@@ -229,6 +248,7 @@ public sealed class WikilinkOccurrenceTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("literal URL text or angle brackets must not split an alias")]
     [Trait("Job", "trap: DYD-2665 literal URL text or angle brackets must not split an alias")]
     [InlineData("`<https://example.com>`", @"\`\<https://example.com>\`")]
     [InlineData("`<reader@example.com>`", @"\`\<reader@example.com>\`")]

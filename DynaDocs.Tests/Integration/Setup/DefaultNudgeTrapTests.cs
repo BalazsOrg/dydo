@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class DefaultNudgeTrapTests : SetupCaseBase
@@ -30,6 +31,7 @@ public sealed class DefaultNudgeTrapTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a gh pr create behind assignments or env slipped past the shipped review-block nudge")]
     [InlineData("FOO=1 gh pr create --fill", NoReviewBlock)]
     [InlineData("env gh pr create --fill", NoReviewBlock)]
     [InlineData("env -i -u GH_TOKEN -- GH_REPO=acme/lc gh pr create --fill", NoReviewBlock)]
@@ -39,6 +41,7 @@ public sealed class DefaultNudgeTrapTests : SetupCaseBase
         AssertVerdict(await BashAsync(command), warning);
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("issue 0177: open-ended until-loops hung agents; the shipped poll-loop nudge warns on them and passes bounded loops (its twin)")]
     [InlineData("until [ -s /tmp/claude/foo ]; do sleep 1; done", PollLoop)]
     [InlineData("until  [ -e foo ]; do :; done", PollLoop)]
     [InlineData("for i in {1..30}; do test -f x; sleep 1; done", null)]
@@ -48,6 +51,7 @@ public sealed class DefaultNudgeTrapTests : SetupCaseBase
         AssertVerdict(await BashAsync(command), warning);
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a long env option chain is read within the guard's match budget")]
     [InlineData("env {0}x", null)]
     [InlineData("env {0}gh pr create --fill", NoReviewBlock)]
     [Trait("Job", "trap: Round 1 N2 regex budget: a long env option chain is read within the guard's match budget")]

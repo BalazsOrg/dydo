@@ -7,10 +7,12 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 public sealed partial class NetworkGateTests
 {
     [Fact]
+    [Feature("dydo.cli"), UnitTest(needs: "all call sites in the shipped assemblies", notBuilt: "a command only exercises the calls on its path"), Contract("every network call of dydo passes NetworkGate, new calls included")]
     [Trait("Job", "contract: DYD-4953, every network call of dydo passes NetworkGate, new calls included")]
     public void NoCodeOutsideTheGateCanReachANetwork()
     {
@@ -21,6 +23,7 @@ public sealed partial class NetworkGateTests
     }
 
     [Fact]
+    [Feature("dydo.cli"), UnitTest(needs: "all call sites in the shipped assemblies", notBuilt: "a command only exercises the calls on its path"), Contract("the gate's network code is behind its public methods, which OldRuntimeProcessTests opens on an old .NET")]
     [Trait("Job", "contract: DYD-4953, the gate's network code is behind its public methods, which OldRuntimeProcessTests opens on an old .NET")]
     public void WhateverOpensANetworkInTheGate_IsOneOfItsDoors()
     {
@@ -31,6 +34,7 @@ public sealed partial class NetworkGateTests
     }
 
     [Fact]
+    [Feature("dydo.cli"), UnitTest(needs: "all call sites in the shipped assemblies", notBuilt: "a command only exercises the calls on its path"), Trap("a scan that misses one way to write a network call would let that call around the gate")]
     [Trait("Job", "trap: a scan that misses one way to write a network call would let that call around the gate")]
     public void TheScanFindsEveryWayAroundTheGate()
     {
@@ -41,6 +45,7 @@ public sealed partial class NetworkGateTests
     }
 
     [Theory]
+    [Feature("dydo.cli"), IntegrationTest(typeof(NetworkGate)), Edge("a version that is unreadable, unknown or older than the fix counts as old")]
     [Trait("Job", "edge: DYD-4953, a version that is unreadable, unknown or older than the fix counts as old")]
     [InlineData(".NET 10.0.16", true)]
     [InlineData(".NET 10.0.21", true)]

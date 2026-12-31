@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Statechart;
 
 using System.Runtime.Versioning;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("EndToEnd")]
@@ -19,6 +20,7 @@ public sealed class StatechartTemporaryStorageTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [SkippableTheory]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a TMPDIR statechart cannot use failed without a true cause or a remedy, and left a folder behind")]
     [InlineData("denied", "Permission denied")]
     [InlineData("missing", "No such file or directory")]
     [InlineData("a file", "Not a directory")]

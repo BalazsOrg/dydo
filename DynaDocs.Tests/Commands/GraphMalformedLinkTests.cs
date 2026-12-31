@@ -1,12 +1,14 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Tests.Docs;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-1830 a malformed target can abort graph before the next link")]
 public sealed class GraphMalformedLinkTests
 {
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a malformed target can abort graph before the next link")]
     [InlineData("[Index](../index.md)", true)]
     [InlineData("Index", false)]
     public void Graph_KeepsLaterLinksInTheSameDocument_AfterAMalformedTarget(string laterLine, bool linksToIndex)

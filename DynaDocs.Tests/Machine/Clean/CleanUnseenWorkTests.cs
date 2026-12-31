@@ -104,6 +104,7 @@ public sealed class CleanUnseenWorkTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("an edited tracked file outside the sparse checkout went with the worktree without a word; it is named and archived, and comes back")]
     [InlineData("a folder left out", "--cone")]
     [InlineData("a folder left out, sparse index", "--cone --sparse-index")]
     [InlineData("a pattern", "--no-cone")]
@@ -133,6 +134,7 @@ public sealed class CleanUnseenWorkTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("what a clean filter leaves out of a file, such as the outputs of a notebook, went without a word when Git saw no other change in it; the file is archived with its own bytes and comes back with them")]
     [InlineData("the output changed")]
     [InlineData("the output changed, the length did not")]
     [InlineData("the rest is committed")]
@@ -162,6 +164,7 @@ public sealed class CleanUnseenWorkTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a check that compares the files with what Git stores would archive every file with other line endings, with Git's own $Id$, or behind git-crypt or Git LFS, with every worktree")]
     [InlineData("line endings")]
     [InlineData("line endings, by the user's setting")]
     [InlineData("the commit Git wrote into $Id$ before the last one")]
@@ -212,6 +215,7 @@ public sealed class CleanUnseenWorkTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a submodule or clone went with the worktree although a paused rebase or git am held changes in it, a filter had left a part of a file out, or it was a locked worktree")]
     [InlineData("submodule", "a rebase that put changes aside", "submodule lib is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
     [InlineData("submodule, not checked out", "a rebase that put changes aside", "is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
     [InlineData("clone", "a rebase that put changes aside", "it contains another Git repository, clone/, which is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
@@ -242,6 +246,7 @@ public sealed class CleanUnseenWorkTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a finished rebase kept the worktree for good, since Git leaves REBASE_HEAD behind")]
     [InlineData("the worktree itself")]
     [InlineData("submodule")]
     [InlineData("submodule, not checked out")]

@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardHookRefusalTextTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the refusal of cd FOLDER && COMMAND told the agent to run COMMAND alone, which acts on the project instead of the folder")]
     [Trait("Job", "trap: DYD-4422 the refusal of cd FOLDER && COMMAND told the agent to run COMMAND alone, which acts on the project instead of the folder")]
     [InlineData("Bash", "cd build && git clean -fdx", "build", "git clean")]
     [InlineData("Bash", "cd out/lib && rm -rf ./*", "out/lib", "rm -rf")]
@@ -25,6 +28,7 @@ public sealed class GuardHookRefusalTextTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a nudge that offers dydo's own form of a command left out the folder change in front of it, so following it ran dydo on this project; twin: a command that is all one call gets no extra line")]
     [Trait("Job", "trap: DYD-4422 a nudge that offers dydo's own form of a command left out the folder change in front of it, so following it ran dydo on this project; twin: a command that is all one call gets no extra line")]
     [InlineData("cd ../other && npx dydo fix docs", true)]
     [InlineData("pushd ../other; bash -c 'dydo fix docs'", true)]

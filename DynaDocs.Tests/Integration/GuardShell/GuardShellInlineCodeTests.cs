@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 and guard-system-paths.md inline interpreter code (python -c, node -e, ruby -e, perl -e, php -r) is refused outright, whatever it touches")]
     [Trait("Job", "contract: guard-system-bash.md part 1 and guard-system-paths.md inline interpreter code (python -c, node -e, ruby -e, perl -e, php -r) is refused outright, whatever it touches")]
     [InlineData("Bash", "python -c 'print(1)'")]
     [InlineData("Bash", "python3 -c \"import sys\"")]
@@ -27,6 +29,7 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md only inline code is refused: an interpreter given a script file or a version flag runs no inline code and passes")]
     [Trait("Job", "contract: guard-system-paths.md only inline code is refused: an interpreter given a script file or a version flag runs no inline code and passes")]
     [InlineData("python tools/gen.py")]
     [InlineData("python3 -u tools/run.py --stack dotnet")]
@@ -44,6 +47,7 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("inline interpreter code hid its file operations behind a runner, a flag variant or a secret read")]
     [Trait("Job", "trap: guard inquisition finding 2, inline interpreter code hid its file operations behind a runner, a flag variant or a secret read")]
     [InlineData("uv run python -c 'print(1)'")]
     [InlineData("perl -E 'say 1'")]
@@ -58,6 +62,7 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md any other interpreter reading a program from stdin gets no blanket refusal")]
     [Trait("Job", "contract: guard-system-paths.md any other interpreter reading a program from stdin gets no blanket refusal")]
     [InlineData("Bash", "node - <<'EOF'\nconsole.log(1)\nEOF")]
     [InlineData("Bash", "cat tool.js | node")]
@@ -73,6 +78,7 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md an other interpreter's stdin body is still read as shell text: a perl body with open F, '>', 'notes.md' is refused as an unverifiable write")]
     [Trait("Job", "contract: guard-system-paths.md an other interpreter's stdin body is still read as shell text: a perl body with open F, '>', 'notes.md' is refused as an unverifiable write")]
     public async Task PerlBodyReadAsShellText_IsRefusedAsAnUnverifiableWrite()
     {
@@ -88,6 +94,7 @@ public sealed class GuardShellInlineCodeTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a node - body calling writeFileSync is not followed and passes with a warning")]
     [Trait("Job", "contract: guard-system-paths.md a node - body calling writeFileSync is not followed and passes with a warning")]
     public async Task NodeBodyWritingAFile_PassesWithAWarning()
     {

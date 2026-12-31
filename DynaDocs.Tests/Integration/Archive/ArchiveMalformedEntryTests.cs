@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -10,6 +11,7 @@ public sealed class ArchiveMalformedEntryTests : ArchiveCaseBase
     private static readonly DateTimeOffset LongAgo = DateTimeOffset.UtcNow.AddDays(-40);
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("the old MalformedManifestFields row (null files or tips, an invalid local OID or a zero primary OID refuse the restore before any ref, and survive expiry with a diagnostic)")]
     [Trait("Job", "trap: the old MalformedManifestFields row (null files or tips, an invalid local OID or a zero primary OID refuse the restore before any ref, and survive expiry with a diagnostic)")]
     [InlineData("files", null)]
     [InlineData("tips", null)]
@@ -25,6 +27,7 @@ public sealed class ArchiveMalformedEntryTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("the old UnsupportedInputManifest row (missing, unknown, unhashed or inconsistent repository inputs, or an unsupported version, refuse a worktree restore before any ref, and survive expiry with a diagnostic)")]
     [Trait("Job", "trap: the old UnsupportedInputManifest row (missing, unknown, unhashed or inconsistent repository inputs, or an unsupported version, refuse a worktree restore before any ref, and survive expiry with a diagnostic)")]
     [InlineData("a missing input")]
     [InlineData("an input outside the repository")]

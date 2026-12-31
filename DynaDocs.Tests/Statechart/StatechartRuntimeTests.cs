@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Statechart;
 using System.Runtime.InteropServices;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("EndToEnd")]
@@ -19,6 +20,7 @@ public sealed class StatechartRuntimeTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("dydo statechart refused the .NET a glibc distribution builds itself, which names its own release")]
     [InlineData("ubuntu.24.04")]
     [InlineData("ubuntu.26.04")]
     [InlineData("ubuntu.30.10")]
@@ -39,6 +41,7 @@ public sealed class StatechartRuntimeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart refuses a platform it has no locked components for, with no plan and no saved request")]
     [InlineData("linux-musl-x64")]
     [InlineData("alpine.3.24-x64")]
     [InlineData("ubuntu.26.04-riscv64")]
@@ -54,6 +57,7 @@ public sealed class StatechartRuntimeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Edge("a musl distribution dydo does not know by name")]
     [InlineData("chimera-x64")]
     [InlineData("postmarketos.25.12-arm64")]
     [Trait("Job", "edge: a musl distribution dydo does not know by name (DYD-3874)")]

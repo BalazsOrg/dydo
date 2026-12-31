@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -14,6 +15,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
     ];
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("hermetic (a live listing describes the served ref: its commit while it exists, its absence once it is deleted, a recreated ref again)")]
     [Trait("Job", "contract: DYD-3322 hermetic (a live listing describes the served ref: its commit while it exists, its absence once it is deleted, a recreated ref again)")]
     public void LiveListing_FollowsTheServedRef()
     {
@@ -32,6 +34,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("hermetic (a live listing needs a served repository: without one the fake gh refuses, as GitHub has no such repository)")]
     [Trait("Job", "contract: DYD-3322 hermetic (a live listing needs a served repository: without one the fake gh refuses, as GitHub has no such repository)")]
     public void LiveListing_WithoutAServedRepository_IsRefused()
     {
@@ -44,6 +47,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("hermetic (an answer scripted from GitHub's nth read on is served from that read on, and the reads before it are unchanged)")]
     [Trait("Job", "contract: DYD-3322 hermetic (an answer scripted from GitHub's nth read on is served from that read on, and the reads before it are unchanged)")]
     public void AnswerFrom_ChangesGitHubFromTheNthReadOn()
     {
@@ -57,6 +61,7 @@ public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("hermetic (a rival push lands once, before the next push reaches the served repository, so a lease on the old commit sees it)")]
     [Trait("Job", "contract: DYD-3322 hermetic (a rival push lands once, before the next push reaches the served repository, so a lease on the old commit sees it)")]
     public void RivalPush_LandsOnceBeforeTheNextPush()
     {

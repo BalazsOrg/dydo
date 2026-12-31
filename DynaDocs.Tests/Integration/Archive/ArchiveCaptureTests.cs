@@ -2,12 +2,14 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveCaptureTests : ArchiveCaseBase
 {
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (every file, empty folders, link and mode metadata, the index; partially staged and working versions distinct; no commit; links not traversed)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (every file, empty folders, link and mode metadata, the index; partially staged and working versions distinct; no commit; links not traversed)")]
     public async Task EveryKindOfWork_ComesBackAfterTheSourceForgetsIt()
     {
@@ -47,6 +49,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Trap("the old ResolvedStashConflict journey (a resolved conflict's stages survive as resolve-undo, so checkout -m recreates it after the source forgets them)")]
     [Trait("Job", "trap: the old ResolvedStashConflict journey (a resolved conflict's stages survive as resolve-undo, so checkout -m recreates it after the source forgets them)")]
     public async Task ResolvedStashConflict_CanBeRecreatedAfterTheRoundTrip()
     {
@@ -75,6 +78,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (twin of the nested-repository refusal: repository-like files that are no repository are ordinary files)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (twin of the nested-repository refusal: repository-like files that are no repository are ordinary files)")]
     public async Task RepositoryLookalikeFolder_ComesBackAsOrdinaryFiles()
     {
@@ -93,6 +97,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (a versioned manifest, a nonempty self-contained history bundle, every tip, payload hashes)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a versioned manifest, a nonempty self-contained history bundle, every tip, payload hashes)")]
     public async Task Entry_HoldsAVersionedManifestAndASelfContainedBundle()
     {
@@ -118,6 +123,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("repository-local exclude and attribute inputs survive the proof and the restore")]
     [Trait("Job", "trap: DYD-1133 (repository-local exclude and attribute inputs survive the proof and the restore)")]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -150,6 +156,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Trap("a Linux filename holding colons round-trips by its exact name and bytes")]
     [Trait("Job", "trap: DYD-1134 (a Linux filename holding colons round-trips by its exact name and bytes)")]
     public async Task IgnoredFileWithColonsInItsName_ComesBackByItsExactName()
     {
@@ -170,6 +177,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (saved file-mode settings reach the restored config.worktree; shared settings unchanged)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (saved file-mode settings reach the restored config.worktree; shared settings unchanged)")]
     public async Task WorktreeOnlySettings_ReachTheRestoredWorktree_AndSharedSettingsStay()
     {
@@ -191,6 +199,7 @@ public sealed class ArchiveCaptureTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (with worktree config off, restore refuses when inherited settings differ, and changes no shared setting); trap: (the refused restore left its branch and worktree, so the retry collided)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (with worktree config off, restore refuses when inherited settings differ, and changes no shared setting); trap: DYD-3407 (the refused restore left its branch and worktree, so the retry collided)")]
     public async Task ChangedSharedSettings_RefuseTheRestore_LeaveNothingBehind_AndTheRetrySucceeds()
     {

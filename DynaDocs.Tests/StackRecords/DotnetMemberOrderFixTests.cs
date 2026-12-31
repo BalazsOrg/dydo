@@ -3,10 +3,12 @@ namespace DynaDocs.Tests.StackRecords;
 using System.Diagnostics;
 using System.Xml.Linq;
 using Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class DotnetMemberOrderFixTests
 {
     [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dotnet.md StyleCop.Analyzers, the order checks report and the page's dotnet format moves no member")]
     [Trait("Job", "contract: dotnet.md StyleCop.Analyzers, DYD-5222 and DYD-5249, the order checks report and the page's dotnet format moves no member")]
     public async Task TheRecordReportsMemberOrder_AndItsFormatCommandLeavesItAlone()
     {

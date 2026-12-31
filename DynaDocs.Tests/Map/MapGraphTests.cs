@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
+using Dytest.TestTags;
 using static LinearJson;
 
 public sealed class MapGraphTests : IDisposable
@@ -28,6 +29,7 @@ public sealed class MapGraphTests : IDisposable
             .Select(r => $"{r.GetProperty("id")} {r.GetProperty("type")} {r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §1 (every issue the map shows, across Linear's pages)")]
     [Trait("Job", "contract: DR 052 §1 (every issue the map shows, across Linear's pages)")]
     public async Task EveryIssue_IsRead_AcrossPages()
     {
@@ -46,6 +48,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) Graph project and Issue fields: state with colour, assignee, parent, team, project, labels with colour; when it was opened and closed")]
     [Trait("Job", "contract: plan API contract (b995a19) Graph project and Issue fields: state with colour, assignee, parent, team, project, labels with colour; DYD-3250 when it was opened and closed")]
     public async Task EachIssue_CarriesItsFields()
     {
@@ -79,6 +82,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) only blocks and related are kept, once each; duplicate and similar are dropped")]
     [Trait("Job", "contract: plan API contract (b995a19) only blocks and related are kept, once each; duplicate and similar are dropped")]
     public async Task OnlyBlocksAndRelated_AreKept_OnceEach()
     {
@@ -96,6 +100,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §5 (a far end outside the Project is external, with its Project or none)")]
     [Trait("Job", "contract: DR 052 §5 (a far end outside the Project is external, with its Project or none)")]
     public async Task FarEndsOutsideTheProject_AreExternal_WithTheirProjectOrNone()
     {
@@ -113,6 +118,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §5 (archived issues are excluded with every relation touching one)")]
     [Trait("Job", "contract: DR 052 §5 (archived issues are excluded with every relation touching one)")]
     [InlineData("member")]
     [InlineData("outgoing far end")]
@@ -136,6 +142,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §5 (a resolved blocker keeps its blocks relation)")]
     [Trait("Job", "contract: DR 052 §5 (a resolved blocker keeps its blocks relation)")]
     [InlineData("completed")]
     [InlineData("canceled")]
@@ -150,6 +157,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Trap("an issue with more relations than one page holds overflows into further pages, read until both lists end")]
     [Trait("Job", "trap: DYD-264 an issue with more relations than one page holds overflows into further pages, read until both lists end")]
     public async Task RelationsPastTheFirstPage_AreReadUntilBothListsEnd()
     {
@@ -179,6 +187,7 @@ public sealed class MapGraphTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) not_found 404 when an issue whose relations overflow is gone mid-read")]
     [Trait("Job", "contract: plan API contract (b995a19) not_found 404 when an issue whose relations overflow is gone mid-read")]
     public async Task AnOverflowingIssueGoneMidRead_IsNotFound()
     {

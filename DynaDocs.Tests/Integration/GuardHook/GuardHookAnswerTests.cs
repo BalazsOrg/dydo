@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using DynaDocs.Commands;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookAnswerTests : GuardHookCaseBase
 {
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md a block is exit 0 with exactly one ASCII deny object carrying the stderr text; trap: a refusal at exit 2 reached Codex as exit 1 under PowerShell and the tool ran")]
     [Trait("Job", "contract: guard-system-hook.md a block is exit 0 with exactly one ASCII deny object carrying the stderr text; trap: LC-1021 a refusal at exit 2 reached Codex as exit 1 under PowerShell and the tool ran")]
     public async Task Refusal_IsExitZeroWithOneAsciiDenyObject_CarryingTheStderrText()
     {
@@ -20,6 +22,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-hook.md a hook_event_name other than PreToolUse and PostToolUse, and the CLI-argument mode, refuse with exit 2 and stderr only")]
     [Trait("Job", "contract: guard-system-hook.md a hook_event_name other than PreToolUse and PostToolUse, and the CLI-argument mode, refuse with exit 2 and stderr only")]
     [InlineData("UserPromptSubmit")]
     [InlineData("cli")]
@@ -36,6 +39,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md EnterPlanMode/ExitPlanMode are blocked")]
     [Trait("Job", "contract: guard-system-enforcement.md EnterPlanMode/ExitPlanMode are blocked")]
     [InlineData("EnterPlanMode")]
     [InlineData("ExitPlanMode")]
@@ -51,6 +55,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("the memory refusal sent agents to the old repository")]
     [Trait("Job", "trap: DYD-5228 the memory refusal sent agents to the old repository")]
     public async Task HostMemoryRefusal_LinksToThePublishedDecision()
     {
@@ -60,6 +65,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("a possible comparison was reported as a definite write")]
     [Trait("Job", "trap: DYD-4851 a possible comparison was reported as a definite write")]
     public async Task AmbiguousGreaterThan_ExplainsThePossibleRedirect()
     {
@@ -69,6 +75,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("a continued command must stay together")]
     [Trait("Job", "trap: DYD-4438 a continued command must stay together")]
     public async Task ContinuedWrite_ExplainsHowToKeepOneCommandTogether()
     {
@@ -79,6 +86,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("literal lines were blamed on variable expansion")]
     [Trait("Job", "trap: DYD-4438 literal lines were blamed on variable expansion")]
     public async Task MultilineWrite_ExplainsHowToSeparateCommands()
     {
@@ -89,6 +97,7 @@ public sealed class GuardHookAnswerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md the Agent tool passes with a stderr reminder")]
     [Trait("Job", "contract: guard-system-enforcement.md the Agent tool passes with a stderr reminder")]
     public async Task AgentTool_PassesWithANotice()
     {

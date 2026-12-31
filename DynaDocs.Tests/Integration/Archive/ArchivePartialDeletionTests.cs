@@ -2,12 +2,14 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed partial class ArchivePartialDeletionTests : LiveGitHubCaseBase
 {
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive and archive list (after a stop that follows the remote deletion: the report names what remains, list shows the complete entry's progress and tip mapping, and the retained entry restores the remote's lost commit)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive and archive list (after a stop that follows the remote deletion: the report names what remains, list shows the complete entry's progress and tip mapping, and the retained entry restores the remote's lost commit)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -48,6 +50,7 @@ public sealed partial class ArchivePartialDeletionTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md archive list (an entry a run left unpublished is listed as incomplete and retained, beside the complete ones)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive list (an entry a run left unpublished is listed as incomplete and retained, beside the complete ones)")]
     public async Task AnUnpublishedEntry_IsListedAsIncomplete()
     {

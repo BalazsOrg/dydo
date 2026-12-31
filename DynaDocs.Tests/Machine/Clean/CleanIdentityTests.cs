@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanIdentityTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("archive clean deleted an independent clone at the path of a worktree that had been moved, with commits nothing else held; whatever took the place is skipped, by name, by --all, in a dry run and by the former dydo clean, and the registration and branch stay")]
     [InlineData("a clean clone")]
     [InlineData("a clone with changes")]
     [InlineData("a plain folder")]
@@ -47,6 +49,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, once git worktree repair names where the worktree is, as the skip advises, it is cleaned there and the folder at its old path stays")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, once git worktree repair names where the worktree is, as the skip advises, it is cleaned there and the folder at its old path stays")]
     public void AfterTheAdvisedRepair_TheMovedWorktreeIsCleaned_AndTheCloneStays()
     {
@@ -65,6 +68,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("archive clean deleted a worktree's folder with a file nobody was told about, because git was set to read another folder or repository there; it is skipped, dry run included, and archive worktree refuses it too")]
     [InlineData("core.worktree")]
     [InlineData("commondir")]
     [Trait("Job", "trap: DYD-4873 archive clean deleted a worktree's folder with a file nobody was told about, because git was set to read another folder or repository there; it is skipped, dry run included, and archive worktree refuses it too")]
@@ -92,6 +96,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("archive clean, run where git had set its variables for another checkout, was told of that one's files and deleted an untracked file without archiving it")]
     [InlineData("GIT_DIR", ".git")]
     [InlineData("GIT_INDEX_FILE", ".git/index")]
     [InlineData("GIT_WORK_TREE", ".")]
@@ -110,6 +115,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a check that compares paths as they are written refuses a worktree below a linked folder, which is still this repository's, and does not see the locked worktree inside it, which went too")]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(true, true)]
@@ -148,6 +154,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("archive clean removed a worktree that was locked or moved while an earlier one was cleaned, or whatever stood at its path by then, and its branch or registration with it; it goes by what is true when it gets to a worktree, and only for the one that was there when it began")]
     [InlineData("locked", "it is locked")]
     [InlineData("replaced by a clone", "git worktree repair")]
     [InlineData("replaced by another worktree on its branch", "it was moved or replaced while this ran")]
@@ -176,6 +183,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("archive clean deleted a worktree although something had happened to it since its work was archived; one that was locked, replaced or given a repository inside meanwhile is skipped, and the line names the entry")]
     [InlineData("locked", "it is locked")]
     [InlineData("replaced by a clone", "git worktree repair")]
     [InlineData("replaced by another worktree on its branch", "it was moved or replaced while this ran")]
@@ -204,6 +212,7 @@ public sealed class CleanIdentityTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive.clean"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("what somebody made in or beside a clone inside the worktree went when it was made while the clone's remote was being asked, since the clone had been looked at before that")]
     [InlineData("a file in the clone")]
     [InlineData("another clone, in a folder git ignores")]
     [Trait("Job", "trap: DYD-4866 what somebody made in or beside a clone inside the worktree went when it was made while the clone's remote was being asked, since the clone had been looked at before that")]

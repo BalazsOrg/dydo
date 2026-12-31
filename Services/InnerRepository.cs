@@ -7,7 +7,7 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
     private const string Fetched = "refs/dydo-asked/";
     private static readonly string[] Copies = [Fetched, "refs/dydo-fetch/", "refs/remotes/", "refs/prefetch/"];
 
-    private readonly string[] _at = stored ? ["--git-dir=.", "--work-tree=."] : [];
+    private readonly string[] _at = GitLocation(stored);
 
     public (string? Problem, string? Advice) Work(bool askRemotes)
     {
@@ -39,6 +39,8 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         var reached = lost.SelectMany(line => line.Skip(1)).ToHashSet();
         return [.. lost.Select(line => line[0]).Where(commit => !reached.Contains(commit))];
     }
+
+    private static string[] GitLocation(bool stored) => stored ? ["--git-dir=.", "--work-tree=."] : [];
 
     // QUIRK(Git): status says nothing of what a paused operation has put aside, nor of what a clean filter left out of a file.
     private (string? Problem, string? Advice) Uncommitted()

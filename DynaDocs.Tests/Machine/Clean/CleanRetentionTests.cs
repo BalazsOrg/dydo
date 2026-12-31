@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using Dytest.TestTags;
 using Microsoft.Win32.SafeHandles;
 using static CleanCase;
 
@@ -15,6 +16,7 @@ public sealed class CleanRetentionTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive, every run prunes archive entries older than 90 days")]
     [InlineData(100, true, false)]
     [InlineData(91, true, false)]
     [InlineData(89, false, false)]
@@ -34,6 +36,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive, no entry goes for its size, however far the archive is past clean.archiveSizeCapMb")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, no entry goes for its size, however far the archive is past clean.archiveSizeCapMb; DYD-3831")]
     public void ARun_RemovesNoEntryForItsSize()
     {
@@ -48,6 +51,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("configuration.md clean, the archive takes work until it holds clean.archiveSizeCapMb, default 1024 MB, to the byte")]
     [InlineData(1023, 0, false)]
     [InlineData(null, 0, true)]
     [InlineData(null, 1, false)]
@@ -81,6 +85,7 @@ public sealed class CleanRetentionTests : IDisposable
         nint output, uint outputSize, out uint bytesReturned, nint overlapped);
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("one entry past the size cap pushed out every other copy and then went itself; the worktree stays instead, and its line says what is large and how to go on")]
     [Trait("Job", "trap: DYD-3831 one entry past the size cap pushed out every other copy and then went itself; the worktree stays instead, and its line says what is large and how to go on")]
     public void AWorktreeWhoseWorkWouldPassTheCap_Stays_AndTheRestOfTheRunGoesOn()
     {
@@ -119,6 +124,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("a dry run counts what the worktrees before this one would add, so it skips the same one as the real run")]
     [Trait("Job", "contract: DYD-3831 a dry run counts what the worktrees before this one would add, so it skips the same one as the real run")]
     public void ADryRun_CountsWhatItWouldHaveArchived()
     {
@@ -135,6 +141,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("the finished copy is measured too, before it becomes an entry; past the cap nothing is archived and nothing is removed")]
     [Trait("Job", "contract: DYD-3831 the finished copy is measured too, before it becomes an entry; past the cap nothing is archived and nothing is removed")]
     public void ACopyThatTurnsOutLarger_IsNotKept_AndTheWorktreeStays()
     {
@@ -158,6 +165,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("commits take no room in the archive's folder, so a full archive does not keep a worktree that has nothing but commits to archive")]
     [Trait("Job", "contract: DYD-3831 commits take no room in the archive's folder, so a full archive does not keep a worktree that has nothing but commits to archive")]
     public void AFullArchive_StillTakesCommits()
     {
@@ -177,6 +185,7 @@ public sealed class CleanRetentionTests : IDisposable
         File.WriteAllText(Path.Combine(_case.Main, "dydo.json"), $$"""{ "clean": { "archiveSizeCapMb": {{megabytes}} } }""");
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive list, an entry that cannot be read is named and the exit code is 2")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive list, an entry that cannot be read is named and the exit code is 2; DYD-3836")]
@@ -191,6 +200,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, --dry-run and dydo archive list prune nothing; the list names the entries")]
     [InlineData("--dry-run")]
     [InlineData("list")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, --dry-run and dydo archive list prune nothing; the list names the entries")]
@@ -213,6 +223,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("configuration.md clean, dydo archive clean refuses to run, exit 2, when clean.archiveSizeCapMb is not a positive whole number")]
     [InlineData("0")]
     [InlineData("-1")]
     [InlineData("1.5")]
@@ -232,6 +243,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a dry run removed or pruned; it prints the same lines and warning with would, and changes nothing")]
     [Trait("Job", "trap: DYD-362 a dry run removed or pruned; it prints the same lines and warning with would, and changes nothing")]
     public void ADryRun_SaysWhatItWouldDo_AndChangesNothing()
     {
@@ -253,6 +265,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md --dry-run runs no busy check and each line says so")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md --dry-run runs no busy check and each line says so")]
     public void ADryRun_RunsNoBusyCheck_AndSaysSo()
     {
@@ -281,6 +294,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a busy probe that could not move the tree back stranded it; that tree fails naming where it is, is locked against prune, and the run goes on")]
     [Trait("Job", "trap: DYD-362 a busy probe that could not move the tree back stranded it; that tree fails naming where it is, is locked against prune, and the run goes on")]
     public void ABusyProbeThatCannotMoveTheTreeBack_FailsThatTree_LocksIt_AndTheRunGoesOn()
     {
@@ -306,6 +320,7 @@ public sealed class CleanRetentionTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a move back that failed once stranded the tree; the probe retries it, and the tree, back in place and not busy, is removed")]
     [Trait("Job", "trap: DYD-362 a move back that failed once stranded the tree; the probe retries it, and the tree, back in place and not busy, is removed")]
     public void ABusyProbeWhoseMoveBackFailsOnce_RetriesIt_AndTheTreeIsRemoved()
     {

@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using System.Diagnostics;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisposable
@@ -14,6 +15,7 @@ public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisp
     public void Dispose() => _host.Dispose();
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("init checked the profile for its marker and then appended with no lock, so processes running at once each added a completion block; it holds for a profile that exists and one that does not, and with .NET's own file locks switched off")]
     [InlineData(true, true)]
     [InlineData(false, true)]
     [InlineData(true, false)]

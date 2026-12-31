@@ -1,10 +1,12 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Utils;
+using Dytest.TestTags;
 
 public sealed class ScopeSelectionTests
 {
     [Fact]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment.ScopeSelection)), Trap("alternate-case documents and folders repeatedly enumerate their shared parent")]
     [Trait("Job", "trap: DYD-1820 alternate-case documents and folders repeatedly enumerate their shared parent")]
     public void DirectoryScope_ReadsTheParentOnceAcrossDocumentsAndFolders()
     {
@@ -34,6 +36,7 @@ public sealed class ScopeSelectionTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment.ScopeSelection)), Trap("exact spelling triggers unnecessary directory reads")]
     [Trait("Job", "trap: DYD-1820 exact spelling triggers unnecessary directory reads")]
     public void ExactSpelling_NeedsNoListing()
     {
@@ -48,6 +51,7 @@ public sealed class ScopeSelectionTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment.ScopeSelection)), Trap("an incomplete listing hides a distinct sibling for the rest of the pass")]
     [Trait("Job", "trap: DYD-1820 an incomplete listing hides a distinct sibling for the rest of the pass")]
     public void DirectoryScope_RetriesAfterPartialEnumerationAndKeepsOnlyTheCompleteListing()
     {
@@ -71,6 +75,7 @@ public sealed class ScopeSelectionTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment.ScopeSelection)), Trap("a stale file selection misses a case twin created by a rename")]
     [Trait("Job", "trap: DYD-1820 a stale file selection misses a case twin created by a rename")]
     public void FileScope_NewPassSeesTheRenamedSibling()
     {

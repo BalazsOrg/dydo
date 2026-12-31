@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
 {
@@ -13,6 +15,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     public static TheoryData<string, string> EveryHost => Cross(ShellLanes, Set);
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md an executing dydo mode set is warned on every host: the first try stops with the reminder, the same command's retry passes")]
     [Trait("Job", "contract: guard-system-nudges.md an executing dydo mode set is warned on every host: the first try stops with the reminder, the same command's retry passes")]
     [MemberData(nameof(EveryHost))]
     public async Task ModeSet_StopsTheFirstTry_AndPassesTheRetry_OnEveryHost(string lane, string command)
@@ -27,6 +30,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the full command is keyed with whitespace runs normalized, so the opposite transition and other commands each receive their own warning")]
     [Trait("Job", "contract: guard-system-nudges.md the full command is keyed with whitespace runs normalized, so the opposite transition and other commands each receive their own warning")]
     public async Task ModeSetKey_IsTheFullCommand_WithWhitespaceRunsNormalized()
     {
@@ -45,6 +49,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the mode-set warning is built in, so a dydo.json nudge on the same command cannot downgrade it")]
     [Trait("Job", "contract: guard-system-nudges.md the mode-set warning is built in, so a dydo.json nudge on the same command cannot downgrade it")]
     public async Task ModeSet_ANoticeNudgeOnTheSameCommand_CannotDowngradeTheReminder()
     {
@@ -83,6 +88,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a quoted, pathed or indirect mode set is an executing mode set and meets the reminder once (cut from machine-mode.feature)")]
     [Trait("Job", "contract: guard-system-nudges.md a quoted, pathed or indirect mode set is an executing mode set and meets the reminder once (cut from machine-mode.feature)")]
     [MemberData(nameof(ExecutingForms))]
     public async Task ExecutingForm_MeetsTheReminderOnce(string lane, string command)
@@ -109,6 +115,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md only an executing dydo mode set meets the reminder; a mention, quoted data or another program's run passes (cut from machine-mode.feature)")]
     [Trait("Job", "contract: guard-system-nudges.md only an executing dydo mode set meets the reminder; a mention, quoted data or another program's run passes (cut from machine-mode.feature)")]
     [MemberData(nameof(Mentions))]
     public async Task Mention_PassesUntouched(string lane, string command)
@@ -119,6 +126,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the mode set is read as the shell that runs it; a Codex call runs PowerShell on Windows and the user's shell elsewhere")]
     [Trait("Job", "contract: guard-system-nudges.md the mode set is read as the shell that runs it; a Codex call runs PowerShell on Windows and the user's shell elsewhere")]
     public async Task CodexCall_IsReadInTheShellCodexRuns()
     {
@@ -130,6 +138,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md hard blocks run first and leave warning markers intact; trap: a hard-blocked call armed or spent a warn's once-only marker")]
     [Trait("Job", "contract: guard-system-nudges.md hard blocks run first and leave warning markers intact; trap: DYD-386 a hard-blocked call armed or spent a warn's once-only marker")]
     [InlineData("off-limits", false, "default")]
     [InlineData("off-limits", true, "dontAsk")]
@@ -185,6 +194,7 @@ public sealed class GuardRoutesModeSetTests : GuardRoutesL6CaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md, guard-system-hook.md a sub-agent's mode set meets the same reminder and retry (cut from machine-mode.feature)")]
     [Trait("Job", "contract: guard-system-nudges.md, guard-system-hook.md a sub-agent's mode set meets the same reminder and retry (cut from machine-mode.feature)")]
     [InlineData("claude-bash")]
     [InlineData("codex-shell")]

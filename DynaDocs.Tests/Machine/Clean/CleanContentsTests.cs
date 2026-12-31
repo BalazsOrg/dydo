@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanContentsTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a repository with work of its own in an ignored folder or in build output and a registered worktree inside the target were destroyed with their work; the target is kept and what it contains is named, in a dry run too")]
     [InlineData("ignored repository", "keep/nested/")]
     [InlineData("repository in build output", "bin/tool/")]
     [InlineData("untracked repository", "mine/")]
@@ -39,6 +41,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a pushed, unchanged clone in an ignored folder, as Terraform, SwiftPM or pip make, refused the whole worktree; it can be fetched again, so it goes, named unless it is build output")]
     [InlineData("keep/modules/vpc", true)]
     [InlineData("bin/fetched", false)]
     [Trait("Job", "trap: DYD-3912 a pushed, unchanged clone in an ignored folder, as Terraform, SwiftPM or pip make, refused the whole worktree; it can be fetched again, so it goes, named unless it is build output")]
@@ -57,6 +60,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a repository inside the worktree went though its commit was only in its own stale remote-tracking ref; its remotes are asked, and its own refs stay as they were")]
     [InlineData("bin/tool", "its branch is gone from the remote", false)]
     [InlineData("keep/tool", "its branch is gone from the remote", false)]
     [InlineData("keep/tool", "the remote cannot be reached", false)]
@@ -108,6 +112,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("ignored files went with no copy and no word; an ignored folder is named as not kept, in a dry run too, and build output is not")]
     [Trait("Job", "trap: DYD-3807 blocker 1, ignored files went with no copy and no word; an ignored folder is named as not kept, in a dry run too, and build output is not")]
     public void AnIgnoredFolder_IsNamedAsNotKept()
     {
@@ -134,6 +139,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a commit held only by a stale remote-tracking ref, by the worktree's HEAD log or by refs/worktree went with the worktree; the entry keeps it and restore gives it a ref")]
     [InlineData("a stale remote-tracking ref")]
     [InlineData("the worktree's own log")]
     [InlineData("the worktree's private ref")]
@@ -173,6 +179,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a read-only folder, as Go's module cache makes, stopped the clean half-way through the removal, with files gone and the worktree unregistered")]
     [Trait("Job", "trap: DYD-1261 a read-only folder, as Go's module cache makes, stopped the clean half-way through the removal, with files gone and the worktree unregistered")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void AReadOnlyFolder_DoesNotStopTheRemoval()
@@ -198,6 +205,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a commit only the log of a missing worktree, or of a branch the run deletes, names went without a word, and staged work with the missing worktree; both come back")]
     [InlineData("folder missing")]
     [InlineData("reset away on a branch that is merged and goes")]
     [Trait("Job", "trap: DYD-3832 a commit only the log of a missing worktree, or of a branch the run deletes, names went without a word, and staged work with the missing worktree; both come back")]
@@ -228,6 +236,7 @@ public sealed class CleanContentsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("on a volume that tells letter case apart, a name that differs from the registered worktree's only in case is refused, naming both, and nothing is archived")]
     [Trait("Job", "contract: DYD-1821 on a volume that tells letter case apart, a name that differs from the registered worktree's only in case is refused, naming both, and nothing is archived")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void ANameThatDiffersOnlyInCase_IsRefused_NamingBoth()

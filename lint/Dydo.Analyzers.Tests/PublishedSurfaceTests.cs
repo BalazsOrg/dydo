@@ -1,3 +1,4 @@
+using Dytest.TestTags;
 using Microsoft.CodeAnalysis;
 
 namespace Dydo.Analyzers.Tests;
@@ -7,6 +8,7 @@ public sealed class PublishedSurfaceTests
     private const string Doc = "/// <summary>Reads the value.</summary>";
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §6 - a doc comment is allowed on an externally visible member of a packable project")]
     [Trait("Job", "contract: DR 074 §6 - a doc comment is allowed on an externally visible member of a packable project")]
     [InlineData("{0}\npublic class C { }")]
     [InlineData("public class C {\n{0}\npublic void M() { }\n}")]
@@ -34,6 +36,7 @@ public sealed class PublishedSurfaceTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §6 - a doc comment off an externally visible member fails")]
     [Trait("Job", "contract: DR 074 §6 - a doc comment off an externally visible member fails")]
     [InlineData("{0}\nclass C { }", 1)]
     [InlineData("{0}\ninternal class C { }", 1)]
@@ -63,6 +66,7 @@ public sealed class PublishedSurfaceTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("a project is packable through IsPackable=true or a non-empty PackageId alone")]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - a project is packable through IsPackable=true or a non-empty PackageId alone")]
     [InlineData("true", null)]
     [InlineData("True", null)]
@@ -75,6 +79,7 @@ public sealed class PublishedSurfaceTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("a project neither IsPackable nor with a PackageId publishes nothing")]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - a project neither IsPackable nor with a PackageId publishes nothing")]
     [InlineData(null, null)]
     [InlineData("false", null)]

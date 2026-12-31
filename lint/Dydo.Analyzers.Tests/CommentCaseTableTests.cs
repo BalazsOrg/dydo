@@ -1,9 +1,12 @@
 using System.Text.Json;
+using Dytest.TestTags;
 
 namespace Dydo.Analyzers.Tests;
 
 public sealed class CommentCaseTableTests
 {
+    private const string Encoded = "json:";
+
     private static readonly string[] Keys = ["from", "comment", "expect", "only", "regraded"];
 
     private static readonly string[] Expectations =
@@ -19,7 +22,11 @@ public sealed class CommentCaseTableTests
             Assert.Contains(expect, Expectations);
             if (!row.TryGetProperty("only", out var only) || only.GetString() == "cs")
             {
-                cases.Add(row.GetProperty("from").GetString()!, row.GetProperty("comment").GetString()!, expect);
+                var comment = row.GetProperty("comment").GetString()!;
+                if (comment.StartsWith(Encoded, StringComparison.Ordinal)
+                    || comment.Any(character => char.IsSurrogate(character) || "\v\f\u001c\u001d\u001e\u0085\u2028\u2029".Contains(character)))
+                    comment = Encoded + JsonSerializer.Serialize(comment);
+                cases.Add(row.GetProperty("from").GetString()!, comment, expect);
             }
         }
 
@@ -29,11 +36,14 @@ public sealed class CommentCaseTableTests
     private static JsonElement[] Rows(string path) => JsonSerializer.Deserialize<JsonElement[]>(File.ReadAllText(path))!;
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §3, §5 and §7 - each case on the shared table passes or fails for its stated reason")]
     [Trait("Job", "contract: DR 074 §3, §5 and §7 - each case on the shared table passes or fails for its stated reason")]
     [MemberData(nameof(Cases))]
     public async Task Each_case_meets_its_expectation(string from, string comment, string expect)
     {
         Assert.NotEmpty(from);
+        if (comment.StartsWith(Encoded, StringComparison.Ordinal))
+            comment = JsonSerializer.Deserialize<string>(comment[Encoded.Length..])!;
         var source = $"namespace Cases;\n{comment}\npublic class Example\n{{\n}}\n";
         if (expect == "pass")
         {

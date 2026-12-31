@@ -7,6 +7,7 @@ using Dytest.TestTags;
 public sealed class GuardRoutesPrReadyTreeTests
 {
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready checks the current directory's tree, or the tree at <path>")]
     [Trait("Job", "contract: delivery dydo pr-ready checks the current directory's tree, or the tree at <path>")]
     [InlineData("no path, cwd dirty", 1)]
     [InlineData("no path, cwd clean, another tree dirty", 0)]
@@ -62,6 +63,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready refuses staged, unstaged and untracked files, one not-ready line each")]
     [Trait("Job", "contract: delivery dydo pr-ready refuses staged, unstaged and untracked files, one not-ready line each")]
     public void StagedUnstagedAndUntracked_AreEachAProblem()
     {
@@ -80,6 +82,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("a staged rename's source entry was read as a change of its own")]
     [Trait("Job", "trap: a staged rename's source entry was read as a change of its own")]
     public void AStagedRename_IsOneProblem()
     {
@@ -93,7 +96,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
-    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("an unstaged rename's source crashed pr-ready or appeared as a phantom change")]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("an unstaged rename's source crashed pr-ready or appeared as a phantom change")]
     [Trait("Job", "trap: DYD-4849 git add -N after a rename left a second path that pr-ready read as a status")]
     [InlineData("a")]
     [InlineData("long-old-name")]
@@ -110,6 +113,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready, a body file in dydo/agents/workspace/ is no untracked file")]
     [Trait("Job", "contract: delivery dydo pr-ready, a body file in dydo/agents/workspace/ is no untracked file")]
     public void ABodyFileInTheWorkspace_IsNoUntrackedFile()
     {
@@ -124,6 +128,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready refuses a HEAD with no upstream or one that differs from it")]
     [Trait("Job", "contract: delivery dydo pr-ready refuses a HEAD with no upstream or one that differs from it")]
     [InlineData("no upstream")]
     [InlineData("ahead")]
@@ -153,6 +158,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready reads the local remote-tracking refs and fetches nothing")]
     [Trait("Job", "contract: delivery dydo pr-ready reads the local remote-tracking refs and fetches nothing")]
     public void AMovedOrigin_IsNotFetched()
     {
@@ -173,6 +179,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready, a path outside a git work tree is a problem")]
     [Trait("Job", "contract: delivery dydo pr-ready, a path outside a git work tree is a problem")]
     [InlineData(true)]
     [InlineData(false)]
@@ -218,6 +225,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("a malformed dydo.json read as absent let pr-ready call the tree ready")]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent let pr-ready call the tree ready")]
     [InlineData("dydo")]
     [InlineData("manual")]
@@ -237,6 +245,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("pr-ready's token-limit gate takes a valid enclosing dydo.json, and passes over a broken one with a warning")]
     [Trait("Job", "contract: DYD-4699 1 and 2 (pr-ready's token-limit gate takes a valid enclosing dydo.json, and passes over a broken one with a warning)")]
     [InlineData("""{"structure": {"root": "dydo"}, "tokenLimit": {"tokens": 100}}""", 1, "over the 100-token limit")]
     [InlineData("""{"structure": {"root": "dydo"},""", 0, "warning: ")]
@@ -256,6 +265,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("a broken dydo.json above a nested repository turned the refusal over that repository's own unreadable document into a warning that blamed the file above")]
     [Trait("Job", "trap: DYD-4711 a broken dydo.json above a nested repository turned the refusal over that repository's own unreadable document into a warning that blamed the file above")]
     public void ABrokenDydoJsonAbove_DoesNotHideANestedRepositorysOwnUnreadableDocument()
     {
@@ -277,6 +287,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("a dydo.json pr-ready could not open ended the run in the CLI's error handler, without one not-ready line")]
     [Trait("Job", "trap: DYD-1791 a dydo.json pr-ready could not open ended the run in the CLI's error handler, without one not-ready line")]
     [InlineData("held open by another program")]
     [InlineData("without read permission")]
@@ -307,6 +318,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready prints each problem as one not-ready line on stderr and exits 1")]
     [Trait("Job", "contract: delivery dydo pr-ready prints each problem as one not-ready line on stderr and exits 1")]
     public void EveryProblem_IsListed()
     {
@@ -322,6 +334,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready prints one ready line and exits 0 when all hold")]
     [Trait("Job", "contract: delivery dydo pr-ready prints one ready line and exits 0 when all hold")]
     [InlineData(false)]
     [InlineData(true)]
@@ -338,6 +351,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --base, explains: warnings never affect readiness")]
     [Trait("Job", "contract: delivery dydo pr-ready --base, explains: warnings never affect readiness")]
     public void AWarning_IsNoProblem()
     {
@@ -355,6 +369,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready <path> --base, the warnings are the checked tree's")]
     [Trait("Job", "contract: delivery dydo pr-ready <path> --base, the warnings are the checked tree's")]
     [InlineData(false)]
     [InlineData(true)]

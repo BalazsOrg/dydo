@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
 {
@@ -7,6 +9,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     private const string AlphaWarning = "Alpha needs a second look.";
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 2 a block nudge is evaluated before the cd-chain block, the bypass block and every extracted path")]
     [Trait("Job", "contract: guard-system-bash.md part 2 a block nudge is evaluated before the cd-chain block, the bypass block and every extracted path")]
     [InlineData("cd chain", "cd docs && risky-gamma")]
     [InlineData("bypass write", "risky-gamma; echo x > $OUT")]
@@ -26,6 +29,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a hard-blocked shell call armed or spent the warn on the same call")]
     [Trait("Job", "trap: DYD-386 a hard-blocked shell call armed or spent the warn on the same call")]
     [InlineData("worker refusal", false, true)]
     [InlineData("worker refusal", true, true)]
@@ -103,6 +107,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a warn's pass-through marker lives in dydo/_system/.local/ and stays until its retry spends it")]
     [Trait("Job", "contract: guard-system-nudges.md a warn's pass-through marker lives in dydo/_system/.local/ and stays until its retry spends it")]
     public async Task WarnAlone_LeavesItsMarkerUntilTheRetry()
     {
@@ -120,6 +125,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 2 a sub-agent's permitted shell call meets the command nudges: a block refuses every try, a warn refuses once and its retry passes")]
     [Trait("Job", "contract: guard-system-bash.md part 2 a sub-agent's permitted shell call meets the command nudges: a block refuses every try, a warn refuses once and its retry passes")]
     [InlineData("risky-gamma now", "refused")]
     [InlineData("zap-it now", "warned")]
@@ -145,6 +151,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md the guard fires on dydo commands themselves: nudges apply to dydo's own command lines (DR 041)")]
     [Trait("Job", "contract: guard-system-bash.md the guard fires on dydo commands themselves: nudges apply to dydo's own command lines (DR 041)")]
     [InlineData("dydo check && risky-gamma", "refused")]
     [InlineData("dydo check && zap-it now", "warned")]
@@ -161,6 +168,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a dydo command first or last in a chain lifted the shell checks from the rest")]
     [Trait("Job", "trap: issue #155 a dydo command first or last in a chain lifted the shell checks from the rest")]
     [InlineData("dydo whoami && cat .env")]
     [InlineData("dydo whoami && tee config/secrets.json")]
@@ -176,6 +184,7 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 3 the chained cd block is skipped for dydo's own commands, and only for them")]
     [Trait("Job", "contract: guard-system-bash.md part 3 the chained cd block is skipped for dydo's own commands, and only for them")]
     [InlineData("cd docs && dydo check", "passed")]
     [InlineData("cd docs && dydo index", "passed")]

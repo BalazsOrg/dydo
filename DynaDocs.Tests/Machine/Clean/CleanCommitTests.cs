@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -13,6 +14,7 @@ public sealed class CleanCommitTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo archive clean deleted a branch with no changes left to merge and kept none of its commits, because the branch counted as holding them until it was gone")]
     [InlineData("a commit and its revert, never pushed", false)]
     [InlineData("a commit and its revert, never pushed", true)]
     [InlineData("squash-merged, its branch gone from origin", false)]
@@ -43,6 +45,7 @@ public sealed class CleanCommitTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a detached worktree went without a copy of a commit that something else held only for now, or that only git's garbage collection still knew of")]
     [InlineData("its commit is held only by a branch the same run deletes later")]
     [InlineData("its commit is held only by a pushed branch that origin deletes later")]
     [InlineData("only the first side of a line in its log names the commit")]
@@ -88,6 +91,7 @@ public sealed class CleanCommitTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("only the first side of a line in the log of a merged branch names a commit reset away; it went with the branch")]
     [Trait("Job", "trap: DYD-4376 only the first side of a line in the log of a merged branch names a commit reset away; it went with the branch")]
     public void WhatAMergedBranchsLogStillNames_ComesBack()
     {
@@ -105,6 +109,7 @@ public sealed class CleanCommitTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md What is archived, a commit that a tag, a branch that stays or origin's default branch holds is not archived")]
     [InlineData("merged")]
     [InlineData("a tag")]
     [InlineData("a branch that stays")]
@@ -126,6 +131,7 @@ public sealed class CleanCommitTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the fetch of dydo archive clean pruned the copy of a branch origin had dropped, which could be the last thing that named its commit")]
     [Trait("Job", "trap: DYD-4376 the fetch of dydo archive clean pruned the copy of a branch origin had dropped, which could be the last thing that named its commit")]
     public void ACopyOfABranchOriginDropped_Stays()
     {

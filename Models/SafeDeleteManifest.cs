@@ -30,11 +30,13 @@ internal sealed class SafeDeleteManifest
     public Dictionary<string, string> GitConfig { get; set; } = [];
     public Dictionary<string, string?> GitInputs { get; set; } = [];
     public string Status { get; set; } = "";
-    public string Platform { get; set; } = OperatingSystem.IsWindows() ? "windows" : "linux";
+    public string Platform { get; set; } = CurrentPlatform();
     public int RootMode { get; set; }
     public int RootAttributes { get; set; }
     public string? RootWindowsSecurity { get; set; }
     public string IndexEntries { get; set; } = "";
     public string ResolveUndoEntries { get; set; } = "";
     public string DeleteOutcome { get; set; } = "not started";
+
+    private static string CurrentPlatform() => OperatingSystem.IsWindows() ? "windows" : "linux";
 }

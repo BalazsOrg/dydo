@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Services;
 using DynaDocs.Tests.Docs;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-1815 scan exclusions hid distinct case and literal-backslash siblings from check and fix")]
@@ -13,6 +14,7 @@ public sealed class ScanExclusionTests
         """;
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("scan exclusions hid distinct case and literal-backslash siblings from check and fix")]
     [InlineData("Guides", "guides")]
     [InlineData("notes/a/b", @"notes/a\b")]
     [InlineData("agents", "Agents")]
@@ -30,6 +32,7 @@ public sealed class ScanExclusionTests
     }
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("scan exclusions hid distinct case and literal-backslash siblings from check and fix")]
     [InlineData("Guides", "guides")]
     [InlineData("notes/a/b", @"notes/a\b")]
     [InlineData("agents", "Agents")]
@@ -48,6 +51,7 @@ public sealed class ScanExclusionTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("scan exclusions hid distinct case and literal-backslash siblings from check and fix")]
     public void Fix_HonorsBuiltInsAndEachConfiguredPrefix()
     {
         using var project = new DocsCase("""
@@ -71,6 +75,7 @@ public sealed class ScanExclusionTests
     }
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("scan exclusions hid distinct case and literal-backslash siblings from check and fix")]
     [InlineData("Guides", "guides")]
     [InlineData("notes/a/b", @"notes/a\b")]
     public void FolderEnumeration_OnlyOmitsTheExcludedTree(string excluded, string sibling)

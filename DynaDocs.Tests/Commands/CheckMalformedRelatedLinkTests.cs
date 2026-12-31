@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Tests.Docs;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-1833 a malformed first Related link can abort FutureFeature validation")]
@@ -9,6 +10,7 @@ public sealed class CheckMalformedRelatedLinkTests
     private const string RelatedRequirement = "FutureFeatures require a ## Related section with a resolving repository link";
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a malformed first Related link can abort FutureFeature validation")]
     public void Check_ReportsMalformedFirstRelatedLink_AndKeepsCheckingTheFutureFeature()
     {
         const string later = "Line 16: Broken link: ./missing.md";
@@ -24,6 +26,7 @@ public sealed class CheckMalformedRelatedLinkTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a malformed first Related link can abort FutureFeature validation")]
     public void Check_AcceptsResolvingSecondRelatedLink_AfterMalformedFirstLink()
     {
         var findings = CheckIdea("../../ind\0ex.md", secondLink: "[Home](../../index.md)");

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class InitKeepsFilesTests : SetupCaseBase
@@ -19,6 +20,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("where AGENTS.md is a link that leads to CLAUDE.md, init claude compared the file with itself and deleted it, the only real file; the link may be relative, absolute, through a linked folder, or in another letter case")]
     [InlineData("CLAUDE.md", "init")]
     [InlineData("CLAUDE.md", "join")]
     [InlineData("<project>/CLAUDE.md", "init")]
@@ -44,6 +46,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a CLAUDE.md that is itself a link to AGENTS.md still goes, and the text stays in AGENTS.md")]
     [Trait("Job", "trap: DYD-4341's twin: a CLAUDE.md that is itself a link to AGENTS.md still goes, and the text stays in AGENTS.md")]
     public async Task AClaudeMdThatLinksToAgentsMd_IsRemoved()
     {
@@ -57,6 +60,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a CLAUDE.md that links to nothing stopped init half-way, after dydo.json was written")]
     [Trait("Job", "trap: DYD-4341: a CLAUDE.md that links to nothing stopped init half-way, after dydo.json was written")]
     public async Task AClaudeMdThatLinksToNothing_DoesNotStopInit()
     {
@@ -68,6 +72,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("bytes that are not UTF-8 all read as the same character, so init took a CLAUDE.md for a copy of a different AGENTS.md and deleted it")]
     [Trait("Job", "trap: DYD-4341: bytes that are not UTF-8 all read as the same character, so init took a CLAUDE.md for a copy of a different AGENTS.md and deleted it")]
     public async Task AClaudeMdThatDiffersOnlyInBytesThatAreNotUtf8_IsKept()
     {
@@ -81,6 +86,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("init took a host settings file it could not read (a comment, a trailing comma, a list, bytes that are not UTF-8) for a missing one and wrote its own over it; it stops before it writes anything and names the file")]
     [InlineData("claude", ".claude/settings.local.json", "{ \"permissions\": { \"deny\": [ \"Read(./secrets/**)\" ], } }", "init")]
     [InlineData("claude", ".claude/settings.local.json", "{ \"permissions\": { \"deny\": [ \"Read(./secrets/**)\" ], } }", "join")]
     [InlineData("claude", ".claude/settings.local.json", "[ \"Read(./secrets/**)\" ]", "init")]
@@ -105,6 +111,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("an entry in a comment suppressed a real one and appending mixed line endings")]
     [Trait("Job", "trap: DYD-4757: comments and longer paths suppressed real ignore entries and appending mixed LF into CRLF")]
     public async Task Gitignore_MatchesWholeLinesAndKeepsCrlf()
     {
@@ -124,6 +131,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("adding dydo's lines to a .gitignore that is not UTF-8 replaced the user's bytes")]
     [Trait("Job", "trap: DYD-4341: adding dydo's lines to a .gitignore that is not UTF-8 replaced the user's bytes")]
     public async Task AGitignoreThatIsNotUtf8_KeepsItsBytes()
     {
@@ -137,6 +145,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("init and --join rewrote .codex/rules/dydo.rules over the user's own rules; each different text is kept in a copy the command names")]
     [Trait("Job", "trap: DYD-4341: init and --join rewrote .codex/rules/dydo.rules over the user's own rules; each different text is kept in a copy the command names")]
     public async Task CodexRulesTheUserEdited_AreCopiedBeforeTheRewrite()
     {

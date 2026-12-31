@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookLiftParityTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a write in an unrelated repository meets no anchored rule of the hook's project, as on base")]
     [Trait("Job", "trap: DYD-2268 (round-3 blocker 2), a write in an unrelated repository meets no anchored rule of the hook's project, as on base")]
     [InlineData("Write")]
     [InlineData("Bash")]
@@ -19,6 +21,7 @@ public sealed class GuardHookLiftParityTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("in a worktree nested in the main checkout a relative shell read matches as written, as on base, whether or not the worktree holds a dydo.json")]
     [Trait("Job", "trap: DYD-2268 (round-3 blocker 5), in a worktree nested in the main checkout a relative shell read matches as written, as on base, whether or not the worktree holds a dydo.json")]
     [InlineData("cat src/a.cs", false, "allow")]
     [InlineData("cat src/a.cs", true, "allow")]
@@ -37,6 +40,7 @@ public sealed class GuardHookLiftParityTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a dydo.json inside the project changes no match: an absolute read under it still meets the project's anchored off-limits rule, as on base")]
     [Trait("Job", "trap: DYD-2268 (round-3 new blocker 1), a dydo.json inside the project changes no match: an absolute read under it still meets the project's anchored off-limits rule, as on base")]
     public async Task NestedProjectConfig_ChangesNoMatch()
     {
@@ -49,6 +53,7 @@ public sealed class GuardHookLiftParityTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a git grep for the lift record's path as text passes, as on base")]
     [Trait("Job", "trap: DYD-2268 (round-3 blocker 3), a git grep for the lift record's path as text passes, as on base")]
     [InlineData("git grep -C 3 .git/dydo/guard-lift.log")]
     [InlineData("git grep -C 3 {R}")]
@@ -61,6 +66,7 @@ public sealed class GuardHookLiftParityTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("git text that spells an include.path naming the lift record passes, as on base: a search pattern or message is no config value")]
     [Trait("Job", "trap: DYD-2272 (round-4 blocker 2), git text that spells an include.path naming the lift record passes, as on base: a search pattern or message is no config value")]
     [InlineData("git grep -F -e 'include.path=.git/dydo/guard-lift.log'")]
     [InlineData("git log --grep include.path=.git/dydo/guard-lift.log")]
@@ -73,6 +79,7 @@ public sealed class GuardHookLiftParityTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a shell operation on the git dir that cannot put a folder into it passes, as on base: a permission repair or a copy out of it")]
     [Trait("Job", "trap: DYD-2272 (round-4 blocker 5), a shell operation on the git dir that cannot put a folder into it passes, as on base: a permission repair or a copy out of it")]
     [InlineData("chmod u+rwx .git")]
     [InlineData("chmod -R 777 .git")]

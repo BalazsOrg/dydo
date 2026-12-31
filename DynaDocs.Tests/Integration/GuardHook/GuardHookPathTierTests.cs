@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
-public sealed class GuardHookPathTierTests : GuardHookCaseBase
+public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits blocks a file tool or known shell command naming the path; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [Trait("Job", "contract: guard-system-paths.md off-limits blocks a file tool or known shell command naming the path; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [InlineData("Read", ".env")]
     [InlineData("Write", "config/secrets.json")]
@@ -31,6 +33,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists; guard-system-hook.md the path tiers apply to every caller")]
     [Trait("Job", "contract: guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists; guard-system-hook.md the path tiers apply to every caller")]
     [InlineData("Read", "dydo/_system/.local/last-validation")]
     [InlineData("Write", "dydo/_system/types.json")]
@@ -52,6 +55,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md matching is case-insensitive on every platform")]
     [Trait("Job", "contract: guard-system-paths.md matching is case-insensitive on every platform")]
     [InlineData(".ENV")]
     [InlineData("Config/Secrets.JSON")]
@@ -75,6 +79,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         """;
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the whitelist carves exceptions to the configured patterns, never to the hardcoded ones")]
     [Trait("Job", "contract: guard-system-paths.md the whitelist carves exceptions to the configured patterns, never to the hardcoded ones")]
     [InlineData(".env.example", false)]
     [InlineData(".env.local", true)]
@@ -88,6 +93,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
     [InlineData("a valid config", "Read")]
     [InlineData("a missing closing brace", "Read")]
@@ -151,6 +157,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the root check threw on an empty structure.root, so the guard refused every call in a valid project; the guard read an empty root as the project folder while docs discovery read it as dydo")]
     [Trait("Job", "trap: DYD-1743 the root check threw on an empty structure.root, so the guard refused every call in a valid project; the guard read an empty root as the project folder while docs discovery read it as dydo/")]
     public async Task EmptyRoot_IsAValidConfigMeaningTheDefaultRoot()
     {
@@ -168,6 +175,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md protected files are readable by every agent (DR 045 §10)")]
     [Trait("Job", "contract: guard-system-paths.md protected files are readable by every agent (DR 045 §10)")]
     [InlineData("Read", "dydo/index.md")]
     [InlineData("Read", "dydo.json")]
@@ -182,6 +190,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md Edit, Write, NotebookEdit and Codex apply_patch on a protected file are refused (DR 045 §10); configuration.md NotebookEdit names it in notebook_path")]
     [Trait("Job", "contract: guard-system-paths.md Edit, Write, NotebookEdit and Codex apply_patch on a protected file are refused (DR 045 §10); configuration.md NotebookEdit names it in notebook_path")]
     [InlineData("Edit", "dydo/index.md")]
     [InlineData("Write", "dydo/files-off-limits.md")]
@@ -203,6 +212,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md every shell operation that is not a read of a protected file is refused: write, delete, move, copy, permission change")]
     [Trait("Job", "contract: guard-system-paths.md every shell operation that is not a read of a protected file is refused: write, delete, move, copy, permission change")]
     [InlineData("sed -i 's/a/b/' dydo/index.md")]
     [InlineData("echo broken > dydo/files-off-limits.md")]
@@ -220,6 +230,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md dydo's own commands still rewrite what they manage; the tier stops hand edits, not dydo's tooling")]
     [Trait("Job", "contract: guard-system-paths.md dydo's own commands still rewrite what they manage; the tier stops hand edits, not dydo's tooling")]
     [InlineData("dydo index")]
     [InlineData("dydo fix")]
@@ -231,6 +242,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md inline interpreter code is refused whatever it touches")]
     [Trait("Job", "contract: guard-system-paths.md inline interpreter code is refused whatever it touches")]
     [InlineData("python -c \"open('notes.md','w').write('x')\"")]
     [InlineData("node -e \"require('fs').writeFileSync('notes.md','x')\"")]
@@ -243,6 +255,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a Python program read from stdin is refused, also behind a runner's run subcommand")]
     [Trait("Job", "contract: guard-system-paths.md a Python program read from stdin is refused, also behind a runner's run subcommand")]
     [InlineData("python - <<'EOF'\nprint(1)\nEOF", true)]
     [InlineData("uv run python - <<'EOF'\nprint(1)\nEOF", true)]
@@ -256,6 +269,7 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md a cd chained with another command is refused, since it breaks path analysis; skipped for dydo's own commands")]
     [Trait("Job", "contract: guard-system-bash.md a cd chained with another command is refused, since it breaks path analysis; skipped for dydo's own commands")]
     [InlineData("cd /tmp && ls", "deny")]
     [InlineData("cd /c/Users/User/Desktop/Projects && git diff --name-only", "deny")]
@@ -270,115 +284,4 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Equal(decision, Decision(result));
         if (decision == "deny") Assert.StartsWith("BLOCKED: Don't chain cd", result.Stderr);
     }
-
-    [Theory]
-    [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused, sub-agents' too: projects/*/memory and agent-memory* under any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user, project or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories; a file beside one is not")]
-    [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true)]
-    [InlineData("Write", "{H}/.claude-personal2/projects/p/memory/MEMORY.md", null, true)]
-    [InlineData("Write", "{H}/.claude-personal2/agent-memory-local/x.md", null, true)]
-    [InlineData("Write", "{H}/.claude/projects/p/session.jsonl", null, false)]
-    [InlineData("Write", "{C}/projects/p/memory/MEMORY.md", null, true)]
-    [InlineData("Write", "{C}/agent-memory/reviewer/MEMORY.md", null, true)]
-    [InlineData("Write", "{A}/MEMORY.md", null, true)]
-    [InlineData("Write", "{A}-other/MEMORY.md", null, false)]
-    [InlineData("Write", "{U}/MEMORY.md", null, true)]
-    [InlineData("Write", "{P}/MEMORY.md", null, true)]
-    [InlineData("Edit", ".claude/agent-memory/reviewer/MEMORY.md", null, true)]
-    [InlineData("apply_patch", "{X}/memories/note.md", null, true)]
-    [InlineData("apply_patch CRLF", "{X}/memories/note.md", null, true)]
-    [InlineData("apply_patch Add", "{X}/memories/new.md", null, true)]
-    [InlineData("apply_patch Delete", "{X}/memories/old.md", null, true)]
-    [InlineData("apply_patch Move", "{X}/memories/moved.md", null, true)]
-    [InlineData("apply_patch", "memories/note.md", "{X}", true)]
-    [InlineData("Write", "{X}/sessions/rollout.jsonl", null, false)]
-    [InlineData("Bash", "rm .claude/agent-memory/reviewer/MEMORY.md", null, true)]
-    [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true, "wkr-1")]
-    [InlineData("apply_patch", "memories/note.md", "{X}", true, "wkr-1")]
-    [InlineData("Bash", "rm .claude/agent-memory/reviewer/MEMORY.md", null, true, "wkr-1")]
-    public async Task HostMemoryWrite_IsRefusedOnlyInAMemoryFolder(
-        string tool, string target, string? cwd, bool refused, string? agentId = null)
-    {
-        await InitProjectAsync("none");
-        WriteFile(".claude/settings.json", MemorySettings("{P}"));
-        WriteFile(".claude/settings.local.json", MemorySettings("{A}"));
-        Directory.CreateDirectory(ClaudeConfigDir);
-        File.WriteAllText(Expand("{C}/settings.json"), MemorySettings("{U}"));
-        var path = Expand(target);
-        var patchCwd = cwd == null ? TestDir : Expand(cwd);
-        var payload = tool switch
-        {
-            "Bash" => Bash(path, agentId),
-            "apply_patch Add" => ApplyPatch(patchCwd, agentId, $"*** Add File: {path}", "+x"),
-            "apply_patch Delete" => ApplyPatch(patchCwd, agentId, $"*** Delete File: {path}"),
-            "apply_patch Move" => ApplyPatch(patchCwd, agentId, "*** Update File: notes.md", $"*** Move to: {path}", "@@", "-a", "+b"),
-            "apply_patch" or "apply_patch CRLF" => ApplyPatchWith(tool == "apply_patch" ? "\n" : "\r\n",
-                patchCwd, agentId, $"*** Update File: {path}", "@@", "-a", "+b"),
-            _ => FileTool(tool, path, agentId),
-        };
-        var result = await GuardWithStdinAsync(payload);
-
-        if (refused) Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", result.AssertPreToolUseDenied());
-        else result.AssertPreToolUseAllowed();
-    }
-
-    [Fact]
-    [Trait("Job", "contract: DR 055 Codex memory is $CODEX_HOME/memories, ~/.codex/memories when CODEX_HOME is unset")]
-    public async Task HostMemoryWrite_WithoutCodexHome_IsRefusedInTheDefaultCodexFolder()
-    {
-        await InitProjectAsync("none");
-        Environment.SetEnvironmentVariable("CODEX_HOME", null);
-
-        var reason = (await GuardWithStdinAsync(FileTool("Write", Expand("{H}/.codex/memories/note.md"))))
-            .AssertPreToolUseDenied();
-
-        Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", reason);
-    }
-
-    [Theory]
-    [Trait("Job", "contract: DR 055 a write to a host memory folder is refused whatever state the Claude settings are in")]
-    [InlineData("malformed settings")]
-    [InlineData("lone surrogate escape")]
-    [InlineData("settings that cannot be opened")]
-    public async Task HostMemoryWrite_WithUnreadableClaudeSettings_IsStillRefused(string state)
-    {
-        await InitProjectAsync("none");
-        var settings = Path.Combine(TestDir, ".claude", "settings.json");
-        WriteFile(".claude/settings.json", state switch
-        {
-            "malformed settings" => "{\"autoMemoryDirectory\":",
-            "lone surrogate escape" => """{"\uD800":0}""",
-            _ => "{}",
-        });
-
-        CommandResult result;
-        using (state == "settings that cannot be opened" ? MakeUnopenable(settings) : null)
-            result = await GuardWithStdinAsync(FileTool("Write", Expand("{X}/memories/note.md")));
-
-        Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", result.AssertPreToolUseDenied());
-    }
-
-    [Theory]
-    [Trait("Job", "contract: DR 055 host memory folders stay readable, past the off-limits patterns, sub-agents' reads too")]
-    [InlineData("Read", "{H}/.claude/projects/my-proj/memory/MEMORY.md")]
-    [InlineData("Read", "{X}/memories/secrets.json")]
-    [InlineData("Bash", "cat .claude/agent-memory/reviewer/MEMORY.md")]
-    [InlineData("Read", "{X}/memories/secrets.json", "wkr-1")]
-    public async Task HostMemoryRead_Passes(string tool, string target, string? agentId = null)
-    {
-        await InitProjectAsync("none");
-
-        var path = Expand(target);
-        (await GuardWithStdinAsync(tool == "Bash" ? Bash(path, agentId) : FileTool(tool, path, agentId))).AssertPreToolUseAllowed();
-    }
-
-    private string Expand(string template) => template
-        .Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/'))
-        .Replace("{A}", $"{HostScratch}/notes-memory")
-        .Replace("{U}", $"{HostScratch}/user-memory")
-        .Replace("{P}", $"{HostScratch}/project-memory")
-        .Replace("{C}", ClaudeConfigDir)
-        .Replace("{X}", CodexHome);
-
-    private string MemorySettings(string folder) =>
-        new JsonObject { ["autoMemoryDirectory"] = Expand(folder) }.ToJsonString();
 }

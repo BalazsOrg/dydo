@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class RepositoryBoundaryTests : IDisposable
 {
@@ -13,6 +15,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a nested repository's own docs/ was checked as the enclosing project's, or not at all for that project's broken dydo.json")]
     [InlineData(Valid, "beside")]
     [InlineData(Unparsable, "beside")]
     [InlineData(RootThroughAFile, "beside")]
@@ -34,6 +37,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("dydo fix on one file of a nested repository walked on into the enclosing project, rewrote its dydo.json, or changed a file with no usable project config")]
     [InlineData(Valid)]
     [InlineData(Unparsable)]
     [InlineData(RootThroughAFile)]
@@ -53,6 +57,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("configuration.md dydo.json: a malformed dydo.json that applies is an error; an ordinary folder, a submodule and a linked worktree are their project's, a nested repository reads its own, and a .git git cannot read hides nothing")]
     [InlineData("an ordinary folder", Unparsable)]
     [InlineData("a submodule", Unparsable)]
     [InlineData("a nested repository's own dydo.json", Valid)]
@@ -84,6 +89,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a linked worktree inside the checkout counted as another project and found no docs")]
     [Trait("Job", "trap: DYD-4697 a linked worktree inside the checkout counted as another project and found no docs")]
     public void ALinkedWorktreeWithoutADydoJson_ChecksItsProjectsDocs()
     {
@@ -95,6 +101,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("dydo fix on one file renamed a file the project excludes, where the docs folder is a repository of its own")]
     [InlineData("project", DraftsExcluded)]
     [InlineData("docs folder", DraftsExcluded)]
     [InlineData("project", Unparsable)]
@@ -114,6 +121,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("the boundary must not take a project's scanExclude from a docs folder that is a repository of its own")]
     [InlineData("project")]
     [InlineData("docs folder")]
     [Trait("Job", "trap: DYD-1791 the boundary must not take a project's scanExclude from a docs folder that is a repository of its own")]
@@ -134,6 +142,7 @@ public sealed class RepositoryBoundaryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a nested repository's decisions were judged by the enclosing project's principles")]
     [Trait("Job", "trap: DYD-4697 a nested repository's decisions were judged by the enclosing project's principles")]
     public void ANestedRepository_JudgesItsCitationsWithoutTheOutersPrinciples()
     {

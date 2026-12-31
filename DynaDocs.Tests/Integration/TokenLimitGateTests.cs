@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration;
 
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -30,6 +31,7 @@ public sealed class TokenLimitGateTests : IDisposable
     public void Dispose() => LinkSafeDelete.DeleteTree(_root);
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task AChangedFileOverTheLimit_FailsAndIsNamed_AnUnchangedOneDoesNot()
     {
         Write("Services/AtLimit.cs", Limit);
@@ -47,6 +49,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task ADeletedOversizedFile_PassesTheGate()
     {
         File.Delete(Path.Combine(_tree, "Old", "Big.cs"));
@@ -59,6 +62,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task AnIgnoredFile_ByExactPathOrDirectoryGlob_IsSkipped()
     {
         Write("vendored/lib.js", Limit + 1);
@@ -74,6 +78,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     [InlineData("# Gone.\nmissing.js\n", "token-limit.ignore entry matches no file: missing.js")]
     [InlineData("# Gone.\nmissing/**\n", "token-limit.ignore entry matches no file: missing/**")]
     [InlineData("vendored/lib.js\n", "token-limit.ignore entry has no reason line: vendored/lib.js")]
@@ -96,6 +101,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task TheLimitAndTheIgnoreFile_AreConfiguration()
     {
         File.WriteAllText(Path.Combine(_tree, "dydo.json"),
@@ -116,6 +122,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task AnExplicitBase_ComparesAgainstThatTarget()
     {
         Git(_tree, "branch", "feature-target", "HEAD");
@@ -133,6 +140,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task NoMergeTarget_IsNotReady_AndSaysToPassBase()
     {
         Git(_tree, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
@@ -146,6 +154,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task AnInvalidBase_IsNotReady()
     {
         Write("Tests/TooBig.test.ts", Limit + 1);
@@ -158,6 +167,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task ABaseWithNoCommonHistory_IsNotReady()
     {
         Git(_tree, "checkout", "--orphan", "unrelated");
@@ -173,6 +183,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(PrReadyCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task ASymlinkReplacedByAnOversizedFile_IsChecked()
     {
         File.CreateSymbolicLink(Path.Combine(_tree, "link.cs"), "Old/Big.cs");
@@ -189,6 +200,7 @@ public sealed class TokenLimitGateTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(TokenLimitCommand)), Contract("DR 069 the changed-file token gate and its ignore file")]
     public async Task TheCommand_GatesAgainstItsBase_AndReportsTheWholeTreeWithoutOne()
     {
         Write("Services/TooBig.cs", Limit + 1);

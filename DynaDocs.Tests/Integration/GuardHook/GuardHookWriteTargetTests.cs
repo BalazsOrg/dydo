@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the protected tier binds on Codex's apply_patch; every Add, Update, Delete and Move target is judged, in the main and the worker lane, LF or CRLF")]
     [Trait("Job", "contract: guard-system-paths.md the protected tier binds on Codex's apply_patch; DYD-396 every Add, Update, Delete and Move target is judged, in the main and the worker lane, LF or CRLF")]
     [InlineData("*** Add File: dydo.json|+{}", null, "\n", ProtectedRefusal)]
     [InlineData("*** Update File: .env|@@|-A=1|+A=2", null, "\n", OffLimitsRefusal)]
@@ -24,6 +27,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the tiers stop guarded paths only; a patch of ordinary files of every kind passes in both lanes")]
     [Trait("Job", "contract: guard-system-paths.md the tiers stop guarded paths only; a patch of ordinary files of every kind passes in both lanes")]
     [InlineData(null)]
     [InlineData("wkr-1")]
@@ -40,6 +44,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("configuration.md each target is resolved against the hook's cwd")]
     [Trait("Job", "contract: configuration.md each target is resolved against the hook's cwd")]
     public async Task RelativePatchTarget_ResolvesAgainstTheHookCwd()
     {
@@ -52,6 +57,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a patch body line quoting a header was read as a target")]
     [Trait("Job", "trap: DYD-396 a patch body line quoting a header was read as a target")]
     [InlineData(" *** Delete File: dydo/index.md", "\n")]
     [InlineData("+*** Update File: dydo/index.md", "\r\n")]
@@ -66,6 +72,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a relative patch target with no hook cwd escaped the protected tier")]
     [Trait("Job", "trap: DYD-396 a relative patch target with no hook cwd escaped the protected tier")]
     [InlineData(null)]
     [InlineData("wkr-1")]
@@ -85,6 +92,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     private const string ToolsMessage = "New tools go under tools/one-off/.";
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("configuration.md a new-file nudge reads the targets a write tool or a Codex Add/Move is about to create, in both lanes, each resolved against the hook's cwd; the first matching target in call order fills the capture groups")]
     [Trait("Job", "contract: configuration.md a new-file nudge reads the targets a write tool or a Codex Add/Move is about to create, in both lanes, each resolved against the hook's cwd; the first matching target in call order fills the capture groups")]
     [InlineData("Write", "tools/new.py", null, "new.py")]
     [InlineData("Write", "tools/new.py", "wkr-1", "new.py")]
@@ -126,6 +134,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("configuration.md a new-file nudge runs after the off-limits and protected checks, in both lanes")]
     [Trait("Job", "contract: configuration.md a new-file nudge runs after the off-limits and protected checks, in both lanes")]
     [InlineData(".env.production", null, OffLimitsRefusal)]
     [InlineData("dydo/index.md", null, ProtectedRefusal)]
@@ -143,6 +152,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("configuration.md a new-file warn blocks the first write and lets the retried write through")]
     [Trait("Job", "contract: configuration.md a new-file warn blocks the first write and lets the retried write through")]
     public async Task NewFileWarn_BlocksTheFirstWrite_AndPassesTheRetry()
     {
@@ -158,6 +168,7 @@ public sealed class GuardHookWriteTargetTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("dydo/project/changelog/2026/2026-10-23/dydo-3-5-0-dispatch-decisions-overnight-mode.md:86 the shipped notice on a new .md outside dydo/ never blocks, and the root pointer files, skills/, .github/ and the host folders get none")]
     [Trait("Job", "contract: dydo/project/changelog/2026/2026-10-23/dydo-3-5-0-dispatch-decisions-overnight-mode.md:86 the shipped notice on a new .md outside dydo/ never blocks, and the root pointer files, skills/, .github/ and the host folders get none (LC-759)")]
     [InlineData("Write", "src/notes.md", true)]
     [InlineData("Write", "README.md", false)]

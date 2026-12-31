@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using System.Diagnostics;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class ModeStoreFailedWriteProcessTests(EndToEndFixture fixture) : IDisposable
@@ -15,6 +16,7 @@ public sealed class ModeStoreFailedWriteProcessTests(EndToEndFixture fixture) : 
     public void Dispose() => _host.Dispose();
 
     [Fact]
+    [Feature("dydo.mode"), EndToEndTest, Trap("a mode set whose write failed after the store was truncated left it empty and lost an ON; it must fail with exit 2 and one error naming the store, and keep the previous value")]
     [Trait("Job", "trap: DYD-893 a mode set whose write failed after the store was truncated left it empty and lost an ON; it must fail with exit 2 and one error naming the store, and keep the previous value")]
     public void Set_WhoseWriteFails_KeepsThePreviousValue()
     {

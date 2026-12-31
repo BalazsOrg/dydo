@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine;
 
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ModeTests : IDisposable
@@ -31,6 +32,7 @@ public sealed class ModeTests : IDisposable
     public void Dispose() => _machine.Dispose();
 
     [Fact]
+    [Feature("dydo.mode"), EndToEndTest, Contract("dydo-commands-linear.md dydo mode, show lists every flag with its value; overnight is the one flag and defaults to off")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo mode, show lists every flag with its value; overnight is the one flag and defaults to off")]
     public void Show_OnAFreshMachine_ListsEveryFlagAtItsDefault()
     {
@@ -42,6 +44,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.mode"), EndToEndTest, Contract("dydo-commands-linear.md dydo mode, set stores the flag in the one per-user file every project reads, and prints every flag as show does")]
     [InlineData("off", "on")]
     [InlineData("on", "off")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo mode, set stores the flag in the one per-user file every project reads, and prints every flag as show does")]
@@ -60,6 +63,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.mode"), EndToEndTest, Trap("on a machine with no local application data folder yet, set wrote dydo/mode.json into the working directory, where no other project reads it")]
     [Trait("Job", "trap: DYD-3360 on a machine with no local application data folder yet, set wrote dydo/mode.json into the working directory, where no other project reads it")]
     public void Set_BeforeTheMachineHasItsDataFolder_StillReachesEveryProject()
     {
@@ -79,6 +83,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.mode"), EndToEndTest, Trap("a corrupt store read back as a successful overnight: off; show says unknown and exits 2 without touching the store, and the next set repairs it")]
     [InlineData("")]
     [InlineData("{ \"overnight\": \"o")]
     [InlineData("null")]
@@ -102,6 +107,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.mode"), EndToEndTest, Trap("twin, refusing damaged bytes must not refuse a store an editor saved with a byte order mark or as UTF-16, nor text that holds the replacement character itself")]
     [InlineData("utf-8", false)]
     [InlineData("utf-8", true)]
     [InlineData("utf-16", true)]
@@ -116,6 +122,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.mode"), EndToEndTest, Trap("a store that is there but cannot be read showed a successful overnight: off; overnight-mode records it as unknown")]
     [InlineData("folder is a file")]
     [InlineData("store is a folder")]
     [InlineData("store links to a missing file")]
@@ -145,6 +152,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.mode"), EndToEndTest, Contract("dydo-commands-linear.md dydo mode, set refuses an unknown flag or value with exit 2 and changes nothing")]
     [InlineData("daylight", "on", null)]
     [InlineData("overnight", "maybe", null)]
     [InlineData("Overnight", "on", null)]
@@ -168,6 +176,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.mode"), EndToEndTest, Trap("a mode set the store refuses failed noisily or half-wrote; on either transition it must fail with exit 2 and one error naming the store and its cause, and leave the store's bytes as they were")]
     [InlineData("folder is a file", "on")]
     [InlineData("folder is a file", "off")]
     [InlineData("store is a folder", "on")]
@@ -215,6 +224,7 @@ public sealed class ModeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.mode"), EndToEndTest, Contract("dydo-commands-linear.md dydo mode, an agent's mode set meets the reminder, its retry passes, and neither changes the mode; only the setter's own run does, read back by show")]
     [InlineData("off", "on")]
     [InlineData("on", "off")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo mode, an agent's mode set meets the reminder, its retry passes, and neither changes the mode; only the setter's own run does, read back by show (DYD-351)")]

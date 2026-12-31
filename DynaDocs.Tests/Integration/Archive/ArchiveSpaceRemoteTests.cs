@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -9,6 +10,7 @@ public sealed class ArchiveSpaceRemoteTests : LiveGitHubCaseBase
     private const long Roomy = 1L << 40;
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("configuration.md archive reserve (a shortfall before the fetch, or only once the fetch has landed, refuses with every target and the remote kept)")]
     [Trait("Job", "contract: configuration.md archive reserve (a shortfall before the fetch, or only once the fetch has landed, refuses with every target and the remote kept)")]
     [InlineData(false)]
     [InlineData(true)]

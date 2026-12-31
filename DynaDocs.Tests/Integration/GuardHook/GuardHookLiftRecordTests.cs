@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
@@ -28,6 +29,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         InLanes([ClaudeBashLane], "dydo guard lift 5"));
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 075 §9 item 6, only the user can run dydo guard lift: the guard refuses it in any agent tool call, anywhere in a chain, pipe or subshell and through the invocation forms it reads, on every attempt")]
     [MemberData(nameof(GuardLiftRuns))]
     [Trait("Job", "contract: DR 075 §9 and DYD-2255 item 6, only the user can run dydo guard lift: the guard refuses it in any agent tool call, anywhere in a chain, pipe or subshell and through the invocation forms it reads, on every attempt")]
     public async Task AgentRunningGuardLift_IsRefused(string lane, string command)
@@ -39,6 +41,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("the refusal binds on Codex's shell tools and in the worker lane")]
     [Trait("Job", "contract: DYD-2255 item 6, the refusal binds on Codex's shell tools and in the worker lane")]
     [InlineData("Bash", true, null)]
     [InlineData("shell_command", true, null)]
@@ -56,6 +59,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a Codex argv envelope is read in the shell it names, not the user's: a bash envelope's escaped dydo guard lift is refused")]
     [Trait("Job", "trap: DYD-2265 blocker 4, a Codex argv envelope is read in the shell it names, not the user's: a bash envelope's escaped dydo guard lift is refused")]
     public async Task GuardLiftInABashEnvelope_IsReadAsBash()
     {
@@ -74,6 +78,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Edge("a command that only mentions guard lift runs no lift and passes")]
     [Trait("Job", "edge: a command that only mentions guard lift runs no lift and passes")]
     [InlineData("echo \"dydo guard lift 5\"")]
     [InlineData("git log --grep 'guard lift'")]
@@ -88,6 +93,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, ln, git's path-valued options, and a copy, move or link into the git dir")]
     [Trait("Job", "contract: DYD-2255 item 7 (ruling condition 1), every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, ln, git's path-valued options, and a copy, move or link into the git dir")]
     [InlineData("Read", "{R}", null)]
     [InlineData("Write", "{R}", null)]
@@ -129,6 +135,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a shell call reaching the lift record relative to its execution directory is blocked: a redirect or tee from Codex's workdir, and git -C with a relative file option, separate, after '=' or glued to -f")]
     [Trait("Job", "trap: DYD-2265 and DYD-2266 blocker 1, a shell call reaching the lift record relative to its execution directory is blocked: a redirect or tee from Codex's workdir, and git -C with a relative file option, separate, after '=' or glued to -f")]
     [InlineData("{F}", "echo x > guard-lift.log")]
     [InlineData("{F}", "tee -a guard-lift.log")]
@@ -150,6 +157,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a git option or a redirect beside bash -c's script, spelled like the script, is still read and refused")]
     [Trait("Job", "trap: DYD-2268 (round-3 finding), a git option or a redirect beside bash -c's script, spelled like the script, is still read and refused")]
     [InlineData("bash -c dydo/guard-lift.log; git -C .git config -f dydo/guard-lift.log lift.path dydo.json")]
     [InlineData("bash -c .git/dydo/guard-lift.log && echo x >> .git/dydo/guard-lift.log")]
@@ -162,6 +170,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Edge("a command that only searches or writes about the record's path, and never reaches the record, passes: the guard reads a shell's file operations and git's path-valued options, never its text")]
     [Trait("Job", "edge: DYD-2265 and DYD-2266 blocker 5, a command that only searches or writes about the record's path, and never reaches the record, passes: the guard reads a shell's file operations and git's path-valued options, never its text")]
     [InlineData("git log --grep .git/dydo/guard-lift.log")]
     [InlineData("git log --grep={R}")]
@@ -179,6 +188,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("moving the record into the git common dir opens no new bypass: from a linked worktree it is blocked by absolute and relative path")]
     [Trait("Job", "contract: DYD-2255 item 7, moving the record into the git common dir opens no new bypass: from a linked worktree it is blocked by absolute and relative path")]
     [InlineData("Write", true)]
     [InlineData("Bash", true)]
@@ -196,6 +206,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Edge("the rest of the git dir stays readable and git keeps working; only the lift record's folder is closed")]
     [Trait("Job", "edge: the rest of the git dir stays readable and git keeps working; only the lift record's folder is closed")]
     [InlineData("Bash", "cat .git/HEAD")]
     [InlineData("Bash", "ls .git")]
@@ -209,6 +220,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("outside git the lift record sits where no agent can write it whatever structure.root names: a Write to it is refused, and a whole lift does not open it")]
     [Trait("Job", "trap: DYD-2272 (round-4 blocker 3), outside git the lift record sits where no agent can write it whatever structure.root names: a Write to it is refused, and a whole lift does not open it")]
     public async Task OutsideGit_RecordStaysOffLimitsWhateverTheDocsRoot()
     {
@@ -230,6 +242,7 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Edge("a lift record the guard cannot read opens nothing; the protected tier stays closed")]
     [Trait("Job", "edge: a lift record the guard cannot read opens nothing; the protected tier stays closed")]
     public async Task UnreadableRecord_OpensNothing()
     {

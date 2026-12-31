@@ -1,8 +1,11 @@
 namespace DynaDocs.Tests;
 
+using Dytest.TestTags;
+
 public sealed class ProcessLivenessTests
 {
     [Theory]
+    [Feature("dydo.assurance"), UnitTest(needs: "a Linux worker in each process state", notBuilt: "the fixture cannot hold a worker still while it is being reaped"), Trap("a worker being reaped is dead while a sleeping, stopped or running worker is still alive")]
     [InlineData("Z", true)]
     [InlineData("X", true)]
     [InlineData("x", true)]

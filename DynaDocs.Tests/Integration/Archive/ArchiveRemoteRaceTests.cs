@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -10,6 +11,7 @@ public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase
     private const string LocalStep = "before-local-delete";
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (after its own remote deletion, a worktree file or the local ref changed alone stops the remaining steps and keeps the complete archive; trap: the old AfterOwnDeletion file and local ref changes)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (after its own remote deletion, a worktree file or the local ref changed alone stops the remaining steps and keeps the complete archive; trap: the old AfterOwnDeletion file and local ref changes)")]
     [InlineData("a worktree file changed", WorktreeStep, true)]
     [InlineData("topic moved", WorktreeStep, true)]
@@ -41,6 +43,7 @@ public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (an initially absent ref: GitHub alone showing the ref while git still lacks it refuses at a later step; nothing is pushed; trap: the old InitiallyAbsent API ref row)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent ref: GitHub alone showing the ref while git still lacks it refuses at a later step; nothing is pushed; trap: the old InitiallyAbsent API ref row)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -62,6 +65,7 @@ public sealed class ArchiveRemoteRaceTests : LiveGitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (an initially absent ref: a fork seen only on a later check's second metadata read refuses; trap: the old InitiallyAbsent_FinalMetadataRead row)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (an initially absent ref: a fork seen only on a later check's second metadata read refuses; trap: the old InitiallyAbsent_FinalMetadataRead row)")]
     [InlineData(false, true, 0)]
     [InlineData(false, false, 1)]

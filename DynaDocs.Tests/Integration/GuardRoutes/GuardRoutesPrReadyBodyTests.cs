@@ -1,11 +1,14 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardRoutesPrReadyBodyTests
 {
     private const string ExpectedForm = "PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link>";
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body accepts a parsable PASS block, grammar only; trap: a PASS writing candidate: and base: with colons was not read")]
     [Trait("Job", "contract: delivery dydo pr-ready --body accepts a parsable PASS block, grammar only; trap: DYD-624 a PASS writing candidate: and base: with colons was not read")]
     [InlineData("PASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9")]
     [InlineData("PASS - rubric/type: docs; candidate abcdef0; base def0123; review DYD-9")]
@@ -32,6 +35,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("an em-dash review line from another project's ticket was refused")]
     [Trait("Job", "trap: DYD-391 an em-dash review line from another project's ticket was refused")]
     public void AnEmDashLineUnderAnotherProjectsKey_IsReady()
     {
@@ -44,6 +48,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body reads the PASS block fenced or not")]
     [Trait("Job", "contract: delivery dydo pr-ready --body reads the PASS block fenced or not")]
     [InlineData("\n")]
     [InlineData("\r\n")]
@@ -58,6 +63,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body refuses prose-only PASS lines and a missing or invalid candidate with the expected form; trap: pr-ready accepted a PASS line dydo merge cannot parse")]
     [Trait("Job", "contract: delivery dydo pr-ready --body refuses prose-only PASS lines and a missing or invalid candidate with the expected form; trap: DYD-618 pr-ready accepted a PASS line dydo merge cannot parse")]
     [InlineData("PASS - rubric/type: code, fix-hop re-review.")]
     [InlineData("PASS - rubric/type: code")]
@@ -79,6 +85,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     private const string Reviewed = "PASS - rubric/type: code; candidate abcdef0; base def0123";
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("pr-ready called a body ready whose PASS line names no Review ticket, which dydo merge refuses")]
     [Trait("Job", "trap: DYD-3842 pr-ready called a body ready whose PASS line names no Review ticket, which dydo merge refuses")]
     [InlineData(Reviewed)]
     [InlineData(Reviewed + "; review pending")]
@@ -95,6 +102,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("pr-ready called a body ready whose PASS line for HEAD names no Review ticket, beside an earlier complete one")]
     [Trait("Job", "trap: DYD-4619 pr-ready called a body ready whose PASS line for HEAD names no Review ticket, beside an earlier complete one")]
     [InlineData(40)]
     [InlineData(7)]
@@ -111,6 +119,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body, an earlier round's line for another commit does not count against a good one")]
     [Trait("Job", "contract: delivery dydo pr-ready --body, an earlier round's line for another commit does not count against a good one")]
     public void AnEarlierRoundsLineWithoutAReview_DoesNotCount()
     {
@@ -118,6 +127,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body uses the merge parser, whose section ends at the next level-two heading")]
     [Trait("Job", "contract: delivery dydo pr-ready --body uses the merge parser, whose section ends at the next level-two heading")]
     public void APassBelowTheSection_IsRefused()
     {
@@ -129,6 +139,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body requires a ticket key and an Independent review section")]
     [Trait("Job", "contract: delivery dydo pr-ready --body requires a ticket key and an Independent review section")]
     [InlineData("Closes the ticket.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; base def0123; review DYD-9\n", "names no ticket key, such as DYD-123; one in a review line's 'review' field names the Review")]
     [InlineData("Adds a frame.\n\n## Independent review\n\nPASS - rubric/type: code; candidate abcdef0; review round 2 of DYD-7\n\nPASS - rubric/type: code; candidate 1234567; review DYD-9\n\nFAIL - rubric/type: code; candidate 1234568; review DYD-8\n", "names the Review")]
@@ -143,6 +154,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("pr-ready refused a body that names its ticket below the review line")]
     [Trait("Job", "trap: DYD-4651 pr-ready refused a body that names its ticket below the review line")]
     [InlineData("Adds a frame.", "</details>\n\nCloses DYD-1")]
     [InlineData("Adds a frame.", "Linear: [DYD-1](https://linear.app/acme/issue/DYD-1/frame)")]
@@ -155,6 +167,7 @@ public sealed class GuardRoutesPrReadyBodyTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), EndToEndTest, Contract("delivery dydo pr-ready --body, a body file that is not there names no ticket and holds no review")]
     [Trait("Job", "contract: delivery dydo pr-ready --body, a body file that is not there names no ticket and holds no review")]
     public void AMissingBodyFile_IsNotReady()
     {

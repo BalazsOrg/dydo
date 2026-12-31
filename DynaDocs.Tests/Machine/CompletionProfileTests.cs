@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine;
 
 using System.Text;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class CompletionProfileTests : IDisposable
@@ -17,6 +18,7 @@ public sealed class CompletionProfileTests : IDisposable
     public void Dispose() => _machine.Dispose();
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Contract("dydo-commands-core.md dydo init, init and --join append a dydo completions line to the shell profile they detect, after the profile's own bytes, once")]
     [InlineData("init", "/bin/bash", ".bashrc", "# my bashrc\n", "eval \"$(dydo completions bash)\"")]
     [InlineData("--join", "/usr/local/bin/bash", ".bashrc", null, "eval \"$(dydo completions bash)\"")]
     [InlineData("--join", "/usr/bin/zsh", ".zshrc", "# my zshrc ű\n", "eval \"$(dydo completions zsh)\"")]
@@ -46,6 +48,7 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Trap("with no .bashrc, init created a .bash_profile, and bash login shells then stopped reading the user's .profile or .bash_login")]
     [InlineData(".profile", ".bashrc")]
     [InlineData(".bash_login", ".bash_login")]
     [InlineData(".bash_profile", ".bash_profile")]
@@ -68,6 +71,7 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Contract("dydo-commands-core.md dydo init, init writes a completion line only to a profile it detects")]
     [InlineData(MachineIsolation.NoShell)]
     [InlineData("/usr/bin/fish")]
     [InlineData(null)]
@@ -84,6 +88,7 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Trap("a profile's bytes and encoding must survive the appended completion line, and the line must be found again in that encoding")]
     [InlineData("powershell", "utf8", PowerShellLine)]
     [InlineData("powershell", "utf8-bom", PowerShellLine)]
     [InlineData("powershell", "utf16-le", PowerShellLine)]
@@ -107,6 +112,7 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.completions"), EndToEndTest, Contract("dydo-commands-core.md dydo init, the PowerShell profile init detects gets the completion line even when neither it nor its folder exists yet")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init, the PowerShell profile init detects gets the completion line even when neither it nor its folder exists yet")]
     public void PowerShellProfile_ThatDoesNotExistYet_IsCreatedWithTheLine()
     {
@@ -118,6 +124,7 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Trap("the old PowerShell line piped the script into Invoke-Expression without Out-String; it is repaired in place, every other byte kept")]
     [InlineData("utf8", "\n")]
     [InlineData("utf16-be", "\r\n")]
     [Trait("Job", "trap: the old PowerShell line piped the script into Invoke-Expression without Out-String; it is repaired in place, every other byte kept")]
@@ -135,6 +142,7 @@ public sealed class CompletionProfileTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Trap("a completion block the user changed was rewritten; only the exact old line is repaired")]
     [InlineData(Marker + "\n " + Legacy + "\n")]
     [InlineData(Marker + "\n" + Legacy + " # custom\n")]
     [InlineData(Marker + "\nWrite-Output 'custom'\n" + Legacy + "\n")]

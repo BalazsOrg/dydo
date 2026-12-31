@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -13,6 +14,7 @@ public sealed class DocumentIdentityTests : IDisposable
     private readonly DocsCase _project = new();
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check, fix and graph conflated case twins and literal backslashes with separators")]
     [InlineData("a", "A")]
     [InlineData(@"a\b", "a/b")]
     public void Check_RejectsLinksThatOnlyResolveInTheOtherFolder(string here, string other)
@@ -34,6 +36,7 @@ public sealed class DocumentIdentityTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check, fix and graph conflated case twins and literal backslashes with separators")]
     [InlineData("from", "to", "../to/target.md")]
     [InlineData("a", "A", "../A/target.md")]
     [InlineData(@"a\b", "a/b", "../a/b/target.md")]
@@ -70,6 +73,7 @@ public sealed class DocumentIdentityTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check, fix and graph conflated case twins and literal backslashes with separators")]
     [InlineData("a", "A")]
     [InlineData(@"a\b", "a/b")]
     public void Graph_KeepsEachPagesOwnLinksAndBacklinks(string here, string other)
@@ -98,6 +102,7 @@ public sealed class DocumentIdentityTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check, fix and graph conflated case twins and literal backslashes with separators")]
     public void Fix_UsesTheExactFileNameWhenTwoNamesDifferOnlyByCase()
     {
         var source = _project.Write("source.md", Guide + "[[target]] and [[Target]]\n");
@@ -120,6 +125,7 @@ public sealed class DocumentIdentityTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check, fix and graph conflated case twins and literal backslashes with separators")]
     public void Check_OnlyAnEditToTheExplainingDocumentClearsItsWarning()
     {
         RequireDistinctFolders(@"a\b", "a/b");
@@ -146,6 +152,7 @@ public sealed class DocumentIdentityTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check, fix and graph conflated case twins and literal backslashes with separators")]
     public void Check_LookalikesDoNotInheritTheRealFoldersRules()
     {
         Skip.If(OperatingSystem.IsWindows(), "A backslash is a separator on Windows.");

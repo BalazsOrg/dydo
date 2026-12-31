@@ -306,13 +306,17 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
     {
         public IReadOnlyList<(string Branch, string Said)> Defaults { get; } = Repository.DefaultBranches();
 
-        public IReadOnlyDictionary<string, Start> Started { get; } = Chosen.Select(tree => Path.GetFullPath(tree.Path)).Distinct()
-            .ToDictionary(path => path, path => Start.At(path, Repository.Common, DryRun));
+        public IReadOnlyDictionary<string, Start> Started { get; } = StartWorktrees(Chosen, Repository, DryRun);
 
         public Dictionary<string, (bool Delete, string Reason)> Verdicts { get; } = [];
 
         public HashSet<string>? Leaving { get; set; }
 
         public long Planned { get; set; }
+
+        private static IReadOnlyDictionary<string, Start> StartWorktrees(
+            IReadOnlyList<WorktreeEntry> chosen, SafeDeleteRepository repository, bool dryRun) =>
+            chosen.Select(tree => Path.GetFullPath(tree.Path)).Distinct()
+                .ToDictionary(path => path, path => Start.At(path, repository.Common, dryRun));
     }
 }

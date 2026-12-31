@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class UndecodableDocumentTests
@@ -8,6 +9,7 @@ public sealed class UndecodableDocumentTests
     private const string Legacy = DocsCase.Guide + "\n# Jegyzet\n\nTükörfúrógép, lásd [[target-doc]].\n";
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("dydo fix wrote a file that is not valid UTF-8 back with every byte it could not decode replaced, said Fixed and exited 0")]
     [InlineData("guides/jegyzet.md", "iso-8859-1")]
     [InlineData("guides/Jegyzet One.md", "iso-8859-1")]
     [InlineData("guides/jegyzet.md", "utf-16 cut short")]
@@ -33,6 +35,7 @@ public sealed class UndecodableDocumentTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("dydo index replaced an index.md it could not decode")]
     [Trait("Job", "trap: DYD-4413: dydo index replaced an index.md it could not decode")]
     public void Index_LeavesAnIndexItCannotDecode_AndNamesIt()
     {

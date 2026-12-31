@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -11,6 +12,7 @@ public sealed class CleanBranchTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a branch whose tip origin's default reaches, or which leaves no changes to merge (squash or rebase), is deleted, whatever the main checkout has merged; trap: an object store path holding a separator broke the squash check")]
     [InlineData("merged on origin, the main checkout stale", "")]
     [InlineData("merged on origin and in the main checkout", "")]
     [InlineData("squash merged, origin moved on", "")]
@@ -62,6 +64,7 @@ public sealed class CleanBranchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a deleted branch's settings go with it, so it leaves no branch.<name> config behind, and the lost description is named")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a deleted branch's settings go with it, so it leaves no branch.<name> config behind, and the lost description is named")]
     public void ADeletedBranch_TakesItsConfigWithIt()
     {
@@ -78,6 +81,7 @@ public sealed class CleanBranchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, otherwise the branch is kept and the line says why (not merged, no origin, fetch failed), judged against the default origin advertises now; trap: unpushed work, work after a squash and a reverted squash were deleted")]
     [InlineData("pushed, not merged", "not merged into origin/master")]
     [InlineData("no origin", "no origin remote")]
     [InlineData("fetch fails", "git fetch origin failed")]
@@ -140,6 +144,7 @@ public sealed class CleanBranchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, only when origin cannot answer does the local origin/HEAD stand in, and without one the branch stays")]
     [InlineData("origin/HEAD names origin/master over origin/main", "would be deleted (merged into origin/master")]
     [InlineData("no origin/HEAD, origin/main and origin/master", "and no origin/HEAD here says which branch is its default)")]
     [InlineData("no origin/HEAD, origin/master only", "and no origin/HEAD here says which branch is its default)")]
@@ -162,6 +167,7 @@ public sealed class CleanBranchTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a branch that moved after the verdict was deleted; the update-ref deletes only the verified tip")]
     [Trait("Job", "trap: DYD-363 a branch that moved after the verdict was deleted; the update-ref deletes only the verified tip")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void ABranchThatMovesAfterItsVerdict_IsKeptAtItsNewTip()
@@ -188,6 +194,7 @@ public sealed class CleanBranchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a dry run wrote objects; contract: dydo-commands-archive-clean.md --dry-run fetches nothing and changes nothing")]
     [Trait("Job", "trap: DYD-376 a dry run wrote objects; contract: dydo-commands-archive-clean.md --dry-run fetches nothing and changes nothing")]
     public void ADryRun_WritesNoObject_MovesNoRef_AndFetchesNothing()
     {

@@ -1,8 +1,11 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class IndexRecoveryTests
 {
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("moving an undecodable index away before retrying changed which docs folder index refreshed")]
     [Trait("Job", "trap: DYD-4938 moving an undecodable index away before retrying changed which docs folder index refreshed")]
     [InlineData("dydo")]
     [InlineData("docs/my site")]

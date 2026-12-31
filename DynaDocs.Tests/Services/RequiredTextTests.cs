@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 public sealed class RequiredTextTests
 {
@@ -25,6 +26,7 @@ public sealed class RequiredTextTests
     ];
 
     [Fact]
+    [Feature("dydo.guard"), UnitTest(needs: "every matching input for every rule", notBuilt: "the hook cannot enumerate the input space"), Trap("a rule skipped for lacking text its pattern does not need would silently stop refusing")]
     [Trait("Job", Claims)]
     public void EveryPattern_NeedsTheTextItIsSaidToNeed_OrIsMarkedAsAlwaysRun()
     {
@@ -37,6 +39,7 @@ public sealed class RequiredTextTests
     }
 
     [Fact]
+    [Feature("dydo.guard"), UnitTest(needs: "every matching input for every rule", notBuilt: "the hook cannot enumerate the input space"), Trap("a rule skipped for lacking text its pattern does not need would silently stop refusing")]
     [Trait("Job", Claims)]
     public void AWrongClaim_IsRefusedForEveryPattern()
     {
@@ -48,6 +51,7 @@ public sealed class RequiredTextTests
     }
 
     [Theory]
+    [Feature("dydo.guard"), UnitTest(needs: "every matching input for every rule", notBuilt: "the hook cannot enumerate the input space"), Trap("the proof accepted a nudge that casing outside ASCII lets match without its text")]
     [Trait("Job", "trap: DYD-4893 the proof accepted a nudge that casing outside ASCII lets match without its text")]
     [InlineData("book|\u0130tem", "book")]
     [InlineData("book", "boo\u212A")]

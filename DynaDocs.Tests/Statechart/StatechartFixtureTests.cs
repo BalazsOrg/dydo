@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Statechart;
 
 using System.Net;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 
 [Collection("StatechartProcess")]
 public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposable
@@ -11,6 +12,7 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
     public void Dispose() => _sandbox.Dispose();
 
     [Theory]
+    [Feature("dydo.statechart"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a value the row did not write itself, joined to the row's folder, names a file outside it")]
     [InlineData("an absolute part")]
     [InlineData("a part that climbs out")]
     [InlineData("a sibling whose name starts with the row's")]
@@ -38,6 +40,7 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
     }
 
     [Theory]
+    [Feature("dydo.statechart"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("the machine's runtime name becomes a folder name in fixture paths and fake locks, so DOTNET_RUNTIME_ID could move a row's writes out of its folder")]
     [InlineData("/elsewhere/runtime")]
     [InlineData("../../elsewhere")]
     [InlineData("linux-x64/../../elsewhere")]
@@ -51,6 +54,7 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
     }
 
     [Fact]
+    [Feature("dydo.statechart"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a machine variable handed on to dydo, started or in this process, lets a row read or write the machine's own runtimes, state and files, or reach the network")]
     [Trait("Job", "trap: DYD-1781 DYD-4898 a machine variable handed on to dydo, started or in this process, lets a row read or write the machine's own runtimes, state and files, or reach the network")]
     public void VariablesSetOnTheMachine_AreNotHandedToDydo_StartedOrInThisProcess()
     {
@@ -86,6 +90,7 @@ public sealed class StatechartFixtureTests(EndToEndFixture fixture) : IDisposabl
     }
 
     [Fact]
+    [Feature("dydo.statechart"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a fixture proxy that tunnels HTTPS lets a locked download reach the network")]
     [Trait("Job", "trap: DYD-1781 a fixture proxy that tunnels HTTPS lets a locked download reach the network")]
     public async Task FakeServer_AsTheProxy_RefusesAnHttpsTunnel()
     {

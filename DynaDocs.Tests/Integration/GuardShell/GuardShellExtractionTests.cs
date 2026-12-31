@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 3 a cd chained with another command is refused with coaching to run it separately, for every caller; skipped for dydo's own commands")]
     [Trait("Job", "contract: guard-system-bash.md part 3 a cd chained with another command is refused with coaching to run it separately, for every caller; skipped for dydo's own commands")]
     [InlineData("Bash", "cd /tmp && ls", null, true)]
     [InlineData("Bash", "cd src; ls", null, true)]
@@ -31,6 +34,7 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("an fd-numbered, clobbering or >& redirection writes its target like plain > (guard-system-bash.md part 5), also inside a substitution, a group or after a continuation")]
     [Trait("Job", "trap: DYD-640 an fd-numbered, clobbering or >& redirection writes its target like plain > (guard-system-bash.md part 5), also inside a substitution, a group or after a continuation")]
     [InlineData("printf x 1> dydo/index.md", "protected")]
     [InlineData("printf x 2> dydo/index.md", "protected")]
@@ -61,6 +65,7 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("fd duplication or close and a sink (/dev/null, /dev/std*, /dev/tty, /dev/fd/N, PowerShell's unquoted $null) write no file; any other word the shell writes beside a $ word is refused")]
     [Trait("Job", "trap: DYD-640 fd duplication or close and a sink (/dev/null, /dev/std*, /dev/tty, /dev/fd/N, PowerShell's unquoted $null) write no file; any other word the shell writes beside a $ word is refused")]
     [InlineData("Bash", "command -v \"$TOOL\" >/dev/null || echo missing", false)]
     [InlineData("Bash", "command -v \"$TOOL\" >result.log || echo missing", true)]
@@ -97,6 +102,7 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 5 a command whose name is a variable is unknown and its path arguments are uncertain writes (issue #86), so it is refused; with no path argument it passes")]
     [Trait("Job", "contract: guard-system-bash.md part 5 a command whose name is a variable is unknown and its path arguments are uncertain writes (issue #86), so it is refused; with no path argument it passes")]
     [InlineData("Bash", "$CMD dydo/files-off-limits.md", true)]
     [InlineData("Bash", "$CMD notes.md", true)]
@@ -113,6 +119,7 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 5 a PowerShell assignment from a content reader (Get-Content, gc, cat, type, Select-String; spaced or not) is a read of its path, any other assignment stays an unknown command")]
     [Trait("Job", "contract: guard-system-bash.md part 5 a PowerShell assignment from a content reader (Get-Content, gc, cat, type, Select-String; spaced or not) is a read of its path, any other assignment stays an unknown command; trap: DYD-406 GS-01")]
     [InlineData(GuardRetroCommands.Gs01SlicedRead, "allow")]
     [InlineData(GuardRetroCommands.Gs01SelectStringRead, "allow")]
@@ -139,6 +146,7 @@ public sealed class GuardShellExtractionTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the command string bash -c, sh -c or zsh -c runs is analysed for its file operations, a flag cluster holding c included (guard-system-bash.md part 5); an ordinary one passes")]
     [Trait("Job", "trap: issue #85 the command string bash -c, sh -c or zsh -c runs is analysed for its file operations, a flag cluster holding c included (guard-system-bash.md part 5); an ordinary one passes")]
     [InlineData("bash -c \"tee config/secrets.json\"", "off-limits **/secrets.json")]
     [InlineData("zsh -c 'cat .env.local'", "off-limits .env*")]

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine;
 
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class MachineIsolationTests
@@ -9,6 +10,7 @@ public sealed class MachineIsolationTests
         ["HOME", "SHELL", "BASH_ENV", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_DIR"];
 
     [Theory]
+    [Feature("dydo.cli"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("Git overrides lost mixed-case originals on Windows and must keep distinct Unix variables")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-3624 Git overrides lost mixed-case originals on Windows and must keep distinct Unix variables")]
@@ -65,6 +67,7 @@ public sealed class MachineIsolationTests
     }
 
     [Fact]
+    [Feature("dydo.cli"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a test class whose own setup threw after the isolation started left HOME, git and shell variables, the working directory and the scratch folder behind for later tests")]
     [Trait("Job", "trap: DYD-3367 a test class whose own setup threw after the isolation started left HOME, git and shell variables, the working directory and the scratch folder behind for later tests")]
     public void ASetupThatThrows_RestoresTheEnvironmentAndTheDirectory_AndRemovesTheScratch()
     {

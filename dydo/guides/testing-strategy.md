@@ -5,8 +5,25 @@ type: guide
 
 # Testing Strategy
 
-The shared workflow below is portable policy; execution still needs a project's real commands.
-This repository's current facade has no `--feature`, `--plan`, `--heavy` or Ripple support.
+For dydo's own C# work on Linux, use [DYTEST](../reference/coverage-tools-running.md#dytest-profile).
+Build both test projects with `dotnet build DynaDocs.sln -c Debug`. Run
+`dydo test --feature dydo.merge` for a merge change, replacing the feature with the owners in
+`dytest.profile.json`. Repeat `--feature` for each reached feature. Rebuild after edits.
+For an everyday check of the whole portable suite, run `dydo test --feature dydo --fresh`.
+Expect exit 0. Use `dydo test --full --fresh` to account for every case, including the
+[three platform families](#platform-skips-and-the-merge-gate). On case-sensitive Linux without
+PowerShell, expect exit 2 with exactly those skips. Record each one. DYTEST 0.2.0 counts
+a skip as unknown, so that run cannot stand in for the
+[combined-tree gate](../reference/dydo-merge-dytest.md).
+
+The Python facade still runs the Python, Node, viewer and statechart suites, static checks
+and reports. Its `test` command has no `--feature`, `--plan`, `--heavy` or Ripple support.
+DYTEST 0.2.0 has adapters for pytest and Vitest. Our Python tests use unittest, and the
+viewer's Vitest tests need their own DYTEST tags and setup before they can join. Playwright
+and the Node and statechart `node:test` suites have no adapter in this version. Use
+`code_check.py test --stack python,node,viewer,statechart` for the non-C# test rows.
+Keep the separate browser checks.
+
 Coverage is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md)
 G1 and its 2026-12-09 amendment). No stage collects it by default.
 The manual `Coverage` workflow runs Python, .NET and statechart
@@ -20,6 +37,39 @@ For a local Node report on Linux, use the [prepared interpreter](./testing-facad
 
 Map the required selection to existing project selectors/adapters and record the commands in the
 ticket; return missing support rather than inventing flags or claiming later machinery shipped.
+
+## Platform skips and the merge gate
+
+The portable `dydo` family includes 19 `dydo.runtime` cases that test the warning and
+network refusal on older .NET. Without a .NET 10 runtime below 10.0.16 they skip, so
+no covered change can pass the merge gate. Keep the current patched runtime as the default.
+In a private test SDK installation, use Microsoft's `dotnet-install.sh` with
+`--runtime dotnet --version 10.0.14 --install-dir "$DOTNET_ROOT" --no-path --skip-non-versioned-files`
+to add the old version beside it. Point `DOTNET_ROOT` at that installation first and
+check that `"$DOTNET_ROOT/dotnet" --list-runtimes` lists both under `Microsoft.NETCore.App`.
+
+On a case-sensitive Linux host without PowerShell the other three families skip.
+Hosted `dotnet-tests` uses the native runner.
+
+| Family | Cases | Where to run |
+|---|---:|---|
+| `dydo.windows` | 7 | Hosted Windows selects the installed-program tests. |
+| `dydo.pwsh` | 10 | Hosted Linux requires PowerShell for the Node report tests. |
+| `dydo.casefold` | 5 | Hosted Windows selects the check and fix case aliases. The graph alias needs a case-insensitive volume. The two full-fold tests need `STRASSE` to resolve to `Straße`. |
+
+Three cases lack hosted proof on a suitable volume. They are `Graph_ConfiguredRootIsAnAliasForTheStoredProjectFolder`,
+`Check_ExplicitDirectory_FullFoldAliasSelectsOnlyTheStoredGuide` and
+`Fix_ExplicitFile_FullFoldAliasConvertsWikilinksOnlyInTheSelectedGuide`.
+
+Give a new platform-only method its matching independent family, a level and a job.
+Keep the native skip condition. Split mixed theories so no ordinary case leaves `dydo`.
+Check discovery, run the case on its system and verify its name in the full report.
+
+`--full --fresh` includes them all. DYTEST 0.2.0 reports skipped cases as unknown. Record their
+names and reasons, investigate any unexpected omission and never report an unknown as a pass.
+For [the merge gate](../reference/dydo-merge-dytest.md), build the clean detached combined tree and run
+the printed `dydo test gate --base <target tip> --feature <owner>` there. It runs the whole
+top-level family. Only a green for that folder, base and tree counts.
 
 ## Feature proof and gate placement
 
