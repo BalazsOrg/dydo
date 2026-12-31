@@ -17,6 +17,7 @@ nothing more:
 - In place of the `## Agent skills` pointer in `CLAUDE.md` or `AGENTS.md`, the skill adds one
   Contents line to `dydo/reference/_reference.md` when it is missing.
 - An existing config, dydo's shipped default included, gives the recommended answers.
+- Each candidate voice gets its own sample file for comparison.
 - Both skills check local readiness before use. Each acquisition needs its own
   direct approval and step identifier. The CLI configures npm to skip ONNX Runtime CUDA
   downloads during package setup. The screenshot recipe uses the animatic CLI to find

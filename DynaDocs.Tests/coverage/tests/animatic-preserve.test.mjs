@@ -118,13 +118,15 @@ test("contract: a warning still delivers the movie, and a cached render still re
 
 test("trap: a failed speech conversion used to unlink the caller's sample. | preserve sample on failed synthesis and replace on success", t => {
   const f = scene(t);
-  f.put("sample.wav", "old sample.wav");
+  const prior = f.earlierSample();
   const flags = ["--engine", "espeak"];
   const result = f.run("say", flags, { FAIL_SAMPLE: "1" });
-  preserved(f, ["sample.wav"]);
+  preserved(f, []);
+  assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);
   stopped(result, /failed|ffmpeg|exit/i);
   succeeds(f.run("say", flags), /sample.wav/);
   assert.match(f.read("sample.wav"), /^RIFF/);
+  assert.notDeepEqual(fs.readFileSync(f.file("sample.wav")), prior);
 });
 
 for (const target of ["art.png", "sheet.png", "new.png"]) {

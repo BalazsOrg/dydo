@@ -166,10 +166,10 @@ for (const verb of ["build", "stitch"]) {
 for (const verb of ["say", "stitch"]) {
   test("trap: DYD-2934, decoding can return a complete short prefix after an error. | upgrade decoding error in " + verb, t => {
     const f = decoding(t, [{ audio: "source.mp3" }]);
-    f.put("sample.wav", "previous");
+    const prior = f.earlierSample();
     stopped(f.run(verb, command, { DECODE: "1" }), /ffmpeg|failed/i);
     preserved(f);
-    assert.equal(f.read("sample.wav"), "previous");
+    assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);
     succeeds(f.run(verb, command), /sample.wav|moments/);
   });
 }

@@ -19,6 +19,33 @@ function project(t, extra = "") {
   return f;
 }
 
+for (const [file, args] of [["sample.wav", []], ["voices/one.wav", ["-o", "voices/one.wav"]]]) {
+  test("trap: DYD-4432, say silently replaced a recording before the user could compare voices. | say protects " + file + " before voicing", t => {
+    const f = fixture(t);
+    f.put(file, "my recording");
+    const result = f.run("say", args);
+    stopped(result, /-o/);
+    assert.ok(result.output.includes(f.file(file)), result.output);
+    assert.equal(f.read(file), "my recording");
+  });
+}
+
+test("trap: DYD-4432, say must still replace an unchanged sample but keep edits made during synthesis. | say checks the sample again before publishing", t => {
+  const f = project(t, `
+    if (process.env.EDIT) {
+      const start = child.spawn;
+      child.spawn = (...args) => {
+        fs.writeFileSync("sample.wav", "edited");
+        return start(...args);
+      };
+    }`);
+  const before = f.earlierSample();
+  succeeds(f.run("say", [], { ...env, WPS: "40" }), /sample.wav/);
+  assert.notDeepEqual(fs.readFileSync(f.file("sample.wav")), before);
+  stopped(f.run("say", [], { ...env, EDIT: "1" }), /sample.wav/);
+  assert.equal(f.read("sample.wav"), "edited");
+});
+
 test("contract: DYD-3992 points 1 and 2, a refusal names every file in the way before any voice or frame work, and no flag forces it. | files no build made stop the build at once, all in one message", t => {
   const f = project(t);
   for (const name of outputs) f.put(name, "mine " + name);

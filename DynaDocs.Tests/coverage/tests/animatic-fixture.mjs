@@ -320,8 +320,12 @@ function fixture(t) {
       env: { ...process.env, ...programs, ANIMATIC_HOME: root },
     });
   }
+  function earlierSample() {
+    succeeds(run("say", ["--engine", "sapi"], { WPS: "80" }), /sample.wav/);
+    return fs.readFileSync(file("sample.wav"));
+  }
   return {
-    run, put, file, programs, repairUntilVerification, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
+    run, put, file, programs, repairUntilVerification, earlierSample, read: name => fs.readFileSync(file(name), "utf8"), hide: (name) => fs.renameSync(file(name), file(name + ".absent")),
     rates: () => fs.existsSync(file("rates")) ? Object.assign({}, ...fs.readdirSync(file("rates")).map(n => JSON.parse(fs.readFileSync(file("rates/" + n))))) : {},
     actions: () => fs.existsSync(file("actions")) ? fs.readFileSync(file("actions"), "utf8") : "",
   };
