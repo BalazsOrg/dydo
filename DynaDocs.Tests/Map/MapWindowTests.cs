@@ -30,6 +30,23 @@ public sealed class MapWindowTests : IDisposable
     private static List<string> Links(JsonElement graph) =>
         [.. graph.GetProperty("relations").EnumerateArray().Select(r => $"{r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
+    [Fact]
+    [Trait("Job", "trap: DYD-4462, the map lost started children in another Project unless a relation also named them")]
+    public async Task OpenChildrenInAnotherProject_AreExternal_AndRunOnTheirParent()
+    {
+        _board.Add(1).Add(2, "started", project: LinearJson.InOther).Under(1, 2)
+            .Add(3, "backlog", project: LinearJson.InOther).Under(1, 3).Blocks(3, 1)
+            .Add(4, "started", project: LinearJson.InOther, archived: true).Under(1, 4)
+            .Add(5, "started", project: LinearJson.InOther);
+
+        var graph = await Graph();
+
+        Assert.Equal(["DYD-1"], Keys(graph));
+        Assert.Equal(["DYD-2", "DYD-3"], Keys(graph, "external"));
+        Assert.Equal("DYD-2", Assert.Single(graph.GetProperty("issues")[0].GetProperty("now").EnumerateArray()).GetProperty("identifier").GetString());
+        Assert.Equal(["id-3>id-1"], Links(graph));
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S19, S21 (a ticket completed, canceled or marked duplicate in the last 3 days is shown with when it closed; an older one is not)")]
     [InlineData("completed")]

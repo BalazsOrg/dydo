@@ -21,6 +21,23 @@ public sealed class SurveyFindingsTests : IDisposable
         return run;
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-5054, a move during the read duplicated a finding and a canceled target still appeared unblocked")]
+    public void Unblocked_ListsAMovedTicketOnce_AndLeavesOutOneSinceCanceled()
+    {
+        _board.Add(1, "completed").Add(2, "started").Blocks(1, 2).Add(3, project: InOther).Blocks(1, 3);
+        Linear.Serve(call =>
+        {
+            if (call.Operation == "FreeLinkedIssues")
+                _board.Add(2, "started", project: InOther);
+            if (call.Operation == "SurveyLinkedIssues")
+                _board.Add(3, "canceled", project: InOther);
+            return _board.Answer(call);
+        });
+
+        Assert.Equal(["DYD-2"], Survey().KeysOf("unblocked"));
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey unblocked (open, unassigned, every blocker closed; listed once)")]
     [InlineData("triage")]
