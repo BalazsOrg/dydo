@@ -10,14 +10,14 @@ and an independent reviewer can decide PASS or FAIL from the same text, without 
 conversation that produced it.
 
 Two things get briefed: a **Linear ticket**, picked up and owned end to end, and a **native helper prompt**,
-one bounded job that returns to the captain that started it. Everything else - a feature spec, a Decision Record, a
-guide - is context the brief links, never a substitute for it.
+one bounded job that returns to the captain that started it.
 
 ---
 
 ## The implementation ticket
 
-Every implementation ticket carries five fields. They are the contract; the rest of the body is context.
+Every implementation ticket carries these five fields. If a Project or feature spec governs the work,
+the contract also includes a frozen quote from each applicable section and a link to that section.
 
 | Field | What it settles |
 |---|---|

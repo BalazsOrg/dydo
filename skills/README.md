@@ -20,6 +20,6 @@ convenience only; each host still sees one flat entry per skill with no category
 
 Each skill's frontmatter carries `disable-model-invocation: true` when it is **user-invoked** (the
 user names it explicitly); otherwise it is **model-invoked** (an agent may load it on its own
-judgment). Each category README lists its skills with their invocation mode and one-line
-description, taken from the skill's own frontmatter; `roles/README.md` lists the officers under
+judgment). Category READMEs give the invocation mode and one-line description of each listed
+skill from its frontmatter. `roles/README.md` lists the officers under
 their own heading.
