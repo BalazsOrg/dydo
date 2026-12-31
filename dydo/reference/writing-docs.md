@@ -26,7 +26,7 @@ type: guide
 | Field | Values | Description |
 |-------|--------|-------------|
 | `area` | `understand`, `guides`, `reference`, `general`, `frontend`, `backend`, `microservices`, `platform`, `project` | Which section this doc belongs to |
-| `type` | `context`, `concept`, `guide`, `reference`, `hub`, `decision`, `pitfall`, `changelog` | What kind of document this is |
+| `type` | [Built-in types and project additions](#document-types) | What kind of document this is |
 
 ### Additional Fields
 
@@ -55,6 +55,12 @@ folder-relative links. Frontmatter does not enforce reads.
 | `pitfall` | Known gotcha | Problem → Symptom → Solution |
 | `changelog` | Change log entry | What changed → Why → Impact |
 | `folder-meta` | Describe a folder's purpose | Title → Folder description |
+| `inquisition` | Record an audit round | Scope → Findings → Dispositions |
+
+To extend these built-in types, put a JSON array of strings in `_system/types.json` under the
+configured docs root. With `["runbook"]`, `dydo check` accepts `runbook` and `guide` but rejects
+`Runbook`. Names are case-sensitive even when checking one file. Malformed JSON triggers a
+warning and leaves only the built-in types.
 
 ---
 

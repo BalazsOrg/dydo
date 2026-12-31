@@ -20,8 +20,8 @@ independently.
 
 A **Question Ticket** (Linear Type `Question`, body under `## Question`) is an open question that
 blocks planning or implementation and is too big or too uncertain to settle inline. The rule is *fog →
-discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Decision index, the
-Project spec, any applicable feature spec, the ticket's own links, the glossaries (the root, then
+discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Project spec,
+any applicable feature spec, the Decision index, the ticket's own links, the glossaries (the root, then
 the area glossaries the work touches), the code - and only when that comes up empty does
 the question become a ticket that records what was searched and blocks every named plan or
 implementation ticket awaiting its answer. A sub-captain raises a hand to its officer. Whoever
@@ -91,16 +91,11 @@ In short:
 ## Raising a hand
 
 The ladder runs sub-captain → its officer → commissioning officers → user. A sub-captain
-raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12). Agents
-settle operational conflicts themselves by precedence. The user's live instruction comes first,
-followed by the Decision Record. Next, consult the Project spec and any applicable feature spec
-together. Then come the ticket contract, the principles skills and existing code, in that order.
-The contract keeps a frozen quote from each applicable spec section and links to that section.
-If the specs disagree or the contract conflicts with a governing spec, hold the affected work and
-return the conflict to the captain or map holder for
-[reconciliation](../guides/troubleshooting.md#reviewed-intent-failures). The user
-is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
-external state agents cannot coordinate, or for authority the contract cannot supply.
+raises a hand to the captain above it, never to the user; a top-level captain reaches the coordinator (H12).
+Settle operational conflicts by the [order of authority](../reference/feature-spec-convention.md#changes-and-evidence).
+Return conflicting specs or contracts for [reconciliation](../guides/troubleshooting.md#reviewed-intent-failures).
+Reach the user only for a Decision Record conflict the sources leave open, live external state
+agents cannot coordinate, or authority the contract cannot supply.
 
 A sub-captain raises its hand by returning to its officer; a comment on the ticket and, when
 the work is blocked, a Question Ticket wired as a blocker are the captain's rungs. The writer captain's

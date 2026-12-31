@@ -97,22 +97,16 @@ answers arrives at the user.
 **Mechanism:** an agent that meets fog can neither wait for an answer nor invent one. Both failures come
 from skipping the middle: discovery first, then a question that is on the record.
 
-**Rule:** run bounded discovery - the Decision Records, the Project spec, any applicable feature spec,
+**Rule:** run bounded discovery - the Project spec, any applicable feature spec, the Decision Records,
 the ticket's links, the glossaries
 (the root, then the area glossaries the work touches), the code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
 blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its sub-captains
 made (lanes, merge checkouts, temp checkouts) cleaned with `dydo archive clean --dry-run <worktree>`, then
 `dydo archive clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the
-captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5). Settle operational conflicts by
-precedence. The user's live instruction comes first, followed by the Decision Record. Next, consult
-the Project spec and any applicable feature spec together. Then come the ticket contract, the
-principles skills and existing code, in that order. The contract keeps a frozen quote from each
-applicable spec section and links to that section. If the specs disagree or the contract conflicts
-with a governing spec, hold the affected work and return the conflict to the captain or map holder
-for [reconciliation](./troubleshooting.md#reviewed-intent-failures).
-The ladder is sub-captain → its officer → commissioning officers → user, and the user is
-reached for a conflict with a Decision Record, live external state no agent can coordinate, or authority
-the contract cannot supply.
+captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5).
+
+Before escalating a conflict, follow the [order of authority](../reference/feature-spec-convention.md#changes-and-evidence).
+For a question the sources leave open, see [Raising a hand](../understand/task-lifecycle.md#raising-a-hand).
 
 ## 8. A green result nobody can tie to a diff
 

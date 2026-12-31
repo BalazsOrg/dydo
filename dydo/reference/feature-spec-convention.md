@@ -47,9 +47,17 @@ in place. When it shifts, hold affected work until open ticket contracts are rec
 approval rules for scope, acceptance and architecture still apply. Linear
 keeps history; the body states today's intent.
 
-Authority runs from the user's live instruction through Decision Records, feature specs, then
-ticket contracts. Hold conflicting work and escalate through the Captain
-to the map holder; reconcile the sources rather than silently overriding one.
+Read down the list. Apply and cite the first source that settles the question.
+
+1. The user's latest recorded words.
+2. The truth documents named in the brief.
+3. The project's statechart, if any.
+4. The Project spec and any applicable feature spec, read together.
+5. Decision Records.
+6. The ticket contract, then the principles skills, then existing code.
+
+If the specs disagree or the contract conflicts with a governing spec, hold the affected work
+and return the conflict to the captain or map holder for reconciliation.
 
 A ticket contract quotes and links the spec sections it derives from. That frozen quote replaces
 pinning a spec commit: authors and reviewers work from the contract's quote, and read only those
