@@ -26,7 +26,7 @@ internal static class CheckDocValidator
             foldersToValidate = allFolders.Where(selection.Contains).ToList();
         }
 
-        var rules = CreateRules(linkResolver, typesService, config);
+        var rules = CreateRules(linkResolver, typesService, config, DocsFolder.ProjectDirectory(directory));
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };
         result.AddRange(ExplainsCheck.Validate(docsToValidate, basePath));
         result.AddRange(DecisionCitationCheck.Validate(docsToValidate, allDocs, basePath, config));
@@ -56,7 +56,8 @@ internal static class CheckDocValidator
     private static List<IRule> CreateRules(
         ILinkResolver linkResolver,
         IFrontmatterTypesService typesService,
-        IConfigService config)
+        IConfigService config,
+        string projectRoot)
     {
         return
         [
@@ -65,7 +66,7 @@ internal static class CheckDocValidator
             new FrontmatterRule(typesService),
             new FutureFeatureRule(),
             new TitleRule(),
-            new BrokenLinksRule(linkResolver),
+            new BrokenLinksRule(linkResolver, projectRoot),
             new OffLimitsRule(config: config),
             new UncustomizedDocsRule()
         ];

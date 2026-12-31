@@ -193,7 +193,11 @@ With neither a `dydo.json` nor an indexed docs folder, `check` exits `2`. If a c
 no root and no docs folder is found, `check` warns that it checked no documents. It still checks the configuration.
 Both `check` and `graph` follow reference-style Markdown links. Heading anchors include the words in
 inline code, emphasis and link labels.
-Relative links to evidence files such as `run.log` pass when the file exists. Missing targets still fail.
+Relative links can point to evidence files such as `run.log` and to Markdown pages elsewhere in the
+project, such as a package README. Missing files and missing Markdown headings still fail.
+Empty code fences leave the links after them visible. A title needs a nonempty `#` heading outside
+examples and comments. A repeated `applies:` or `weighed:` key gets a warning on the duplicate line.
+Findings about `files-off-limits.md` name the configured docs folder.
 
 ```bash
 dydo check
@@ -241,8 +245,9 @@ Fix warns when a project file or folder cannot be checked for incoming links. Re
 Required exclusions apply even when missing from `dydo.json`. Ask the owner to add entries reported by `check` or `fix`.
 Fix keeps the initial underscore of navigation pages. If it cannot suggest a valid filename, it leaves
 the file for you to rename. A wikilink to a heading becomes a link to its anchor only if that anchor exists.
-Fix and index leave undecodable files alone. After saving a page as UTF-8, repeat the original command
-from the same directory with the same arguments. Review the Git diff afterward.
+Fix and index leave undecodable files alone. Make a backup copy and save the page as UTF-8 in place.
+Moving an index away can change which folder dydo finds. Repeat the original command from the same
+directory with the same arguments. Review the Git diff afterward.
 
 ### dydo index
 

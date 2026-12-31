@@ -77,17 +77,19 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo test`** runs your tests through DYTEST, if you have it installed (see below).
 - **`dydo check`** finds more: a docs folder that isn't there, a folder name such as `api.V2_Draft`, a date that is no real day.
   A page it can't parse no longer stops it. It names that page and checks the others.
-  With neither a project nor an indexed docs folder, it exits `2`. It now follows reference-style links,
-  as does `dydo graph`, and includes code and emphasized words in heading anchors.
-  When a linked worktree inherits its docs, `check --base` and `pr-ready` warn about changes
-  on the linked branch.
+  Without a project or indexed docs it exits `2`. It checks links to package READMEs and, like
+  `dydo graph`, follows reference links. Heading anchors keep code and emphasis.
+  Empty fences no longer hide links. Examples and comments cannot supply a title.
+  Warnings name duplicate decision keys and the actual path of `files-off-limits.md`.
+  Even with inherited docs, `check --base` and `pr-ready` compare the linked branch.
 - **`dydo fix`, `index` and `graph`** stay in the folder that `dydo.json` names, from any folder of the project. When it was
   missing they turned to a `docs/` folder nobody had named, and `fix` renamed files there.
   - `fix` leaves alone what your settings exclude, linked folders, and a Git repository inside your project. Before it
     refuses a rename it lists the links that lead to the file.
-    It keeps the underscore of a navigation page and leaves names it can't safely convert for you.
-    A link such as `[[target#Some Heading]]` now points to `#some-heading` if that heading exists.
+    It preserves navigation underscores and skips unsafe names. `[[target#Some Heading]]` becomes a
+    link to `#some-heading` if that heading exists.
   - `index` keeps an index page you wrote or edited, and suggests the missing links. It rewrites only an untouched one.
+    It advises repairing encoding in place after making a backup copy.
 - **`dydo statechart`** no longer tries every combination of regions that always change together, which
   could use up all memory on a small model. When it draws a counterexample that repeats, it no longer
   shows a way out of the loop that the loop can't take. It also no longer refuses some correct charts.

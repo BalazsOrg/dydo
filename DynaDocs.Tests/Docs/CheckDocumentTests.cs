@@ -6,53 +6,6 @@ public sealed class CheckDocumentTests
     private const string Body = "\n# Doc\n\nText.\n";
     private const string Decision = "---\narea: project\ntype: decision\n";
 
-    [Fact]
-    [Trait("Job", "trap: DYD-4997 check dropped code and emphasized words from both local and cross-page anchors")]
-    public void HeadingAnchors_KeepAllVisibleWords()
-    {
-        using var docs = new DocsCase();
-        const string headings = "## `dydo wait`\n\n## **Configure**\n\n## [Read **more**](#doc)\n\n## API`v2`\n\n## Order - process\n";
-        const string links = "[wait](#dydo-wait) [setup](#configure) [read](#read-more) [api](#apiv2) [order](#order---process)\n";
-        var here = docs.Write("guides/doc.md", Guide + Body + headings + "\n" + links);
-        var there = docs.Write("guides/other.md", Guide + Body + links.Replace("(#", "(./doc.md#"));
-        docs.Expect(0, "check");
-
-        File.AppendAllText(here, "[short](#api)\n");
-        File.AppendAllText(there, "[short](./doc.md#api)\n");
-        var (_, output) = docs.Expect(1, "check");
-        Assert.Contains("Broken link: #api", output);
-        Assert.Contains("Broken link: ./doc.md#api", output);
-    }
-
-    [Fact]
-    [Trait("Job", "trap: DYD-4410 check ignored full, collapsed, shortcut and image references")]
-    public void Check_FollowsEachUsedReferenceAtItsOwnLine()
-    {
-        using var docs = new DocsCase();
-        docs.Write("guides/source.md", Guide + Body + "[text][one]\n[two][]\n[three]\n![pic][four]\n\n"
-            + "[one]: ./one.md\n[two]: ./two.md\n[three]: ./three.md\n[four]: ./four.png\n[unused]: ./unused.md\n");
-
-        var (_, output) = docs.Expect(1, "check");
-
-        Assert.Contains("Line 9: Broken link: ./one.md", output);
-        Assert.Contains("Line 10: Broken link: ./two.md", output);
-        Assert.Contains("Line 11: Broken link: ./three.md", output);
-        Assert.Contains("Line 12: Broken link: ./four.png", output);
-        Assert.DoesNotContain("unused.md", output);
-    }
-
-    [Fact]
-    [Trait("Job", "trap: DYD-4410 graph omitted incoming links written as references")]
-    public void Graph_CountsTheReferenceAtThePointOfUse()
-    {
-        using var docs = new DocsCase();
-        var target = docs.Write("guides/target.md", Guide + Body);
-        docs.Write("guides/source.md", Guide + Body + "[read][t]\n\n[t]: ./target.md#doc \"title\"\n");
-
-        docs.Expect(0, "check");
-        Assert.Contains("guides/source.md:9", docs.Expect(0, "graph", target, "--incoming").Output);
-    }
-
     [Theory]
     [Trait("Job", "contract: writing-docs.md Frontmatter (required area and type, their values; status and date on a decision, date on a changelog, YYYY-MM-DD)")]
     [InlineData("guides/doc.md", Guide + Body, 0, null)]

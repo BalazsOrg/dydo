@@ -7,6 +7,7 @@ using DynaDocs.Utils;
 public class BrokenLinksRule : RuleBase
 {
     private readonly ILinkResolver _linkResolver;
+    private readonly string? _projectRoot;
 
     public override string Name => "BrokenLinks";
     public override string Description => "All internal links must point to existing files and anchors";
@@ -15,6 +16,9 @@ public class BrokenLinksRule : RuleBase
     {
         _linkResolver = linkResolver;
     }
+
+    internal BrokenLinksRule(ILinkResolver linkResolver, string projectRoot) : this(linkResolver) =>
+        _projectRoot = projectRoot;
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
@@ -42,11 +46,21 @@ public class BrokenLinksRule : RuleBase
     {
         try
         {
-            return isAsset
-                ? File.Exists(PathUtils.ResolvePath(Path.Combine(basePath, doc.RelativePath), link.Target))
-                : _linkResolver.ResolveLink(doc, link, allDocs, basePath);
+            if (isAsset)
+                return File.Exists(PathUtils.ResolvePath(Path.Combine(basePath, doc.RelativePath), link.Target));
+            if (_linkResolver.ResolveLink(doc, link, allDocs, basePath)) return true;
+            if (_projectRoot == null || link.Target.Length == 0 || Path.IsPathRooted(link.Target)) return false;
+
+            // A package README belongs to the project, but isn't part of the docs scan.
+            var file = PathUtils.ResolvePath(doc.FilePath, link.Target);
+            if (PathContainment.ScopeWithin(file, basePath) || !PathContainment.Within(file, _projectRoot)
+                || !File.Exists(file)) return false;
+            var expected = Path.Combine(PathContainment.Real(_projectRoot), Path.GetRelativePath(_projectRoot, file));
+            if (!PathContainment.Same(PathContainment.Real(file), expected)) return false;
+            return link.Anchor == null || new MarkdownParser().ExtractAnchors(File.ReadAllText(file))
+                .Contains(link.Anchor, StringComparer.OrdinalIgnoreCase);
         }
-        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return false;
         }

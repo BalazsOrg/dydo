@@ -2,6 +2,7 @@ namespace DynaDocs.Rules;
 
 using DynaDocs.Models;
 using DynaDocs.Services;
+using DynaDocs.Utils;
 
 public class OffLimitsRule : RuleBase
 {
@@ -28,10 +29,12 @@ public class OffLimitsRule : RuleBase
         if (!normalizedFolderPath.Equals(normalizedDydoRoot, StringComparison.OrdinalIgnoreCase))
             yield break;
 
+        var projectRoot = _configService.GetProjectRoot(basePath) ?? basePath;
+        var file = PathUtils.DocumentPath(Path.GetRelativePath(projectRoot, Path.Combine(dydoRoot, OffLimitsService.OffLimitsFileName)));
         if (!_offLimitsService.OffLimitsFileExists(basePath))
         {
             yield return new Violation(
-                "dydo/files-off-limits.md",
+                file,
                 Name,
                 "files-off-limits.md not found. Run 'dydo init claude' to create it.",
                 ViolationSeverity.Warning
@@ -45,20 +48,19 @@ public class OffLimitsRule : RuleBase
         foreach (var issue in formatIssues)
         {
             yield return new Violation(
-                "dydo/files-off-limits.md",
+                file,
                 Name,
                 issue.Message,
                 issue.IsError ? ViolationSeverity.Error : ViolationSeverity.Warning
             );
         }
 
-        var projectRoot = _configService.GetProjectRoot(basePath) ?? basePath;
         var missingPaths = _offLimitsService.ValidateLiteralPaths(projectRoot);
 
         foreach (var path in missingPaths)
         {
             yield return new Violation(
-                "dydo/files-off-limits.md",
+                file,
                 Name,
                 $"Literal path in off-limits file does not exist: {path}",
                 ViolationSeverity.Warning

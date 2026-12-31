@@ -7,8 +7,9 @@ using Markdig.Syntax.Inlines;
 
 internal static partial class AnchorExtractor
 {
-    public static List<string> Extract(string content, MarkdownPipeline pipeline)
+    public static (string? Title, List<string> Anchors) Extract(string content, MarkdownPipeline pipeline)
     {
+        string? title = null;
         var anchors = new List<string>();
         var document = Markdown.Parse(content, pipeline);
 
@@ -16,6 +17,9 @@ internal static partial class AnchorExtractor
         {
             if (heading.Inline == null) continue;
             var text = GetHeadingText(heading.Inline);
+            if (title == null && heading is { Level: 1, IsSetext: false, Parent: MarkdownDocument }
+                && !string.IsNullOrWhiteSpace(text))
+                title = text.Trim();
             var anchor = GenerateAnchor(text);
             if (!string.IsNullOrEmpty(anchor))
             {
@@ -23,7 +27,7 @@ internal static partial class AnchorExtractor
             }
         }
 
-        return anchors;
+        return (title, anchors);
     }
 
     private static string GetHeadingText(ContainerInline heading) =>

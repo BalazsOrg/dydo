@@ -264,6 +264,30 @@ public sealed class DecisionCitationTests : IDisposable
         Assert.Contains("acme-neighbor", folder);
     }
 
+    [Theory]
+    [InlineData("applies", "acme-time")]
+    [InlineData("weighed", "acme-time over acme-design-simple, because now")]
+    [Trait("Job", "trap: DYD-4412 duplicate keys sent writers looking for an unreadable entry")]
+    public void RepeatedCitationFields_AreNamedAsDuplicates(string field, string entry)
+    {
+        var output = Check(Decide($"{field}: {entry}\n{field}: {entry}"), errors: 0, warnings: 1);
+        Assert.Contains($"Line 7: duplicate {field}", output);
+        Assert.DoesNotContain("cannot read", output);
+    }
+
+    [Theory]
+    [InlineData("~~~\n# acme Axioms\n~~~\n\n# Example\n")]
+    [InlineData("# Example\n\n```\n```\n")]
+    [Trait("Job", "trap: DYD-4998 and DYD-5149 examples in the law pages hid unknown citations")]
+    public void Examples_DoNotChangeWhichAxiomsAreKnown(string example)
+    {
+        if (example.StartsWith('#')) File.AppendAllText(Source("axioms.md"), example);
+        else Write("manual/reference/example.md", Reference + example);
+        Check(Decide("applies: acme-time"), errors: 0, warnings: 0);
+        Check(Decide("applies: acme-no"), errors: 1, warnings: 0);
+    }
+
+
     private string Source(string name) =>
         Path.Combine(_root, name == "SKILL.md" ? "skills/engineering/acme-principles" : "manual/law/acme", name);
 

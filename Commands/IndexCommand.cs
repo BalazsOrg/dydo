@@ -47,7 +47,9 @@ public static class IndexCommand
             var previous = StoredText.Read(indexPath);
             if (previous is { Exact: false } stored)
             {
-                ConsoleOutput.WriteError($"{indexPath} was left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8 or move it away, then run 'dydo index' again.");
+                ConsoleOutput.WriteError($"{indexPath} was left as it was: it holds bytes that are not {stored.Encoding.WebName}. "
+                    + "Make a backup copy, then save the file as UTF-8 in place or restore it at the same path. "
+                    + "Repeat the original index command from the same directory with the same arguments.");
                 return ExitCodes.ToolError;
             }
 
