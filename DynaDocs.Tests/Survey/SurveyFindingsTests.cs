@@ -212,8 +212,8 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
-    [Trait("Job", "contract: DYD-5215 only a dozen outcomes at the top of a Project")]
-    public void TheThirteenthTopLevelTicket_RaisesOneProjectFinding()
+    [Trait("Job", "trap: DYD-5585, the grouping hint imposed a quota on unrelated outcomes")]
+    public void TheThirteenthTopLevelTicket_SuggestsCheckingTheGrouping()
     {
         _board.PageSize = 5;
         for (var n = 1; n <= 12; n++)
@@ -225,7 +225,7 @@ public sealed class SurveyFindingsTests : IDisposable
         _board.Add(17, "started", "Ada").Under(16, 17);
         var run = Survey();
         Assert.EndsWith("1 findings", run.Lines[0]);
-        Assert.Equal(["13 tickets stand at the top of this Project. Only its outcomes belong there, a dozen at most: put the others below the outcome they serve."], run.Findings);
+        Assert.Equal(["This Project has 13 open tickets at the top level. Check whether some belong together under one outcome."], run.Findings);
     }
 
     [Theory]
