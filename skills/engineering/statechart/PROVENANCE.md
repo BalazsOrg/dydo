@@ -21,8 +21,8 @@ Local changes:
   bounds and sync commit.
 - SKILL.md keeps the "Two uses" section, runs through `dydo statechart` and its
   approval flow, and shows a chart and hands off charts only in a walkthrough or when
-  asked. Elsewhere it takes upstream's wording, with "reader", the term "Two uses"
-  defines, for upstream's "operator"; `references/render.md` does the same.
+  asked. It explains what a capped rerun leaves unchecked. Both SKILL.md and
+  `references/render.md` point to the SVG dydo renders and use "reader" for upstream's "operator".
 - Folder-local Git attributes retain LF for executable shell scripts and the
   byte-compared corpus even when the host enables `core.autocrlf`.
 - A native PowerShell launcher selects supported Node. Windows workers wait until

@@ -10,11 +10,11 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/LICENSE</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/PROVENANCE.md">
-      <ExpectedHash>7195baa2442b6876f5112d58b50e07c27830f032b61125abbf5105f342d1d762</ExpectedHash>
+      <ExpectedHash>7f5b35eca92ece25109fe401b57b438c347156dc193f0e72a9ad7743ed5a9aaf</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/PROVENANCE.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/SKILL.md">
-      <ExpectedHash>1480124415959f2503342d88ad39557b5cadca6d48c8b49206f4d2f8285fbc93</ExpectedHash>
+      <ExpectedHash>40b9dec4eb172d120bce96003fc7eba4f74182f90f5eba116b1e72e8b02ce690</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/SKILL.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/agents/openai.yaml">
@@ -22,7 +22,7 @@
       <ResourceName>Statechart/payload/skills/engineering/statechart/agents/openai.yaml</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/references/render.md">
-      <ExpectedHash>85f8fa2585daf5cc1d29181eb23f7442027f1aade1331bd6489278d596ee1f3b</ExpectedHash>
+      <ExpectedHash>e4955b346d337eb94ced189add576e0e99c2ffd742c71adef0bb249438fb1e5a</ExpectedHash>
       <ResourceName>Statechart/payload/skills/engineering/statechart/references/render.md</ResourceName>
     </StatechartPayload>
     <StatechartPayload Include="skills/engineering/statechart/references/runtime.md">
