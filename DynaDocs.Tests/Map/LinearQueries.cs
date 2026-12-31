@@ -80,7 +80,10 @@ internal static partial class LinearQueries
             query LastChanges($after: String) { issues(after: $after) { nodes { id history(first: 1, orderBy: updatedAt) { nodes { updatedAt } } } {{PageInfo}} } }
             """,
         ["ClosedInside"] = $$"""
-            query ClosedInside($after: String) { issues(after: $after) { nodes { id parent { id } } {{PageInfo}} } }
+            query ClosedInside($after: String) { issues(after: $after) { nodes { id parent { id } project { id } } {{PageInfo}} } }
+            """,
+        ["OutsideChildren"] = $$"""
+            query OutsideChildren($after: String) { issues(after: $after) { nodes { {{Issue}} } {{PageInfo}} } }
             """,
         ["BoardBlockers"] = $$"""
             query BoardBlockers($after: String) { issues(after: $after) { nodes { id identifier } {{PageInfo}} } }
@@ -125,6 +128,13 @@ internal static partial class LinearQueries
     {
         var query = Flat(call.Query);
         return query.Contains(Flat($$$"""{ project: { id: { eq: "{{{LinearJson.ProjectId}}}" } } }, { state: { type: { in: ["completed", "canceled", "duplicate"] } } }"""), StringComparison.Ordinal)
+            && Ids(query, "{parent:{id:{in:[").Contains($"\"id-{parent}\"", StringComparison.Ordinal);
+    }
+
+    public static bool AsksForOpenOutside(LinearCall call, int parent)
+    {
+        var query = Flat(call.Query);
+        return query.Contains(Flat($$"""{ and: [{ project: { id: { nin: ["{{LinearJson.ProjectId}}"] } } }, {{OpenTickets}}] }"""), StringComparison.Ordinal)
             && Ids(query, "{parent:{id:{in:[").Contains($"\"id-{parent}\"", StringComparison.Ordinal);
     }
 

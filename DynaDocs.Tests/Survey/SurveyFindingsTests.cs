@@ -21,6 +21,23 @@ public sealed class SurveyFindingsTests : IDisposable
         return run;
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-5054, a move during the read duplicated a finding and a canceled target still appeared unblocked")]
+    public void Unblocked_ListsAMovedTicketOnce_AndLeavesOutOneSinceCanceled()
+    {
+        _board.Add(1, "completed").Add(2, "started").Blocks(1, 2).Add(3, project: InOther).Blocks(1, 3);
+        Linear.Serve(call =>
+        {
+            if (call.Operation == "FreeLinkedIssues")
+                _board.Add(2, "started", project: InOther);
+            if (call.Operation == "SurveyLinkedIssues")
+                _board.Add(3, "canceled", project: InOther);
+            return _board.Answer(call);
+        });
+
+        Assert.Equal(["DYD-2"], Survey().KeysOf("unblocked"));
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey unblocked (open, unassigned, every blocker closed; listed once)")]
     [InlineData("triage")]
@@ -175,6 +192,23 @@ public sealed class SurveyFindingsTests : IDisposable
             .Add(8, labels: round).Under(7, 8).Add(9, "backlog", labels: round).Under(7, 9);
 
         Assert.Equal(["pickable DYD-6", "unblocked DYD-3", "unblocked DYD-4"], Survey().Keys);
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5464, the survey told officers to give continuous lists outcomes")]
+    [InlineData("Papercuts")]
+    [InlineData("CI findings")]
+    public void ContinuousLists_KeepTicketFindingsWithoutTheOutcomeWarning(string name)
+    {
+        for (var n = 1; n <= 12; n++)
+            _board.Add(n, "started", "Ada");
+        _board.Add(13);
+        Linear.Serve(call => _board.Answer(call).Replace("\"name\":\"Map\"", $"\"name\":\"{name}\"", StringComparison.Ordinal));
+
+        var run = Survey();
+        Assert.StartsWith($"dydo survey {name} ", run.Lines[0]);
+        Assert.Single(run.Findings);
+        Assert.Equal(["DYD-13"], run.KeysOf("pickable"));
     }
 
     [Fact]

@@ -34,6 +34,59 @@ public sealed class SurveyBoardTests : IDisposable
         [.. Board().SkipWhile(line => !line.StartsWith(heading, StringComparison.Ordinal)).Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
 
     [Fact]
+    [Trait("Job", "trap: DYD-4462, moving an open part to another Project made its parent look quiet")]
+    public void PartsInAnotherProject_CountInsideWithoutJoiningTheBoard()
+    {
+        _board.Add(1, "started").Quiet(1, 130).Add(2, "started", project: LinearJson.InOther).Under(1, 2)
+            .Add(3, "started").Quiet(3, 130).Add(4, "backlog", labels: "Bug,blocker", project: LinearJson.InOther).Under(3, 4)
+            .Add(5, "started").Quiet(5, 130).Add(6, labels: "should", project: LinearJson.InOther).Under(5, 6)
+            .Add(7, "started").Quiet(7, 130).Add(8, "started").Under(7, 8);
+
+        var lines = Board();
+
+        Assert.EndsWith("5 open", lines[0]);
+        Assert.Contains(lines, line => line.Contains("liveness 1 in progress and quiet for 2 hours or more: DYD-5 2h.", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.EndsWith(" | now: DYD-2 Issue 2 | inside: 1 (1 in progress)", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("  DYD-3 ", StringComparison.Ordinal) && line.EndsWith(" | inside: 1 (1 not started)", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.EndsWith(" | now: DYD-8 Issue 8 | inside: 1 (1 in progress)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5448, the board counted an active Review as ordinary work after the In Review status retired")]
+    public void AStartedReview_CountsAsInReview()
+    {
+        _board.Add(1).Add(2).Under(1, 2).Review(3, "Review the work", "started").Under(2, 3)
+            .Review(4, "Review later", "unstarted").Under(1, 4).Review(5, "Previous review").Under(1, 5);
+
+        Assert.EndsWith(" | inside: 4 (1 closed, 2 in review, 1 not started)", Row(1));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5179, questions and malformed PR numbers ended genuine requests or invented new ones")]
+    public void OnlyClickRecordsForOneWholePullRequest_ChangeTheWaitingList()
+    {
+        const string other = "https://github.com/x/y/pull/12";
+        _board.Add(1).Comment(1, $"**Click requested:** [PR]({Pr})")
+            .Comment(1, $"Click landed? Is {Pr} still open?", 1)
+            .Comment(1, $"Click requested? {other}", 2)
+            .Comment(1, $"Click withdrawn: {Pr}", 3, reply: true)
+            .Add(2).Comment(2, $"Click requested: {Pr}").Comment(2, $"Click withdrawn: {Pr}oops", 1)
+            .Add(3).Comment(3, $"Click requested: {Pr}oops")
+            .Add(4).Comment(4, $"Click requested: {Pr} {other}")
+            .Add(5).Comment(5, $"Click requested: {Pr}").Comment(5, $"Click requested: {other}")
+            .Comment(5, $"Click withdrawn: {Pr}", 1);
+
+        Assert.Equal([
+            $"click requested DYD-1 {Pr}",
+            "click unknown DYD-2 (a click record does not name exactly one PR)",
+            $"click requested DYD-2 {Pr}",
+            "click unknown DYD-3 (a click record does not name exactly one PR)",
+            "click unknown DYD-4 (a click record does not name exactly one PR)",
+            $"click requested DYD-5 {other}",
+        ], Under("Waiting on the user"));
+    }
+
+    [Fact]
     [Trait("Job", "contract: dydo 4.0.0 S22 (open tickets by group: a parent with its parts, a blocker with what it blocks, a ticket with its open Review)")]
     public void OpenTickets_AreGroupedByWhatTiesThem_OldestGroupFirst()
     {
@@ -146,6 +199,25 @@ public sealed class SurveyBoardTests : IDisposable
             .Review(3, "Review DYD-1, round 2", newer).Comment(3, comment, minute: 5);
 
         Assert.Equal(verdict, Verdict());
+    }
+
+    [Theory]
+    [Trait("Job", "trap: DYD-5466 and DYD-5522, rulings hid the standing verdict or left a PASS up despite an unreadable FAIL")]
+    [InlineData("rulings only", "The nit stands.", "PASS DYD-2")]
+    [InlineData("rulings only", "The test FAILED before the fix.", "PASS DYD-2")]
+    [InlineData("rulings only", "Result: FAIL, 1 blocker", "unknown DYD-3")]
+    [InlineData("rulings only", "- FAIL - 1 blocker", "unknown DYD-3")]
+    [InlineData("rulings only", "FAIL 1 blocker", "unknown DYD-3")]
+    [InlineData("rulings only", "The nit is a blocker, so this is a FAIL.", "unknown DYD-3")]
+    [InlineData("rulings only", "FAIL - 1 blocker", "FAIL DYD-3")]
+    [InlineData("rulings only", "PASS\nFAIL", "unknown DYD-3")]
+    [InlineData("check the rulings only", "No verdict yet.", "unknown DYD-3")]
+    public void RulingsOnly_LeaveTheVerdictUpUnlessTheyDeclareOneOrMentionFail(string purpose, string comment, string expected)
+    {
+        _board.Add(1).Review(2, "Review DYD-1").Comment(2, PassLine)
+            .Review(3, $"Review DYD-1: {purpose}").Comment(3, comment).Comment(3, "FAIL", reply: true);
+
+        Assert.Equal(expected, Verdict());
     }
 
     [Fact]

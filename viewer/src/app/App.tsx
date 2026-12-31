@@ -63,18 +63,20 @@ export function App({ elk }: { elk: ELK }) {
     setView((current) => moveTo(current, next));
   }, []);
 
+  useEffect(() => settle(fetchTeams(), setTeams), []);
+
   useEffect(() => {
     const onPop = () => {
       const next = readUrlState(window.location.search);
-      setView((current) => moveTo(current, next));
+      if (graph !== null && view.savedAt === null && next.project === url.project && namesTheGone(graph, next))
+        navigate(() => withoutTheGone(graph, next), 'replace');
+      else setView((current) => moveTo(current, next));
     };
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
     };
-  }, []);
-
-  useEffect(() => settle(fetchTeams(), setTeams), []);
+  }, [graph, view.savedAt, url.project, navigate]);
 
   useEffect(() => {
     const team = url.team;

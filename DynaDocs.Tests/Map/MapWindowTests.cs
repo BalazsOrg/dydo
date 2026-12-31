@@ -30,6 +30,40 @@ public sealed class MapWindowTests : IDisposable
     private static List<string> Links(JsonElement graph) =>
         [.. graph.GetProperty("relations").EnumerateArray().Select(r => $"{r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
+    [Fact]
+    [Trait("Job", "trap: DYD-4462, the map lost started children in another Project and could repeat a child reached by a link")]
+    public async Task OpenChildrenInAnotherProject_AreExternal_AndRunOnTheirParent()
+    {
+        _board.Add(1).Add(2, "started", project: LinearJson.InOther).Under(1, 2)
+            .Add(3, "backlog", project: LinearJson.InOther).Under(1, 3).Blocks(3, 1)
+            .Add(4, "started", project: LinearJson.InOther, archived: true).Under(1, 4)
+            .Add(5, "started", project: LinearJson.InOther);
+
+        var graph = await Graph();
+
+        Assert.Equal(["DYD-1"], Keys(graph));
+        Assert.Equal(["DYD-2", "DYD-3"], Keys(graph, "external"));
+        Assert.Equal("DYD-2", Assert.Single(graph.GetProperty("issues")[0].GetProperty("now").EnumerateArray()).GetProperty("identifier").GetString());
+        Assert.Equal(["id-3>id-1"], Links(graph));
+    }
+
+    [Fact]
+    [Trait("Job", "edge: DYD-4462, the parent after a full batch has dozens of children in the next Project")]
+    public async Task ChildrenInTheNextProject_AreReadInBatches()
+    {
+        _board.PageSize = 55;
+        for (var n = 1; n <= 251; n++)
+            _board.Add(n);
+        for (var n = 252; n <= 291; n++)
+            _board.Add(n, "started", project: LinearJson.InOther).Under(251, n);
+
+        var graph = await Graph();
+
+        Assert.Equal(40, graph.GetProperty("issues")[250].GetProperty("now").GetArrayLength());
+        Assert.Equal(40, Keys(graph, "external").Count);
+        Assert.Equal(8, _case.Linear.Calls.Count);
+    }
+
     [Theory]
     [Trait("Job", "contract: dydo 4.0.0 S19, S21 (a ticket completed, canceled or marked duplicate in the last 3 days is shown with when it closed; an older one is not)")]
     [InlineData("completed")]

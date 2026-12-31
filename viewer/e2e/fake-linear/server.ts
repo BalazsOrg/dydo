@@ -73,6 +73,7 @@ function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unk
     }
     case 'MapAncestors':
     case 'ClosedInside':
+    case 'OutsideChildren':
     case 'MapClosedBlockers':
     case 'MapReviewsOf':
     case 'MapOlderReviews':

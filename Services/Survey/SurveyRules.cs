@@ -11,7 +11,8 @@ internal static class SurveyRules
     public static List<string> Find(LinearProjectRead read)
     {
         var blockers = read.Blockers;
-        var unblocked = read.Open.Concat(read.Outside)
+        var unblocked = read.Open.UnionBy(read.Outside, issue => issue.Id)
+            .Where(issue => issue.IsOpen())
             .Where(Scheduled)
             .Where(issue => issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();
@@ -34,7 +35,7 @@ internal static class SurveyRules
             .ThenBy(finding => KeyPrefix(finding.Key), StringComparer.Ordinal)
             .ThenBy(finding => KeyNumber(finding.Key)).Select(finding => finding.ToString()).ToList();
         var top = read.Open.Count(issue => issue.ParentId is null || !read.Parents[issue.ParentId].InProject);
-        if (top > 12)
+        if (top > 12 && read.Project is not ("Papercuts" or "CI findings"))
             lines.Add($"{top} tickets stand at the top of this Project. Only its outcomes belong there, a dozen at most: put the others below the outcome they serve.");
         return lines;
     }
