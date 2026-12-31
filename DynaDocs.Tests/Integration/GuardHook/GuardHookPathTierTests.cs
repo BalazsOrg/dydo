@@ -46,6 +46,8 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         var reason = (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
 
         Assert.Contains("Pattern: dydo/_system/**", reason);
+        Assert.Contains("no exceptions", reason);
+        Assert.DoesNotContain("Configure exceptions", reason);
         (await GuardWithStdinAsync(FileTool("Read", ".env"))).AssertPreToolUseAllowed();
     }
 

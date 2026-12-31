@@ -51,6 +51,8 @@ public sealed class GuardPostWriteProcessTests : IDisposable
         Assert.Contains("A skill file carries a comment.", context);
         Assert.DoesNotContain("fails CI", context);
         Assert.Contains("A file you wrote is past the token limit", context);
+        Assert.Contains("tokenLimit.ignoreFile", context);
+        Assert.Contains("token-limit.ignore", context);
         Assert.True(silent is { ExitCode: 0, Stdout: "", Stderr: "" }, $"exit {silent.ExitCode}\n{silent.Stdout}{silent.Stderr}");
     }
 
