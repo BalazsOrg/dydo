@@ -86,7 +86,7 @@ Build folders inside a clone or submodule go without a warning.
 If you need it, find it with `git reflog show <branch>` and give it a branch or tag before the log expires.
 
 **Stop other writers first.** If another program writes into or replaces the worktree while `dydo archive clean`
-or `dydo archive restore` runs, the last writes can still go with the worktree, including when a restore is refused.
+or `dydo archive restore` runs, those writes can be lost whether the restore succeeds or is refused.
 
 **Run `dydo archive clean --dry-run <worktree>` first** and copy out what you need. `dydo archive worktree <path>` keeps every
 file, but it refuses a worktree with a submodule or clone set up inside. It keeps the archive for 30 days and can delete

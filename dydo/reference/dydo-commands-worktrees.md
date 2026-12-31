@@ -132,7 +132,7 @@ republishes the original same-name remote tip, even when it diverged from the lo
 create-only lease; an existing remote ref refuses. Archives remain after restoration and failures.
 A refused restore leaves nothing behind: whatever it had created, a branch, recovery refs, a worktree or a folder, is removed again.
 A worktree that somebody locked or replaced meanwhile stays, with its branch, and so does one that holds a file the restore did not write, or a branch another worktree has checked out by then; the output names each.
-Do not let anything else write into the worktree while it is being restored: if the restore is then refused, what was written can go with it.
+Do not let anything else write into the worktree while it is being restored: what is written there can be lost, even when the restore succeeds.
 
 Retention is 30 calendar days for `branch` and `worktree` entries, with explicit UTC creation and expiry timestamps.
 Cleanup removes complete entries of those kinds strictly past expiry and retains unreadable or incomplete ones with diagnostics.
