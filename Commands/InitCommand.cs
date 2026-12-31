@@ -39,7 +39,7 @@ public static partial class InitCommand
         return command;
     }
 
-    private static int ExecuteInit(string integration)
+    internal static int ExecuteInit(string integration, Action? beforeWrite = null)
     {
         if (!IsValidIntegration(integration))
             return IntegrationError(integration);
@@ -70,6 +70,7 @@ public static partial class InitCommand
                 config.Integrations[name] = true;
 
             var hostSettings = CheckedHostSettings(projectRoot, integrations);
+            beforeWrite?.Invoke();
 
             ScaffoldProject(config, projectRoot, integrations);
             WriteHostSettings(hostSettings, projectRoot, integrations);

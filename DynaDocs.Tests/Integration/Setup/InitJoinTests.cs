@@ -31,6 +31,8 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [InlineData("dydo.json", """{"dydoVersion":"3.6.0"}""", false)]
+    [InlineData(".codex/config.toml", "model = 'my-model'\r\n", false)]
     [InlineData(".gitignore", "# My new rule\r\nprivate/\r\n")]
     [InlineData(".gitignore", "")]
     [InlineData(".claude/settings.local.json", "{ \"mine\": true }")]
@@ -39,16 +41,19 @@ public sealed class InitJoinTests : SetupCaseBase
     [InlineData(".codex/hooks.json", "{ \"mine\": true }")]
     [InlineData(".codex/rules/dydo.rules", "# My latest rules\r\n")]
     [Trait("Job", "trap: DYD-5483: a completed edit to a host file or .gitignore was overwritten by a pending join")]
-    public void ConcurrentSettingsEdit_StopsJoinBeforeAnyWrite(string file, string edit)
+    public void ConcurrentSettingsEdit_StopsSetupBeforeAnyWrite(string file, string edit, bool join = true)
     {
-        WriteText("dydo.json", """{"integrations":{"claude":true}}""");
-        if (file.EndsWith(".json", StringComparison.Ordinal))
+        if (join)
+            WriteText("dydo.json", """{"integrations":{"claude":true}}""");
+        if (join && file.EndsWith(".json", StringComparison.Ordinal))
             WriteText(file, "{}");
         var expected = Snapshot();
         expected[file] = Encoding.UTF8.GetBytes(edit);
         void OtherWriter() => WriteText(file, edit);
 
-        var result = ConsoleCapture.All(() => InitCommand.ExecuteJoin("all", OtherWriter));
+        var result = ConsoleCapture.All(() => join
+            ? InitCommand.ExecuteJoin("all", OtherWriter)
+            : InitCommand.ExecuteInit("all", OtherWriter));
 
         AssertUnchanged(expected, new CommandResult(result.exitCode, result.stdout, result.stderr));
         Assert.Equal(2, result.exitCode);
