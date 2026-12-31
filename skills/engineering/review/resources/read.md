@@ -15,7 +15,7 @@ You read the candidate for what is wrong with it: in each function, against the 
 - **Across the whole.** Read the folders and the structure together, for what no single file shows: two places doing one job, a seam whose two sides assume different things, a removal left half-done.
 - **The tests**, as part of the change, by "In review" in `/tdd`. A coverage report is information, never a finding.
 - **Every comment that stays.** Trace the code it names: it must be true today and earn its place by Comment Sicko in `/tech-principles`. A comment you cannot prove true is a finding. When a comment excuses a workaround, name the symbol that needs reshaping.
-- **Docs, help text and messages.** Check each one that describes the changed code against what the code now does. A doc's reason for why the code is so rests on a recorded decision or a principle. Two passages that say different things about one fact are a finding.
+- **Docs, help text and messages.** Check them against the changed code, including every doc whose `explains:` matches a changed path. Flag any reason in a descriptive doc that links to no decision record or principle. Flag conflicting accounts of the same fact.
 - **Exclusions.** An entry added to a check's ignore list, baseline or skip list that covers hand-written code is a finding unless its reason holds.
 - **File-token exclusions.** For files nobody writes by hand, check the reason and the exact path or generated-directory glob.
   Authored code needs its own ticket, then a council check, then user approval. A PR cannot grant itself this exception.

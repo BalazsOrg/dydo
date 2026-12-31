@@ -8,7 +8,8 @@ type: concept
 This page maps the project's structure, component boundaries, and important data flows.
 
 > **Fill this in.** Give agents a brief bird's-eye view of the technologies, boundaries, and data flow
-> they need to change this project safely. Link to narrow details instead of copying them here.
+> they need to change this project safely. Declare the code paths you describe in
+> [`explains` frontmatter](../reference/writing-docs.md#additional-fields). Link to details.
 
 ---
 

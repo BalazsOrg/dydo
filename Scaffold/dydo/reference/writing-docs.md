@@ -37,6 +37,10 @@ type: guide
 | `date` | type: decision or changelog | `YYYY-MM-DD` format |
 | `applies` | Every new decision | [Principles, axioms or `new-ground`](../project/decisions/_decisions.md#file-format) |
 | `weighed` | When a decision resolves a tension | [One entry per resolved tension](../project/decisions/_decisions.md#file-format) |
+| `explains` | New descriptive docs | A repository-relative glob or list of globs, e.g. `explains: Services/Auth/**` |
+
+Each glob must match a file. When you change matching code, update the doc in the same change
+or state that it still holds. `dydo check --base <ref>` warns if the doc is unchanged.
 
 ### Role Context Reads
 
