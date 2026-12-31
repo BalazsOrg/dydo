@@ -101,10 +101,10 @@ officers, on the [board](#board).
 A closed ticket with nothing inside is smaller. A tooltip, by pointer or keyboard focus, names the tickets and
 Reviews behind these signs. Labels are drawn with a capital first letter; Linear's keep their names.
 
-The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
-for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so
-Back returns; expanding rewrites the URL in place. A reload or a shared link opens the same view. An id the
-map does not have is ignored, and a `focus` that is not on the named map opens the map that holds its card.
+The URL holds `team`, `project`, `related=1` for Show related, and ticket IDs in `at` (open map),
+`focus` and one `expanded` per expanded card. Opening a map adds a history step for Back.
+Expanding or toggling Show related rewrites the URL in place. A reload or a shared link opens the same view.
+Unknown IDs are ignored. A `focus` off the named map opens the map that holds its card.
 
 
 The server keeps only the latest successful map of each opened Project, in `dydo/map` under the OS user's
