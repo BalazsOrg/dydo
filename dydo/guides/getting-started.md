@@ -172,8 +172,10 @@ user through it.
    yours to choose. Keep any other label the team uses.
 3. **Priority.** Nothing to create; the standard's guide says how the map holder uses it.
 
-Done when the MCP read-back shows the standard's seven ticket statuses in order and its four label
-groups. dydo asks for no ticket templates and no Project statuses of its own.
+Done when the MCP read-back shows the seven ticket statuses in order, the four label groups and
+both Linear projects for this team, `CI findings` and `Papercuts`. Create whichever is missing.
+If `Agent friction` awaits its rename to `Papercuts`, leave that to the upgrade and avoid a duplicate.
+dydo asks for no ticket templates and no Project statuses of its own.
 
 An existing team can complete setup while it still keeps whichever of `Implementing`, `In Review` and
 `Ready to Merge` it already has. The owner can keep the team's custom statuses.
