@@ -2,11 +2,13 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ArchiveCommandLineTests : ArchiveCaseBase
 {
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (the usage forms and their options)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the usage forms and their options)")]
     [InlineData(new[] { "archive", "--help" }, new[] { "branch", "worktree", "list", "restore" })]
     [InlineData(new[] { "archive", "branch", "--help" }, new[] { "--remote", "--dry-run" })]
@@ -25,6 +27,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-utilities.md Exit Codes (1 for a validation error); dydo-commands-worktrees.md dydo archive usage")]
     [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes (1 for a validation error); dydo-commands-worktrees.md dydo archive usage")]
     [InlineData("archive")]
     [InlineData("archive", "branch")]
@@ -46,6 +49,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-utilities.md Exit Codes (2 for a tool error); dydo-commands-worktrees.md dydo archive (refusals delete nothing)")]
     [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes (2 for a tool error); dydo-commands-worktrees.md dydo archive (refusals delete nothing)")]
     [InlineData("invalid branch name", new[] { "archive", "branch", "bad..name" })]
     [InlineData("branch on no side", new[] { "archive", "branch", "absent" })]
@@ -73,6 +77,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (with no upstream and no origin, two remotes require --remote)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (with no upstream and no origin, two remotes require --remote)")]
     public async Task AmbiguousRemote_AsksForRemote_AndTheNamedRemoteIsUsed()
     {
@@ -99,6 +104,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive branch and archive worktree --dry-run (intent and estimates; no fetch, archive or purge)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive branch and archive worktree --dry-run (intent and estimates; no fetch, archive or purge)")]
     [InlineData("branch")]
     [InlineData("worktree")]
@@ -132,6 +138,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (dry-run fetches nothing and labels missing remote-object estimates unknown/lower-bound)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (dry-run fetches nothing and labels missing remote-object estimates unknown/lower-bound)")]
     public async Task DryRun_WithARemoteAheadOfTheCheckout_FetchesNothing()
     {
@@ -158,6 +165,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive, archive list, archive restore (exit 0; the archive identity a user lists and restores)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive, archive list, archive restore (exit 0; the archive identity a user lists and restores)")]
     [InlineData("branch")]
     [InlineData("worktree")]
@@ -204,6 +212,7 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive list (exit 0; listing never creates or purges)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive list (exit 0; listing never creates or purges)")]
     public async Task List_WithNoArchives_SucceedsAndCreatesNothing()
     {

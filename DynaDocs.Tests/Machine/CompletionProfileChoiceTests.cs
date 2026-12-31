@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class CompletionProfileChoiceTests : IDisposable
@@ -18,6 +19,7 @@ public sealed class CompletionProfileChoiceTests : IDisposable
     public void Dispose() => _machine.Dispose();
 
     [Fact]
+    [Feature("dydo.completions"), EndToEndTest, Trap("a home that is not a full path sent the completion line into the working directory; init skips it")]
     [Trait("Job", "trap: DYD-3049 a home that is not a full path sent the completion line into the working directory; init skips it")]
     public void Init_WithARelativeHome_WritesNoProfileInTheProject()
     {
@@ -33,6 +35,7 @@ public sealed class CompletionProfileChoiceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Edge("on Windows an unset SHELL means PowerShell's profile under Documents and Git Bash its own under the home folder; a folder Windows cannot find is an empty path, and init then picks no profile and looks at no file")]
     [InlineData(null, Usable, "powershell", "PowerShell/Microsoft.PowerShell_profile.ps1")]
     [InlineData(null, "", null, null)]
     [InlineData(@"C:\Program Files\Git\usr\bin\bash", Usable, "bash", ".bashrc")]

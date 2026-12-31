@@ -4,6 +4,7 @@ using System.Text.Json;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 using DynaDocs.Tests.Machine;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [Trait("Job", "trap: DYD-3314 a failed file listing looks like a clean tree")]
@@ -18,6 +19,7 @@ public sealed class TokenLimitReportTests : IDisposable
     public void Dispose() => _machine.Dispose();
 
     [Theory]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(TokenLimitCommand)), Trap("a failed file listing looks like a clean tree")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task FailedListing_ReportsUnavailableWithTheGitDiagnostic_AndExitsZero(bool json)
@@ -48,6 +50,7 @@ public sealed class TokenLimitReportTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(TokenLimitCommand)), Trap("a failed file listing looks like a clean tree")]
     public async Task EmptyTree_ReportsZeroFilesWithoutAnError()
     {
         var text = await Advisory(false);

@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
 {
@@ -17,6 +19,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a launch a runner makes, or the command string ssh or watch runs, lost its nudge")]
     [Trait("Job", "trap: DYD-406 GS-03 a launch a runner makes, or the command string ssh or watch runs, lost its nudge")]
     [InlineData("Bash", "stdbuf -oL tail -f app.log")]
     [InlineData("Bash", "stdbuf -o L tail -f app.log")]
@@ -33,6 +36,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetFollow(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("an uninventoried argument or quoted operand lost its nudge")]
     [Trait("Job", "trap: DYD-406 GS-03 an uninventoried argument or quoted operand lost its nudge")]
     [InlineData("echo stdbuf -oL tail -f app.log")]
     [InlineData("grep 'ssh host tail -f' notes.md")]
@@ -44,6 +48,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetFollow("Bash", command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a body that reaches a shell or an unknown consumer lost its nudge")]
     [Trait("Job", "trap: DYD-406 GS-03 a body that reaches a shell or an unknown consumer lost its nudge")]
     [InlineData("Bash", "cat <<'EOF' | bash\ntail -f app.log\nEOF")]
     [InlineData("Bash", "cat <<'EOF' | unknown-wrapper\ntail -f app.log\nEOF")]
@@ -57,6 +62,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetFollow(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a launch outside a here-string's body, past Bash's closing quote or glued to the terminator, borrowed the body's relief")]
     [Trait("Job", "trap: DYD-406 GS-02 a launch outside a here-string's body, past Bash's closing quote or glued to the terminator, borrowed the body's relief")]
     [InlineData("Bash", "echo @'\nx'; tail -f app.log; echo '\n'@")]
     [InlineData("PowerShell", "Write-Output @'\ntext\n'@tail -f app.log")]
@@ -64,6 +70,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal("warned", await MeetFollow(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md ending an inner pipeline with a sequence does not erase the enclosing consumer; with no enclosing consumer the printed body keeps its relief")]
     [Trait("Job", "contract: guard-system-nudges.md ending an inner pipeline with a sequence does not erase the enclosing consumer; with no enclosing consumer the printed body keeps its relief")]
     [InlineData("script-code", "bash -c \"cat <<'IN' | cat; echo done\ntail -f app.log\nIN\" | bash", true)]
     [InlineData("script-data", "bash -c \"cat <<'IN' | cat; echo done\ntail -f app.log\nIN\"", false)]
@@ -75,6 +82,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.True((warns ? "warned" : "passed") == await MeetFollow("Bash", command), id);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a literal body only printed met the nudge")]
     [Trait("Job", "trap: DYD-406 GS-03 a literal body only printed met the nudge")]
     [InlineData("Bash", "cat <<'EOF'\ntail -f app.log\nEOF")]
     [InlineData("PowerShell", "Write-Output @'\ntail -f app.log\n'@")]
@@ -85,6 +93,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal("passed", await MeetFollow(tool, command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a nested capture's relief leaked past its output chain, its host or its own source")]
     [Trait("Job", "trap: DYD-406 GS-03 a nested capture's relief leaked past its output chain, its host or its own source")]
     [InlineData("H01-posix", "Bash", "echo @\"\n\" $(cat <<'IN'\ntail -f app.log\nIN\n) | bash; echo \"\n\"@", true)]
     [InlineData("H03-data", "Bash", "echo @\"\n$(cat <<'IN'\ntail -f app.log\nIN\n)\n\"@", false)]
@@ -127,6 +136,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.True((warns ? "warned" : "passed") == await MeetFollow(tool, command), id);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a comment inside a nested group spent the nudge's retry")]
     [Trait("Job", "trap: DYD-723 a comment inside a nested group spent the nudge's retry")]
     [InlineData("Write-Output @(Write-Output @(<# tail -f #> x))")]
     [InlineData("Write-Output @(<# outer #> Write-Output @(<# tail -f #> x))")]
@@ -135,6 +145,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal("passed", await MeetFollow("PowerShell", command));
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("data inside a nested group lost its warning order or its retry")]
     [Trait("Job", "trap: DYD-723 data inside a nested group lost its warning order or its retry")]
     [InlineData("Write-Output @(Write-Output @(rg 'tail -f' notes))", "warned")]
     [InlineData("Write-Output @(Write-Output @(rg -n 'tail -f' notes))", "warned")]
@@ -144,6 +155,7 @@ public sealed class GuardShellNudgeBodyTests : ShellNudgeCaseBase
         Assert.Equal(answer, await MeetFollow("PowerShell", command));
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a case arm inside an expanding body hid its launch and its file analysis")]
     [Trait("Job", "trap: DYD-406 a case arm inside an expanding body hid its launch and its file analysis")]
     public async Task CaseArmInAnExpandingBody_IsRefusedBeforeTheWarn() =>
         Assert.Equal("refused", await MeetFollow("Bash", "cat <<EOF\n$(case x in x) tail -f app.log;; esac)\nEOF"));

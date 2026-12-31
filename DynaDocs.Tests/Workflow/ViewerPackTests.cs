@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Xml.Linq;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class ViewerPackTests : IDisposable
 {
@@ -38,6 +39,7 @@ public sealed class ViewerPackTests : IDisposable
     public void Dispose() => TestDirectory.Delete(_root);
 
     [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("3.6.0 changelog, packing the tool from source without a built viewer fails with the viewer build instructions and writes no package")]
     [Trait("Job", "contract: 3.6.0 changelog (DYD-687), packing the tool from source without a built viewer fails with the viewer build instructions and writes no package")]
     [InlineData("no viewer/dist")]
     [InlineData("an empty viewer/dist")]
@@ -55,6 +57,7 @@ public sealed class ViewerPackTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("pack --no-build shipped an assembly built before the viewer existed")]
     [Trait("Job", "trap: DYD-687, pack --no-build shipped an assembly built before the viewer existed")]
     [InlineData(true)]
     [InlineData(false)]
@@ -70,6 +73,7 @@ public sealed class ViewerPackTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("3.6.0 changelog Install from source, packing fails with the viewer build instructions if viewer/dist/index.html is absent, even when the assembly it would reuse embeds a viewer")]
     [Trait("Job", "contract: 3.6.0 changelog Install from source, packing fails with the viewer build instructions if viewer/dist/index.html is absent, even when the assembly it would reuse embeds a viewer")]
     [InlineData(true)]
     [InlineData(false)]
@@ -85,6 +89,7 @@ public sealed class ViewerPackTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("pack --no-build shipped a viewerless publish output beside a build output that had the viewer")]
     [Trait("Job", "trap: DYD-687, pack --no-build shipped a viewerless publish output beside a build output that had the viewer")]
     public void PackNoBuild_OfAViewerlessPublishOutput_FailsWithTheBuildInstructions()
     {
@@ -102,6 +107,7 @@ public sealed class ViewerPackTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("3.6.0 changelog and dydo-commands-linear (dydo map), a viewer built before packing is embedded in the packed tool, with and without --no-build")]
     [Trait("Job", "contract: 3.6.0 changelog (DYD-687) and dydo-commands-linear (dydo map), a viewer built before packing is embedded in the packed tool, with and without --no-build")]
     [InlineData(false)]
     [InlineData(true)]
@@ -120,6 +126,7 @@ public sealed class ViewerPackTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("the release builds for a processor and then packs for it; the pack loaded the assembly of that build, which stopped the Intel Mac and Linux arm64 jobs")]
     [Trait("Job", "trap: DYD-4948, the release builds for a processor and then packs for it; the pack loaded the assembly of that build, which stopped the Intel Mac and Linux arm64 jobs")]
     public void Pack_AfterABuildForAnotherProcessor_MakesThatPackage()
     {

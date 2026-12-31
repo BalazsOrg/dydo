@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.GuardShell;
 using System.Diagnostics;
 using System.Text.Json;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadingCaseBase
@@ -22,6 +23,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     ];
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("command input is bounded at 1 MiB, so a longer command is refused on every attempt")]
     [Trait("Job", "trap: DYD-723 command input is bounded at 1 MiB, so a longer command is refused on every attempt")]
     [InlineData("Bash")]
     [InlineData("PowerShell")]
@@ -39,6 +41,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("a command of exactly 1 MiB is within the input bound, so the bound never refuses it")]
     [Trait("Job", "trap: DYD-723 a command of exactly 1 MiB is within the input bound, so the bound never refuses it")]
     [InlineData("Bash")]
     [InlineData("PowerShell")]
@@ -54,6 +57,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("nesting past the reading bound, closed or unclosed, deep or long, in a group or behind shells, is refused promptly as too complex")]
     [Trait("Job", "trap: DYD-723 nesting past the reading bound, closed or unclosed, deep or long, in a group or behind shells, is refused promptly as too complex")]
     [InlineData("Bash", "unclosed", 64, 0)]
     [InlineData("PowerShell", "unclosed", 64, 0)]
@@ -73,6 +77,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("nesting at the reading bound is read as before, not refused")]
     [Trait("Job", "trap: DYD-723 nesting at the reading bound is read as before, not refused")]
     [InlineData("Bash", "substitution", 32, 0)]
     [InlineData("PowerShell", "substitution", 32, 0)]
@@ -88,6 +93,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("nesting past the reading bound is refused promptly as too complex in a sub-agent's shell call too")]
     [Trait("Job", "trap: DYD-723 nesting past the reading bound is refused promptly as too complex in a sub-agent's shell call too")]
     [InlineData("Bash", "substitution")]
     [InlineData("PowerShell", "array")]
@@ -100,6 +106,7 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("doubled single quotes were read recursively and overflowed the stack, so the guard gave no answer")]
     [Trait("Job", "trap: DYD-723 doubled single quotes were read recursively and overflowed the stack, so the guard gave no answer")]
     public async Task DoubledSingleQuotes_AreReadWithoutOverflowingTheStack()
     {

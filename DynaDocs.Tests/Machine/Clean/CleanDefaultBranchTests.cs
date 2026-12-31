@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo archive clean deleted the local default branch unless a local origin/HEAD or the name main or master gave it away; origin's own answer counts too")]
     [InlineData("named master")]
     [InlineData("origin/HEAD unset")]
     [InlineData("origin/HEAD stale")]
@@ -62,6 +64,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
     [InlineData("its HEAD here is unset", "it is the default branch of upstream")]
     [InlineData("its HEAD here is out of date", "it is the default branch of upstream")]
     [InlineData("it was never fetched", "it is the default branch of upstream")]
@@ -108,6 +111,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo archive clean deleted origin's default when origin answered the fetch only, because an old origin/HEAD stood in for its answer")]
     [Trait("Job", "trap: DYD-4044, dydo archive clean deleted origin's default when origin answered the fetch only, because an old origin/HEAD stood in for its answer")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void OriginAnsweringOnlyTheFetch_KeepsItsDefault()
@@ -129,6 +133,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a setting such as remote.a-fork.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
     [Trait("Job", "trap: DYD-4043 and DYD-4104, a setting such as remote.a-fork.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
     public void ARemoteWithoutAnAddress_IsNotAsked()
     {
@@ -152,6 +157,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a dry run kept a branch named main and the real run deleted it, because its fetch had set origin/HEAD")]
     [Trait("Job", "trap: DYD-4013, a dry run kept a branch named main and the real run deleted it, because its fetch had set origin/HEAD")]
     public void ADryRunAndARealOne_KeepTheSameBranch()
     {
@@ -167,6 +173,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the fallback that deletes a merged branch by its ref would take one another worktree has checked out, which git branch -d refuses")]
     [Trait("Job", "trap: DYD-3951, the fallback that deletes a merged branch by its ref would take one another worktree has checked out, which git branch -d refuses")]
     public void ABranchAnotherWorktreeHasCheckedOut_IsKept()
     {
@@ -181,6 +188,7 @@ public sealed class CleanDefaultBranchTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the branch a bare repository's HEAD names was archived and deleted, which left the HEAD naming nothing")]
     [InlineData("branch")]
     [InlineData("worktree")]
     [InlineData("clean")]

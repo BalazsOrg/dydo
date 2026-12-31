@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class ExplainsTests : IDisposable
 {
     private const string Stale = "update it or state it still holds";
@@ -29,6 +31,7 @@ public sealed class ExplainsTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 072 rule 7 (a descriptive doc declares the code paths it explains in frontmatter; a declaration that names no path is an error)")]
     [Trait("Job", "contract: DR 072 rule 7 (a descriptive doc declares the code paths it explains in frontmatter; a declaration that names no path is an error)")]
     [InlineData("[]")]
     [InlineData("[Services/Auth/**,]")]
@@ -49,6 +52,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 072 rule 7 (each declared path is code the doc explains, so a glob matching no file is an error)")]
     [Trait("Job", "contract: DR 072 rule 7 (each declared path is code the doc explains, so a glob matching no file is an error)")]
     [InlineData("[Services/Auth/**, Missing/**/*.cs]", "Missing/**/*.cs")]
     [InlineData("[Services/Auth/**, Services?Other.cs]", "Services?Other.cs")]
@@ -63,6 +67,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("DR 072 rule 7 (a scalar, a flow list, a block list, quoted or with a ./ prefix, each declares paths)")]
     [Trait("Job", "contract: DR 072 rule 7 (a scalar, a flow list, a block list, quoted or with a ./ prefix, each declares paths)")]
     [InlineData("Services/Auth/**")]
     [InlineData("'./Services/Auth/**/*.cs'")]
@@ -78,6 +83,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check --base (a change to declared paths without the doc warns, naming doc and paths, exit unchanged; updating the doc clears it)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check --base (a change to declared paths without the doc warns, naming doc and paths, exit unchanged; updating the doc clears it)")]
     public void CheckBase_WarnsUntilTheDocIsUpdated()
     {
@@ -94,6 +100,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check --base and dydo-commands-pr-ready.md dydo pr-ready --base (a base that cannot be compared warns of explains and does not block it; pr-ready's token-limit gate refuses it)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-pr-ready.md dydo pr-ready --base (a base that cannot be compared warns of explains and does not block it; pr-ready's token-limit gate refuses it, DYD-342)")]
     [InlineData("check", 0)]
     [InlineData("pr-ready", 1)]
@@ -108,6 +115,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-pr-ready.md dydo pr-ready (with no --base the comparison is against local origin/HEAD; a stale doc is named with its paths and readiness is unchanged)")]
     [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready (with no --base the comparison is against local origin/HEAD; a stale doc is named with its paths and readiness is unchanged)")]
     public void PrReady_ByDefault_WarnsAgainstOriginHead()
     {
@@ -122,6 +130,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-pr-ready.md dydo pr-ready --base (an explicit base replaces origin/HEAD)")]
     [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready --base (an explicit base replaces origin/HEAD)")]
     public void AnExplicitBase_ReplacesTheDefault()
     {
@@ -137,6 +146,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check --base and dydo-commands-pr-ready.md dydo pr-ready --base (changes since the merge base with the ref, not the ref's own later commits)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check --base and dydo-commands-pr-ready.md dydo pr-ready --base (changes since the merge base with the ref, not the ref's own later commits)")]
     [InlineData("check")]
     [InlineData("pr-ready")]
@@ -156,6 +166,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-pr-ready.md dydo pr-ready --base (warns for every changed explained path, deleted and renamed ones too, naming the doc; readiness is unchanged)")]
     [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready --base (warns for every changed explained path, deleted and renamed ones too, naming the doc; readiness is unchanged)")]
     public void PrReady_WarnsForEveryTouchedPath_WithoutBlocking()
     {
@@ -171,6 +182,7 @@ public sealed class ExplainsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-pr-ready.md dydo pr-ready (no warning when the doc changed with its code, or when the code it explains is untouched)")]
     [Trait("Job", "contract: dydo-commands-pr-ready.md dydo pr-ready (no warning when the doc changed with its code, or when the code it explains is untouched)")]
     [InlineData(true)]
     [InlineData(false)]

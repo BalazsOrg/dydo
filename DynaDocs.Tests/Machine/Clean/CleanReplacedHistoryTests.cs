@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanReplacedHistoryTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a replacement that makes origin's default seem to contain a commit never pushed let dydo archive clean drop the last thing that named it, without a word")]
     [InlineData("replace", "a branch")]
     [InlineData("graft", "a branch")]
     [InlineData("replace", "a detached worktree")]
@@ -36,6 +38,7 @@ public sealed class CleanReplacedHistoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("twin, a branch that origin did merge goes, also where a replacement hides that")]
     [InlineData("replace")]
     [InlineData("graft")]
     [Trait("Job", "trap: DYD-4718 twin, a branch that origin did merge goes, also where a replacement hides that")]
@@ -58,6 +61,7 @@ public sealed class CleanReplacedHistoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("info/grafts of a clone inside the worktree made a commit never pushed look pushed, and dydo archive clean took the clone with it")]
     [InlineData("replace")]
     [InlineData("graft")]
     [Trait("Job", "trap: DYD-4722, info/grafts of a clone inside the worktree made a commit never pushed look pushed, and dydo archive clean took the clone with it")]

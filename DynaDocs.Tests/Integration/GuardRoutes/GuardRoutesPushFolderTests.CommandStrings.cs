@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 public sealed partial class GuardRoutesPushFolderTests
@@ -7,6 +8,7 @@ public sealed partial class GuardRoutesPushFolderTests
     private static readonly string[] Strings = ["bash -c \"{0}\"", "eval \"{0}\"", "timeout 5 sh -c \"{0}\""];
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a substitution among the words of a merge or a push, or as an env option's value, hid a route the guard had always refused")]
     [Trait("Job", "trap: DYD-4377 a substitution among the words of a merge or a push, or as an env option's value, hid a route the guard had always refused")]
     [InlineData("echo $HOME; gh pr $(true) merge 5")]
     [InlineData("echo $HOME; gh pr`true` merge 5")]
@@ -27,6 +29,7 @@ public sealed partial class GuardRoutesPushFolderTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a substitution among a push's words, or as an env option's value, hid a push from a checkout on the default branch that the guard had always refused")]
     [Trait("Job", "trap: DYD-4377 a substitution among a push's words, or as an env option's value, hid a push from a checkout on the default branch that the guard had always refused")]
     [InlineData("echo $HOME; git push $(true) origin")]
     [InlineData("cd $PWD && git push `git config --get x.y` origin")]
@@ -49,6 +52,7 @@ public sealed partial class GuardRoutesPushFolderTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("env -C in a line made the guard drop a refusal it had always given, though a push of that line still ran on the default branch")]
     [Trait("Job", "trap: DYD-4544 env -C in a line made the guard drop a refusal it had always given, though a push of that line still ran on the default branch")]
     [InlineData("env -C '{project}' bash -c \"env --chdir=`echo {clone}` git push\"")]
     [InlineData("env -C '{project}' git push; git push")]
@@ -69,6 +73,7 @@ public sealed partial class GuardRoutesPushFolderTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a substitution that was a runner's or an option's value swallowed the word after it, so the push was not seen")]
     [Trait("Job", "trap: DYD-4377 a substitution that was a runner's or an option's value swallowed the word after it, so the push was not seen")]
     [InlineData("timeout $(echo 5) git -C '$HOME/clone' push")]
     [InlineData("nice -n `echo 5` git -C '$HOME/clone' push")]
@@ -87,6 +92,7 @@ public sealed partial class GuardRoutesPushFolderTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("an honest push in a command string was judged in the folder left of its substitution, or by a branch name read as the remote")]
     [Trait("Job", "trap: DYD-4489 an honest push in a command string was judged in the folder left of its substitution, or by a branch name read as the remote")]
     [InlineData("git -C ~/clone/`echo sub` push")]
     [InlineData("env -C ~/clone/$(echo sub) git push")]
@@ -101,6 +107,7 @@ public sealed partial class GuardRoutesPushFolderTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("env -C=DIR and env -f FILE, which uutils' env takes, hid the push or the merge behind them")]
     [Trait("Job", "trap: DYD-4377 env -C=DIR and env -f FILE, which uutils' env takes, hid the push or the merge behind them")]
     [InlineData("env -C='{clone}' git push")]
     [InlineData("env -vC='{clone}' git push")]

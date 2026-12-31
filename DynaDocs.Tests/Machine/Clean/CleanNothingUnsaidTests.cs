@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanNothingUnsaidTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("an ignored file in a folder named bin, obj, node_modules or .vs went without a copy or its name, also where the folder is tracked source; only a folder git ignores as such, with nothing tracked in it, is build output, and the worktree's line names it")]
     [InlineData("bin/secret.local", "copied")]
     [InlineData("obj/build.dll", "copied")]
     [InlineData("tools/bin/only.local", "copied")]
@@ -48,6 +50,7 @@ public sealed class CleanNothingUnsaidTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("what git does not list, or an entry cannot hold, went with the worktree without a word")]
     [InlineData("files in a folder named .git that is no repository", "it contains notes/.git, which is no repository")]
     [InlineData("a merge of notes that is not finished", "a Git operation is under way there (NOTES_MERGE_REF)")]
     [InlineData("a private ref that names no commit", "its private ref refs/worktree/mine names a blob")]
@@ -79,6 +82,7 @@ public sealed class CleanNothingUnsaidTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md What is archived, a copied file comes back with its mode")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md What is archived, a copied file comes back with its mode")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void AnExecutableFile_ComesBackExecutable()
@@ -96,6 +100,7 @@ public sealed class CleanNothingUnsaidTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a commit that only the log of a submodule or clone names, such as an amended one, went with the worktree without a word")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-4376 a commit that only the log of a submodule or clone names, such as an amended one, went with the worktree without a word")]
@@ -116,6 +121,7 @@ public sealed class CleanNothingUnsaidTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("without logs, ORIG_HEAD is the last thing that names the commit a reset left; it went with the worktree")]
     [Trait("Job", "trap: DYD-4376 without logs, ORIG_HEAD is the last thing that names the commit a reset left; it went with the worktree")]
     public void WhatOrigHeadNames_ComesBack()
     {

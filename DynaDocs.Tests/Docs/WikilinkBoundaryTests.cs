@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Docs;
 
 using System.Text;
 using System.Text.Json;
+using Dytest.TestTags;
 using Markdig;
 using Xunit.Abstractions;
 
@@ -15,6 +16,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     private readonly DocsCase _project = new();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an unfinished alias absorbed an existing inline HTML link")]
     [Trait("Job", "trap: DYD-2675 an unfinished alias absorbed an existing inline HTML link")]
     [InlineData("<a href=\"https://example.com\">read</a>")]
     [InlineData("<A title='[[one]]' HREF='https://example.com'>read</A>")]
@@ -33,6 +35,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("literal anchor text and other tag names must not hide a live wikilink")]
     [Trait("Job", "trap: DYD-2675 literal anchor text and other tag names must not hide a live wikilink")]
     [InlineData("[[two|`<a href='uri'>`]]", @"[\`\<a href='uri'>\`](./two.md)")]
     [InlineData(@"[[two|\<a href='uri'>]]", @"[\\\<a href='uri'>](./two.md)")]
@@ -45,6 +48,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a generated label turned literal text into a full reference")]
     [Trait("Job", "trap: DYD-2675 a generated label turned literal text into a full reference")]
     [InlineData("[read]", @"[read\]", "[read]")]
     [InlineData("[plain]", @"[plain\]", "[plain]")]
@@ -63,6 +67,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("complete document definitions can capture multiple labels after earlier edits")]
     [Trait("Job", "trap: DYD-2675 complete document definitions can capture multiple labels after earlier edits")]
     public void Fix_SeparatesOnlyTheCollidingReferencesAfterOffsetsChange()
     {
@@ -76,6 +81,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a label without a matching definition needs no extra escaping")]
     [Trait("Job", "trap: DYD-2675 a label without a matching definition needs no extra escaping")]
     public void Fix_LeavesTheLiteralNeighborUnchangedWithoutACollision()
     {
@@ -86,6 +92,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("raw HTML anchors must keep their destination and label")]
     [Trait("Job", "trap: DYD-2693 raw HTML anchors must keep their destination and label")]
     [InlineData("<a href=\"/original/[[one]]\">\r\nread\r\n</a>")]
     [InlineData("<A href='/original'>\r\n[[one]]\r\n</A>")]
@@ -101,6 +108,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("escaping a reference collision erased the preceding unresolved wikilink")]
     [Trait("Job", "trap: DYD-2693 escaping a reference collision erased the preceding unresolved wikilink")]
     [InlineData("[[missing]]", "name", "<!-- -->")]
     [InlineData("[[missing|pending]]", "name", "<!-- -->")]
@@ -131,6 +139,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a later resolution displayed an image instead of a link beside literal punctuation")]
     [Trait("Job", "trap: DYD-2704 a later resolution displayed an image instead of a link beside literal punctuation")]
     public void Fix_PreservesTheBangWhenTheMissingFileAppears()
     {
@@ -164,6 +173,7 @@ public sealed partial class WikilinkBoundaryTests(ITestOutputHelper output) : ID
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("preserve literal punctuation without creating images or double escaping")]
     [Trait("Job", "trap: DYD-2704 preserve literal punctuation without creating images or double escaping")]
     [InlineData("!", @"\!", "!")]
     [InlineData("!!", @"!\!", "!!")]

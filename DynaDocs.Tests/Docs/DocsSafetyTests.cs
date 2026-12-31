@@ -1,8 +1,11 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class DocsSafetyTests
 {
     [Fact, Trait("Job", "trap: DYD-5274 index suggested all six links on the page init wrote")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("index suggested all six links on the page init wrote")]
     public void InitialNavigationIsComplete()
     {
         using var d = DocsCase.Initialised();
@@ -14,6 +17,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5274 index counted text instead of working links")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("index counted text instead of working links")]
     public void OnlyWorkingLinksCountTowardsNavigation()
     {
         using var d = new DocsCase();
@@ -30,6 +34,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "contract: DYD-5240 docs writers stay inside the docs folder")]
+    [Feature("dydo.docs"), EndToEndTest, Contract("docs writers stay inside the docs folder")]
     public void MissingExclusionsDoNotAuthorizeConfigEdits()
     {
         using var d = new DocsCase("""{"scanExclude":[]}""");
@@ -39,6 +44,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5267 fix refused the project folder containing its docs")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix refused the project folder containing its docs")]
     public void ProjectScopeOnlyRepairsDocs()
     {
         using var d = new DocsCase();
@@ -50,6 +56,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-4409 a linked folder led fix out of the docs")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a linked folder led fix out of the docs")]
     public void LinkedFolderIsSkipped()
     {
         if (OperatingSystem.IsWindows()) return;
@@ -61,6 +68,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "contract: DYD-5240 index cannot write outside the selected tree")]
+    [Feature("dydo.docs"), EndToEndTest, Contract("index cannot write outside the selected tree")]
     public void OutsideIndexIsRefused()
     {
         using var d = new DocsCase();
@@ -70,6 +78,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5235 nested docs repository lost the project exclusions")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("nested docs repository lost the project exclusions")]
     public void ExcludedDraftInLegacyRepositoryStaysPut()
     {
         using var d = new DocsCase("""{"scanExclude":["drafts/","agents/","_system/.local/"]}""");
@@ -81,6 +90,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5237 subfolder docs shadowed the project")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("subfolder docs shadowed the project")]
     public void LegacyRootBelongsToProject()
     {
         using var d = new DocsCase("""{"scanExclude":["agents/","_system/.local/"]}""");
@@ -95,6 +105,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-4409 a named outside file was renamed")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a named outside file was renamed")]
     public void OutsideFileIsRefused()
     {
         using var d = new DocsCase();
@@ -104,6 +115,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-4411 a rename broke inbound links outside docs")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a rename broke inbound links outside docs")]
     public void LinkedFileKeepsItsName()
     {
         using var d = new DocsCase();
@@ -114,6 +126,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5238 generated navigation pointed at absent pages")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("generated navigation pointed at absent pages")]
     public void SmallIndexOnlyLinksExistingPages()
     {
         using var d = new DocsCase();
@@ -123,6 +136,7 @@ public sealed class DocsSafetyTests
     }
 
     [Theory, Trait("Job", "trap: DYD-5239 existing evidence failed the extension check")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("existing evidence failed the extension check")]
     [InlineData("notes")]
     [InlineData("run.log")]
     public void EvidenceCanHaveAnyExtension(string name)
@@ -136,6 +150,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-4405 graph chose a root namesake instead of the local page")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("graph chose a root namesake instead of the local page")]
     public void GraphUsesLocalPathFirst()
     {
         using var d = new DocsCase();
@@ -147,6 +162,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5236 index erased authored navigation")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("index erased authored navigation")]
     public void AdditionsToGeneratedIndexSurvive()
     {
         using var d = new DocsCase();
@@ -159,6 +175,7 @@ public sealed class DocsSafetyTests
     }
 
     [Fact, Trait("Job", "trap: DYD-5266 the unchanged output of the 3.6.0 package stopped refreshing")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("the unchanged output of the 3.6.0 package stopped refreshing")]
     public void OnlyAnUneditedLegacyPageCanBeRenewed()
     {
         using var d = new DocsCase();

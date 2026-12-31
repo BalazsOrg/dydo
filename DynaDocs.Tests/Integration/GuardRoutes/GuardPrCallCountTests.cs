@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 /// <summary>
@@ -94,6 +95,7 @@ public sealed partial class GuardPrCallCountTests : GuardHookCaseBase
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, the PR-opening calls are gh pr create, new, ready, a gh api POST to pulls and the two GraphQL mutations; a REST PATCH of draft is none")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, the PR-opening calls are gh pr create, new, ready, a gh api POST to pulls and the two GraphQL mutations; a REST PATCH of draft is none")]
     [MemberData(nameof(OpeningCalls))]
     public Task OpeningCall_IsCountedByItsKind(string line, Count count) => AssertCount(Lane.Bash, line, count);
@@ -130,6 +132,7 @@ public sealed partial class GuardPrCallCountTests : GuardHookCaseBase
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, the line is read as its shell reads it, both ways when unknown, and also as PowerShell when a bash line uses PowerShell syntax; trap: a bare carriage return did not end a PowerShell line")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, the line is read as its shell reads it, both ways when unknown, and also as PowerShell when a bash line uses PowerShell syntax; trap: DYD-665 a bare carriage return did not end a PowerShell line")]
     [MemberData(nameof(ShellReadings))]
     public Task Line_IsReadAsItsShellReadsIt(Lane lane, string line, Count count, Count onWindows) =>
@@ -138,6 +141,7 @@ public sealed partial class GuardPrCallCountTests : GuardHookCaseBase
     // bash reads the backtick pair as a substitution and loses the --head PowerShell's reading names;
     // the lost reading adds no headless call, so only the topic worktree decides.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, a reading that loses a --head another reading names adds no call")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a reading that loses a --head another reading names adds no call")]
     [InlineData("gh pr create `\n  --head topic `\n  --fill", false, Count.NotCounted)]
     [InlineData("gh pr create `\r\n  --head topic `\r\n  --fill", false, Count.NotCounted)]
@@ -192,6 +196,7 @@ public sealed partial class GuardPrCallCountTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, a call counts at command position, past assignments, keywords and the listed prefixes, gh under any path, case or .exe, -R before pr")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a call counts at command position, past assignments, keywords and the listed prefixes, gh under any path, case or .exe, -R before pr")]
     [MemberData(nameof(CommandPositions))]
     public Task Call_CountsAtCommandPosition(string line, Count count) => AssertCount(Lane.Bash, line, count);

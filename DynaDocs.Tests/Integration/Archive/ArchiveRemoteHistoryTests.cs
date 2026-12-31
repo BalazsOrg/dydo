@@ -1,10 +1,13 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
 {
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (remote history is fetched into a temporary ref before a real archive; the archive holds it, and no fetched ref is left)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (remote history is fetched into a temporary ref before a real archive; the archive holds it, and no fetched ref is left)")]
     public async Task RemoteAheadOfTheCheckout_IsFetchedIntoTheArchive_AndNoFetchedRefIsLeft()
     {
@@ -28,6 +31,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("recovery (a local tip diverged from its remote, a reflog-only commit and the remote's own tip all come back after both refs are deleted)")]
     [Trait("Job", "contract: DYD-1029 recovery (a local tip diverged from its remote, a reflog-only commit and the remote's own tip all come back after both refs are deleted)")]
     public async Task DivergedRemoteAndReflogOnlyWork_AllComeBack()
     {
@@ -54,6 +58,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (the OID is rechecked before each destructive step: a ref moved while it is fetched keeps every target)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the OID is rechecked before each destructive step: a ref moved while it is fetched keeps every target)")]
     public async Task RemoteMovedAsItIsFetched_KeepsEveryTarget()
     {
@@ -71,6 +76,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("the old UnfetchedRemote journey (a branch only on the remote is archived from the remote tip and restored at it)")]
     [Trait("Job", "trap: the old UnfetchedRemote journey (a branch only on the remote is archived from the remote tip and restored at it)")]
     public async Task BranchOnlyOnTheRemote_IsArchived_AndRestoredAtTheRemoteTip()
     {
@@ -89,6 +95,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md archive restore --remote (republishes the original same-name remote tip even when it diverged from the local tip; --branch renames only the primary branch)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --remote (republishes the original same-name remote tip even when it diverged from the local tip; --branch renames only the primary branch)")]
     [InlineData(null)]
     [InlineData("renamed")]
@@ -115,6 +122,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md archive restore --remote (an existing remote ref refuses, even one at the archived tip; nothing is overwritten and the archive remains)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --remote (an existing remote ref refuses, even one at the archived tip; nothing is overwritten and the archive remains)")]
     [InlineData("at another commit")]
     [InlineData("at the archived remote tip")]
@@ -136,6 +144,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md archive restore --remote (a create-only lease: a ref another push created after the check is kept)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --remote (a create-only lease: a ref another push created after the check is kept)")]
     public async Task RemoteRestore_RefCreatedJustBeforeThePush_TheLeaseKeepsIt()
     {
@@ -154,6 +163,7 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md archive restore --remote (only the original same-name remote ref: an archive with no remote tip, or a remote that now leads elsewhere, refuses and pushes nothing)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore --remote (only the original same-name remote ref: an archive with no remote tip, or a remote that now leads elsewhere, refuses and pushes nothing)")]
     [InlineData("the archive has no remote tip")]
     [InlineData("origin now leads to another repository")]

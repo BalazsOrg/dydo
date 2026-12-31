@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -13,6 +14,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     private readonly DocsCase _project = new();
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     [InlineData(@"a\-b", "[[target]]", "")]
     [InlineData(@"a\-b", "[[target#details|Read]]", "#details")]
     [InlineData(@"a\)", "[[target]]", "")]
@@ -43,6 +45,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     }
 
     [SkippableTheory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     [InlineData(@"a\-b", "a-b")]
     [InlineData(@"a\\-b", @"a\-b")]
     [InlineData(@"a\b", @"a\b")]
@@ -66,6 +69,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     [InlineData("dydo/guides/setup.md")]
     [InlineData("dydo/guides/../guides/setup.md")]
     [InlineData("./dydo/guides/setup.md")]
@@ -90,6 +94,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     [InlineData("start")]
     [InlineData("guides/start.md")]
     [InlineData("./start.md")]
@@ -108,6 +113,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     public void CheckAndGraph_UseAlternateCaseOnlyWhenTheVolumeOpensIt()
     {
         var source = _project.Write("guides/start.md", Guide + "[open](./Setup.md#guide)\n");
@@ -130,6 +136,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     public void CheckAndGraph_SeparateUnselectedSpellingCannotBorrowTheSelectedDocsEdge()
     {
         _project.Write("guides/setup.md", Guide);
@@ -149,6 +156,7 @@ public sealed class DocumentLinkRepairTests(ITestOutputHelper output) : IDisposa
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered destinations, volume aliases and qualified graph paths disagreed with the document on disk")]
     public void CheckAndGraph_ReadIndentedListLinksWithTitlesAndEscapes()
     {
         var source = _project.Write("guides/start.md", Guide +

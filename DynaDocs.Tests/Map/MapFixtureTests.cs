@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class MapFixtureTests : IDisposable
 {
@@ -10,6 +11,7 @@ public sealed class MapFixtureTests : IDisposable
     public void Dispose() => LinkSafeDelete.DeleteTree(_private);
 
     [SkippableFact]
+    [Feature("dydo.map"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a ':' in the real temp path split the stub PATH, so an opener outside scratch ran")]
     [Trait("Job", "trap: DYD-3369 a ':' in the real temp path split the stub PATH, so an opener outside scratch ran")]
     public async Task AColonInTheTempPath_CannotLetAForeignOpenerRun()
     {
@@ -31,6 +33,7 @@ public sealed class MapFixtureTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("a case whose setup failed left the fake's loopback listener running")]
     [Trait("Job", "trap: DYD-3370 a case whose setup failed left the fake's loopback listener running")]
     public async Task AFailedSetup_ClosesTheFake_AndRestoresTheEnvironment()
     {
@@ -47,6 +50,7 @@ public sealed class MapFixtureTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("restoring the proxy variables lost one, as Windows folds their case")]
     [Trait("Job", "trap: DYD-3371 restoring the proxy variables lost one, as Windows folds their case")]
     public void EveryProxyVariable_IsRestored_InEachCaseItWasSet()
     {

@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class AdoptTests : SetupCaseBase
 {
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo adopt: sets dydoVersion to a release like 3.5.0 or 3.5.0-beta.3; a leading v is dropped")]
     [InlineData("3.5.0", "3.5.0")]
     [InlineData("v3.5.0", "3.5.0")]
     [InlineData("3.5.0-beta.3", "3.5.0-beta.3")]
@@ -19,6 +22,7 @@ public sealed class AdoptTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo adopt: rewrites dydo.json the way --join does, keeping its text")]
     [Trait("Job", "contract: dydo-commands-core.md dydo adopt: rewrites dydo.json the way --join does, keeping its text")]
     public async Task Adopt_KeepsTheFilesText()
     {
@@ -40,6 +44,7 @@ public sealed class AdoptTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("adopt rewrote a downstream project's dydo.json out of its encoding; a UTF-16 file stays UTF-16 with its mark")]
     [Trait("Job", "trap: DYD-392: adopt rewrote a downstream project's dydo.json out of its encoding; a UTF-16 file stays UTF-16 with its mark")]
     public async Task Adopt_KeepsAUtf16File()
     {
@@ -55,6 +60,7 @@ public sealed class AdoptTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo adopt: a value that is not a release exits 2 and leaves dydo.json as it was")]
     [InlineData("latest")]
     [InlineData("3.5")]
     [InlineData("3.5.0.1")]
@@ -72,6 +78,7 @@ public sealed class AdoptTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo adopt: a missing dydo.json, or one that does not parse, exits 2 and leaves the file as it was")]
     [InlineData(null)]
     [InlineData("{ \"version\": ")]
     [Trait("Job", "contract: dydo-commands-core.md dydo adopt: a missing dydo.json, or one that does not parse, exits 2 and leaves the file as it was")]

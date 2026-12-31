@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -12,6 +13,7 @@ public sealed class CleanSafetyTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("its reviews, dydo clean removed each of these with exit 0 and no copy, or one that did not come back; now each comes back from dydo archive restore, after a garbage collection too")]
     [InlineData("commit on a detached HEAD")]
     [InlineData("staged version under a newer working one")]
     [InlineData("staged file deleted from the tree")]
@@ -118,6 +120,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a worktree that changes after its work was archived is not removed; the next run archives the new state and removes it")]
     [InlineData("tracked file")]
     [InlineData("untracked file")]
     [InlineData("archived untracked file")]
@@ -149,6 +152,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, nothing is removed before the copy on disk is proved; a failed write or a damaged copy leaves the worktree whole and no entry or ref behind")]
     [InlineData("damaged copy")]
     [InlineData("damaged patch")]
     [InlineData("damaged after the proof")]
@@ -178,6 +182,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the rehearsal passed for a worktree restore then refused, because git's own conversions could veto the restore; a filter that cannot run no longer keeps the work back, and restore says so")]
     [Trait("Job", "trap: DYD-3882 the rehearsal passed for a worktree restore then refused, because git's own conversions could veto the restore; a filter that cannot run no longer keeps the work back, and restore says so")]
     public void AFilterThatCannotRun_DoesNotKeepTheWorkBack()
     {
@@ -202,6 +207,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a run stopped at any step leaves the worktree or a finished entry, never a half-written one, and the next run finishes")]
     [InlineData("before-proof", 0)]
     [InlineData("before-clean-delete", 1)]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a run stopped at any step leaves the worktree or a finished entry, never a half-written one, and the next run finishes")]
@@ -224,6 +230,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a second run while one holds the archive changes nothing and says why")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a second run while one holds the archive changes nothing and says why")]
     public void ASecondRunAtTheSameTime_ChangesNothing()
     {
@@ -246,6 +253,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a worktree in the middle of a Git operation or with unresolved conflicts is kept with its reason")]
     [InlineData("conflict")]
     [InlineData("merge")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree in the middle of a Git operation or with unresolved conflicts is kept with its reason")]
@@ -275,6 +283,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo clean ran git worktree prune, which unregistered every worktree whose folder was away for the moment, such as one on an unmounted drive")]
     [Trait("Job", "trap: DYD-1261 dydo clean ran git worktree prune, which unregistered every worktree whose folder was away for the moment, such as one on an unmounted drive")]
     public void AnotherTreeWhoseFolderIsAway_KeepsItsRegistration()
     {
@@ -289,6 +298,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean --all skips a worktree whose folder is missing, which may be on a drive that is not mounted; naming it drops its registration")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean --all skips a worktree whose folder is missing, which may be on a drive that is not mounted; naming it drops its registration")]
     public void All_KeepsATreeWhoseFolderIsAway_UntilItIsNamed()
     {

@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 /// <summary>
@@ -141,6 +142,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a PR call is refused while its tree has staged, unstaged or untracked files, or HEAD has no upstream or differs from the local remote-tracking ref; nothing is fetched")]
     [Trait("Job", "contract: guard-system-enforcement.md a PR call is refused while its tree has staged, unstaged or untracked files, or HEAD has no upstream or differs from the local remote-tracking ref; nothing is fetched")]
     [MemberData(nameof(TreeStates))]
     public async Task TreeState_DecidesAPrCall(string state, Lane lane)
@@ -210,6 +212,7 @@ public sealed partial class GuardRoutesPrTreeTests : GuardHookCaseBase
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md the tree is the call's directory: the tool input's cwd, else Codex's workdir (relative under the payload's cwd), else the payload's cwd, else the project root, and the refusal says which; trap: the check read the project root instead of the call's own tree")]
     [Trait("Job", "contract: guard-system-enforcement.md the tree is the call's directory: the tool input's cwd, else Codex's workdir (relative under the payload's cwd), else the payload's cwd, else the project root, and the refusal says which; trap: DYD-391 the check read the project root instead of the call's own tree")]
     [MemberData(nameof(CallDirectories))]
     public async Task CallDirectory_IsTheTreeChecked(string form, string? refusedIn)

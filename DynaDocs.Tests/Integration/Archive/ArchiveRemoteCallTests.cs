@@ -2,12 +2,14 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Diagnostics;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
 {
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("nothing held the time limit on the question archive branch and archive worktree ask first, or that ssh and its helpers end with git")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-4682, nothing held the time limit on the question archive branch and archive worktree ask first, or that ssh and its helpers end with git")]
@@ -38,6 +40,7 @@ public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("nothing held the time limit on the fetch of archive branch")]
     [Trait("Job", "trap: DYD-4682, nothing held the time limit on the fetch of archive branch")]
     public async Task ARemoteThatFallsSilentBeforeTheFetch_EndsTheRun()
     {
@@ -62,6 +65,7 @@ public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("nothing held the time limit on the question restore --remote asks")]
     [Trait("Job", "trap: DYD-4714, nothing held the time limit on the question restore --remote asks")]
     public async Task ASilentRemote_EndsARestoreToo()
     {
@@ -87,6 +91,7 @@ public sealed class ArchiveRemoteCallTests : LiveGitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("nothing held that every call to a remote, the leased push and the ones of restore included, tells ssh not to ask")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-4682, nothing held that every call to a remote, the leased push and the ones of restore included, tells ssh not to ask")]

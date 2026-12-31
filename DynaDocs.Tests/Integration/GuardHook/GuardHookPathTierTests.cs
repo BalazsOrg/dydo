@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [Trait("Job", "contract: guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [InlineData("Read", ".env")]
     [InlineData("Write", "config/secrets.json")]
@@ -31,6 +33,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists; guard-system-hook.md the path tiers apply to every caller")]
     [Trait("Job", "contract: guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists; guard-system-hook.md the path tiers apply to every caller")]
     [InlineData("Read", "dydo/_system/.local/last-validation")]
     [InlineData("Write", "dydo/_system/types.json")]
@@ -50,6 +53,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md matching is case-insensitive on every platform")]
     [Trait("Job", "contract: guard-system-paths.md matching is case-insensitive on every platform")]
     [InlineData(".ENV")]
     [InlineData("Config/Secrets.JSON")]
@@ -73,6 +77,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
         """;
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the whitelist carves exceptions to the configured patterns, never to the hardcoded ones")]
     [Trait("Job", "contract: guard-system-paths.md the whitelist carves exceptions to the configured patterns, never to the hardcoded ones")]
     [InlineData(".env.example", false)]
     [InlineData(".env.local", true)]
@@ -86,6 +91,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
     [InlineData("a valid config", "Read")]
     [InlineData("a missing closing brace", "Read")]
@@ -145,6 +151,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the root check threw on an empty structure.root, so the guard refused every call in a valid project; the guard read an empty root as the project folder while docs discovery read it as dydo")]
     [Trait("Job", "trap: DYD-1743 the root check threw on an empty structure.root, so the guard refused every call in a valid project; the guard read an empty root as the project folder while docs discovery read it as dydo/")]
     public async Task EmptyRoot_IsAValidConfigMeaningTheDefaultRoot()
     {
@@ -162,6 +169,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md protected files are readable by every agent (DR 045 §10)")]
     [Trait("Job", "contract: guard-system-paths.md protected files are readable by every agent (DR 045 §10)")]
     [InlineData("Read", "dydo/index.md")]
     [InlineData("Read", "dydo.json")]
@@ -176,6 +184,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md Edit, Write, NotebookEdit and Codex apply_patch on a protected file are refused (DR 045 §10); configuration.md NotebookEdit names it in notebook_path")]
     [Trait("Job", "contract: guard-system-paths.md Edit, Write, NotebookEdit and Codex apply_patch on a protected file are refused (DR 045 §10); configuration.md NotebookEdit names it in notebook_path")]
     [InlineData("Edit", "dydo/index.md")]
     [InlineData("Write", "dydo/files-off-limits.md")]
@@ -197,6 +206,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md every shell operation that is not a read of a protected file is refused: write, delete, move, copy, permission change")]
     [Trait("Job", "contract: guard-system-paths.md every shell operation that is not a read of a protected file is refused: write, delete, move, copy, permission change")]
     [InlineData("sed -i 's/a/b/' dydo/index.md")]
     [InlineData("echo broken > dydo/files-off-limits.md")]
@@ -214,6 +224,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md dydo's own commands still rewrite what they manage; the tier stops hand edits, not dydo's tooling")]
     [Trait("Job", "contract: guard-system-paths.md dydo's own commands still rewrite what they manage; the tier stops hand edits, not dydo's tooling")]
     [InlineData("dydo index")]
     [InlineData("dydo fix")]
@@ -225,6 +236,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md inline interpreter code is refused whatever it touches")]
     [Trait("Job", "contract: guard-system-paths.md inline interpreter code is refused whatever it touches")]
     [InlineData("python -c \"open('notes.md','w').write('x')\"")]
     [InlineData("node -e \"require('fs').writeFileSync('notes.md','x')\"")]
@@ -237,6 +249,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a Python program read from stdin is refused, also behind a runner's run subcommand")]
     [Trait("Job", "contract: guard-system-paths.md a Python program read from stdin is refused, also behind a runner's run subcommand")]
     [InlineData("python - <<'EOF'\nprint(1)\nEOF", true)]
     [InlineData("uv run python - <<'EOF'\nprint(1)\nEOF", true)]
@@ -250,6 +263,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md a cd chained with another command is refused, since it breaks path analysis; skipped for dydo's own commands")]
     [Trait("Job", "contract: guard-system-bash.md a cd chained with another command is refused, since it breaks path analysis; skipped for dydo's own commands")]
     [InlineData("cd /tmp && ls", "deny")]
     [InlineData("cd /c/Users/User/Desktop/Projects && git diff --name-only", "deny")]

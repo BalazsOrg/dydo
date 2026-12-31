@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
 using DynaDocs.Tests.Integration;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class TokenLimitProjectTests : IDisposable
@@ -13,6 +14,7 @@ public sealed class TokenLimitProjectTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Theory]
+    [Feature("dydo.token-limit"), EndToEndTest, Contract("a valid dydo.json above a repository still sets its token limit and ignore file")]
     [InlineData("nested repository")]
     [InlineData("side by side")]
     [InlineData("linked worktree")]
@@ -34,6 +36,7 @@ public sealed class TokenLimitProjectTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), EndToEndTest, Contract("a broken dydo.json outside the command's repository is named in a warning and passed over")]
     [InlineData("nested repository", "malformed")]
     [InlineData("nested repository", "unreadable")]
     [InlineData("side by side", "malformed")]
@@ -57,6 +60,7 @@ public sealed class TokenLimitProjectTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), EndToEndTest, Contract("a broken dydo.json outside pr-ready's repository does not stop it, the explains warnings included")]
     [InlineData("nested repository")]
     [InlineData("side by side")]
     [InlineData("submodule")]
@@ -74,6 +78,7 @@ public sealed class TokenLimitProjectTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), EndToEndTest, Contract("a broken dydo.json inside the command's own repository is an error")]
     [InlineData("nested repository with its own")]
     [InlineData("linked worktree")]
     [Trait("Job", "contract: DYD-4699 3 (a broken dydo.json inside the command's own repository is an error)")]
@@ -95,6 +100,7 @@ public sealed class TokenLimitProjectTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), EndToEndTest, Contract("DR 069 (without a dydo.json the limit is 5,000 tokens)")]
     [InlineData("nested repository")]
     [InlineData("side by side")]
     [InlineData("linked worktree")]
@@ -114,6 +120,7 @@ public sealed class TokenLimitProjectTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), EndToEndTest, Trap("a dydo.json that could not be opened ended token-limit and validate in a stack trace and exit 1")]
     [InlineData("token-limit", "held open by another program")]
     [InlineData("token-limit", "without read permission")]
     [InlineData("validate", "held open by another program")]

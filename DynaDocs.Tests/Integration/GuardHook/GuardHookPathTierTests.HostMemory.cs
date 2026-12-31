@@ -1,10 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 public sealed partial class GuardHookPathTierTests
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 every agent write to a host memory folder is refused, sub-agents' too: projects/*/memory and agent-memory* under any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user, project or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories; a file beside one is not")]
     [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused, sub-agents' too: projects/*/memory and agent-memory* under any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user, project or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories; a file beside one is not")]
     [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true)]
     [InlineData("Write", "{H}/.claude-personal2/projects/p/memory/MEMORY.md", null, true)]
@@ -55,6 +57,7 @@ public sealed partial class GuardHookPathTierTests
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 Codex memory is $CODEX_HOME/memories, ~/.codex/memories when CODEX_HOME is unset")]
     [Trait("Job", "contract: DR 055 Codex memory is $CODEX_HOME/memories, ~/.codex/memories when CODEX_HOME is unset")]
     public async Task HostMemoryWrite_WithoutCodexHome_IsRefusedInTheDefaultCodexFolder()
     {
@@ -68,6 +71,7 @@ public sealed partial class GuardHookPathTierTests
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 a write to a host memory folder is refused whatever state the Claude settings are in")]
     [Trait("Job", "contract: DR 055 a write to a host memory folder is refused whatever state the Claude settings are in")]
     [InlineData("malformed settings")]
     [InlineData("lone surrogate escape")]
@@ -91,6 +95,7 @@ public sealed partial class GuardHookPathTierTests
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 055 host memory folders stay readable, past the off-limits patterns, sub-agents' reads too")]
     [Trait("Job", "contract: DR 055 host memory folders stay readable, past the off-limits patterns, sub-agents' reads too")]
     [InlineData("Read", "{H}/.claude/projects/my-proj/memory/MEMORY.md")]
     [InlineData("Read", "{X}/memories/secrets.json")]

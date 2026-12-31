@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.EndToEnd;
 
 using System.Text.Json;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class OwnNameProcessTests : IDisposable
@@ -25,6 +26,7 @@ public sealed class OwnNameProcessTests : IDisposable
     public void Dispose() => _project.Dispose();
 
     [Theory]
+    [Feature("dydo.cli"), EndToEndTest, Trap("the hook let `dydo dydo guard lift` and `dydo dydo mode set` pass, and the program ran them, as it did `dydo dydo init` and `dydo dydo code-check`; `dydo dydo statechart resume` did nothing and exited 0")]
     [Trait("Job", "trap: DYD-4705 the hook let `dydo dydo guard lift` and `dydo dydo mode set` pass, and the program ran them, as it did `dydo dydo init` and `dydo dydo code-check`; DYD-4616 `dydo dydo statechart resume` did nothing and exited 0")]
     [InlineData("claude", null, "guard lift 5")]
     [InlineData("codex", null, "guard lift 5")]
@@ -49,6 +51,7 @@ public sealed class OwnNameProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.cli"), EndToEndTest, Trap("with --post-write the program dropped a second guard and ran what followed")]
     [Trait("Job", "trap: DYD-4705 with --post-write the program dropped a second guard and ran what followed")]
     [InlineData("guard")]
     [InlineData("./guard")]
@@ -61,6 +64,7 @@ public sealed class OwnNameProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.cli"), EndToEndTest, Trap("dydo named anywhere but in the first word is an ordinary argument")]
     [Trait("Job", "trap: DYD-4705 (twin) dydo named anywhere but in the first word is an ordinary argument")]
     [InlineData("check dydo")]
     [InlineData("fix dydo/guides")]

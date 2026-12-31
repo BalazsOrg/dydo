@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
+
 public sealed partial class GuardRoutesBodyFileTests
 {
     // ---- R22: which calls the nudge sees ----
@@ -18,6 +20,7 @@ public sealed partial class GuardRoutesBodyFileTests
             "/usr/bin/env gh pr create --fill", "sudo env gh pr create --fill"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the review-block nudge fires on gh pr create, not gh pr new, behind leading assignments and a bare env with -i, -u/--unset, -C/--chdir, -- and assignments; other prefixes slip past; trap: the nudge never fired for a gh pr create behind an assignment or env")]
     [Trait("Job", "contract: guard-system-nudges.md the review-block nudge fires on gh pr create, not gh pr new, behind leading assignments and a bare env with -i, -u/--unset, -C/--chdir, -- and assignments; other prefixes slip past; trap: DYD-736 the nudge never fired for a gh pr create behind an assignment or env")]
     [MemberData(nameof(Prefixes))]
     public async Task ReviewBlockNudge_SeesGhPrCreateBehindTheSpecPrefixesOnly(string lane, string command, Outcome outcome)
@@ -55,6 +58,7 @@ public sealed partial class GuardRoutesBodyFileTests
             "gh pr create -F dydo/agents/reviewed.md && gh pr create --body '## Independent review'"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a --body-file or -F file is read as that gh pr create's body, the last one as gh takes it, and clears only the call naming it; inline bodies keep the command-text check; trap: a --body-file carrying the PASS block still met the no-review warning")]
     [Trait("Job", "contract: guard-system-nudges.md a --body-file or -F file is read as that gh pr create's body, the last one as gh takes it, and clears only the call naming it; inline bodies keep the command-text check; trap: DYD-639 a --body-file carrying the PASS block still met the no-review warning")]
     [MemberData(nameof(BodyFiles))]
     public async Task BodyFile_IsReadAsThatCallsBody(string lane, string command, Outcome outcome)
@@ -84,6 +88,7 @@ public sealed partial class GuardRoutesBodyFileTests
             "gh pr create -F dydo/agents/reviewed\\\n.md"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the body-file operand is read only when written plainly: bare or wholly inside one pair of quotes, of the allowed characters, between plain blanks, with no ., .. or empty name and no trailing separator; in bash a backslash keeps the warning; trap: R3-S1 a {repo} placeholder in the operand named a file gh would not open")]
     [Trait("Job", "contract: guard-system-nudges.md the body-file operand is read only when written plainly: bare or wholly inside one pair of quotes, of the allowed characters, between plain blanks, with no ., .. or empty name and no trailing separator; in bash a backslash keeps the warning; trap: DYD-639 R3-S1 a {repo} placeholder in the operand named a file gh would not open")]
     [MemberData(nameof(Operands))]
     public async Task Operand_IsReadOnlyWhenWrittenPlainly(string lane, string command, Outcome outcome)
@@ -121,6 +126,7 @@ public sealed partial class GuardRoutesBodyFileTests
             "gh pr create -F dydo/agents/reviewed.md 2>&1 | Out-Null", "gh pr create -F dydo/agents/reviewed.md\ngit status"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a body file is read only for a lone gh pr create: any joined command, subshell, group, comment, leading assignment, env prefix, redirection, heredoc or here-string means it is not read (ruling Option A); trap: a chained call's file cleared the warning for another command's line")]
     [Trait("Job", "contract: guard-system-nudges.md a body file is read only for a lone gh pr create: any joined command, subshell, group, comment, leading assignment, env prefix, redirection, heredoc or here-string means it is not read (ruling DYD-731 Option A); trap: DYD-639 a chained call's file cleared the warning for another command's line")]
     [MemberData(nameof(LoneCalls))]
     public async Task BodyFile_IsReadOnlyForALoneCall(string lane, string command, Outcome outcome)
@@ -131,6 +137,7 @@ public sealed partial class GuardRoutesBodyFileTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the file is read by an absolute path and a relative one alike, only when the gh pr create is the only command on the line")]
     [Trait("Job", "contract: guard-system-nudges.md the file is read by an absolute path and a relative one alike, only when the gh pr create is the only command on the line")]
     [InlineData("bash", "gh pr create -F '{0}'", Outcome.Allowed)]
     [InlineData("bash", "gh pr create -F {0}", Outcome.Allowed)]
@@ -186,6 +193,7 @@ public sealed partial class GuardRoutesBodyFileTests
             "gh pr create --title \"a`tb\" -F dydo/agents/reviewed.md"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md no word in the line may expand, by the spec's bash and PowerShell lists; single-quoted text stays read in either shell")]
     [Trait("Job", "contract: guard-system-nudges.md no word in the line may expand, by the spec's bash and PowerShell lists; single-quoted text stays read in either shell")]
     [MemberData(nameof(Expansions))]
     public async Task AnExpandingWord_KeepsTheWarning(string lane, string command, Outcome outcome)

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.EndToEnd;
 
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class EndToEndFixtureTests : IDisposable
 {
@@ -9,6 +10,7 @@ public sealed class EndToEndFixtureTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Theory]
+    [Feature("dydo.cli"), UnitTest(needs: "proof that the test fixture works in isolation", notBuilt: "the product cannot inspect its test setup"), Trap("without a Debug build the fixture ran `dotnet build` with the machine's settings before any case had a folder; it names what is missing and builds nothing")]
     [InlineData]
     [InlineData("dydo.dll")]
     [InlineData("dydo.dll", "dydo.deps.json")]

@@ -1,3 +1,4 @@
+using Dytest.TestTags;
 using Microsoft.CodeAnalysis;
 
 namespace Dydo.Analyzers.Tests;
@@ -5,6 +6,7 @@ namespace Dydo.Analyzers.Tests;
 public sealed class PlacementTests
 {
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §1 - every comment trivia in a syntax tree is claimed, wherever it sits")]
     [Trait("Job", "contract: DR 074 §1 - every comment trivia in a syntax tree is claimed, wherever it sits")]
     [InlineData("class C { void M() {\n// body\n} }", 2)]
     [InlineData("class C { int x = 1; // trailing\n}", 1)]
@@ -22,6 +24,7 @@ public sealed class PlacementTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §3 - an allowed form passes wherever it sits")]
     [Trait("Job", "contract: DR 074 §3 - an allowed form passes wherever it sits")]
     [InlineData("class C { int x = 1/* TODO(remove-when: Roslyn 5 ships) */; }")]
     [InlineData("class C { void M() {\n// QUIRK(Roslyn): Generator omits nullable annotations.\n} }")]
@@ -33,6 +36,7 @@ public sealed class PlacementTests
     }
 
     [Fact]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §5 - a form is one line, so prose on the next line fails on its own")]
     [Trait("Job", "contract: DR 074 §5 - a form is one line, so prose on the next line fails on its own")]
     public async Task Prose_after_a_quirk_line_fails_on_its_own_line()
     {
@@ -40,6 +44,7 @@ public sealed class PlacementTests
     }
 
     [Fact]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Edge("consecutive /// lines are one doc comment, reported once in either documentation mode")]
     [Trait("Job", "edge: consecutive /// lines are one doc comment, reported once in either documentation mode")]
     public async Task Consecutive_doc_lines_report_once()
     {
@@ -47,6 +52,7 @@ public sealed class PlacementTests
     }
 
     [Fact]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Edge("two comments on one line are each a comment")]
     [Trait("Job", "edge: two comments on one line are each a comment")]
     public async Task Two_comments_on_one_line_report_twice()
     {

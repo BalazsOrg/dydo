@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
 using DynaDocs.Tests.Machine.Clean;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Machine.Clean.CleanCase;
 
 [Collection("Integration")]
@@ -24,6 +25,7 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("archive clean waited for a remote that never answers for as long as the system would")]
     [InlineData("origin's answer", "origin did not answer (no answer within 1 s)")]
     [InlineData("origin's fetch", "git fetch origin failed: no answer within 1 s")]
     [InlineData("another remote", "it may be the default branch of upstream, which did not answer (no answer within 1 s)")]
@@ -50,6 +52,7 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("a clone inside whose remote never answers cost 135 s for each worktree")]
     [InlineData(0)]
     [InlineData(1)]
     [Trait("Job", "trap: DYD-4015, a clone inside whose remote never answers cost 135 s for each worktree")]
@@ -71,6 +74,7 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("ssh asked for a passphrase or a host key in the middle of a clean; twin: the user's own command stays, and a wrapper that may take no options gets none")]
     [InlineData(null, null, "ssh|-o|BatchMode=yes|")]
     [InlineData("core.sshCommand", "ssh -i 'my key'", "ssh|-i|my key|-o|BatchMode=yes|")]
     [InlineData("GIT_SSH_COMMAND", "ssh -p 2222", "ssh|-p|2222|-o|BatchMode=yes|")]
@@ -95,6 +99,7 @@ public sealed class ArchiveSilentRemoteTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Trap("the ssh command told not to ask replaced the user's own for a submodule that is not checked out")]
     [Trait("Job", "trap: DYD-4015, the ssh command told not to ask replaced the user's own for a submodule that is not checked out")]
     public void TheUsersSshCommand_CountsForASubmoduleThatIsNotCheckedOut()
     {

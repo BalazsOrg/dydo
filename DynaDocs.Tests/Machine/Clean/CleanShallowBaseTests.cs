@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
 using DynaDocs.Utils;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -15,6 +16,7 @@ public sealed class CleanShallowBaseTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a merge base that is older than the real one, since a shallow clone hides that, makes a branch that takes a change back look merged")]
     [InlineData("nowhere", Kept)]
     [InlineData("at the first commit", Kept)]
     [InlineData("on origin's way to the real base", Lacking)]
@@ -29,6 +31,7 @@ public sealed class CleanShallowBaseTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a fetch that deepened a shallow clone between two git calls paired the merge base of the old history with the end of the new one, and an unmerged branch went")]
     [InlineData("deepened after the base was found", "hiding", "merge-base --all", "", "first")]
     [InlineData("deepened after the walk", "hiding", "rev-list", "", "first")]
     [InlineData("completed after the base was found", "hiding", "merge-base --all", "", "nothing")]
@@ -70,6 +73,7 @@ public sealed class CleanShallowBaseTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the first of several merge bases can be the one from which an unmerged branch looks merged")]
     [InlineData("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")]
     [InlineData("2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z")]
     [Trait("Job", "trap: DYD-4712, the first of several merge bases can be the one from which an unmerged branch looks merged")]
@@ -99,6 +103,7 @@ public sealed class CleanShallowBaseTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a git replace --graft or an info/grafts file that leads past the real merge base made an unmerged branch look merged")]
     [InlineData("replace")]
     [InlineData("graft")]
     [Trait("Job", "trap: DYD-4712 and DYD-4718, a git replace --graft or an info/grafts file that leads past the real merge base made an unmerged branch look merged")]

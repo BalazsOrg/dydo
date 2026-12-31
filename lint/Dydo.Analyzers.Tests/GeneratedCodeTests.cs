@@ -1,3 +1,4 @@
+using Dytest.TestTags;
 using Microsoft.CodeAnalysis;
 
 namespace Dydo.Analyzers.Tests;
@@ -5,6 +6,7 @@ namespace Dydo.Analyzers.Tests;
 public sealed class GeneratedCodeTests
 {
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("generated code is skipped")]
     [Trait("Job", "contract: DYD-1609 acceptance 4 - generated code is skipped")]
     [InlineData("Example.g.cs", "class Generated { // generated prose\n}")]
     [InlineData("Example.Designer.cs", "class Generated { // generated prose\n}")]

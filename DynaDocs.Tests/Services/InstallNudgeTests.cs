@@ -1,12 +1,14 @@
 namespace DynaDocs.Tests.Services;
 
 using DynaDocs.Tests.Integration;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-499 installing a library or tool needs the user's permission")]
 public partial class InstallNudgeTests : GuardHookTestBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a redirect hid a package or its target counted as a package")]
     [Trait("Job", "trap: DYD-3278 a redirect hid a package or its target counted as a package")]
     [InlineData("pnpm install --frozen-lockfile --store-dir=/tmp/s 2>/dev/null", "pnpm install")]
     [InlineData("pnpm install --frozen-lockfile --store-dir '2'>log", "pnpm install")]
@@ -52,6 +54,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("only the documented restore options qualify, with either value separator")]
     [Trait("Job", "contract: DYD-3279 only the documented restore options qualify, with either value separator")]
     [InlineData("dotnet restore --no-cache")]
     [InlineData("npm ci --offline")]
@@ -64,6 +67,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("quoted test data or an option value stole the real install verb")]
     [Trait("Job", "trap: DYD-3280 quoted test data or an option value stole the real install verb")]
     [InlineData("npm run test -- -t \"should install dependencies\"")]
     [InlineData("npm --offline false run test -- -t 'should install dependencies'")]
@@ -82,6 +86,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("incomplete shell words or option values hid a package from the first warning")]
     [Trait("Job", "trap: DYD-3676 incomplete shell words or option values hid a package from the first warning")]
     [InlineData("npm install {chalk,ora}", "npm install")]
     [InlineData("pnpm install --frozen-lockfile 2>log {chalk,ora}", "pnpm install")]
@@ -113,6 +118,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("expansion could supply a package or change the verb")]
     [Trait("Job", "trap: DYD-3681 expansion could supply a package or change the verb")]
     [InlineData("npm install 2>log --cache './artifacts/'*", "npm install")]
     [InlineData("npm install 2>log --cache=\"./artifacts/\"?", "npm install")]
@@ -137,6 +143,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("an expansion that cannot change the arguments stays quiet")]
     [Trait("Job", "trap: DYD-3681 an expansion that cannot change the arguments stays quiet")]
     [InlineData("npm install 2>log --cache './artifacts/*'")]
     [InlineData("npm install 2>log --cache=\"./artifacts/?[ab]\"")]
@@ -160,6 +167,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a quoted variable is no proof of one argument in PowerShell")]
     [Trait("Job", "contract: guard-system-nudges.md a quoted variable is no proof of one argument in PowerShell")]
     public async Task QuotedVariable_StillWarnsInPowerShell()
     {
@@ -170,6 +178,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a longer option name swallowed a following package")]
     [Trait("Job", "trap: DYD-3276 a longer option name swallowed a following package")]
     [InlineData("npm install --cache-min=9999")]
     [InlineData("npm install --cache-max=0")]
@@ -183,6 +192,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the first matching command supplies the capture")]
     [Trait("Job", "contract: guard-system-nudges.md the first matching command supplies the capture")]
     [InlineData("pip install requests; pnpm install 2>log left-pad", "pip install")]
     [InlineData("pnpm install 2>log left-pad; pip install requests", "pnpm install")]
@@ -196,6 +206,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("installing a library or tool needs the user's permission")]
     [MemberData(nameof(InstallCommands))]
     public async Task Install_MeetsTheNudgeOnce_AndTheSameRetryPasses(string command)
     {
@@ -206,6 +217,7 @@ public partial class InstallNudgeTests : GuardHookTestBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("installing a library or tool needs the user's permission")]
     [MemberData(nameof(OtherCommands))]
     public async Task RestoreOrOtherCommand_NeverMeetsTheNudge(string command)
     {

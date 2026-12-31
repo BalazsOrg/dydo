@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -11,6 +12,7 @@ public sealed class FormerCleanTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("spec N10, an entry dydo clean archived before the fold is listed and restored by dydo archive, and stays as it was")]
     [InlineData("branch still at its commit", "feature")]
     [InlineData("branch deleted", "feature")]
     [InlineData("no links recorded", "feature")]
@@ -42,6 +44,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("an entry of the former clean that added a tracked path or holds an empty patch was refused, and one written under diff.noprefix was refused or restored into another file; each comes back whole")]
     [InlineData("new file staged")]
     [InlineData("new file intended to add")]
     [InlineData("file moved with git mv")]
@@ -117,6 +120,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive restore, a refused restore of uncommitted work changes no branch, folder or registration and keeps the entry")]
     [InlineData("branch moved on")]
     [InlineData("branch checked out elsewhere")]
     [InlineData("path taken")]
@@ -172,6 +176,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("the old name dydo clean still does its job, with the same arguments, stdout and exit codes, and says on stderr that it is dydo archive clean now")]
     [Trait("Job", "contract: DYD-1261 the old name dydo clean still does its job, with the same arguments, stdout and exit codes, and says on stderr that it is dydo archive clean now")]
     public void TheOldName_StillWorks_AndSaysWhereItWent()
     {
@@ -193,6 +198,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("spec N10 one archive, one cleanup: any real archive run expires both kinds of entry, each past its own period, the former clean's included")]
     [InlineData("branch")]
     [InlineData("worktree")]
     [InlineData("clean")]
@@ -214,6 +220,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a former entry whose branch was deleted lost its commit to git gc before its 90 days; any real run now keeps the commit, and list and restore work whatever the size cap says")]
     [Trait("Job", "trap: DYD-1261 a former entry whose branch was deleted lost its commit to git gc before its 90 days; any real run now keeps the commit, and list and restore work whatever the size cap says")]
     public void AFormerEntrysCommit_SurvivesGarbageCollection_AfterAnyRealRun()
     {
@@ -237,6 +244,7 @@ public sealed class FormerCleanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, an expired entry takes the ref that kept its commit")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, an expired entry takes the ref that kept its commit")]
     public void AnExpiredEntry_TakesItsRefWithIt()
     {

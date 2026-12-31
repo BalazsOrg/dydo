@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("StatechartProcess")]
@@ -27,6 +28,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 a download that differs from its lock entry is refused, and nothing is placed")]
     [Trait("Job", "contract: DR 062 §4 a download that differs from its lock entry is refused, and nothing is placed")]
     public async Task AServedArchiveThatDiffersFromItsLock_IsRefused_AndNothingIsPlaced()
     {
@@ -41,6 +43,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 a download larger than its locked compressed bound is refused before it is written")]
     [Trait("Job", "contract: DR 062 §4 a download larger than its locked compressed bound is refused before it is written")]
     public async Task ADownloadOverItsCompressedBound_IsRefused_AndNothingIsPlaced()
     {
@@ -55,6 +58,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 a download that declares no length is refused once its body passes the locked compressed bound, before it is verified")]
     [Trait("Job", "contract: DR 062 §4 a download that declares no length is refused once its body passes the locked compressed bound, before it is verified")]
     public async Task AnUndeclaredDownloadOverItsBound_IsRefusedWhileStreaming_AndNothingIsPlaced()
     {
@@ -69,6 +73,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §5 a download the server does not answer is non-success, and nothing is placed")]
     [Trait("Job", "contract: DR 062 §5 a download the server does not answer is non-success, and nothing is placed")]
     public async Task ADownloadTheServerDoesNotHave_IsAnError_AndNothingIsPlaced()
     {
@@ -81,6 +86,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume archives are extracted safely: an entry that would write outside its folder refuses the install and writes nothing outside")]
     [InlineData("a path that climbs out", "path")]
     [InlineData("an absolute path", "path")]
     [InlineData("a link that leaves the archive", "link")]
@@ -98,6 +104,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a link through another link leaves the archive root although its lexical target stays inside")]
     [Trait("Job", "trap: a link through another link leaves the archive root although its lexical target stays inside")]
     public async Task ALinkThroughAnotherLinkThatLeavesTheArchive_IsRefused_AndWritesNothingOutside() =>
         await AssertRefusedWithNothingOutside(Archive(("a", "/"), ("a/b", "/"), ("d", "/"), ("a/outside", "decoy"), ("outside", "decoy"),
@@ -116,6 +123,7 @@ public sealed class StatechartInstallTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume installs under the dependency lock: no download while another run holds it, cancelling the wait leaves nothing, and a released lock lets the install proceed")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume installs under the dependency lock: no download while another run holds it, cancelling the wait leaves nothing, and a released lock lets the install proceed")]
     public async Task AnInstall_WaitsForTheDependencyLock()
     {

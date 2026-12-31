@@ -2,12 +2,14 @@ namespace DynaDocs.Tests.Docs;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed partial class IndexGraphHelpTests
 {
     private const string Guide = DocsCase.Guide;
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md (navigation pages are optional authored pages, so index links none that does not exist)")]
     [Trait("Job", "contract: writing-docs.md (navigation pages are optional authored pages, so index links none that does not exist)")]
     public void Index_LinksNoMissingNavigationPage()
     {
@@ -22,6 +24,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo graph <file> (outgoing links; --incoming; --degree; no external pages)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo graph <file> (outgoing links; --incoming; --degree; no external pages)")]
     [InlineData("guides/a.md", "guides/b.md", "guides/deep/c.md")]
     [InlineData("guides/a.md --degree 2", "guides/deep/c.md", "example.com")]
@@ -39,6 +42,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-utilities.md Exit Codes 2 (dydo graph on an unknown file, and dydo graph stats or dydo index with no dydo project, are tool errors that write nothing)")]
     [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes 2 (dydo graph on an unknown file, and dydo graph stats or dydo index with no dydo project, are tool errors that write nothing)")]
     [InlineData(true, "graph", "guides/missing.md")]
     [InlineData(false, "graph", "stats")]
@@ -68,6 +72,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo graph stats (repository-wide statistics; --top ranks at most that many documents; --root reads another project)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo graph stats (repository-wide statistics; --top ranks at most that many documents; --root reads another project)")]
     public void GraphStats_RanksTheMostLinkedDocuments()
     {
@@ -86,6 +91,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo graph <file> --root (the project containing <dir> or a file in it, read from outside any project)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo graph <file> --root (the project containing <dir> or a file in it, read from outside any project)")]
     [InlineData("{root}")]
     [InlineData("{root}/dydo/guides")]
@@ -104,6 +110,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check and graph resolved the same relative link to different documents")]
     [Trait("Job", "trap: #0187 check and graph resolved the same relative link to different documents")]
     [InlineData("a/source.md", "./sibling.md", "a/sibling.md")]
     [InlineData("a/source.md", "./_index.md", "a/_index.md")]
@@ -124,6 +131,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Fact]
+    [Feature("dydo.cli"), EndToEndTest, Contract("dydo-commands-utilities.md dydo help and dydo-commands.md (help lists every command the reference documents)")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo help and dydo-commands.md (help lists every command the reference documents)")]
     public void Help_ListsEveryDocumentedCommand()
     {

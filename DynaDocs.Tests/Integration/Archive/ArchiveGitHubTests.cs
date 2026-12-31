@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text;
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -40,6 +41,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
     ];
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (gh must establish complete eligibility; offline, failed or unsupported lookups retain the target)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (gh must establish complete eligibility; offline, failed or unsupported lookups retain the target)")]
     [MemberData(nameof(FailedLookups))]
     public async Task FailedOrUnsupportedLookup_KeepsTheTarget(string row)
@@ -82,6 +84,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (private only under closed-world authority: fork=false, forks_count=0, consistent visibility and identity; internal, private forks and private repositories with forks refuse)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (private only under closed-world authority: fork=false, forks_count=0, consistent visibility and identity; internal, private forks and private repositories with forks refuse)")]
     [MemberData(nameof(OutsideAuthority))]
     public async Task RepositoryOutsideClosedWorldAuthority_KeepsTheTarget(string row)
@@ -116,6 +119,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (open PR heads and bases are protected: the exact ref's head associations, into upstream and other forks too, and the repository's own head/base listings)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (open PR heads and bases are protected: the exact ref's head associations, into upstream and other forks too, and the repository's own head/base listings)")]
     [MemberData(nameof(OpenPullRequests))]
     public async Task OpenPullRequest_ProtectsTheBranch(string row)
@@ -141,6 +145,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (incomplete or error responses refuse)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (incomplete or error responses refuse)")]
     [MemberData(nameof(InconsistentPullRequests))]
     public async Task InconsistentPullRequest_KeepsTheTarget(string row)
@@ -158,6 +163,7 @@ public sealed class ArchiveGitHubTests : GitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (public, forks or not: complete head and own listings with no PR using the ref; private: closed-world authority; either is eligible)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (public, forks or not: complete head and own listings with no PR using the ref; private: closed-world authority; either is eligible)")]
     [MemberData(nameof(Proved))]
     public async Task CompleteEligibility_LetsTheRunProceed(string row)

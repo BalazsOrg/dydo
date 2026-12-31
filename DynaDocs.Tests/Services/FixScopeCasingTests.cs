@@ -2,11 +2,13 @@ namespace DynaDocs.Tests.Services;
 
 using DynaDocs.Tests.Docs;
 using DynaDocs.Utils;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class FixScopeCasingTests
 {
     [Fact]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment)), Trap("single-file fix rejected a final-sigma alias")]
     [Trait("Job", "trap: DYD-1825 single-file fix rejected a final-sigma alias")]
     public void FileScope_FinalSigmaSelectsTheStoredDocument()
     {
@@ -19,6 +21,7 @@ public sealed class FixScopeCasingTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment)), Trap("single-file fix admitted the Kelvin sign alongside kit.md")]
     [Trait("Job", "trap: DYD-1825 single-file fix admitted the Kelvin sign alongside kit.md")]
     public void FileScope_UppercaseKitSelectsOnlyTheAsciiFile()
     {
@@ -32,6 +35,7 @@ public sealed class FixScopeCasingTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), IntegrationTest(typeof(PathContainment)), Trap("applying single-file casing changes directory and corpus membership")]
     [Trait("Job", "trap: DYD-1828 applying single-file casing changes directory and corpus membership")]
     [InlineData("σ", "ς", false)]
     [InlineData("Kit", "KIT", true)]

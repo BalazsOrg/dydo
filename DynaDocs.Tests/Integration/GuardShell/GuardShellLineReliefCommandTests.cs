@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 sed qualifies with one s script, flags g p i I m M or a count, and options on its closed list")]
     [Trait("Job", "contract: guard-system-bash.md part 4 sed qualifies with one s script, flags g p i I m M or a count, and options on its closed list")]
     [InlineData("sed -i 's/$x/y/' notes.md")]
     [InlineData("sed -E -i 's/`x`/y/' notes.md")]
@@ -21,6 +24,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertAllowed("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 sed option clusters of -n -E -r -s -z -u may end in a bare -i")]
     [Trait("Job", "contract: guard-system-bash.md part 4 sed option clusters of -n -E -r -s -z -u may end in a bare -i")]
     [InlineData("sed -nEi 's/$x/y/p' notes.md > out.md")]
     [InlineData("sed -Ei 's/`x`/y/' notes.md > out.md")]
@@ -28,6 +32,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertAllowed("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 sed takes no -i backup suffix, no --in-place=SUFFIX and no other long option")]
     [Trait("Job", "contract: guard-system-bash.md part 4 sed takes no -i backup suffix, no --in-place=SUFFIX and no other long option")]
     [InlineData("sed -ni.bak 's/$x/y/' notes.md > out.md")]
     [InlineData("sed --in-place=.bak 's/$x/y/' notes.md > out.md")]
@@ -36,6 +41,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertUnverifiableWriteRefused("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 sed takes no backup suffix, no -e, -f, -l or other option, and no e or w flag")]
     [Trait("Job", "contract: guard-system-bash.md part 4 sed takes no backup suffix, no -e, -f, -l or other option, and no e or w flag")]
     [InlineData("sed -i.bak 's/$x/y/' notes.md")]
     [InlineData("sed -ibak 's/$x/y/' notes.md")]
@@ -54,6 +60,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertUnverifiableWriteRefused("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a sed script that runs or writes, or a backup suffix into .git")]
     [Trait("Job", "trap: DYD-422 review seats 1 and 4, a sed script that runs or writes, or a backup suffix into .git")]
     [InlineData("sed -i 's/x/$TARGET/e' notes.md")]
     [InlineData("sed -i '1e rm $TARGET' notes.md")]
@@ -67,6 +74,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertRefusedOnEveryAttempt("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 printf with no option and no %n qualifies")]
     [Trait("Job", "contract: guard-system-bash.md part 4 printf with no option and no %n qualifies")]
     [InlineData("Bash", "printf '%s %d\\n' '$HOME' 5 > notes.md")]
     [InlineData("Bash", "printf '$HOME' > notes.md")]
@@ -75,6 +83,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertAllowed(tool, command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 printf takes no option at all and no %n conversion")]
     [Trait("Job", "contract: guard-system-bash.md part 4 printf takes no option at all and no %n conversion")]
     [InlineData("printf -v x '%s' '$HOME' > notes.md")]
     [InlineData("printf -v'x' '%s' '$HOME' > notes.md")]
@@ -86,6 +95,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertUnverifiableWriteRefused("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("printf -v evaluates the subscript of the variable it assigns")]
     [Trait("Job", "trap: DYD-422 review seat 2, printf -v evaluates the subscript of the variable it assigns")]
     [InlineData("printf -v 'a[$(echo x > $OUT)]' '%s' x")]
     [InlineData("printf -v'a[$(echo x > $OUT)]' '%s' x")]
@@ -95,6 +105,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertRefusedOnEveryAttempt("Bash", command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 echo takes no word PowerShell reads as a parameter, so -n, -e and -E remove the relief")]
     [Trait("Job", "contract: guard-system-bash.md part 4 echo takes no word PowerShell reads as a parameter, so -n, -e and -E remove the relief")]
     [InlineData("Bash", "echo -n '$HOME' > notes.md")]
     [InlineData("Bash", "echo -e '$HOME' > notes.md")]
@@ -109,6 +120,7 @@ public sealed class GuardShellLineReliefCommandTests : LiteralDataCaseBase
         await AssertUnverifiableWriteRefused(tool, command);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 the line relief is for one sed, printf or echo only")]
     [Trait("Job", "contract: guard-system-bash.md part 4 the line relief is for one sed, printf or echo only")]
     [InlineData("tee notes.md '$HOME'")]
     [InlineData("cat '$HOME' > notes.md")]

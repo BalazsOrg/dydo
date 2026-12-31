@@ -28,6 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../../DynaDocs.Tests/DytestTags/*Attribute.cs" Link="DytestTags/%(Filename)%(Extension)" />
     <Using Include="Xunit" />
   </ItemGroup>
 

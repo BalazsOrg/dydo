@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Usage;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class UsageReturnTimeTests : IDisposable
 {
@@ -10,6 +12,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("the coordinator's rule of 23 December: back only when every window is reported, otherwise not before the latest reset among the spent windows, and not known when none reports a reset; trap:, where a reset that did not prove it was shown as the return")]
     [Trait("Job", "contract: DYD-1146 the coordinator's rule of 23 December: back only when every window is reported, otherwise not before the latest reset among the spent windows, and not known when none reports a reset; trap: DYD-3774 and DYD-3784, where a reset that did not prove it was shown as the return")]
     [InlineData("open", "open", "room now", null, null)]
     [InlineData("open", "spent", "no room, back 2026-12-23 15:00 UTC (in 3h)", "2026-12-23T15:00:00Z", null)]
@@ -51,6 +54,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     private const string NotKnown = """{"seven_day":{"utilization":40,"resets_at":"2026-12-24T12:00:00Z"},"five_hour":{"utilization":100,"resets_at":null}}""";
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("the provider line, and --json's backAt and notBefore for the provider, give the earliest of its accounts' times in that account's words; trap: it said not known while one of its accounts proved a return")]
     [Trait("Job", "contract: DYD-1146 the provider line, and --json's backAt and notBefore for the provider, give the earliest of its accounts' times in that account's words; trap: DYD-3793 it said not known while one of its accounts proved a return")]
     [InlineData(NotBefore28, NotBefore26, "not before 2026-12-26 12:00 UTC (in 3d)", null, "2026-12-26T12:00:00Z")]
     [InlineData(Back28, NotBefore26, "not before 2026-12-26 12:00 UTC (in 3d)", null, "2026-12-26T12:00:00Z")]
@@ -68,6 +72,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("a cooldown counts as one more block: with every window known the account is back when the last block ends, and a cooldown with no end proves no return")]
     [Trait("Job", "contract: DYD-3785 a cooldown counts as one more block: with every window known the account is back when the last block ends, and a cooldown with no end proves no return")]
     [InlineData("open", "2026-12-23T14:30:00Z", "claude: no room, back 2026-12-23 14:30 UTC (in 2h 30m)")]
     [InlineData("spent", "2026-12-23T14:30:00Z", "claude: no room, back 2026-12-23 15:00 UTC (in 3h)")]
@@ -83,6 +88,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, an account the proxy is cooling down has no room; the cooldown's end is shown as that, and is no return time while the usage is not reported")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, an account the proxy is cooling down has no room; the cooldown's end is shown as that, and is no return time while the usage is not reported")]
     [InlineData("2026-12-23T14:30:00Z", "claude 1: no room, return time not known; cooling down until 2026-12-23 14:30 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
     [InlineData("2026-12-23T14:29:59.123456789Z", "claude 1: no room, return time not known; cooling down until 2026-12-23 14:29 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
@@ -97,6 +103,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("--json says of a cooldown what the text says: whether the account is cooling down, and the proxy's time only when it is")]
     [Trait("Job", "contract: DYD-3795 --json says of a cooldown what the text says: whether the account is cooling down, and the proxy's time only when it is")]
     [InlineData(true, "2026-12-23T14:30:00Z", "2026-12-23T14:30:00Z")]
     [InlineData(true, "", null)]

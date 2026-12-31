@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class DenylistReadingTests : DangerousCaseBase
 {
@@ -9,6 +11,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     public static TheoryData<string, string> EveryCallerRows() => Rows(EveryCaller, AnyShellDangers);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md and guard-system-hook.md a dangerous command blocks for every caller even when it names no local file, on every try")]
     [Trait("Job", "contract: guard-system-denylist.md and guard-system-hook.md a dangerous command blocks for every caller even when it names no local file, on every try")]
     [MemberData(nameof(EveryCallerRows))]
     public async Task DangerousCommand_IsRefusedForEveryCaller(string lane, string command)
@@ -19,6 +22,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md the dangerous rules are evaluated before nudges or path analysis")]
     [Trait("Job", "contract: guard-system-denylist.md the dangerous rules are evaluated before nudges or path analysis")]
     [InlineData("Bash", "git push --force origin feature/x && cat .env")]
     [InlineData("Worker", "git push --force origin feature/x && cat .env")]
@@ -36,6 +40,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 the dangerous rules cannot be configured away")]
     [Trait("Job", "contract: guard-system-bash.md part 1 the dangerous rules cannot be configured away")]
     [InlineData("notice")]
     [InlineData("warn")]
@@ -50,6 +55,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md a command-shaped rule matches at command position, so wrappers, assignments and keywords need no list")]
     [Trait("Job", "contract: guard-system-denylist.md a command-shaped rule matches at command position, so wrappers, assignments and keywords need no list")]
     [InlineData("/usr/bin/dd if=x of=/dev/loop0")]
     [InlineData("echo ok;dd if=x of=/dev/loop0")]
@@ -83,6 +89,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a rule skipped because its word is spelled with the Kelvin sign for k would let the command through")]
     [Trait("Job", "trap: DYD-2091 a rule skipped because its word is spelled with the Kelvin sign for k would let the command through")]
     [InlineData("m\u212Afs.ext4 disk.img")]
     [InlineData("security dump-\u212Aeychain")]
@@ -94,6 +101,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md a quote starts a command only after -c or ssh; known disk targets and a command after whitespace in quoted prose still block")]
     [Trait("Job", "contract: guard-system-denylist.md a quote starts a command only after -c or ssh; known disk targets and a command after whitespace in quoted prose still block")]
     [InlineData("bash -c 'dd if=x of=/dev/loop0'")]
     [InlineData("sh -c \"dd if=x of=/dev/loop0\"")]
@@ -114,6 +122,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md a quote opens no command elsewhere, and a name that only contains a command word is no command")]
     [Trait("Job", "contract: guard-system-denylist.md a quote opens no command elsewhere, and a name that only contains a command word is no command")]
     [InlineData("echo 'dd if=x of=/dev/loop0'")]
     [InlineData("grep 'dd if=x of=/dev/mapper/vg-root' README.md")]
@@ -129,6 +138,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md pass or gopass with a subcommand, a flag or one name is refused where a command line runs it")]
     [Trait("Job", "contract: guard-system-denylist.md pass or gopass with a subcommand, a flag or one name is refused where a command line runs it")]
     [InlineData("pass show prod/aws")]
     [InlineData("pass -c github")]
@@ -164,6 +174,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     ];
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md a heredoc body, a Python pass statement, a quoted grep PASS pattern and prose saying pass are no password-store access")]
     [Trait("Job", "contract: guard-system-denylist.md a heredoc body, a Python pass statement, a quoted grep PASS pattern and prose saying pass are no password-store access")]
     [MemberData(nameof(PasswordStoreLookAlikes))]
     public async Task PassInDataOrProse_IsAllowed(string command)
@@ -174,6 +185,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md a PR body saying pass is no password-store access; trap: a PR body holding pass was refused as password-store access")]
     [Trait("Job", "contract: guard-system-denylist.md a PR body saying pass is no password-store access; trap: DYD-294 a PR body holding pass was refused as password-store access")]
     [InlineData("gh pr create --title x --body \"Keeps the vectors password-blind.\npass blind\"")]
     [InlineData("gh pr create --body \"Summary\npass the lease to the captain\"")]
@@ -194,6 +206,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md a line that cannot be read for certain (an unbalanced quote, a pipe into a shell) keeps the text's verdict")]
     [Trait("Job", "contract: guard-system-denylist.md a line that cannot be read for certain (an unbalanced quote, a pipe into a shell) keeps the text's verdict")]
     [InlineData("echo 'x; pass show y' | bash")]
     [InlineData("echo 'x; pass show y' | sh")]
@@ -207,6 +220,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md generic git reset and git clean are excluded from the list")]
     [Trait("Job", "contract: guard-system-denylist.md generic git reset and git clean are excluded from the list")]
     [InlineData("git reset --hard HEAD~1")]
     [InlineData("git clean -fdx")]
@@ -219,6 +233,7 @@ public sealed class DenylistReadingTests : DangerousCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md the existing path guard still evaluates the operations a git reset or git clean line extracts")]
     [Trait("Job", "contract: guard-system-denylist.md the existing path guard still evaluates the operations a git reset or git clean line extracts")]
     public async Task GenericResetOrClean_StillMeetsThePathChecks()
     {

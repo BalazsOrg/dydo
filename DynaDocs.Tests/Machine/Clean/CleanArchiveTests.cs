@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using System.Text.Json;
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -12,6 +13,7 @@ public sealed class CleanArchiveTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
     public void UncommittedWork_IsArchived_AndTheRestoreRecipeBringsItBack()
     {
@@ -60,6 +62,7 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("archiving copied a linked folder from outside the tree, and deleting the tree followed a link into its target")]
     [Trait("Job", "trap: DYD-362 archiving copied a linked folder from outside the tree, and deleting the tree followed a link into its target")]
     public void LinksInTheTree_AreRecordedNotFollowed_AndTheirTargetsSurvive()
     {
@@ -85,6 +88,7 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, ignored evidence under <root>/agents/ is archived for the root dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo; blocker 1, build output (bin, obj, node_modules, .vs, any case) need not be, and the line counts the skipped build output")]
     [InlineData("dydo", null, null)]
     [InlineData("docs", """{"structure":{"root":"docs"}}""", null)]
     [InlineData("notes", null, """{"structure":{"root":"./notes"}}""")]
@@ -115,6 +119,7 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
     public void EvidenceUnderThreeDifferentRootsAtOnce_IsAllArchived()
     {
@@ -138,6 +143,7 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a dydo.json committed as marked UTF-16 was refused at HEAD though the working tree's copy of it was read")]
     [Trait("Job", "trap: DYD-4698 a dydo.json committed as marked UTF-16 was refused at HEAD though the working tree's copy of it was read")]
     public void AUtf16ConfigAtHead_NamesItsEvidenceRoot()
     {
@@ -155,6 +161,7 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a failed archive must remove nothing: no unlinking, no removal, no prune, the branch kept, and the line says failed")]
     [Trait("Job", "trap: DYD-362 a failed archive must remove nothing: no unlinking, no removal, no prune, the branch kept, and the line says failed")]
     public void AnArchiveThatCannotBeWritten_RemovesNothing()
     {
@@ -183,6 +190,7 @@ public sealed class CleanArchiveTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("pruning followed a link out of the archive; when <git common dir>/dydo, the archive's .uncommitted folder or the former clean-archive is a link nothing is archived, pruned or listed, and the run says archive not pruned with exit 2")]
     [InlineData(".uncommitted")]
     [InlineData("clean-archive")]
     [InlineData("dydo")]

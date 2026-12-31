@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ArchiveGuardTests : GuardHookCaseBase
@@ -57,6 +58,7 @@ public sealed class ArchiveGuardTests : GuardHookCaseBase
         "git worktree add ../tree topic");
 
     [Theory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md Archive-before-delete guard (archive, list and restore pass for agents and subagents)")]
     [Trait("Job", "contract: guard-system-enforcement.md Archive-before-delete guard (archive, list and restore pass for agents and subagents)")]
     [MemberData(nameof(ArchiveCommands))]
     public async Task ArchiveCommands_Pass(string lane, string command)
@@ -69,6 +71,7 @@ public sealed class ArchiveGuardTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md Archive-before-delete guard (raw deletion forms refused with an archive command hint)")]
     [Trait("Job", "contract: guard-system-enforcement.md Archive-before-delete guard (raw deletion forms refused with an archive command hint)")]
     [MemberData(nameof(RawDeletions))]
     public async Task RawDeletion_IsRefusedWithAnArchiveHint(string lane, string command)
@@ -82,6 +85,7 @@ public sealed class ArchiveGuardTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md Archive-before-delete guard (nonforced git branch -d stays allowed; twins: the same verbs without a deletion form)")]
     [Trait("Job", "contract: guard-system-enforcement.md Archive-before-delete guard (nonforced git branch -d stays allowed; twins: the same verbs without a deletion form)")]
     [MemberData(nameof(NonDeletions))]
     public async Task NonforcedDelete_AndTheSameVerbsWithoutDeletion_Pass(string lane, string command)

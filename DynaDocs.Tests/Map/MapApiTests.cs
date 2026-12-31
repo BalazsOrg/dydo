@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
+using Dytest.TestTags;
 using static LinearJson;
 
 public sealed class MapApiTests : IDisposable
@@ -42,6 +43,7 @@ public sealed class MapApiTests : IDisposable
         [.. answer.Json.GetProperty(list).EnumerateArray().Select(item => item.GetProperty("name").GetString()!)];
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map GET /api/teams (every team across pages, sorted by name, read afresh)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map GET /api/teams (every team across pages, sorted by name, read afresh)")]
     public async Task Teams_ListsEveryTeam_SortedByName_ReadAfresh()
     {
@@ -66,6 +68,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map GET /api/projects?team= (the team's Projects across pages, sorted by name, read afresh, with status and dates or null)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map GET /api/projects?team= (the team's Projects across pages, sorted by name, read afresh, with status and dates or null)")]
     public async Task Projects_ListTheTeamsProjects_SortedByName_ReadAfresh_WithStatusAndDates()
     {
@@ -98,6 +101,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) missing_parameter 400, before any Linear request")]
     [Trait("Job", "contract: plan API contract (b995a19) missing_parameter 400, before any Linear request")]
     [InlineData("/api/projects")]
     [InlineData("/api/projects?team=")]
@@ -112,6 +116,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) not_found 404 for a team or Project Linear lacks")]
     [Trait("Job", "contract: plan API contract (b995a19) not_found 404 for a team or Project Linear lacks")]
     [InlineData("/api/projects?team=nope", """{"data":{"team":null}}""")]
     [InlineData("/api/graph?project=nope", NoProjectAnswer)]
@@ -126,6 +131,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map, DR 052 §1 (/api/graph reads Linear afresh on every request)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map, DR 052 §1 (/api/graph reads Linear afresh on every request)")]
     public async Task Graph_ReadsLinearAfresh_OnEveryRequest()
     {
@@ -145,6 +151,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Trap("Linear rejects a personal key sent with the Bearer scheme, so the key goes bare")]
     [Trait("Job", "trap: DYD-264 Linear rejects a personal key sent with the Bearer scheme, so the key goes bare")]
     public async Task EveryLinearRequest_CarriesTheKeyBare_AsAQuery()
     {
@@ -173,6 +180,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 §3 (the key never reaches the browser, on any successful answer either)")]
     [Trait("Job", "contract: DR 052 §3 (the key never reaches the browser, on any successful answer either)")]
     public async Task NoSuccessfulAnswer_CarriesTheKey()
     {
@@ -200,6 +208,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) error codes; DR 052 §3 (a Linear failure is named, the key never reaches the browser)")]
     [Trait("Job", "contract: plan API contract (b995a19) error codes; DR 052 §3 (a Linear failure is named, the key never reaches the browser)")]
     [InlineData(400, RejectedKey, HttpStatusCode.BadGateway, "linear_auth")]
     [InlineData(200, RejectedKey, HttpStatusCode.BadGateway, "linear_auth")]
@@ -225,6 +234,7 @@ public sealed class MapApiTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("plan API contract (b995a19) linear_error 502 when Linear cannot be reached")]
     [Trait("Job", "contract: plan API contract (b995a19) linear_error 502 when Linear cannot be reached")]
     public async Task AnUnreachableLinear_IsALinearError()
     {

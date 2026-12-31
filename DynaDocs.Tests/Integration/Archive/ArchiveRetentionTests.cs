@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ArchiveRetentionTests : ArchiveCaseBase
@@ -11,6 +12,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     private static readonly DateTimeOffset Created = new(2026, 2, 14, 23, 30, 0, TimeSpan.FromHours(-5));
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (explicit UTC creation and expiry 30 calendar days apart, listed)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (explicit UTC creation and expiry 30 calendar days apart, listed)")]
     public async Task Entry_ExpiresThirtyCalendarDaysAfterItsUtcCreation()
     {
@@ -29,6 +31,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (only real archive runs purge, only complete entries strictly past expiry; list, restore, help, dry-run and refusals never purge)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (only real archive runs purge, only complete entries strictly past expiry; list, restore, help, dry-run and refusals never purge)")]
     public async Task OnlyARealArchiveRun_PurgesAnEntry_AndOnlyStrictlyPastItsExpiry()
     {
@@ -57,6 +60,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("archive branch and archive worktree purged first, so a run that then refused had already removed entries")]
     [Trait("Job", "trap: DYD-3831 archive branch and archive worktree purged first, so a run that then refused had already removed entries")]
     public async Task ARunThatRefusesLate_PurgesNothing()
     {
@@ -76,6 +80,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (malformed and incomplete entries are retained, with a diagnostic, by a purging run)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (malformed and incomplete entries are retained, with a diagnostic, by a purging run)")]
     public async Task MalformedAndIncompleteEntries_SurviveAPurgingRun()
     {
@@ -103,6 +108,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (a linked archive root or entry fails closed: nothing behind the link is read, listed, restored or purged)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a linked archive root or entry fails closed: nothing behind the link is read, listed, restored or purged)")]
     [InlineData("root")]
     [InlineData("entry")]
@@ -136,6 +142,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (a corrupt or empty bundle cannot restore refs and the damaged entry survives expiry)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a corrupt or empty bundle cannot restore refs and the damaged entry survives expiry)")]
     [InlineData("corrupt")]
     [InlineData("empty")]
@@ -156,6 +163,7 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (a traversal path cannot restore refs or files and the damaged entry survives expiry)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a traversal path cannot restore refs or files and the damaged entry survives expiry)")]
     public async Task ManifestPathClimbingOutOfTheWorktree_FailsTheRestore()
     {

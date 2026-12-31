@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text.RegularExpressions;
+using Dytest.TestTags;
 
 public sealed class CheckCommandTests
 {
@@ -12,6 +13,7 @@ public sealed class CheckCommandTests
     private const string UnknownType = "---\narea: guides\ntype: runbok\n---\n" + Body;
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check exit 0 (a project dydo init scaffolds has no errors)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check exit 0 (a project dydo init scaffolds has no errors)")]
     public void AFreshlyInitialisedProject_PassesCheck()
     {
@@ -21,6 +23,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check <path> (absolute or cwd-relative; links resolve against the whole tree, findings come only from the path; outside the docs tree or missing is exit 2)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check <path> (absolute or cwd-relative; links resolve against the whole tree, findings come only from the path; outside the docs tree or missing is exit 2)")]
     [InlineData("dydo/guides", 1, "./missing.md", "gone.md")]
     [InlineData("{root}/dydo/guides", 1, "./missing.md", "gone.md")]
@@ -47,6 +50,7 @@ public sealed class CheckCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check <path> (a link from inside the path to a doc outside it resolves against the whole tree)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check <path> (a link from inside the path to a doc outside it resolves against the whole tree)")]
     public void AScopedLink_ResolvesOutsideTheScope()
     {
@@ -60,6 +64,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check --root (the project containing <dir> or a file in it; a --root in no dydo project is exit 2; <path> stays cwd-relative)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check --root (the project containing <dir> or a file in it; a --root in no dydo project is exit 2; <path> stays cwd-relative)")]
     [InlineData(1, "gone.md", "--root", "{other}")]
     [InlineData(1, "gone.md", "--root", "{other}/dydo/guides")]
@@ -92,6 +97,7 @@ public sealed class CheckCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("the heading of the errors went to stderr and their files and lines to stdout, so a saved report had them apart")]
     [Trait("Job", "trap: DYD-5068 the heading of the errors went to stderr and their files and lines to stdout, so a saved report had them apart")]
     public void AReportOnStdout_HasEachHeadingAboveItsFilesAndLines()
     {
@@ -122,6 +128,7 @@ public sealed class CheckCommandTests
         @"(?:(?<![\w.-])knowledge/|(?<![\w./-]))index\.md(?![\w/-]|\.\w)");
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a configured root without index.md was skipped, so check passed on no docs or a legacy docs/, or called the configured folder outside the docs tree")]
     [Trait("Job", "trap: DYD-5061 a configured root without index.md was skipped, so check passed on no docs or a legacy docs/, or called the configured folder outside the docs tree")]
     [InlineData(false, null)]
     [InlineData(false, "knowledge/guides")]
@@ -141,6 +148,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a configured root that did not exist was forgotten, so check passed on nothing or on an unrelated docs")]
     [Trait("Job", "trap: DYD-5108 a configured root that did not exist was forgotten, so check passed on nothing or on an unrelated docs/")]
     [InlineData(false, false, null)]
     [InlineData(true, false, null)]
@@ -163,6 +171,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Edge("a dydo.json that names no root, in a project without dydo/, keeps the legacy discovery and gets no new error")]
     [Trait("Job", "edge: DYD-5108 a dydo.json that names no root, in a project without dydo/, keeps the legacy discovery and gets no new error")]
     [InlineData("")]
     [InlineData("\"structure\":{},")]
@@ -178,6 +187,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("configuration.md structure.root (an indexed root is the docs tree, with or without a legacy docs/ beside it)")]
     [Trait("Job", "contract: configuration.md structure.root (an indexed root is the docs tree, with or without a legacy docs/ beside it)")]
     [InlineData(false, null)]
     [InlineData(false, "knowledge/guides")]
@@ -196,6 +206,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("with no dydo.json at or above the project, check still discovers a legacy docs")]
     [Trait("Job", "contract: DYD-5061 with no dydo.json at or above the project, check still discovers a legacy docs/")]
     [InlineData(null)]
     [InlineData("docs/guides")]
@@ -214,6 +225,7 @@ public sealed class CheckCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check (validates dydo.json itself; config errors count toward exit 1)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check (validates dydo.json itself; config errors count toward exit 1)")]
     public void AConfigError_IsExitOne()
     {
@@ -225,6 +237,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("files-off-limits.md and dydo-commands-core.md dydo check (validates the off-limits file; literal paths must exist; a finding there is a warning)")]
     [Trait("Job", "contract: files-off-limits.md and dydo-commands-core.md dydo check (validates the off-limits file; literal paths must exist; a finding there is a warning)")]
     [InlineData(OffLimitsHead + "```\n.env*\n```\n", null)]
     [InlineData(OffLimitsHead + "```\n.env*\nconfig/missing.json\n```\n", "config/missing.json")]
@@ -243,6 +256,7 @@ public sealed class CheckCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an unclosed fence in the off-limits file silently dropped the patterns after it; check must fail with exit 1")]
     [Trait("Job", "trap: DYD-1580 an unclosed fence in the off-limits file silently dropped the patterns after it; check must fail with exit 1")]
     public void AnUnclosedFenceInTheOffLimitsFile_IsAnError()
     {
@@ -255,6 +269,7 @@ public sealed class CheckCommandTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check <path> (findings come only from the path, so the off-limits file at the root is not reported)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo check <path> (findings come only from the path, so the off-limits file at the root is not reported)")]
     public void AScopedCheck_DoesNotReportTheOffLimitsFile()
     {
@@ -268,6 +283,7 @@ public sealed class CheckCommandTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("configuration.md scanExclude (a listed folder is not documentation; _system/.local/ and agents/ are excluded even when the config drops them)")]
     [Trait("Job", "contract: configuration.md scanExclude (a listed folder is not documentation; _system/.local/ and agents/ are excluded even when the config drops them)")]
     [InlineData(DocsCase.Config, "agents/workspace/Scratch Notes.md", 0, null)]
     [InlineData(DocsCase.Config, "_system/.local/worktrees/foo/Bar.md", 0, null)]
@@ -287,6 +303,7 @@ public sealed class CheckCommandTests
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("on a case-sensitive filesystem a scope naming dydo/guides also checked its case twin dydo/Guides")]
     [Trait("Job", "trap: DYD-1744 on a case-sensitive filesystem a scope naming dydo/guides also checked its case twin dydo/Guides")]
     public void AScope_SkipsItsCaseTwin()
     {
@@ -302,6 +319,7 @@ public sealed class CheckCommandTests
     }
 
     [SkippableFact]
+    [Feature("dydo.casefold"), EndToEndTest, Trap("on a case-folding volume a scope spelled in another case named no folder")]
     [Trait("Job", "trap: DYD-1810 on a case-folding volume a scope spelled in another case named no folder")]
     public void AScopeSpelledInAnotherCase_ChecksTheStoredFolder()
     {
@@ -315,6 +333,7 @@ public sealed class CheckCommandTests
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("off Windows a scope under a folder whose name holds a backslash selected none of its docs")]
     [Trait("Job", "trap: DYD-1810 off Windows a scope under a folder whose name holds a backslash selected none of its docs")]
     public void AScopeWithABackslashInItsName_ChecksItsDocs()
     {

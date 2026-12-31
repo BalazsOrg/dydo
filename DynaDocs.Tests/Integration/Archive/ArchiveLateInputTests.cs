@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -13,6 +14,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     private string Attributes => Path.Combine(TestDir, ".git", "info", "attributes");
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (a shared exclude or attributes change at a later step retains every target, even with the status unchanged; trap: ChangedCommonInput)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a shared exclude or attributes change at a later step retains every target, even with the status unchanged; trap: DYD-1133 ChangedCommonInput)")]
     [InlineData("exclude", "before-copy", true)]
     [InlineData("attributes", "before-proof", true)]
@@ -34,6 +36,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("the old StatCleanEntryStaleUnderRemovedAttributes row (a reconstruction the proof cannot reproduce refuses before anything is published)")]
     [Trait("Job", "trap: the old StatCleanEntryStaleUnderRemovedAttributes row (a reconstruction the proof cannot reproduce refuses before anything is published)")]
     public async Task AReconstructionThatDiffers_RefusesBeforePublishing()
     {
@@ -61,6 +64,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (proof must succeed before publication or deletion)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (proof must succeed before publication or deletion)")]
     [InlineData("git-inputs")]
     [InlineData("commits.bundle")]
@@ -89,6 +93,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (damage after verification retains the published entry and every target)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (damage after verification retains the published entry and every target)")]
     [InlineData("git-inputs")]
     [InlineData("files")]
@@ -114,6 +119,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("FinalSnapshotRecheck (a change to the worktree root mode alone prevents its removal)")]
     [Trait("Job", "trap: FinalSnapshotRecheck (a change to the worktree root mode alone prevents its removal)")]
     public async Task RootModeChangedBeforeRemoval_KeepsTheWorktreeAndBranch()
     {
@@ -138,6 +144,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("FinalSnapshotRecheck (a new branch log entry with no new tip prevents the next deletion)")]
     [Trait("Job", "trap: FinalSnapshotRecheck (a new branch log entry with no new tip prevents the next deletion)")]
     [InlineData("before-worktree-delete")]
     [InlineData("before-local-delete")]
@@ -159,6 +166,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (the index alone, or the per-worktree history alone, changed before deletion retains every target)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (the index alone, or the per-worktree history alone, changed before deletion retains every target)")]
     [InlineData("index version only")]
     [InlineData("a new per-worktree ref")]
@@ -181,6 +189,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (a worktree that becomes busy before its removal is retained, with the branch)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a worktree that becomes busy before its removal is retained, with the branch)")]
     public async Task AWorktreeThatBecomesBusy_IsRetained()
     {
@@ -198,6 +207,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (a branch checked out before its deletion is retained)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (a branch checked out before its deletion is retained)")]
     public async Task ABranchCheckedOutBeforeItsDeletion_IsRetained()
     {
@@ -213,6 +223,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("the old ChangedRestoreInputs row (a shared input changed after the restore's own checks refuses before any ref, and is not rewritten)")]
     [Trait("Job", "trap: DYD-1133, the old ChangedRestoreInputs row (a shared input changed after the restore's own checks refuses before any ref, and is not rewritten)")]
     [InlineData("exclude")]
     [InlineData("attributes")]
@@ -235,6 +246,7 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("a competing archive or restore in a different checkout sharing the same store must wait for the holder to finish")]
     [Trait("Job", "contract: DYD-1029 (a competing archive or restore in a different checkout sharing the same store must wait for the holder to finish)")]
     [InlineData("before-delete")]
     [InlineData("before-restore")]

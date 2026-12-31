@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Utils;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class CheckFullFoldScopeTests
 {
     [SkippableFact]
+    [Feature("dydo.casefold"), EndToEndTest, Trap("check drops a directory when the volume accepts STRASSE for Straße")]
     [Trait("Job", "trap: DYD-1821 check drops a directory when the volume accepts STRASSE for Straße")]
     public void Check_ExplicitDirectory_FullFoldAliasSelectsOnlyTheStoredGuide()
     {

@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -17,6 +18,7 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("work in a submodule that its own git status and remote-tracking refs do not show went with the worktree without a word")]
     [InlineData("an edit hidden by assume-unchanged", Changes)]
     [InlineData("a new file while it is marked inactive", Changes)]
     [InlineData("a pushed branch that is gone from the remote", "submodule lib " + Lost)]
@@ -49,6 +51,7 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a clone inside that was set to read its files from another place counted as clean, and a file in it went with the worktree without a word")]
     [InlineData("core.worktree")]
     [InlineData("core.bare")]
     [InlineData("commondir")]
@@ -78,6 +81,7 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("refs that are copies of what a remote holds counted as work, so a run that was killed refused the worktree from then on")]
     [InlineData("a run killed while it asked left what it had fetched")]
     [InlineData("git maintenance fetched ahead")]
     [InlineData("only a tag of the remote reaches its branch")]
@@ -114,6 +118,7 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a submodule's own .env and ignored folders went with the worktree and no line named them")]
     [Trait("Job", "trap: DYD-4001 blocker 1, a submodule's own .env and ignored folders went with the worktree and no line named them")]
     public void WhatASubmoduleIgnores_IsNamedAsNotKept()
     {
@@ -142,6 +147,7 @@ public sealed class CleanInnerRepositoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the line about a silent remote told to remove a git directory outside the worktree, which would have kept the commits")]
     [Trait("Job", "trap: DYD-3837, the line about a silent remote told to remove a git directory outside the worktree, which would have kept the commits")]
     public void AGitDirectoryThatStays_IsNotNamedForRemoval()
     {

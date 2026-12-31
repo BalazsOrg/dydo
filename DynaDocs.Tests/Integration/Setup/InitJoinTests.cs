@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class InitJoinTests : SetupCaseBase
 {
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join: writes the selected hosts' files and records the integration, without re-scaffolding or overwriting the tree")]
     [InlineData("claude", ".claude/settings.json", "claude")]
     [InlineData("codex", ".codex/hooks.json", "codex")]
     [InlineData("all", ".codex/config.toml", "codex")]
@@ -25,6 +27,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("issue 0300: a joined second host replaced the first in dydo.json")]
     [InlineData("claude", "codex")]
     [InlineData("codex", "claude")]
     [Trait("Job", "trap: issue 0300: a joined second host replaced the first in dydo.json")]
@@ -42,6 +45,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: a conflicting managed value stops --join before it writes anything, the entry point and a generated CLAUDE.md included")]
     [InlineData(".codex/config.toml", "[agents]\nmax_depth = 1\n")]
     [InlineData(".claude/settings.json", "{ \"env\": { \"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH\": \"1\" } }")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: a conflicting managed value stops --join before it writes anything, the entry point and a generated CLAUDE.md included")]
@@ -59,6 +63,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join writes the selected hosts' rows: on a fresh clone, the committed Claude guard, spawn depth and memory off")]
     [Trait("Job", "contract: dydo-commands-core.md --join writes the selected hosts' rows: on a fresh clone, the committed Claude guard, spawn depth and memory off")]
     public async Task JoinClaude_OnAFreshClone_InstallsTheClaudeSettings()
     {
@@ -74,6 +79,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join writes the selected hosts' rows: on a fresh clone, the Codex guard, agent capacity and memories off")]
     [Trait("Job", "contract: dydo-commands-core.md --join writes the selected hosts' rows: on a fresh clone, the Codex guard, agent capacity and memories off")]
     public async Task JoinCodex_OnAFreshClone_InstallsTheCodexSettings()
     {
@@ -89,6 +95,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: --join records the integration in dydo.json, keeping its text (mark, line endings, unknown keys)")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: --join records the integration in dydo.json, keeping its text (mark, line endings, unknown keys)")]
     public async Task JoinRecordingAnIntegration_KeepsTheConfigText()
     {
@@ -107,6 +114,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join records the integration in dydo.json: joining all records both hosts, so validate still checks the Claude guard")]
     [Trait("Job", "contract: dydo-commands-core.md --join records the integration in dydo.json: joining all records both hosts, so validate still checks the Claude guard")]
     public async Task JoiningAll_RecordsBothHosts()
     {
@@ -120,6 +128,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join targets an already-initialized project: outside one it is refused and writes nothing")]
     [Trait("Job", "contract: dydo-commands-core.md --join targets an already-initialized project: outside one it is refused and writes nothing")]
     public async Task JoinOutsideAProject_IsRefused_AndWritesNothing()
     {
@@ -130,6 +139,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join: writes the entry point when it is missing")]
     [Trait("Job", "contract: dydo-commands-core.md --join: writes the entry point when it is missing")]
     public async Task Join_WritesAMissingEntryPoint()
     {
@@ -142,6 +152,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join and configuration.md dydoVersion: --join leaves dydoVersion alone and never adds it")]
     [InlineData("0.9.0")]
     [InlineData(null)]
     [Trait("Job", "contract: dydo-commands-core.md --join and configuration.md dydoVersion: --join leaves dydoVersion alone and never adds it")]
@@ -159,6 +170,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("carried: dydo init claude --join refuses settings that are not valid JSON, not an object, or have a non-object hooks or non-array PreToolUse, and leaves them as they are")]
     [InlineData("{ \"hooks\": ")]
     [InlineData("[]")]
     [InlineData("{ \"hooks\": [] }")]
@@ -176,6 +188,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md init host table: dydo rewrites .codex/rules/dydo.rules on every init and --join")]
     [Trait("Job", "contract: dydo-commands-core.md init host table: dydo rewrites .codex/rules/dydo.rules on every init and --join")]
     public async Task Join_RewritesTheCodexRules()
     {
@@ -189,6 +202,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: a file with nothing to change is not written")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: a file with nothing to change is not written")]
     public async Task ARerunWithNothingToChange_WritesNoHostFile()
     {
@@ -206,6 +220,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: claude and --join remove a CLAUDE.md equal to AGENTS.md")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: claude and --join remove a CLAUDE.md equal to AGENTS.md")]
     public async Task Join_RemovesACopyOfTheEntryPoint()
     {
@@ -220,6 +235,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [PosixFact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: --join appends a dydo completions line to the shell profile it detects")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: --join appends a dydo completions line to the shell profile it detects")]
     public async Task Join_AppendsTheCompletionLineToTheDetectedProfile()
     {
@@ -232,6 +248,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("getting-started.md step 2: --join keeps both skill projection lines and adds the local settings line to .gitignore")]
     [Trait("Job", "contract: getting-started.md step 2: --join keeps both skill projection lines and adds the local settings line to .gitignore")]
     public async Task Join_KeepsTheGitignoreRows()
     {

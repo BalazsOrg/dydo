@@ -3,10 +3,12 @@ namespace DynaDocs.Tests.StackRecords;
 using System.Diagnostics;
 using System.Globalization;
 using Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class DotnetMemberOrderFixTimeoutTests
 {
     [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("timeout stops the formatter and its child and drains both streams before cleanup")]
     [Trait("Job", "contract: DYD-3287, timeout stops the formatter and its child and drains both streams before cleanup")]
     public async Task TimeoutLeavesNoWorkerAndReportsBothStreams()
     {

@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
 using Markdig;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
@@ -14,6 +15,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     private readonly DocsCase _project = new();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     [InlineData(@"C:\", "")]
     [InlineData(@"C:\", "#details")]
     [InlineData(@"C:\\", "#details")]
@@ -45,6 +47,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     [InlineData("\n", "~~~")]
     [InlineData("\r\n", "~~~")]
     [InlineData("\n", "```")]
@@ -68,6 +71,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     public void Fix_LeavesTheSameWikilinkInsideMetadataAndCodeUntouched()
     {
         var header = Metadata.Replace("[metadata](./hidden.md)", "[[target]]");
@@ -80,6 +84,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     public void Check_AnchorsAndRelatedSectionsStartAfterYaml()
     {
         _project.Write("guides/target.md", Metadata + "## Details\n");
@@ -91,6 +96,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     [InlineData("dydo/../other/start.md")]
     [InlineData("x/../dydo/../other/start.md")]
     [InlineData("./x/y/../../dydo/guides/../../other/start.md")]
@@ -105,6 +111,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     public void Graph_DistinctProjectFolderCannotClaimTheDocsRelativeName()
     {
         var other = Path.Combine(_project.Root, "Dydo");
@@ -119,6 +126,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [SkippableFact]
+    [Feature("dydo.casefold"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     public void Graph_ConfiguredRootIsAnAliasForTheStoredProjectFolder()
     {
         var stored = Path.Combine(_project.Root, "Dydo");
@@ -136,6 +144,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     [InlineData("Project/future-features/idea.md", "project/future-features/idea.md", "FutureFeatures require")]
     [InlineData("understand/About.md", "understand/about.md", "About.md is not customized")]
     [InlineData("nested/Understand/architecture.md", "nested/understand/architecture.md", "Architecture.md is not customized")]
@@ -156,6 +165,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     public void Graph_ExcludesTheRealAgentWorkspace()
     {
         _project.Write("agents/workspace/topic.md", Guide);
@@ -164,6 +174,7 @@ public sealed class DocumentBoundaryTests(ITestOutputHelper output) : IDisposabl
     }
 
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rendered labels, YAML fences and alternate spellings changed document identity")]
     public void Graph_RetainsALiteralBackslashWorkspaceOnceSelected()
     {
         Skip.If(OperatingSystem.IsWindows(), "Backslash is a separator here.");

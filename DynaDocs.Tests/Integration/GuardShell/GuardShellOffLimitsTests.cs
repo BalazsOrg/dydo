@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
 {
@@ -37,6 +39,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 5 every read, write, delete, copy, move and permission change a shell command names is checked on its own, and a chain cannot smuggle a path past it; guard-system-paths.md off-limits blocks every operation, read included")]
     [Trait("Job", "contract: guard-system-bash.md part 5 every read, write, delete, copy, move and permission change a shell command names is checked on its own, and a chain cannot smuggle a path past it; guard-system-paths.md off-limits blocks every operation, read included")]
     [MemberData(nameof(Operations))]
     public async Task EveryShellFileOperation_OnAnOffLimitsPath_IsRefused_AndOnAnOrdinaryPath_Passes(string tool, string template)
@@ -48,6 +51,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits blocks every shell operation for every caller, a native sub-agent's call included; an ordinary path passes there too")]
     [Trait("Job", "contract: guard-system-paths.md off-limits blocks every shell operation for every caller, a native sub-agent's call included; an ordinary path passes there too")]
     [InlineData("Bash", "cat config/secrets.json", "notes.md")]
     [InlineData("Bash", "echo x > config/secrets.json", "notes.md")]
@@ -63,6 +67,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits patterns use glob syntax (**/ optional prefix, ** any path, * one segment, ? one character) and match case-insensitively on every platform, through a shell command as for the file tools")]
     [Trait("Job", "contract: guard-system-paths.md off-limits patterns use glob syntax (**/ optional prefix, ** any path, * one segment, ? one character) and match case-insensitively on every platform, through a shell command as for the file tools")]
     [InlineData("Bash", "cat config/vault/keys.txt", "**/vault/**")]
     [InlineData("Bash", "cat vault/keys.txt", "**/vault/**")]
@@ -95,6 +100,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits patterns are repo-relative, so an absolute path inside the project that a shell command names matches them")]
     [Trait("Job", "contract: guard-system-paths.md off-limits patterns are repo-relative, so an absolute path inside the project that a shell command names matches them")]
     [InlineData("cat", "config/secrets.json", "**/secrets.json")]
     [InlineData("rm", ".env.local", ".env*")]
@@ -111,6 +117,7 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the whitelist carves exceptions to the configured off-limits patterns, never to the hardcoded dydo/_system/**, and does not apply to the protected tier")]
     [Trait("Job", "contract: guard-system-paths.md the whitelist carves exceptions to the configured off-limits patterns, never to the hardcoded dydo/_system/**, and does not apply to the protected tier")]
     [InlineData("cat .env.example", "allow")]
     [InlineData("cat .env.local", "off-limits .env*")]

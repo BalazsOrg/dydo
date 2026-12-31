@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class FixScopeRescanTests
 {
     [SkippableFact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a pre-rename listing makes fix select both the renamed file and its case twin")]
     [Trait("Job", "trap: DYD-3032 a pre-rename listing makes fix select both the renamed file and its case twin")]
     public void Fix_ExplicitFile_ConvertsOnlyTheRenamedFileWhenBothNamesHaveCaseTwins()
     {

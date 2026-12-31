@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DynaDocs.Tests.EndToEnd;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCaseBase
@@ -37,6 +38,7 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("rules built in a Turkish or Azeri culture folded case by it and let the command through")]
     [Trait("Job", "trap: DYD-610 rules built in a Turkish or Azeri culture folded case by it and let the command through")]
     [MemberData(nameof(CultureRows))]
     public async Task GuardStartedInATurkishCasingCulture_RefusesTheCommand(string culture, string command)
@@ -50,6 +52,7 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("a timed-out rule must refuse every attempt with retry advice")]
     [Trait("Job", "trap: DYD-4850 a timed-out rule must refuse every attempt with retry advice")]
     [InlineData("first", "echo ready")]
     [InlineData("first", "git status --short")]
@@ -78,6 +81,7 @@ public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCas
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Contract("guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]
     [Trait("Job", "contract: guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]
     [InlineData("echo ready")]
     [InlineData("git status --short")]

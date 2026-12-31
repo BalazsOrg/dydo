@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
 using System.Diagnostics;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -11,6 +12,7 @@ public sealed class CleanTargetTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, naming no worktree, or naming one with --all, is a usage error with exit 2")]
     [InlineData]
     [InlineData("--all", "feature")]
     [InlineData("--dry-run")]
@@ -28,6 +30,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a worktree named by path or branch is removed and its line says removed and whether its branch was deleted")]
     [InlineData("path")]
     [InlineData("branch")]
     [InlineData("relative path")]
@@ -48,6 +51,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a named worktree that is not one of this repository's is skipped with exit 2")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a named worktree that is not one of this repository's is skipped with exit 2")]
     public void AnUnknownWorktree_IsSkipped_ExitTwo()
     {
@@ -61,6 +65,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, never touched: the main checkout, the current directory's worktree, a locked one, a busy one, one whose dydo.json cannot be parsed; each skipped with its reason and branch kept, exit 2 when named; trap: (locked trees, detached ones included)")]
     [InlineData("main checkout", "main checkout")]
     [InlineData("current directory", "current directory")]
     [InlineData("locked", "locked")]
@@ -148,6 +153,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a dry run skips a worktree whose dydo.json cannot be parsed, since which evidence it holds is unknown")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a dry run skips a worktree whose dydo.json cannot be parsed, since which evidence it holds is unknown")]
     public void ADryRun_SkipsAWorktreeWhoseDydoJsonCannotBeParsed()
     {
@@ -161,6 +167,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean --all removes every linked worktree it may remove and exits 0 past the ones it skips; trap: T3's worktrees are T3's, counted in one line however many there are, locked trees")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean --all removes every linked worktree it may remove and exits 0 past the ones it skips; trap: DYD-407 T3's worktrees are T3's, counted in one line however many there are, DYD-362 locked trees")]
     public void All_RemovesWhatItMay_SkipsTheRest_ExitZero()
     {
@@ -183,6 +190,7 @@ public sealed class CleanTargetTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, among several targets a T3 worktree is left to T3 and the others decide the exit code")]
     [InlineData("other", 0)]
     [InlineData("no-such-tree", 2)]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, among several targets a T3 worktree is left to T3 and the others decide the exit code")]

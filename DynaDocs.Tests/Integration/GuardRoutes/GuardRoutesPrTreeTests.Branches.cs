@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 public sealed partial class GuardRoutesPrTreeTests
@@ -40,6 +41,7 @@ public sealed partial class GuardRoutesPrTreeTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a call naming its branch is checked in every worktree holding it instead, refused when none has it or one cannot be opened, and the refusal names every tree checked, the clean ones marked clean; trap: a value that only looked like --head, or a head flag before the verb, picked a clean worktree for a dirty tree's call, and holders differing only in case were checked as one")]
     [Trait("Job", "contract: guard-system-enforcement.md a call naming its branch is checked in every worktree holding it instead, refused when none has it or one cannot be opened, and the refusal names every tree checked, the clean ones marked clean; trap: DYD-391 a value that only looked like --head, or a head flag before the verb, picked a clean worktree for a dirty tree's call, and holders differing only in case were checked as one")]
     [MemberData(nameof(NamedBranches))]
     public async Task NamedBranch_IsCheckedInEveryTreeHoldingIt(string arrangement, string command, string expected)
@@ -91,6 +93,7 @@ public sealed partial class GuardRoutesPrTreeTests
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a branch holder whose dydo.json does not parse is refused, not let through by a throw in the fail-open guard")]
     [Trait("Job", "trap: DYD-1743 a branch holder whose dydo.json does not parse is refused, not let through by a throw in the fail-open guard")]
     public async Task BranchHolderWithAnUnparsableDydoJson_IsRefused()
     {
@@ -128,6 +131,7 @@ public sealed partial class GuardRoutesPrTreeTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a call on a repository other than the tree's origin, by host, owner and name (case and .git aside, github.com when none is named), is refused: run it from that repo's checkout; trap: a call on another repository was checked against this tree")]
     [Trait("Job", "contract: guard-system-enforcement.md a call on a repository other than the tree's origin, by host, owner and name (case and .git aside, github.com when none is named), is refused: run it from that repo's checkout; trap: DYD-391 a call on another repository was checked against this tree")]
     [MemberData(nameof(Repositories))]
     public async Task ForeignRepository_IsRefused(string origin, string command, bool refused)
@@ -180,6 +184,7 @@ public sealed partial class GuardRoutesPrTreeTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md the repository is the one gh picks: a gh pr ready URL, the last -R/--repo, an inline then an inherited GH_REPO with env -u, env -i and GH_REPO= applied left to right; for gh api the endpoint's host, a lone {owner} or {repo} from GH_REPO or the origin; trap: an inherited GH_REPO was ignored, so a call on another repository was checked against this tree")]
     [Trait("Job", "contract: guard-system-enforcement.md the repository is the one gh picks: a gh pr ready URL, the last -R/--repo, an inline then an inherited GH_REPO with env -u, env -i and GH_REPO= applied left to right; for gh api the endpoint's host, a lone {owner} or {repo} from GH_REPO or the origin; trap: DYD-391 an inherited GH_REPO was ignored, so a call on another repository was checked against this tree")]
     [MemberData(nameof(PickedRepositories))]
     public async Task RepositoryGhPicks_DecidesTheForeignRefusal(string? inherited, string command, bool refused)
@@ -208,6 +213,7 @@ public sealed partial class GuardRoutesPrTreeTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a directory outside git is allowed, wrapped call or not")]
     [Trait("Job", "contract: guard-system-enforcement.md a directory outside git is allowed, wrapped call or not")]
     [MemberData(nameof(OutsideGitCalls))]
     public async Task OutsideGit_APrCallIsAllowed(Lane lane, string command)
@@ -250,6 +256,7 @@ public sealed partial class GuardRoutesPrTreeTests
     // Unarmed, three refused tries: an odd count, so a refusal that armed and spent the warn in turn
     // would leave it armed and the ready tree's first try would pass unwarned.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md the refusal names what failed, and the tree refusal asks for dydo pr-ready; a hard block refuses every try; trap: a hard block armed or spent the review-block warn on the same call")]
     [Trait("Job", "contract: guard-system-enforcement.md the refusal names what failed, and the tree refusal asks for dydo pr-ready; a hard block refuses every try; trap: DYD-386 a hard block armed or spent the review-block warn on the same call")]
     [MemberData(nameof(Refusals))]
     public async Task Refusal_RepeatsOnEveryTry_AndLeavesTheReviewWarnUntouched(string refusal, Lane lane, bool armed)

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ArchiveRefusalTests : ArchiveCaseBase
@@ -17,6 +18,7 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
     ];
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (unsupported state refuses before deletion; configuration.md archive reserve)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (unsupported state refuses before deletion; configuration.md archive reserve)")]
     [MemberData(nameof(Unsupported))]
     public async Task UnsupportedState_IsRefusedBeforeDeletion(string state)
@@ -35,6 +37,7 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (compare-and-swap local delete; a later failure keeps the verified archive and exits 2)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (compare-and-swap local delete; a later failure keeps the verified archive and exits 2)")]
     public async Task BranchMovedAfterItWasArchived_IsKept_AndTheArchiveStays()
     {
@@ -55,6 +58,7 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("dydo-commands-worktrees.md dydo archive (final snapshot rechecks: work written during the archive stops the removal and is kept)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (final snapshot rechecks: work written during the archive stops the removal and is kept)")]
     [InlineData("before-proof")]
     [InlineData("before-worktree-delete")]

@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class InitHostFileEditTests : SetupCaseBase
 {
@@ -7,6 +9,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     private const string DydoKeys = "max_depth = 3\nmax_concurrent_threads_per_session = 16\n";
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a line starting with [ inside a multi-line array or string passed for a table header, so init wrote its keys into the user's value and exited 0, at times leaving a file that no longer parses")]
     [InlineData(MemoriesOff + "[agents]\nallowed = [\n  [1, 2],\n  [3, 4],\n]\n", DydoKeys)]
     [InlineData(MemoriesOff + "[agents]\nnote = \"\"\"\n[important] do x\n\"\"\"\n", DydoKeys)]
     [InlineData(MemoriesOff + "[notes]\nold = '''\n[agents]\nmine = 1\n'''\n", "\n[agents]\n" + DydoKeys)]
@@ -21,6 +24,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("where one Claude settings file links to the other, every second --join took the guard hook out")]
     [InlineData(".claude/settings.json", ".claude/settings.local.json")]
     [InlineData(".claude/settings.local.json", ".claude/settings.json")]
     [Trait("Job", "trap: DYD-4522: where one Claude settings file links to the other, every second --join took the guard hook out")]
@@ -40,6 +44,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("where .codex/hooks.json is Claude's settings file, wiring one host replaced the other host's guard command and reported success")]
     [InlineData("claude", "codex")]
     [InlineData("codex", "claude")]
     [InlineData("none", "all")]

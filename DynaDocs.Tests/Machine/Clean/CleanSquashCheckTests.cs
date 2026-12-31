@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [SkippableTheory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, the squash check runs in the repository's object format, SHA-256 included; trap: a commit after the squash was deleted")]
     [InlineData(false, "deleted (no changes left to merge into origin/master)")]
     [InlineData(true, "kept (not merged into origin/master)")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, the squash check runs in the repository's object format, SHA-256 included; trap: DYD-363 a commit after the squash was deleted")]
@@ -35,6 +37,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("in a shallow clone the squash check walked past the end of the history and kept every squash-merged branch; twin: work after the squash stays")]
     [InlineData("squash", "deleted (no changes left to merge into origin/master)")]
     [InlineData("rebase", "deleted (no changes left to merge into origin/master)")]
     [InlineData("squash, then a commit", "kept (not merged into origin/master)")]
@@ -73,6 +76,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a keep-mine merge driver, from the repository, the environment, the system or the global config, made an unmerged change look merged")]
     [InlineData("repository config, committed attributes", false)]
     [InlineData("repository config, info attributes", false)]
     [InlineData("GIT_CONFIG_COUNT", false)]
@@ -132,6 +136,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, the squash check reads no attributes, so no builtin merge driver can resolve a change away; the user's XDG attributes included")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, the squash check reads no attributes, so no builtin merge driver can resolve a change away; the user's XDG attributes included")]
     public void AUnionAttributeInTheUsersGitFolder_DoesNotHideADeletion()
     {
@@ -154,6 +159,7 @@ public sealed class CleanSquashCheckTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, when the squash check fails the branch is kept and the line says the squash check failed, even for a branch that would otherwise go")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, when the squash check fails the branch is kept and the line says the squash check failed, even for a branch that would otherwise go")]
     public void ASquashCheckThatFails_KeepsTheBranch_AndSaysSo()
     {

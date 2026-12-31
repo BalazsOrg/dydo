@@ -1,10 +1,12 @@
 namespace DynaDocs.Tests.Map;
 
 using DynaDocs.Services.Map;
+using Dytest.TestTags;
 
 public sealed class ReviewTitleTests
 {
     [Theory]
+    [Feature("dydo.map"), IntegrationTest(typeof(ReviewTitle)), Contract("dydo-commands-linear.md, Which ticket a Review judged (every ticket before the explanation counts, however the title joins them)")]
     [Trait("Job", "contract: dydo-commands-linear.md, Which ticket a Review judged (every ticket before the explanation counts, however the title joins them); trap: DYD-5106")]
     [InlineData("Review DYD-1 with DYD-3: both fixes", "1 3")]
     [InlineData("Review DYD-1 together with DYD-3", "1 3")]
@@ -25,6 +27,7 @@ public sealed class ReviewTitleTests
     public void EveryTicketInTheNamedPart_IsNamed(string title, string expected) => Assert.Equal(expected, Named(title));
 
     [Theory]
+    [Feature("dydo.map"), IntegrationTest(typeof(ReviewTitle)), Contract("dydo-commands-linear.md, Which ticket a Review judged (a ticket the explanation mentions is not judged)")]
     [Trait("Job", "contract: dydo-commands-linear.md, Which ticket a Review judged (a ticket the explanation mentions is not judged)")]
     [InlineData("Review DYD-1: the fixes after DYD-3 in the notes", "1")]
     [InlineData("Review DYD-1 after DYD-3 and DYD-5", "1")]
@@ -44,6 +47,7 @@ public sealed class ReviewTitleTests
     public void ATicketInTheExplanation_IsNotNamed(string title, string expected) => Assert.Equal(expected, Named(title));
 
     [Theory]
+    [Feature("dydo.map"), IntegrationTest(typeof(ReviewTitle)), Contract("dydo-commands-linear.md, Which ticket a Review judged (a title that opens with no ticket names none, so the parent or the link decides)")]
     [Trait("Job", "contract: dydo-commands-linear.md, Which ticket a Review judged (a title that opens with no ticket names none, so the parent or the link decides)")]
     [InlineData("Review PR 587 after DYD-3: the updater's page")]
     [InlineData("Review the fix of DYD-3")]

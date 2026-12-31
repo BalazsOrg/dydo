@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
+using Dytest.TestTags;
 
 public sealed class MapWorkTests : IDisposable
 {
@@ -27,6 +28,7 @@ public sealed class MapWorkTests : IDisposable
             : string.Join(" | ", now.EnumerateArray().Select(part => $"now: {part.GetProperty("identifier")} {part.GetProperty("title")}"));
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo 4.0.0 S19, DR 070 §12 (a card shows its started sub-tickets and the started Review beside it)")]
     [Trait("Job", "contract: dydo 4.0.0 S19, DR 070 §12 (a card shows its started sub-tickets and the started Review beside it)")]
     public async Task ATicket_SaysWhatRunsOnIt()
     {
@@ -44,6 +46,7 @@ public sealed class MapWorkTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 070 §7, §12 (verdicts and quiet work are the board's: the map asks Linear for neither, however many Reviews a Project ever had)")]
     [Trait("Job", "contract: DR 070 §7, §12 (verdicts and quiet work are the board's: the map asks Linear for neither, however many Reviews a Project ever had)")]
     public async Task TheMap_AsksForNoVerdict_AndNoSignOfLife()
     {
@@ -57,6 +60,7 @@ public sealed class MapWorkTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 070 §12 (a card shows its ticket's due date, in the Project, above a shown ticket and outside the Project; without one it is null)")]
     [Trait("Job", "contract: DR 070 §12, Balázs 30 December 2026 (a card shows its ticket's due date, in the Project, above a shown ticket and outside the Project; without one it is null)")]
     public async Task ATicket_SaysWhenItIsDue()
     {
@@ -72,6 +76,7 @@ public sealed class MapWorkTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Trap("a Project without links, or of Reviews alone, sent Linear an empty id list, which Linear may refuse")]
     [Trait("Job", "trap: a Project without links, or of Reviews alone, sent Linear an empty id list, which Linear may refuse (DYD-4604)")]
     [InlineData("tickets without links", "MapIssues ClosedInside")]
     [InlineData("Reviews alone", "MapIssues ClosedInside")]

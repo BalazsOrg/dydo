@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration;
 
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -22,6 +23,7 @@ public sealed class TokenLimitShippedFilesTests : IDisposable
     public void Dispose() => LinkSafeDelete.DeleteTree(_root);
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(TokenLimitCommand)), Contract("a project's first pull request passes the token limit with every skill file as dydo ships it")]
     [Trait("Job", "contract: DYD-4364, a project's first pull request passes the token limit with every skill file as dydo ships it")]
     public async Task EveryShippedFile_AsShipped_IsWithinTheLimit()
     {
@@ -40,6 +42,7 @@ public sealed class TokenLimitShippedFilesTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(TokenLimitCommand)), Edge("a checkout with Windows line endings holds the same shipped file")]
     [Trait("Job", "edge: DYD-4364, a checkout with Windows line endings holds the same shipped file")]
     public async Task AShippedFileWithWindowsLineEndings_IsWithinTheLimit()
     {
@@ -53,6 +56,7 @@ public sealed class TokenLimitShippedFilesTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.token-limit"), IntegrationTest(typeof(TokenLimitCommand)), Trap("only the shipped bytes at the shipped path pass, never in dydo's own repository, where nobody but dydo answers for them")]
     [InlineData(Shipped, "\n/* ours */\n", false)]
     [InlineData("styles/house.css", "", false)]
     [InlineData(Shipped, "", true)]

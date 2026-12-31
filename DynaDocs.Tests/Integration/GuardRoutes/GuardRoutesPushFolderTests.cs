@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using System.Text.Json;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -28,6 +29,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the guard looked for a folder literally called ~/clone or $HOME/clone, found no git state there and let a push to the default branch pass")]
     [Trait("Job", "trap: DYD-4265 the guard looked for a folder literally called ~/clone or $HOME/clone, found no git state there and let a push to the default branch pass")]
     [InlineData("git -C ~/clone push")]
     [InlineData("git -C ~/clone push origin HEAD")]
@@ -46,6 +48,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the guard did not expand the home in a folder bash builds from quoted pieces, or in a command string handed to another bash")]
     [Trait("Job", "trap: DYD-4265 the guard did not expand the home in a folder bash builds from quoted pieces, or in a command string handed to another bash")]
     [InlineData("git -C ~/\"clone\" push")]
     [InlineData("git -C \"$HOME\"/clone push")]
@@ -63,6 +66,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a substitution anywhere in a command string switched the filling-in off, so the push in it was judged nowhere")]
     [Trait("Job", "trap: DYD-4313 a substitution anywhere in a command string switched the filling-in off, so the push in it was judged nowhere")]
     [InlineData("bash -c \"git -C '$HOME/clone' push `true`\"")]
     [InlineData("bash -c \"echo `true`; git -C '$HOME/clone' push\"")]
@@ -80,6 +84,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the same push was let through for a default branch only origin/HEAD names")]
     [Trait("Job", "trap: DYD-4265 the same push was let through for a default branch only origin/HEAD names")]
     public async Task ADefaultBranchOnlyOriginHeadNames_IsReadInTheFolderUnderHome()
     {
@@ -92,6 +97,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the guard looked for a folder literally called $PWD")]
     [Trait("Job", "trap: DYD-4265 the guard looked for a folder literally called $PWD")]
     [InlineData("git -C \"$PWD\" push")]
     [InlineData("git -C $PWD push origin HEAD")]
@@ -108,6 +114,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a push behind env -C was judged in the call's folder, so it could update another checkout's default branch unrefused")]
     [Trait("Job", "trap: DYD-4338 a push behind env -C was judged in the call's folder, so it could update another checkout's default branch unrefused")]
     [InlineData("env -C '{clone}' git push")]
     [InlineData("env -C '{clone}' git push origin HEAD")]
@@ -129,6 +136,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("env's folder named through the home, or handed on to a command string, was not the one the push was judged in")]
     [Trait("Job", "trap: DYD-4338 env's folder named through the home, or handed on to a command string, was not the one the push was judged in")]
     [InlineData("env -C ~/clone git push")]
     [InlineData("env -C$HOME/clone git push")]
@@ -148,6 +156,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md from a folder on the default branch only git -C names another folder for a push; behind env -C the old refusal stays")]
     [Trait("Job", "contract: guard-system-enforcement.md from a folder on the default branch only git -C names another folder for a push; behind env -C the old refusal stays")]
     public async Task FromAFolderOnMain_GitsOwnOptionNamesTheOther()
     {
@@ -159,6 +168,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a folder env names through another variable, a quoted ~ or a substitution resolves nothing and never blocks on its own")]
     [Trait("Job", "contract: guard-system-enforcement.md a folder env names through another variable, a quoted ~ or a substitution resolves nothing and never blocks on its own")]
     [InlineData("env -C $CLONES/clone git push")]
     [InlineData("env -C '~/clone' git push")]
@@ -173,6 +183,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a raw merge is refused wherever env runs it, and a named default destination blocks everywhere")]
     [Trait("Job", "contract: guard-system-enforcement.md a raw merge is refused wherever env runs it, and a named default destination blocks everywhere")]
     [InlineData("env -C ~/clone gh pr merge 5")]
     [InlineData("env -iC ~/clone gh pr merge 5")]
@@ -191,6 +202,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a Codex argv array that starts env was judged in the call's folder")]
     [Trait("Job", "trap: DYD-4338 a Codex argv array that starts env was judged in the call's folder")]
     public async Task AnArgvArrayBehindEnvsFolder_IsJudgedThere()
     {
@@ -205,6 +217,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md only an unquoted ~ and a $HOME or $PWD the shell expands are expanded; a folder named through anything else resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
     [Trait("Job", "contract: guard-system-enforcement.md only an unquoted ~ and a $HOME or $PWD the shell expands are expanded; a folder named through anything else resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
     [InlineData("git -C \"~/clone\" push")]
     [InlineData("git -C '~/clone' push")]
@@ -219,6 +232,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md an escaped ~ or $ is a plain character to bash, and a substitution is not run")]
     [Trait("Job", "contract: guard-system-enforcement.md an escaped ~ or $ is a plain character to bash, and a substitution is not run")]
     [InlineData("git -C \\~/clone push")]
     [InlineData("git -C ~\\/clone push")]
@@ -238,6 +252,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a folder named through ~user or any other variable resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
     [Trait("Job", "contract: guard-system-enforcement.md a folder named through ~user or any other variable resolves nothing and never blocks on its own (coordinator's ruling, 24 December 2026)")]
     [InlineData("git -C ~nobody/clone push", "homenobody")]
     [InlineData("git -C $HOMER/clone push", "homeR")]
@@ -252,6 +267,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md the variables are read as the shell reads them: PowerShell ignores their case, and to bash $pwd is another variable")]
     [Trait("Job", "contract: guard-system-enforcement.md the variables are read as the shell reads them: PowerShell ignores their case, and to bash $pwd is another variable")]
     [InlineData("git -C $pwd push")]
     [InlineData("git -C \"${Pwd}\" push")]
@@ -264,6 +280,7 @@ public sealed partial class GuardRoutesPushFolderTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a Codex bare argv array has no shell to expand ~")]
     [Trait("Job", "contract: guard-system-enforcement.md a Codex bare argv array has no shell to expand ~")]
     public async Task AnArgvArray_IsNotExpanded()
     {

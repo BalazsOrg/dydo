@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Usage;
 
 using System.Text.Json;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class UsageCommandTests : IDisposable
@@ -15,6 +16,7 @@ public sealed class UsageCommandTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, providers with room come first, then low (under 20%), then no room with the time it is back")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, providers with room come first, then low (under 20%), then no room with the time it is back")]
     public void ProvidersAreListedByRoom_WithWhenTheRestComeBack()
     {
@@ -38,6 +40,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, expiring soon marks weekly quota that is left and resets within 24 hours")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, expiring soon marks weekly quota that is left and resets within 24 hours")]
     [InlineData(40, "2026-12-24T11:00:00+00:00", true)]
     [InlineData(40, "2026-12-24T13:00:00+00:00", false)]
@@ -51,6 +54,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Trap("reset_at -1 was read as a date in 1970; a reset the provider does not report is said to be missing, and the percentage it does report stays")]
     [Trait("Job", "trap: LC-1421 reset_at -1 was read as a date in 1970; a reset the provider does not report is said to be missing, and the percentage it does report stays")]
     [InlineData("-1")]
     [InlineData("-1.0")]
@@ -70,6 +74,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("a missing field is said to be missing, never filled in: no weekly number means the room is unknown")]
     [Trait("Job", "contract: DYD-1146 a missing field is said to be missing, never filled in: no weekly number means the room is unknown")]
     [InlineData("claude", "{}")]
     [InlineData("claude", """{"seven_day":null,"five_hour":null}""")]
@@ -90,6 +95,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("a window whose reset has passed holds an outdated percentage, so its quota is unknown")]
     [Trait("Job", "contract: DYD-1146 a window whose reset has passed holds an outdated percentage, so its quota is unknown")]
     public void AResetThatHasPassed_DropsTheOldPercentage()
     {
@@ -99,6 +105,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, an account whose usage request is refused is unknown and does not hide the others")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, an account whose usage request is refused is unknown and does not hide the others")]
     public void ARateLimitedUsageRequest_IsUnknown_AndTheOtherAccountStillCounts()
     {
@@ -110,6 +117,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Trap("Codex said its limit was reached while the window that caused it was not reported, and the account read as having room")]
     [Trait("Job", "trap: DYD-3766 Codex said its limit was reached while the window that caused it was not reported, and the account read as having room")]
     [InlineData(""" "allowed":false,"limit_reached":true """, "no room, return time not known", "; the provider says its limit is reached")]
     [InlineData(""" "allowed":true,"limit_reached":true """, "no room, return time not known", "; the provider says its limit is reached")]
@@ -125,6 +133,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Trap("the proxy's retry time was shown as the return of an account whose provider reports a limit and no end to it")]
     [Trait("Job", "trap: DYD-3774 the proxy's retry time was shown as the return of an account whose provider reports a limit and no end to it")]
     [InlineData(null, "")]
     [InlineData("2026-12-23T14:30:00Z", "; cooling down until 2026-12-23 14:30 UTC (in 2h 30m)")]
@@ -138,6 +147,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Trap("a 5h window reported without a week was taken for the week, so the account read as having room and as expiring soon")]
     [Trait("Job", "trap: DYD-3767 a 5h window reported without a week was taken for the week, so the account read as having room and as expiring soon")]
     public void AShortWindowAlone_IsNotTakenForTheWeek()
     {
@@ -149,6 +159,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("a slow answer ends at the time limit, is named, and does not hold up the other accounts")]
     [Trait("Job", "contract: DYD-1146 a slow answer ends at the time limit, is named, and does not hold up the other accounts")]
     public void ASlowAnswer_IsNamed_AndTheOthersAreShown()
     {
@@ -164,6 +175,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, a proxy that is not running is said to be, exit 2, in text and in --json")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, a proxy that is not running is said to be, exit 2, in text and in --json")]
     public void AProxyThatIsDown_IsSaidToBe()
     {
@@ -179,6 +191,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("an unusable account list is an error, never an empty answer, and a refused key is not sent again")]
     [Trait("Job", "contract: DYD-1146 an unusable account list is an error, never an empty answer, and a refused key is not sent again")]
     [InlineData(401, """{"error":"invalid management key"}""", "refused the management key (HTTP 401)")]
     [InlineData(500, "", "answered HTTP 500")]
@@ -196,6 +209,7 @@ public sealed class UsageCommandTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.usage"), IntegrationTest(typeof(DynaDocs.Commands.UsageCommand)), Contract("dydo-commands-utilities.md dydo usage, disabled accounts are left out, and a provider dydo cannot read usage for is unknown and gets no call")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo usage, disabled accounts are left out, and a provider dydo cannot read usage for is unknown and gets no call")]
     public void DisabledAccountsAreLeftOut_AndAnUnreadableProviderIsUnknown()
     {

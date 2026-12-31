@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
+using Dytest.TestTags;
 
 public sealed class BoardFindingsTests : IDisposable
 {
@@ -24,6 +25,7 @@ public sealed class BoardFindingsTests : IDisposable
         [.. Board().SkipWhile(line => line != "Findings").Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("handover prose names the former holder and invents a shared thread")]
     [Trait("Job", "trap: DYD-5051 handover prose names the former holder and invents a shared thread")]
     [InlineData(true)]
     [InlineData(false)]
@@ -42,6 +44,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo 4.0.0 S24, linear-workspace-standard.md Statuses (a sub-ticket in progress and quiet for two hours, or a ticket in progress with no open sub-ticket for two hours, counted from the later of its last change and its latest liveness comment; no other comment counts)")]
     [Trait("Job", "contract: dydo 4.0.0 S24, linear-workspace-standard.md Statuses (a sub-ticket in progress and quiet for two hours, or a ticket in progress with no open sub-ticket for two hours, counted from the later of its last change and its latest liveness comment; no other comment counts)")]
     [InlineData("a ticket quiet 121 minutes", true)]
     [InlineData("a ticket quiet 119 minutes", false)]
@@ -93,6 +96,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("many quiet tickets are one line: a count, the oldest five, and a mark on every row")]
     [Trait("Job", "contract: DYD-1374 coordinator ruling of 23 December (many quiet tickets are one line: a count, the oldest five, and a mark on every row)")]
     public void ManyQuietTickets_AreOneLine_AndEachRowIsMarked()
     {
@@ -106,6 +110,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo 4.0.0 S23 T14 (open shoulds under a Done parent past 7 days, or past survey.shouldDays in dydo.json)")]
     [Trait("Job", "contract: dydo 4.0.0 S23 T14 (open shoulds under a Done parent past 7 days, or past survey.shouldDays in dydo.json)")]
     [InlineData("completed", 8, null, true)]
     [InlineData("completed", 6, null, false)]
@@ -125,6 +130,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo 4.0.0 S23 (one thread link on two open tickets where neither is part of the other)")]
     [Trait("Job", "contract: dydo 4.0.0 S23 (one thread link on two open tickets where neither is part of the other)")]
     [InlineData("1 2", "", "DYD-1, DYD-2")]
     [InlineData("1 3", "", "DYD-1, DYD-3")]
@@ -147,6 +153,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo 4.0.0 S23 S14 (a landed Project that still has its spec document)")]
     [Trait("Job", "contract: dydo 4.0.0 S23 S14 (a landed Project that still has its spec document)")]
     [InlineData("completed", "Spec: Map", true)]
     [InlineData("completed", "Grilling A", false)]
@@ -160,6 +167,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("configuration.md survey (a dydo.json that cannot be read, or a threshold that is not positive, stops the run, never a silent default)")]
     [Trait("Job", "contract: configuration.md survey (a dydo.json that cannot be read, or a threshold that is not positive, stops the run, never a silent default)")]
     [InlineData("{ not json")]
     [InlineData("""{"survey":{"shouldDays":0}}""")]
@@ -176,6 +184,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("Linear wraps the destination of a titled holder link in angle brackets")]
     [Trait("Job", "trap: DYD-5248 Linear wraps the destination of a titled holder link in angle brackets")]
     public void LinearFormattedHolderComment_IdentifiesTheSameThreadAsAnAttachment()
     {
@@ -188,6 +197,7 @@ public sealed class BoardFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("only distinct newest standalone links can make a holder ambiguous")]
     [Trait("Job", "trap: DYD-5051 only distinct newest standalone links can make a holder ambiguous")]
     public void StandaloneLinks_CountOnceAndRepliesDoNotBreakTies()
     {

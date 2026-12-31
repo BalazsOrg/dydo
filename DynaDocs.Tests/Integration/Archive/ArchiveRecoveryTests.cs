@@ -3,12 +3,14 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRecoveryTests : ArchiveCaseBase
 {
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("recovery (tips held only by refs/worktree, refs/bisect, refs/rewritten or the worktree's HEAD reflog come back under refs/dydo-restored)")]
     [Trait("Job", "contract: DYD-1029 recovery (tips held only by refs/worktree, refs/bisect, refs/rewritten or the worktree's HEAD reflog come back under refs/dydo-restored)")]
     public async Task PerWorktreeRefsAndTheHeadReflog_AreRecoverableAfterTheSourceForgetsThem()
     {
@@ -41,6 +43,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("recovery (unmerged index stages whose versions exist nowhere else come back exactly)")]
     [Trait("Job", "contract: DYD-1029 recovery (unmerged index stages whose versions exist nowhere else come back exactly)")]
     public async Task UnmergedStagesUniqueToTheIndex_ComeBackAfterTheSourceForgetsThem()
     {
@@ -60,6 +63,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Trap("the old EveryResolveUndoStage row (three versions held only by resolve-undo come back, and checkout -m recreates the conflict)")]
     [Trait("Job", "trap: the old EveryResolveUndoStage row (three versions held only by resolve-undo come back, and checkout -m recreates the conflict)")]
     public async Task ResolveUndoVersions_ComeBack_AndRecreateTheConflict()
     {
@@ -78,6 +82,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Trap("ResolveUndoBlobMissingFromProofPack (an otherwise valid pack containing only current stages cannot justify publication or deletion)")]
     [Trait("Job", "trap: ResolveUndoBlobMissingFromProofPack (an otherwise valid pack containing only current stages cannot justify publication or deletion)")]
     public async Task CurrentStagesAlone_DoNotProveTheResolvedConflict()
     {
@@ -109,6 +114,7 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Trap("ResolveUndoListingDisagreeingWithTheArchivedIndex (restore refuses before creating refs or a worktree)")]
     [Trait("Job", "trap: ResolveUndoListingDisagreeingWithTheArchivedIndex (restore refuses before creating refs or a worktree)")]
     public async Task UndoListingDisagreesWithIndex_RefusesBeforeRestoring()
     {

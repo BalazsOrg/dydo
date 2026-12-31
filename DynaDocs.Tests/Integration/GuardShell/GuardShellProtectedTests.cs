@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md every shell operation that is not a read of a protected path is refused - write, delete, move, copy, permission change - with Detected naming that kind and its command; the whitelist does not apply; every caller")]
     [Trait("Job", "contract: guard-system-paths.md every shell operation that is not a read of a protected path is refused - write, delete, move, copy, permission change - with Detected naming that kind and its command; the whitelist does not apply; every caller")]
     [InlineData("Bash", "echo x > dydo/index.md", "dydo/index.md", "write", ">", null)]
     [InlineData("Bash", "printf x >> dydo.json", "dydo.json", "write", ">>", null)]
@@ -52,6 +55,7 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a sed -i on a protected path is refused as Detected: Write via sed -i")]
     [Trait("Job", "contract: guard-system-paths.md a sed -i on a protected path is refused as Detected: Write via sed -i")]
     public async Task ProtectedPath_SedInPlace_IsDetectedAsAWriteViaSedI()
     {
@@ -65,6 +69,7 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a shell change to a protected file named by its absolute path inside the project is refused, and reading it that way passes")]
     [Trait("Job", "contract: guard-system-paths.md a shell change to a protected file named by its absolute path inside the project is refused, and reading it that way passes")]
     public async Task ProtectedPath_ByItsAbsolutePath_IsRefusedForAChangeOnly()
     {
@@ -76,6 +81,7 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md the protected tier binds on the mutating call only: a shell read of a protected path passes (cat, head, search, a sed with no -i), for every caller")]
     [Trait("Job", "contract: guard-system-paths.md the protected tier binds on the mutating call only: a shell read of a protected path passes (cat, head, search, a sed with no -i), for every caller")]
     [InlineData("Bash", "cat dydo/index.md", null)]
     [InlineData("Bash", "head -n 5 dydo.json", null)]
@@ -99,6 +105,7 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md a dydo command line has no file path to extract and passes, while the path checks apply to dydo's own commands for any path they name")]
     [Trait("Job", "contract: guard-system-paths.md a dydo command line has no file path to extract and passes, while the path checks apply to dydo's own commands for any path they name")]
     [InlineData("dydo index", "allow")]
     [InlineData("dydo fix", "allow")]
@@ -118,6 +125,7 @@ public sealed class GuardShellProtectedTests : GuardShellFileCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 5 extracts file operations from the commands that read, write, delete, copy, move or change permissions; the git commands the shell rules pass are allowed, a protected path they read included")]
     [Trait("Job", "contract: guard-system-bash.md part 5 extracts file operations from the commands that read, write, delete, copy, move or change permissions; the git commands the shell rules pass are allowed, a protected path they read included")]
     [InlineData("Bash", "git stash")]
     [InlineData("Bash", "git stash pop")]

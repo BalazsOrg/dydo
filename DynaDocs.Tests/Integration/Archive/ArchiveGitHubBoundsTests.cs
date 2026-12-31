@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -11,6 +12,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     private const int MiB = 1024 * 1024;
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (queries are bounded to 30 seconds; exhaustion refuses)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 30 seconds; exhaustion refuses)")]
     public async Task LookupPastThirtySeconds_KeepsTheTarget()
     {
@@ -24,6 +26,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (queries are bounded to 30 seconds: a slower answer inside them is read)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 30 seconds: a slower answer inside them is read)")]
     public async Task LookupAnsweredInsideThirtySeconds_IsRead()
     {
@@ -37,6 +40,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (queries are bounded to 8 MiB of response data per connection; exhaustion refuses)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 8 MiB of response data per connection; exhaustion refuses)")]
     [InlineData("one page past 8 MiB")]
     [InlineData("two pages of one listing, together past 8 MiB")]
@@ -57,6 +61,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     }
 
     [SkippableFact]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (queries are bounded to 8 MiB of response data: a response under it is read)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 8 MiB of response data: a response under it is read)")]
     public async Task ResponseUnderEightMiB_IsRead()
     {
@@ -67,6 +72,7 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md dydo archive (queries are bounded to 100 pages per connection; exhaustion refuses)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md dydo archive (queries are bounded to 100 pages per connection; exhaustion refuses)")]
     [InlineData(100, true)]
     [InlineData(101, false)]

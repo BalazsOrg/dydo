@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Runtime.Versioning;
 using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("StatechartProcess")]
@@ -33,6 +34,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         PosixStatechartLifetime.StartAsync(new ProcessStartInfo(_dydo), Scratch, Scratch, Scratch);
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 a registered check's scratch is cleaned once its group drains")]
     [Trait("Job", "contract: DR 062 §6 a registered check's scratch is cleaned once its group drains")]
     public async Task ADrainedLifetime_CleansItsScratch()
     {
@@ -46,6 +48,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 the independent owner still drains and cleans when the public process lets go without completing")]
     [Trait("Job", "contract: DR 062 §6 the independent owner still drains and cleans when the public process lets go without completing")]
     public async Task ALostParent_StillDrainsAndCleansTheScratch()
     {
@@ -60,6 +63,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §5 §6 a failed exec handoff is an error, and the owner still drains and cleans")]
     [Trait("Job", "contract: DR 062 §5 §6 a failed exec handoff is an error, and the owner still drains and cleans")]
     public async Task AFailedHandoff_IsAnError_AndTheOwnerStillCleansUp()
     {
@@ -74,6 +78,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("the execution lock survives exec into the continued runtime")]
     [Trait("Job", "trap: DYD-548 the execution lock survives exec into the continued runtime")]
     public async Task AContinuedHandoff_HandsTheRuntimeItsExecutionLock_AndAFailedOneRecordsNoVerdict()
     {
@@ -93,6 +98,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §4 §6 the owner refuses a continued request outside its store before it acknowledges the handoff, and cleans up")]
     [Trait("Job", "contract: DR 062 §4 §6 the owner refuses a continued request outside its store before it acknowledges the handoff, and cleans up")]
     public async Task AContinuationOutsideTheOwnersStore_IsRefusedBeforeExec()
     {
@@ -109,6 +115,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §5 §6 a handed-off request is completed with the runtime's verdict only after its group drains")]
     [Trait("Job", "contract: DR 062 §5 §6 a handed-off request is completed with the runtime's verdict only after its group drains")]
     public async Task AHandedOffRequest_RecordsItsVerdictOnlyAfterTheGroupDrains()
     {
@@ -130,6 +137,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart + DR 062 §5 only a drained checker's verdict 0 or 1 completes the request it was handed; any other result frame stops the owner and records nothing")]
     [InlineData("a verdict other than 0 or 1")]
     [InlineData("a request changed while checking")]
     [InlineData("a handoff that named no request")]
@@ -155,6 +163,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 the owner attaches a checking child only inside its group, and its drain stops that child")]
     [Trait("Job", "contract: DR 062 §6 the owner attaches a checking child only inside its group, and its drain stops that child")]
     public async Task TheDrain_StopsTheAttachedCheckingChild()
     {
@@ -176,6 +185,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 a malformed or foreign control frame, or a child outside the group, stops the owner before any release, and it cleans up")]
     [InlineData("handoff:{0}:a:b")]
     [InlineData("attach:{0}:checker")]
     [InlineData("attach:{0}:1")]
@@ -194,6 +204,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 losing the npm lifetime stops control, and the owner still drains and cleans")]
     [Trait("Job", "contract: DR 062 §6 losing the npm lifetime stops control, and the owner still drains and cleans")]
     public async Task LosingTheNpmLifetime_StopsControl_AndStillCleans()
     {
@@ -208,6 +219,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a scratch path replaced after registration must be retained, foreign contents included, with a durable reason, even after the drain")]
     [Trait("Job", "trap: a scratch path replaced after registration must be retained, foreign contents included, with a durable reason, even after the drain")]
     public async Task AReplacedScratchPath_IsRetainedWithItsReason_EvenAfterTheDrain()
     {
@@ -228,6 +240,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 scratch reserved but never registered has no deletion authority: a lost parent leaves it, with a durable reason")]
     [Trait("Job", "contract: DR 062 §6 scratch reserved but never registered has no deletion authority: a lost parent leaves it, with a durable reason")]
     public async Task AReservedButUnregisteredScratch_IsRetainedWithItsReason()
     {
@@ -242,6 +255,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a temp folder the owner cannot use failed without a true cause or a remedy, and left its stage behind")]
     [InlineData("denied", "Permission denied")]
     [InlineData("missing", "No such file or directory")]
     [InlineData("a file", "Not a directory")]
@@ -264,6 +278,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a run whose owner could not make the working folders ended without saying so")]
     [Trait("Job", "trap: DYD-4633 a run whose owner could not make the working folders ended without saying so")]
     public async Task ALifetimeWhoseOwnerCannotMakeTheFolders_SaysWhereTheCauseIs()
     {
@@ -275,6 +290,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a denied stage folder must not be blamed on TMPDIR")]
     [Trait("Job", "trap: a denied stage folder must not be blamed on TMPDIR (DYD-897)")]
     [UnsupportedOSPlatform("windows")]
     public async Task ADeniedStageFolder_IsNamedWithoutTheTempDirRemedy()
@@ -292,6 +308,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     private string[] Journals() => Directory.GetFiles(Scratch, "scratch-*.journal").Select(File.ReadAllText).ToArray();
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §6 a private ownership mode without a valid channel and nonce is a tool error that starts and writes nothing")]
     [InlineData("__statechart-posix-owner")]
     [InlineData("__statechart-posix-anchor")]
     [InlineData("__statechart-posix-child")]
@@ -312,6 +329,7 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a POSIX channel must not leave its socket file in the temp directory")]
     [Trait("Job", "trap: a POSIX channel must not leave its socket file in the temp directory")]
     public async Task AConnectedOwner_LeavesNoSocketFileInTheTempDirectory()
     {

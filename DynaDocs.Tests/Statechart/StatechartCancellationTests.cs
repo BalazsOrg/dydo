@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Statechart;
 
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("EndToEnd")]
@@ -19,6 +20,7 @@ public sealed class StatechartCancellationTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §5 an invocation cancelled through its npm lifetime exits non-success and plans, saves and installs nothing")]
     [Trait("Job", "contract: DR 062 §5 an invocation cancelled through its npm lifetime exits non-success and plans, saves and installs nothing")]
     public void AnInvocationCancelledByItsNpmLifetime_PlansNothing()
     {
@@ -32,6 +34,7 @@ public sealed class StatechartCancellationTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume + DR 062 §5 a resume cancelled through its npm lifetime keeps its pending request, completes nothing and publishes nothing")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §5 a resume cancelled through its npm lifetime keeps its pending request, completes nothing and publishes nothing")]
     public void AResumeCancelledByItsNpmLifetime_KeepsItsPendingRequest()
     {

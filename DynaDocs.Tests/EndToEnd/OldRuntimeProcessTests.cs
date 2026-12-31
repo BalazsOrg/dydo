@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.EndToEnd;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class OldRuntimeProcessTests : IDisposable
@@ -37,6 +38,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     public void Dispose() => _project.Dispose();
 
     [SkippableFact]
+    [Feature("dydo.runtime"), EndToEndTest, Contract("dydo starts on an old .NET 10, warns on stderr and prints the same on stdout")]
     [Trait("Job", "contract: DYD-4953, dydo starts on an old .NET 10, warns on stderr and prints the same on stdout")]
     public void ItStartsAndWarns()
     {
@@ -51,6 +53,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.runtime"), EndToEndTest, Trap("the exemption named a command that does not exist, and the shell's completion call got the warning")]
     [Trait("Job", "trap: DYD-5098, the exemption named a command that does not exist, and the shell's completion call got the warning")]
     public void TheShellsCompletionCall_GetsNoWarning()
     {
@@ -63,6 +66,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.runtime"), EndToEndTest, Contract("the guard answers on an old .NET byte for byte as on a current one")]
     [MemberData(nameof(GuardCalls))]
     [Trait("Job", "contract: DYD-4953, the guard answers on an old .NET byte for byte as on a current one")]
     public void TheGuardAnswersTheSame(string payload, string[] arguments)
@@ -79,6 +83,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.runtime"), EndToEndTest, Contract("a command that uses the network refuses on an old .NET, by its name and with the cure")]
     [InlineData("map", "map", "--no-browser")]
     [InlineData("survey", "survey", "0f0f0f0f-0000-4000-8000-000000000000")]
     [InlineData("survey", "survey", "board", "0f0f0f0f-0000-4000-8000-000000000000")]
@@ -99,6 +104,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.runtime"), EndToEndTest, Contract("dydo-commands-utilities.md On an Older .NET, dydo usage --json says it in its error")]
     [Trait("Job", "contract: dydo-commands-utilities.md On an Older .NET, dydo usage --json says it in its error")]
     public void UsageAsJson_RefusesInItsJson()
     {
@@ -111,6 +117,7 @@ public sealed class OldRuntimeProcessTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.runtime"), EndToEndTest, Contract("on an old .NET no door of the gate opens, whichever code calls it")]
     [Trait("Job", "contract: DYD-4953, on an old .NET no door of the gate opens, whichever code calls it")]
     public void NoDoorOfTheGateOpens()
     {

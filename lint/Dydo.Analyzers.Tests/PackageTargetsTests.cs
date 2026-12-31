@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security;
 using System.Text.Json;
+using Dytest.TestTags;
 
 namespace Dydo.Analyzers.Tests;
 
@@ -9,6 +10,7 @@ public sealed class PackageTargetsTests
     private const string Values = "<IsPackable>true</IsPackable><PackageId>Acme.Widgets</PackageId>";
 
     [Theory]
+    [Feature("dydo.analyzers"), EndToEndTest, Contract("the shipped targets read the IsPackable and PackageId a consumer sets, wherever it sets them")]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - the shipped targets read the IsPackable and PackageId a consumer sets, wherever it sets them")]
     [InlineData("Consumer.csproj")]
     [InlineData("Directory.Build.props")]
@@ -19,6 +21,7 @@ public sealed class PackageTargetsTests
     }
 
     [Fact]
+    [Feature("dydo.analyzers"), EndToEndTest, Contract("a consumer that sets neither value publishes nothing, whatever the SDK defaults them to")]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that sets neither value publishes nothing, whatever the SDK defaults them to")]
     public void The_analyzer_never_reads_the_sdk_defaults()
     {
@@ -28,6 +31,7 @@ public sealed class PackageTargetsTests
     private const string Replaced = "<CustomAfterDirectoryBuildTargets>$(MSBuildThisFileDirectory)Other.targets</CustomAfterDirectoryBuildTargets>";
 
     [Theory]
+    [Feature("dydo.analyzers"), EndToEndTest, Contract("a consumer that replaces CustomAfterDirectoryBuildTargets still publishes what it sets and keeps")]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - a consumer that replaces CustomAfterDirectoryBuildTargets still publishes what it sets and keeps")]
     [InlineData("Consumer.csproj", Values, "", "true", "Acme.Widgets")]
     [InlineData("Directory.Build.targets", Values, "", "", "Acme.Widgets")]
@@ -40,6 +44,7 @@ public sealed class PackageTargetsTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), EndToEndTest, Contract("with the hook replaced, nothing the consumer cleared or never set is published")]
     [Trait("Job", "contract: DYD-1609 acceptance 3 - with the hook replaced, nothing the consumer cleared or never set is published")]
     [InlineData("Consumer.csproj", "<IsPackable></IsPackable><PackageId></PackageId>")]
     [InlineData("Consumer.csproj", "<IsPackable>false</IsPackable><PackageId></PackageId>")]
@@ -50,6 +55,7 @@ public sealed class PackageTargetsTests
     }
 
     [Fact]
+    [Feature("dydo.analyzers"), EndToEndTest, Trap("in a checkout whose path holds an &, the consumer's import was no XML and every one of these tests failed")]
     [Trait("Job", "trap: DYD-4977 - in a checkout whose path holds an &, the consumer's import was no XML and every one of these tests failed")]
     public void The_analyzer_is_read_from_a_folder_with_an_ampersand()
     {

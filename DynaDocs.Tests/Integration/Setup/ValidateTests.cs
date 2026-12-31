@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class ValidateTests : SetupCaseBase
@@ -39,6 +40,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("carried: a fresh init validates with no Claude warning, with or without Claude settings")]
     [InlineData("none")]
     [InlineData("claude")]
     [InlineData("codex")]
@@ -52,6 +54,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate and Exit Codes: validate checks dydo.json; without one it is an error, exit 1")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo validate and Exit Codes: validate checks dydo.json; without one it is an error, exit 1")]
     public async Task WithoutADydoJson_ValidateReportsAnError()
     {
@@ -62,6 +65,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate: a well-formed nudge with match absent, command or new-file passes")]
     [InlineData("command")]
     [InlineData("new-file")]
     [InlineData(null)]
@@ -77,6 +81,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate and Exit Codes: a bad nudge pattern, message, severity, audience or match is an error, exit 1")]
     [InlineData("pattern", "(unclosed")]
     [InlineData("pattern", "")]
     [InlineData("message", "")]
@@ -98,6 +103,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate: with integrations.claude, settings that do not run dydo guard --host claude under PreToolUse give one warning against .claude/settings.json naming the fix, exit 0")]
     [InlineData("missing", null)]
     [InlineData("no guard", null)]
     [InlineData("bare dydo guard", null)]
@@ -168,6 +174,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate: some PreToolUse hook running the guard counts, whatever its matcher and wherever it stands")]
     [InlineData("Read")]
     [InlineData("Bash|Edit")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo validate: some PreToolUse hook running the guard counts, whatever its matcher and wherever it stands")]
@@ -180,6 +187,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate: the Claude check runs only when dydo.json records integrations.claude")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo validate: the Claude check runs only when dydo.json records integrations.claude")]
     public async Task WithoutTheClaudeIntegration_NoSettingsAreChecked()
     {
@@ -190,6 +198,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("carried (claude-guard-wiring.feature): the warning names the fix, and running it, dydo init claude --join, clears the warning")]
     [Trait("Job", "trap: DYD-1734 carried (claude-guard-wiring.feature): the warning names the fix, and running it, dydo init claude --join, clears the warning")]
     public async Task RejoiningClaude_ClearsTheWarning()
     {
@@ -203,6 +212,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-utilities.md dydo validate --root: validates the project containing the given folder, not the current one")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo validate --root: validates the project containing the given folder, not the current one")]
     public async Task Root_ValidatesTheNamedProject()
     {

@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class ChangelogEvidenceTests : IDisposable
 {
     private const string Record = "---\narea: project\ntype: changelog\ndate: 2026-11-18\n---\n\n# Change\n\nA human-written account.\n";
@@ -22,6 +24,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("committed gate receipts in the changelog passed check and pr-ready, even under a check scoped elsewhere")]
     [Trait("Job", "trap: DYD-1206 committed gate receipts in the changelog passed check and pr-ready, even under a check scoped elsewhere")]
     [InlineData("gate.log", 0)]
     [InlineData("results.trx", 0)]
@@ -51,6 +54,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (regular, non-executable UTF-8 Markdown outside the reserved folders is a human record, allowed; ignored local output is not tracked evidence)")]
     [Trait("Job", "contract: changelog-evidence.md (regular, non-executable UTF-8 Markdown outside the reserved folders is a human record, allowed; ignored local output is not tracked evidence)")]
     [InlineData("record.md")]
     [InlineData("2026/2026-11-18/record.md")]
@@ -67,6 +71,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (an executable Markdown file is rejected)")]
     [Trait("Job", "contract: changelog-evidence.md (an executable Markdown file is rejected)")]
     public void AnExecutableMarkdownFile_IsRefused()
     {
@@ -84,6 +89,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (the check reads Git's index: deleting or replacing the working file does not hide a tracked receipt, a staged one counts, and a staged removal stops tracking it)")]
     [Trait("Job", "contract: changelog-evidence.md (the check reads Git's index: deleting or replacing the working file does not hide a tracked receipt, a staged one counts, and a staged removal stops tracking it)")]
     [InlineData("deleted", "gate.log", 1)]
     [InlineData("replaced", "receipt.md", 1)]
@@ -109,6 +115,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (the configured docs root's project/changelog/, not only the default)")]
     [Trait("Job", "contract: changelog-evidence.md (the configured docs root's project/changelog/, not only the default)")]
     public void TheConfiguredDocsRoot_IsChecked()
     {
@@ -125,6 +132,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (applies to a command run from a subdirectory)")]
     [Trait("Job", "contract: changelog-evidence.md (applies to a command run from a subdirectory)")]
     public void ACommandRunFromASubdirectory_IsRefused()
     {
@@ -140,6 +148,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a project reached through a symbolic link, itself or its parent, hid committed evidence from check and pr-ready")]
     [Trait("Job", "trap: DYD-1206 a project reached through a symbolic link, itself or its parent, hid committed evidence from check and pr-ready")]
     [InlineData(false)]
     [InlineData(true)]
@@ -159,6 +168,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (a nested repository without its own project is checked at its own dydo/project/changelog/, without the outer project's configuration)")]
     [Trait("Job", "contract: changelog-evidence.md (a nested repository without its own project is checked at its own dydo/project/changelog/, without the outer project's configuration)")]
     [InlineData(false)]
     [InlineData(true)]
@@ -176,6 +186,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("changelog-evidence.md (a project's own docs root linked into another repository is still refused)")]
     [Trait("Job", "contract: changelog-evidence.md (a project's own docs root linked into another repository is still refused)")]
     public void OwnDocsLinkedIntoAnotherRepository_AreRefused()
     {

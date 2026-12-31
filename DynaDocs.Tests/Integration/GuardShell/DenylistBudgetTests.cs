@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class DenylistBudgetTests : DangerousCaseBase
 {
@@ -18,6 +20,7 @@ public sealed class DenylistBudgetTests : DangerousCaseBase
     ];
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("long literal data failed closed as too complex instead of being verified within the rule budget")]
     [Trait("Job", "trap: DYD-610 long literal data failed closed as too complex instead of being verified within the rule budget")]
     [MemberData(nameof(LongLiteralData))]
     public async Task LongLiteralData_IsAllowed(string command)
@@ -41,6 +44,7 @@ public sealed class DenylistBudgetTests : DangerousCaseBase
     ];
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a dangerous command after a long run must still be refused")]
     [Trait("Job", "trap: DYD-610 a dangerous command after a long run must still be refused")]
     [MemberData(nameof(DangerAfterALongRun))]
     public async Task DangerAfterALongRun_IsRefusedOnEveryAttempt(string command)

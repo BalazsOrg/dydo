@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookNudgeTests : GuardHookCaseBase
@@ -14,6 +15,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("DR 041 guard-system-nudges.md a notice never blocks, a warn blocks once, a block always blocks")]
     [Trait("Job", "contract: DR 041 guard-system-nudges.md a notice never blocks, a warn blocks once, a block always blocks")]
     [InlineData("notice", "allow,allow,allow", "NOTICE: Mind the risk.")]
     [InlineData("warn", "deny,allow,deny", "BLOCKED: Mind the risk.")]
@@ -31,6 +33,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a warn's pass is keyed by the pattern and the command with whitespace runs collapsed, global, and spent on use")]
     [Trait("Job", "contract: guard-system-nudges.md a warn's pass is keyed by the pattern and the command with whitespace runs collapsed, global, and spent on use")]
     [InlineData("risky  add   left-pad", true)]
     [InlineData("  risky add\tleft-pad\r\n", true)]
@@ -49,6 +52,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md every warn on a call is met before it passes; the pass spends them together")]
     [Trait("Job", "contract: guard-system-nudges.md every warn on a call is met before it passes; the pass spends them together")]
     public async Task TwoWarnsOnOneCall_PassTogether_AndSpendTogether()
     {
@@ -63,6 +67,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the retry of one install command let a different install through")]
     [Trait("Job", "trap: DYD-499/DYD-503 the retry of one install command let a different install through")]
     public async Task InstallWarn_ADifferentInstallAfterAWarn_IsWarnedToo()
     {
@@ -74,6 +79,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a hard-blocked call armed or spent the warn on the same call")]
     [Trait("Job", "trap: DYD-386 a hard-blocked call armed or spent the warn on the same call")]
     [InlineData("block nudge", false)]
     [InlineData("block nudge", true)]
@@ -117,6 +123,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a nudge fired on launch words inside text a command reads")]
     [Trait("Job", "trap: DYD-406 GS-03 a nudge fired on launch words inside text a command reads")]
     [InlineData("Bash", "echo ready # then; dotnet test", "allow")]
     [InlineData("Bash", "cat > notes.md <<'EOF'\nrun it | dotnet test\nEOF", "allow")]
@@ -138,6 +145,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     private const string PlainBody = "DYD-1\n\n## Summary\n";
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the review-block nudge warns a gh pr create whose body, inline or read from --body-file, has no Independent review (DR 045 §3)")]
     [Trait("Job", "contract: guard-system-nudges.md the review-block nudge warns a gh pr create whose body, inline or read from --body-file, has no Independent review (DR 045 §3)")]
     [InlineData("gh pr create --title t --body 'Summary only'", null, "deny")]
     [InlineData("gh pr create --title t --body '## Independent review'", null, "allow")]
@@ -157,6 +165,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the install nudge warns an install or add; restoring locked dependencies never triggers it")]
     [Trait("Job", "contract: guard-system-nudges.md the install nudge warns an install or add; restoring locked dependencies never triggers it")]
     [InlineData("pnpm add left-pad", "deny")]
     [InlineData("sudo apt install jq", "deny")]
@@ -186,6 +195,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the indirect-dydo nudges are severity-pinned blocks a dydo.json cannot delete or downgrade; configuration.md they stay in force whatever new-file nudges a project adds")]
     [Trait("Job", "contract: guard-system-nudges.md the indirect-dydo nudges are severity-pinned blocks a dydo.json cannot delete or downgrade; configuration.md they stay in force whatever new-file nudges a project adds")]
     [InlineData("npx dydo check", "shipped")]
     [InlineData("dotnet dydo check", "deleted")]
@@ -211,6 +221,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("troubleshooting.md dydo is called from PATH, never wrapped in dotnet run; guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else")]
     [Trait("Job", "contract: troubleshooting.md dydo is called from PATH, never wrapped in dotnet run; guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else")]
     [InlineData("dotnet run", "allow")]
     [InlineData("dotnet run -- --help", "allow")]
@@ -228,6 +239,7 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md an executing dydo mode set is warned once per command, on every host, together with every other warn on the call")]
     [Trait("Job", "contract: guard-system-nudges.md an executing dydo mode set is warned once per command, on every host, together with every other warn on the call")]
     [InlineData(false)]
     [InlineData(true)]

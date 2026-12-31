@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
+using Dytest.TestTags;
 
 public sealed class BoardAndMapTests : IDisposable
 {
@@ -16,6 +17,7 @@ public sealed class BoardAndMapTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md, the part of a Review title before its explanation names the tickets it judges; trap:, a list with ', and', 'with' or a range kept an old PASS on its last ticket")]
     [Trait("Job", "contract: dydo-commands-linear.md, the part of a Review title before its explanation names the tickets it judges; trap: DYD-5075 and DYD-5106, a list with ', and', 'with' or a range kept an old PASS on its last ticket")]
     [InlineData("DYD-1, DYD-2, and DYD-3 after DYD-6", "completed")]
     [InlineData("DYD-1, DYD-2 and DYD-3 after DYD-6", "completed")]
@@ -54,6 +56,7 @@ public sealed class BoardAndMapTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("grilling C C13 (the board and the map share one computation of what runs on a ticket, so they cannot disagree)")]
     [Trait("Job", "contract: grilling C C13 (the board and the map share one computation of what runs on a ticket, so they cannot disagree)")]
     public async Task TheMap_SaysOfEveryOpenTicket_WhatTheBoardSays()
     {
@@ -74,6 +77,7 @@ public sealed class BoardAndMapTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the board missed a verdict set as code or headed Verdict, round 1")]
     [Trait("Job", "trap: DYD-4463, the board missed a verdict set as code or headed Verdict, round 1")]
     [InlineData("Scope: Ticket review\r\n  " + PassInCode + "\r\nNo blockers.", "PASS")]
     [InlineData("`FAIL - 1 blocker`", "FAIL")]
@@ -112,6 +116,7 @@ public sealed class BoardAndMapTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("reading only one of two conflicting declarations gives an old Review a definite verdict")]
     [Trait("Job", "trap: DYD-4463, reading only one of two conflicting declarations gives an old Review a definite verdict")]
     public void AnOlderReview_WithConflictingComments_HasAnUnknownVerdict()
     {

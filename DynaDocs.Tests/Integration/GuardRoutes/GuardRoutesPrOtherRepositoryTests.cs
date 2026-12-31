@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 [Collection("Integration")]
@@ -25,6 +26,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
         GuardWithStdinAsync(Hook("Bash", new { command }, cwd: TestDir, codex: codex));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a PR in another repository was refused whatever checkout the call ran in, so an agent that had prepared its branch could not open it")]
     [Trait("Job", "trap: DYD-1089 a PR in another repository was refused whatever checkout the call ran in, so an agent that had prepared its branch could not open it")]
     [InlineData("env -C '{other}' gh pr ready 12 --repo other/x", false)]
     [InlineData("env -C '{other}' gh pr ready 12 --repo other/x", true)]
@@ -48,6 +50,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md only env -C with a full path right before gh, to a checkout whose origin is the named repository, stands in for the session's; any other call on another repository is refused")]
     [Trait("Job", "contract: guard-system-enforcement.md only env -C with a full path right before gh, to a checkout whose origin is the named repository, stands in for the session's; any other call on another repository is refused")]
     [InlineData("gh pr ready 12 --repo other/x", null)]
     [InlineData("env -C '{other}' gh pr ready 12 --repo other/y", "is a checkout of github.com/other/x.")]
@@ -70,6 +73,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the named folder's tree was read before its origin, so a folder of another repository whose tree made that check fault was allowed")]
     [Trait("Job", "trap: DYD-4096 the named folder's tree was read before its origin, so a folder of another repository whose tree made that check fault was allowed")]
     public async Task AFolderOfAnotherRepository_IsRefused_WhateverStateItsTreeIsIn()
     {
@@ -83,6 +87,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a clone of the named repository that git could not open was said to have no origin")]
     [Trait("Job", "trap: DYD-4103 a clone of the named repository that git could not open was said to have no origin")]
     public async Task ACloneGitCannotOpen_IsNotSaidToHaveNoOrigin()
     {
@@ -96,6 +101,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("when the two readings of a line spelt an env -C folder apart, a call naming no branch was dropped, so a line the guard refused passed")]
     [Trait("Job", "trap: DYD-4073 when the two readings of a line spelt an env -C folder apart, a call naming no branch was dropped, so a line the guard refused passed")]
     public async Task ACallNamingNoBranch_IsStillJudged_WhenTheReadingsSpellAFolderApart()
     {
@@ -115,6 +121,7 @@ public sealed class GuardRoutesPrOtherRepositoryTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the refusal's advice, to run the call from the other checkout, could not be followed from a session bound to this one")]
     [Trait("Job", "trap: DYD-1089 the refusal's advice, to run the call from the other checkout, could not be followed from a session bound to this one")]
     public async Task TheRefusalsAdvice_Passes()
     {

@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Map;
 
 using System.Net;
 using System.Text.Json;
+using Dytest.TestTags;
 using static LinearJson;
 
 public sealed class MapMemoryTests : IDisposable
@@ -51,6 +52,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (/api/saved is { \"snapshot\": null } on a miss, without reading Linear)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (/api/saved is { \"snapshot\": null } on a miss, without reading Linear)")]
     public async Task AFirstVisit_IsAnExplicitMiss_WithoutReadingLinear()
     {
@@ -62,6 +64,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (a saved map is the whole graph with a UTC fetchedAt; it outlives the process; reading it reads no Linear)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (a saved map is the whole graph with a UTC fetchedAt; it outlives the process; reading it reads no Linear)")]
     public async Task AFreshMap_IsSavedWhole_WithItsUtcTime_AndOutlivesARestart()
     {
@@ -85,6 +88,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (a failed fetch keeps the saved map; a successful one replaces it)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (a failed fetch keeps the saved map; a successful one replaces it)")]
     public async Task AFailedFetch_KeepsTheSavedMap_AndASuccessfulOne_ReplacesIt()
     {
@@ -101,6 +105,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (opaque endpoint and key partitions; key rotation starts cold; one map per Project)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (opaque endpoint and key partitions; key rotation starts cold; one map per Project)")]
     [InlineData("another Project")]
     [InlineData("a rotated key")]
@@ -122,6 +127,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (the latest map of each opened Project is kept; saving one never replaces another)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (the latest map of each opened Project is kept; saving one never replaces another)")]
     public async Task SavingOneProject_KeepsAnothersSavedMap()
     {
@@ -135,6 +141,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (a hashed canonical Project ID names the file, so any spelling of the UUID finds it)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (a hashed canonical Project ID names the file, so any spelling of the UUID finds it)")]
     public async Task TheSavedMap_IsFound_ByAnySpellingOfTheProjectUuid()
     {
@@ -144,6 +151,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (the key is never stored; the cache lives under DYDO_MAP_CACHE_DIR)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (the key is never stored; the cache lives under DYDO_MAP_CACHE_DIR)")]
     public async Task TheCache_HoldsTheMap_NeverTheKey_OnlyUnderItsRoot()
     {
@@ -159,6 +167,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.map"), EndToEndTest, Trap("on an account with no local application data folder yet, dydo map saved its Linear snapshots under ./dydo/map, where they could be committed")]
     [Trait("Job", "trap: DYD-3752 on an account with no local application data folder yet, dydo map saved its Linear snapshots under ./dydo/map, where they could be committed")]
     public async Task BeforeTheAccountHasItsDataFolder_TheMapIsSavedUnderHome_NotInTheProject()
     {
@@ -175,6 +184,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.map"), EndToEndTest, Contract("dydo-commands-linear.md dydo map (corrupt or inaccessible files are misses; cache I/O never fails a fresh read)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (corrupt or inaccessible files are misses; cache I/O never fails a fresh read)")]
     [InlineData("corrupt")]
     [InlineData("incompatible")]
@@ -208,6 +218,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (same-Project fresh reads serialize through commit; the last one is saved whole)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (same-Project fresh reads serialize through commit; the last one is saved whole)")]
     public async Task SimultaneousReadsOfOneProject_TakeTurns_AndLeaveOneCompleteMap()
     {
@@ -230,6 +241,7 @@ public sealed class MapMemoryTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Contract("DR 052 amendment 2026-10-04 (server requests are independent and drain on shutdown)")]
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (server requests are independent and drain on shutdown)")]
     public async Task ASavedMap_AnswersWhileAnotherFetchWaits_AndShutdownDoesNotWaitForLinear()
     {

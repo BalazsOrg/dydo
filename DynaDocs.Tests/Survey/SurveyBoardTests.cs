@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
+using Dytest.TestTags;
 
 public sealed class SurveyBoardTests : IDisposable
 {
@@ -34,6 +35,7 @@ public sealed class SurveyBoardTests : IDisposable
         [.. Board().SkipWhile(line => !line.StartsWith(heading, StringComparison.Ordinal)).Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the oldest group of related tickets comes first")]
     [Trait("Job", "contract: dydo 4.0.0 S22 (open tickets by group: a parent with its parts, a blocker with what it blocks, a ticket with its open Review)")]
     public void OpenTickets_AreGroupedByWhatTiesThem_OldestGroupFirst()
     {
@@ -50,6 +52,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("active tickets name the holder and work")]
     [Trait("Job", "contract: dydo 4.0.0 S13 S22 (a started ticket shows its state, labels, age, newest thread link and what runs on it; the assignee names no holder)")]
     public void AStartedTicket_ShowsItsHolder_AndWhatRunsOnIt()
     {
@@ -66,6 +69,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the board shows progress and dependencies")]
     [Trait("Job", "contract: DYD-5204, point 8 (the board says how much is done inside a ticket, at any depth, and what it waits for)")]
     public void ATicket_SaysHowFarItsInsideIs_AndWhatItWaitsFor()
     {
@@ -80,6 +84,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("closing a parent hid active work")]
     [Trait("Job", "trap: DYD-5264, a closed ticket with work moving inside it counted as closed on the board and as moving on the map")]
     public void AClosedTicket_CountsAsMoving_WhileWorkInsideItMoves()
     {
@@ -95,6 +100,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the review comment gives the verdict")]
     [Trait("Job", "contract: dydo 4.0.0 R17 (the Review ticket holds PASS or FAIL; the forms reviewers write)")]
     [InlineData(PassLine, "PASS DYD-2")]
     [InlineData("**PASS** · Independent Ticket review.\n\n" + PassLine, "PASS DYD-2")]
@@ -112,6 +118,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the verdict belongs to the reviewed ticket")]
     [Trait("Job", "contract: dydo 4.0.0 R17 (the verdict shows on the ticket the Review judged: named in its title, else its parent, else its one linked ticket)")]
     [InlineData("Review r2: DYD-1 after DYD-3", null, "3", "PASS DYD-2")]
     [InlineData("Review DYD-3 and DYD-1 at d9ce3933", null, "", "PASS DYD-2")]
@@ -136,6 +143,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the latest completed review decides")]
     [Trait("Job", "contract: dydo 4.0.0 R17 (the latest Review's verdict: an older PASS never stands in for a newer round, and a running round leaves the last verdict up)")]
     [InlineData("completed", "## FAIL — 1 blocker", "FAIL DYD-3")]
     [InlineData("completed", "No verdict yet.", "unknown DYD-3")]
@@ -149,6 +157,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Edge("later pages of comments were missed")]
     [Trait("Job", "edge: a verdict or a click record past the comments the first read asks for")]
     public void CommentsPastTheFirstRead_AreRead()
     {
@@ -161,6 +170,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the board lists open shoulds and nits")]
     [Trait("Job", "contract: dydo 4.0.0 S22 (open shoulds with their age, a Done parent's included, and open nits)")]
     public void OpenShouldsAndNits_AreListed()
     {
@@ -171,6 +181,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("open HITL tickets wait on the user")]
     [Trait("Job", "contract: dydo 4.0.0 S22 H7 (what waits on the user: open HITL tickets, with a thread link or a visible lack of one)")]
     public void OpenHitlTickets_WaitOnTheUser()
     {
@@ -183,6 +194,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the board keeps each open click request")]
     [Trait("Job", "contract: dydo 4.0.0 S22 H7, DYD-2651 (a click request recorded on the change's ticket is listed with its link until it is withdrawn or landed; a conflicting or incomplete record is unknown)")]
     [InlineData("click requested DYD-1 " + Pr, "Click requested: " + Pr)]
     [InlineData("click requested DYD-1 " + Pr, "**Click requested:** [PR 7](" + Pr + ")\n\nReview DYD-2 passed.")]
@@ -200,6 +212,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("simultaneous conflicting clicks have no verdict")]
     [Trait("Job", "contract: dydo 4.0.0 S22, DYD-2651 (click records that conflict show as unknown, never as a request)")]
     public void ClickRecordsAtTheSameInstant_ThatDisagree_AreUnknown()
     {
@@ -209,6 +222,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the board always reads current data")]
     [Trait("Job", "contract: dydo 4.0.0 S26, DR 063 §1 (the board reads Linear afresh on every run, only queries it, and writes and keeps nothing)")]
     public void TheBoard_OnlyReads_AfreshEveryTime()
     {
@@ -224,6 +238,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Contract("the board needs exactly one project")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (the board takes exactly one Project; anything else is a usage error, exit 2, before any request)")]
     [InlineData("board")]
     [InlineData("board", "25acbbb9a90b", "25acbbb9a90c")]
@@ -239,6 +254,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Contract("a partial read cannot make a board")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey (a read that fails part way exits 2 and prints no part of a board)")]
     public void AFailurePartWay_PrintsNoBoard()
     {

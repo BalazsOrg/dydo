@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using System.Text;
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 public sealed partial class GuardRoutesBodyFileTests
@@ -10,6 +11,7 @@ public sealed partial class GuardRoutesBodyFileTests
 
     // Each row writes or links the file at dydo/agents/body.md unless it names another, then the call reads it.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md the file must be a regular file inside the call directory's git work tree after every link resolves (GIT_DIR and GIT_WORK_TREE ignored), not off-limits, at most 256 KiB and valid UTF-8, and no link on its path may point through ., .. or an empty name; the guard only reads it; trap: a body file read through a link or past the cap cleared the warning")]
     [Trait("Job", "contract: guard-system-nudges.md the file must be a regular file inside the call directory's git work tree after every link resolves (GIT_DIR and GIT_WORK_TREE ignored), not off-limits, at most 256 KiB and valid UTF-8, and no link on its path may point through ., .. or an empty name; the guard only reads it; trap: DYD-639 a body file read through a link or past the cap cleared the warning")]
     [InlineData("in the tree", Outcome.Allowed)]
     [InlineData("relative to the tool's cwd", Outcome.Allowed)]
@@ -143,6 +145,7 @@ public sealed partial class GuardRoutesBodyFileTests
     // ---- R28: any other body file keeps the warning ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md any other body file keeps the warning, with no error: missing, a directory, - for stdin, an expansion, outside the tree or linked out of it, over size, or a call directory outside git; trap: a body file the guard may not follow cleared the warning")]
     [Trait("Job", "contract: guard-system-nudges.md any other body file keeps the warning, with no error: missing, a directory, - for stdin, an expansion, outside the tree or linked out of it, over size, or a call directory outside git; trap: DYD-639 a body file the guard may not follow cleared the warning")]
     [InlineData("missing", "bash")]
     [InlineData("missing", "worker")]
@@ -234,6 +237,7 @@ public sealed partial class GuardRoutesBodyFileTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-nudges.md a dydo.json copy of the review-block nudge holding its older pattern is read with the current one, body file included; with both copies the stricter stays; trap: a dydo.json copy holding the older pattern missed prefixed calls, and Round 1 N1 a blocking older copy was dropped")]
     [Trait("Job", "contract: guard-system-nudges.md a dydo.json copy of the review-block nudge holding its older pattern is read with the current one, body file included; with both copies the stricter stays; trap: DYD-736 a dydo.json copy holding the older pattern missed prefixed calls, and Round 1 N1 a blocking older copy was dropped")]
     [MemberData(nameof(Copies))]
     public async Task DydoJsonCopy_IsReadWithTheCurrentPattern(string copies, string command, Outcome outcome)

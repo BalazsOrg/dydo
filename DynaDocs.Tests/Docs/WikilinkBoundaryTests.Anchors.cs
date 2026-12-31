@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
 using Markdig;
 
 public sealed partial class WikilinkBoundaryTests
@@ -10,6 +11,7 @@ public sealed partial class WikilinkBoundaryTests
     private const string Close = " --></a>\r\n</div>";
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a raw HTML block ended before its clickable anchor label")]
     [Trait("Job", "trap: DYD-2704 a raw HTML block ended before its clickable anchor label")]
     [InlineData(Anchor, "</a>")]
     [InlineData("Start <a href=\"/original/[[one]]\">read", "</a>")]
@@ -27,6 +29,7 @@ public sealed partial class WikilinkBoundaryTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("HTML attributes and comments cannot close the label or hide adjacent links")]
     [Trait("Job", "trap: DYD-2704 HTML attributes and comments cannot close the label or hide adjacent links")]
     [InlineData("<hr title='</a>'>")]
     [InlineData("<!-- </a> -->")]
@@ -44,6 +47,7 @@ public sealed partial class WikilinkBoundaryTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an HTML comment hid a live anchor tag on its closing line")]
     [Trait("Job", "trap: DYD-2717 an HTML comment hid a live anchor tag on its closing line")]
     [InlineData("", "<!-- note -->")]
     [InlineData("", "<!-- note\r\ncontinued --> ")]
@@ -64,6 +68,7 @@ public sealed partial class WikilinkBoundaryTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("apparent opening and closing tags in comments must leave the middle link live")]
     [Trait("Job", "trap: DYD-2717 apparent opening and closing tags in comments must leave the middle link live")]
     [InlineData("<!-- <a href='/fake'> -->", "<!-- </a> -->")]
     [InlineData("<!-- first\r\n<a href='/fake'>\r\n-->", "<!-- last\r\n</a> -->")]
@@ -80,6 +85,7 @@ public sealed partial class WikilinkBoundaryTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("only live tags in a mixed HTML block delimit the clickable label")]
     [Trait("Job", "trap: DYD-2717 only live tags in a mixed HTML block delimit the clickable label")]
     [InlineData("<div>\r\n<a href='/original'><!-- </a> -->", "<!-- <a href='/fake'> --></a></div>")]
     [InlineData("Text <a href='/original'><!-- </a> -->", "End <!-- <a href='/fake'> --></a>")]
@@ -94,6 +100,7 @@ public sealed partial class WikilinkBoundaryTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("HTML comments can outlive a Markdown block boundary")]
     [Trait("Job", "trap: DYD-2730 HTML comments can outlive a Markdown block boundary")]
     [InlineData(Anchor + "\r\n<!-- note\r\n\r\n<hr>\r\n</a>\r\n-->\r\n\r\n[[one]]\r\n\r\n</a>\r\n</div>")]
     [InlineData("<a href='/original'>\r\n\r\n[[one]]\r\n\r\n<div><!-- note\r\n\r\n<hr>\r\n--></a>\r\n</div>")]

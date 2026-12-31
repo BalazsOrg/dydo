@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookCallerTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-hook.md a sub-agent may run the dydo gate and read-only commands its work needs")]
     [Trait("Job", "contract: guard-system-hook.md a sub-agent may run the dydo gate and read-only commands its work needs")]
     [InlineData("dydo check")]
     [InlineData("dydo pr-ready --body body.md")]
@@ -19,6 +21,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-hook.md setup, generation and hook commands stay with the top-level session")]
     [Trait("Job", "contract: guard-system-hook.md setup, generation and hook commands stay with the top-level session")]
     [InlineData("dydo init claude")]
     [InlineData("dydo index")]
@@ -35,6 +38,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-hook.md every dydo token in a matched line is checked, after continuations are joined and quotes removed")]
     [Trait("Job", "contract: guard-system-hook.md every dydo token in a matched line is checked, after continuations are joined and quotes removed")]
     [InlineData("dydo check && dydo init", "deny")]
     [InlineData("dydo check $(dydo init)", "deny")]
@@ -52,6 +56,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     private string ClaudeRead => Hook("Read", new { file_path = "src/app.cs" });
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-hook.md the daily validation is report-only and never blocks; dydo-commands-utilities.md it prints validate's warning when the settings are missing, cannot be read, do not run the guard or are not valid settings JSON; trap: a Claude project ran without its guard hook")]
     [Trait("Job", "contract: guard-system-hook.md the daily validation is report-only and never blocks; dydo-commands-utilities.md it prints validate's warning when the settings are missing, cannot be read, do not run the guard or are not valid settings JSON; trap: DYD-501 a Claude project ran without its guard hook")]
     [InlineData("hooks removed")]
     [InlineData("settings deleted")]
@@ -85,6 +90,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-hook.md the validation is a throttled daily job: a second call the same day does not repeat it")]
     [Trait("Job", "contract: guard-system-hook.md the validation is a throttled daily job: a second call the same day does not repeat it")]
     public async Task DailyValidation_RunsOncePerDay()
     {
@@ -100,6 +106,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the daily validation created dydo state outside the dydo root")]
     [Trait("Job", "trap: DYD-39 the daily validation created dydo state outside the dydo root")]
     [InlineData("nested directory of a project")]
     [InlineData("no dydo.json")]
@@ -120,6 +127,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a here-string backtick crashed the shell reader and the catch-all allowed a protected delete")]
     [Trait("Job", "trap: DYD-431 A-02/A-02b a here-string backtick crashed the shell reader and the catch-all allowed a protected delete")]
     [InlineData("<<<`rm dydo.json`")]
     [InlineData("<<<`\nrm dydo.json")]
@@ -134,6 +142,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("the must-allow twin: a fix that refused every here-string backtick would block valid bash")]
     [Trait("Job", "trap: DYD-881 the must-allow twin: a fix that refused every here-string backtick would block valid bash")]
     public async Task HereStringClosedBacktick_IsAllowed()
     {

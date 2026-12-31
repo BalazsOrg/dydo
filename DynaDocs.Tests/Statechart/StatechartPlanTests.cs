@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Statechart;
 
 using System.Security.Cryptography;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 using static StatechartRows;
 
 [Collection("EndToEnd")]
@@ -20,6 +21,7 @@ public sealed class StatechartPlanTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md statechart + DR 062 §2 missing prerequisites exit 3 with a locked plan naming resume, the saved request and the captured inputs, and install nothing")]
     [Trait("Job", "contract: dydo-commands-utilities.md statechart + DR 062 §2 missing prerequisites exit 3 with a locked plan naming resume, the saved request and the captured inputs, and install nothing")]
     public void MissingPrerequisites_Exit3_WithALockedPlanAndASavedRequest_AndInstallNothing()
     {
@@ -58,6 +60,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a framework-dependent dydo's continuation must start its own dotnet host and assembly (DR 062 §2)")]
     [Trait("Job", "trap: a framework-dependent dydo's continuation must start its own dotnet host and assembly (DR 062 §2)")]
     public void AFrameworkDependentDydo_ContinuesThroughItsOwnHostAndAssembly()
     {
@@ -69,6 +72,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §1-§2 the plan lists exactly the prerequisites the machine lacks, and planning runs no runtime past its version probe")]
     [InlineData(StatechartStandInRuntimes.CompatibleNode, StatechartStandInRuntimes.CompatibleJava, "tlc,pele")]
     [InlineData("22.17.0", "1.8.0_402", "node,java,tlc,pele")]
     [Trait("Job", "contract: DR 062 §1-§2 the plan lists exactly the prerequisites the machine lacks, and planning runs no runtime past its version probe")]
@@ -86,6 +90,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a PATH entry that leads back to the caller's folder, or a file this user cannot run, hid the machine's own Node and Java")]
     [InlineData("relative")]
     [InlineData("not executable")]
     [Trait("Job", "trap: DYD-4236 a PATH entry that leads back to the caller's folder, or a file this user cannot run, hid the machine's own Node and Java")]
@@ -104,6 +109,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Trap("a JetBrains runtime under the caller's folder was taken for Java outside Windows, where the IDE folder lookup has no Program Files")]
     [Trait("Job", "trap: a JetBrains runtime under the caller's folder was taken for Java outside Windows, where the IDE folder lookup has no Program Files")]
     public void AJetBrainsRuntimeInTheCallersFolder_IsNoJavaOutsideWindows()
     {
@@ -117,6 +123,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §1 a compatible explicit JAVA is used: a path is the caller's own, and a bare name is looked up on PATH, not in the caller's folder")]
     [InlineData("./java")]
     [InlineData("java")]
     [Trait("Job", "contract: DR 062 §1 a compatible explicit JAVA is used: a path is the caller's own, and a bare name is looked up on PATH, not in the caller's folder")]
@@ -133,6 +140,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 §1 an explicit invalid JAVA or TLA2TOOLS is an error, with no plan, no saved request and no fallback")]
     [InlineData("JAVA", "missing")]
     [InlineData("JAVA", "older than 11")]
     [InlineData("TLA2TOOLS", "not the locked checker")]
@@ -157,6 +165,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 Consequences managed content failing verification yields an approval-required repair plan; it stays in place and a local receipt is no approval")]
     [Trait("Job", "contract: DR 062 Consequences managed content failing verification yields an approval-required repair plan; it stays in place and a local receipt is no approval")]
     public void ADamagedManagedComponent_IsPlannedForRepair_AndLeftInPlace()
     {
@@ -177,6 +186,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 Consequences a dependency folder holding entries dydo did not install is refused and left untouched")]
     [Trait("Job", "contract: DR 062 Consequences a dependency folder holding entries dydo did not install is refused and left untouched")]
     public void AStoreWithForeignEntries_IsRefused_AndLeftUntouched()
     {
@@ -194,6 +204,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md resume + DR 062 Consequences extracted assets live per release and payload; a changed extracted file is extracted again offline")]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 Consequences extracted assets live per release and payload; a changed extracted file is extracted again offline")]
     public void ExtractedAssets_AreKeptPerReleaseAndPayload_AndAChangedFileIsExtractedAgainOffline()
     {
@@ -211,6 +222,7 @@ public sealed class StatechartPlanTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("DR 062 Consequences an asset folder without this payload's receipt is not dydo's: refused, retained and named")]
     [Trait("Job", "contract: DR 062 Consequences an asset folder without this payload's receipt is not dydo's: refused, retained and named")]
     public void AnAssetFolderWithoutItsReceipt_IsRefused_AndRetained()
     {

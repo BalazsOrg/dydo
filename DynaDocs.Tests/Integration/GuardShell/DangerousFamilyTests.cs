@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class DangerousFamilyTests : DangerousCaseBase
 {
@@ -69,6 +71,7 @@ public sealed class DangerousFamilyTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 1 and guard-system-denylist.md, each built-in dangerous family is refused outright, and so is the identical retry")]
     [Trait("Job", "contract: guard-system-bash.md part 1 and guard-system-denylist.md, each built-in dangerous family is refused outright, and so is the identical retry")]
     [MemberData(nameof(Dangerous))]
     public async Task DangerousFamily_IsRefusedOnEveryAttempt(string lane, string command)
@@ -107,6 +110,7 @@ public sealed class DangerousFamilyTests : DangerousCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-denylist.md the boundary and benign examples of each family pass, since option values and path targets limit false positives")]
     [Trait("Job", "contract: guard-system-denylist.md the boundary and benign examples of each family pass, since option values and path targets limit false positives")]
     [MemberData(nameof(LookAlikes))]
     public async Task LookAlike_IsAllowed(string lane, string command)

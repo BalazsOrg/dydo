@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text;
 using System.Text.Json.Nodes;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class DownstreamJoinTests : SetupCaseBase
@@ -42,6 +43,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("join rewrote a downstream project's committed Claude settings; it changes only dydo's lines, keeps the BOM and the project's own hooks byte for byte, and adds no machine allow list (DR 056 §2)")]
     [InlineData("claude")]
     [InlineData("all")]
     [Trait("Job", "trap: DYD-392: join rewrote a downstream project's committed Claude settings; it changes only dydo's lines, keeps the BOM and the project's own hooks byte for byte, and adds no machine allow list (DR 056 §2)")]
@@ -68,6 +70,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("join rewrote a downstream project's Codex files; it adds memories = false to the BOM config and changes only dydo's hook lines")]
     [InlineData("codex")]
     [InlineData("all")]
     [Trait("Job", "trap: DYD-392: join rewrote a downstream project's Codex files; it adds memories = false to the BOM config and changes only dydo's hook lines")]
@@ -88,6 +91,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a second join and adopt rewrote files with nothing to change; every file stays byte-identical")]
     [Trait("Job", "trap: DYD-392: a second join and adopt rewrote files with nothing to change; every file stays byte-identical")]
     public async Task RepeatedJoinAndAdopt_LeaveEveryFileByteIdentical()
     {
@@ -108,6 +112,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo adopt and configuration.md dydoVersion: the first adoption inserts dydoVersion and keeps every other line, in order")]
     [Trait("Job", "contract: dydo-commands-core.md dydo adopt and configuration.md dydoVersion: the first adoption inserts dydoVersion and keeps every other line, in order")]
     public async Task FirstAdoption_InsertsTheVersion_KeepingEveryLine()
     {
@@ -128,6 +133,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("configuration.md dydo.json and dydo-commands-core.md dydo adopt: a marked config that already records the release is not written")]
     [MemberData(nameof(BomEncodings))]
     [Trait("Job", "contract: configuration.md dydo.json and dydo-commands-core.md dydo adopt: a marked config that already records the release is not written")]
     public async Task AdoptingTheRecordedRelease_LeavesAMarkedConfigByteIdentical(string encoding)
@@ -143,6 +149,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("adopt rewrote a marked config out of its encoding; an upgrade keeps the encoding, the mark, the order and the unknown keys")]
     [MemberData(nameof(BomEncodings))]
     [Trait("Job", "trap: DYD-392: adopt rewrote a marked config out of its encoding; an upgrade keeps the encoding, the mark, the order and the unknown keys")]
     public async Task AdoptingAnUpgrade_KeepsTheEncodingAndUnknownKeys(string encoding)
@@ -157,6 +164,7 @@ public sealed class DownstreamJoinTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("join rewrote UTF-16 hook files; they keep their encoding, mark and foreign content")]
     [Trait("Job", "trap: DYD-392: join rewrote UTF-16 hook files; they keep their encoding, mark and foreign content")]
     public async Task JoinAll_KeepsUtf16HookFiles()
     {

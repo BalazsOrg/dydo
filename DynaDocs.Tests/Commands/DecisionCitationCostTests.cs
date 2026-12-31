@@ -3,6 +3,7 @@ namespace DynaDocs.Tests.Commands;
 using System.Diagnostics;
 using DynaDocs.Services;
 using DynaDocs.Tests.Docs;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class DecisionCitationCostTests
@@ -12,6 +13,7 @@ public sealed class DecisionCitationCostTests
     private const int Pieces = 50;
 
     [Theory]
+    [Feature("dydo.docs"), IntegrationTest(typeof(DecisionCitation)), Trap("the reader's time grew with the square of a record's size; the cost of small records with as many lines is the yardstick, so a loaded machine slows both sides")]
     [InlineData("applies: [", "a,", "a]", 400_000)]
     [InlineData("", "applies: a\n", "", 100_000)]
     [InlineData("applies:\n  - a\n", "   a\n", "", 100_000)]
@@ -32,6 +34,7 @@ public sealed class DecisionCitationCostTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("every hyphen prefix of a slug was kept as a list of its own, and every citation of one slug searched the lists again")]
     [InlineData(2_000, true, 30_000)]
     [InlineData(20_000, false, 6_000)]
     [Trait("Job", "trap: DYD-3908 every hyphen prefix of a slug was kept as a list of its own, and every citation of one slug searched the lists again")]

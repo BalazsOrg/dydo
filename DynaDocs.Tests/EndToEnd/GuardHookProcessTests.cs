@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.EndToEnd;
 
 using System.Text.Json;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class GuardHookProcessTests : IDisposable
@@ -34,6 +35,7 @@ public sealed class GuardHookProcessTests : IDisposable
         });
 
     [Fact]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md exit 0 with empty stdout allows")]
     [Trait("Job", "contract: guard-system-hook.md exit 0 with empty stdout allows")]
     public void AllowedCall_ExitsZeroWithEmptyStdout()
     {
@@ -43,6 +45,7 @@ public sealed class GuardHookProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md a block is exit 0 with one deny decision on stdout")]
     [Trait("Job", "contract: guard-system-hook.md a block is exit 0 with one deny decision on stdout")]
     public void RefusedCall_ExitsZeroWithOneDenyDecision()
     {
@@ -56,6 +59,7 @@ public sealed class GuardHookProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), EndToEndTest, Trap("a PowerShell here-string @'...'@ argument was read as a response file")]
     [Trait("Job", "trap: DYD-675 a PowerShell here-string @'...'@ argument was read as a response file")]
     public void HereStringArgument_IsTextAndGetsAVerdict()
     {

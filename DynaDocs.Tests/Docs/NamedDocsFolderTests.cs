@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class NamedDocsFolderTests : IDisposable
 {
     private const string Named = """{"version":1,"structure":{"root":"knowledge"},"scanExclude":["_system/.local/","agents/"]}""";
@@ -19,6 +21,7 @@ public sealed class NamedDocsFolderTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix and index wrote to an unrelated docs/, and graph answered from it, when the folder dydo.json names was missing or had no index.md")]
     [Trait("Job", "trap: DYD-5111 fix and index wrote to an unrelated docs/, and graph answered from it, when the folder dydo.json names was missing or had no index.md")]
     [InlineData(false, "fix", "docs/guides/a.md")]
     [InlineData(false, "index", "docs")]
@@ -43,6 +46,7 @@ public sealed class NamedDocsFolderTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo index is the cure for a named folder without an index.md, and writes it there")]
     [Trait("Job", "contract: DYD-5111 dydo index is the cure for a named folder without an index.md, and writes it there")]
     public void Index_WritesTheMissingIndex_IntoTheNamedFolder()
     {
@@ -58,6 +62,7 @@ public sealed class NamedDocsFolderTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Edge("docs/ is used when no folder is named")]
     [Trait("Job", "edge: DYD-5111 docs/ is used when no folder is named")]
     [InlineData(Unnamed, "fix")]
     [InlineData(Unnamed, "graph", "stats")]
@@ -72,6 +77,7 @@ public sealed class NamedDocsFolderTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a project that names no root and keeps its docs in docs/ was sent to a dydo/ that was empty or held only local state")]
     [Trait("Job", "trap: DYD-5120 a project that names no root and keeps its docs in docs/ was sent to a dydo/ that was empty or held only local state")]
     [InlineData("", false)]
     [InlineData("", true)]
@@ -96,6 +102,7 @@ public sealed class NamedDocsFolderTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Edge("a project that names no root and has no docs/ gets the answers it had before")]
     [Trait("Job", "edge: DYD-5120 a project that names no root and has no docs/ gets the answers it had before")]
     public void WithoutANamedRoot_AndWithoutDocs_NothingIsWritten()
     {

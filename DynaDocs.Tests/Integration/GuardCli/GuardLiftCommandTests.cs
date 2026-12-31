@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
@@ -13,6 +14,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     private string Record => Path.Combine(TestDir, ".git", "dydo", "guard-lift.log");
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, <minutes> is a positive whole number; anything else, or none, exits non-zero and records no lift")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, <minutes> is a positive whole number; anything else, or none, exits non-zero and records no lift")]
     [InlineData("0 dydo.json")]
     [InlineData("-5")]
@@ -30,6 +32,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, a path relative to the project root or absolute opens that one file: a diagnosed write to it passes where it was refused before, and the rest of the tier stays refused")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, a path relative to the project root or absolute opens that one file: a diagnosed write to it passes where it was refused before, and the rest of the tier stays refused")]
     [InlineData("dydo.json", null)]
     [InlineData("./src/../dydo.json", null)]
@@ -48,6 +51,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, without a path the lift opens the whole protected tier and never off-limits: dydo.json, dydo/index.md and dydo/files-off-limits.md open, .env and dydo/_system stay refused")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, without a path the lift opens the whole protected tier and never off-limits: dydo.json, dydo/index.md and dydo/files-off-limits.md open, .env and dydo/_system stay refused")]
     public async Task WholeLift_OpensTheProtectedTier_NotOffLimits()
     {
@@ -62,6 +66,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, a lift never opens off-limits: naming an off-limits path, dydo/_system or the lift record exits 2 and records nothing")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, a lift never opens off-limits: naming an off-limits path, dydo/_system or the lift record exits 2 and records nothing")]
     [InlineData(".env")]
     [InlineData("dydo/_system/types.json")]
@@ -79,6 +84,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, each lift appends one JSON line to <git common dir>/dydo/guard-lift.log with its path or \"whole\": true, the lift time and expiry in UTC, and the working directory")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, each lift appends one JSON line to <git common dir>/dydo/guard-lift.log with its path or \"whole\": true, the lift time and expiry in UTC, and the working directory")]
     public async Task EachLift_AppendsOneRecordLine()
     {
@@ -136,6 +142,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, the command prints the paths it opened, the expiry in local time and UTC, and that the lift covers every worktree")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, the command prints the paths it opened, the expiry in local time and UTC, and that the lift covers every worktree")]
     [InlineData("dydo.json", new[] { "dydo.json" })]
     [InlineData(null, new[] { "dydo.json", "dydo/index.md", "dydo/files-off-limits.md" })]
@@ -153,6 +160,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, a path may lie outside the protected tier and is lifted as named from the checkout's root; one outside the repository is named absolutely")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, a path may lie outside the protected tier and is lifted as named from the checkout's root; one outside the repository is named absolutely")]
     [InlineData("src/.eslintrc.json", "src/.eslintrc.json")]
     [InlineData("../{N}-lint.json", "{T}-lint.json")]
@@ -171,6 +179,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         path == null || !OperatingSystem.IsWindows() ? path : path.Replace('\\', '/').ToUpperInvariant();
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, the record sits in the git common dir and names the path from the root of the checkout holding it: a lift made in a linked worktree opens the file in the main checkout")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, the record sits in the git common dir and names the path from the root of the checkout holding it: a lift made in a linked worktree opens the file in the main checkout")]
     public async Task LiftInALinkedWorktree_OpensTheFileInTheMainCheckout()
     {
@@ -188,6 +197,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, under a whole lift made in the main checkout a diagnosed write into a sibling worktree's protected file opens unless, named from the root of the checkout holding it, the file is off-limits to the project asking (trap: ), under that checkout's files-off-limits.md (trap: round-3 blocker 4) or in its dydo/_system (trap: blocker 6); then it stays refused")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, under a whole lift made in the main checkout a diagnosed write into a sibling worktree's protected file opens unless, named from the root of the checkout holding it, the file is off-limits to the project asking (trap: DYD-2272), under that checkout's files-off-limits.md (trap: DYD-2268 round-3 blocker 4) or in its dydo/_system (trap: DYD-2266 blocker 6); then it stays refused")]
     [InlineData("vendor/keys.txt", "main", 2)]
     [InlineData("vendor/keys.txt", "sibling", 2)]
@@ -215,6 +225,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Contract("dydo-commands-guard.md dydo guard lift, outside git the record sits in dydo/_system/.local/guard-lift/ under the project root whatever structure.root names, the command says the lift covers this checkout only, and a whole lift opens the tier but never the record; the handbook row is trap: (round-4 blocker 3) the record followed structure.root out of the off-limits tier")]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, outside git the record sits in dydo/_system/.local/guard-lift/ under the project root whatever structure.root names, the command says the lift covers this checkout only, and a whole lift opens the tier but never the record; the handbook row is trap: DYD-2272 (round-4 blocker 3) the record followed structure.root out of the off-limits tier")]
     [InlineData(null)]
     [InlineData("handbook")]
@@ -240,6 +251,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Trap("a lift held before the moment the user made it")]
     [Trait("Job", "trap: DYD-2261 a lift held before the moment the user made it")]
     public async Task Lift_DoesNotHoldBeforeItWasMade()
     {
@@ -251,6 +263,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Trap("a .git folder with no HEAD, which git does not read as a repository, took the lift record")]
     [Trait("Job", "trap: DYD-2255 a .git folder with no HEAD, which git does not read as a repository, took the lift record")]
     public async Task DotGitWithoutHead_IsNoRepository()
     {
@@ -267,6 +280,7 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardLiftCommand)), Trap("a path lift is refused with exit 2 when an enclosing checkout's explicit files-off-limits.md rule marks the path under that checkout's dydo/_system, however the user names it; a rule naming another worktree leaves it open")]
     [Trait("Job", "trap: DYD-2278 (round-6 blocker), a path lift is refused with exit 2 when an enclosing checkout's explicit files-off-limits.md rule marks the path under that checkout's dydo/_system, however the user names it; a rule naming another worktree leaves it open")]
     [InlineData("dydo/_system/.local/worktrees/release/dydo.json", false, 2)]
     [InlineData("dydo/_system/.local/worktrees/release/dydo.json", true, 2)]

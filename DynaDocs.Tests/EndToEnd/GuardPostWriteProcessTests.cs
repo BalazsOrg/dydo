@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class GuardPostWriteProcessTests : IDisposable
@@ -30,6 +31,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.guard"), EndToEndTest, Trap("the post-write hook was parsed with the whole guard command, subcommands included; on Claude's and Codex's argv it needs none to give its notices, and is silent otherwise")]
     [Trait("Job", "trap: DYD-4705 the post-write hook was parsed with the whole guard command, subcommands included; on Claude's and Codex's argv it needs none to give its notices, and is silent otherwise")]
     [InlineData("claude")]
     [InlineData("codex")]
@@ -55,6 +57,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), EndToEndTest, Trap("the post-write hook parsed with the whole guard command again would take that command's options, and its subcommands with them, and no test told")]
     [Trait("Job", "trap: DYD-4723 the post-write hook parsed with the whole guard command again would take that command's options, and its subcommands with them, and no test told")]
     public void ThePostWriteHook_RefusesAnOptionOfTheGuardCommand()
     {
@@ -67,6 +70,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.guard"), EndToEndTest, Trap("the wired hook aborted at CLI startup when its working directory had been deleted; on Claude's and Codex's argv it must exit 0 and still nudge")]
     [Trait("Job", "trap: DYD-1898 the wired hook aborted at CLI startup when its working directory had been deleted; on Claude's and Codex's argv it must exit 0 and still nudge")]
     [InlineData("claude")]
     [InlineData("codex")]
@@ -87,6 +91,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md the post-write hook waits up to 4 seconds for its payload, on Claude's and Codex's argv; trap: a payload arriving after the guard's 500 ms stdin wait dropped the nudge")]
     [Trait("Job", "contract: guard-system-hook.md the post-write hook waits up to 4 seconds for its payload, on Claude's and Codex's argv; trap: DYD-1898 a payload arriving after the guard's 500 ms stdin wait dropped the nudge")]
     [InlineData("claude")]
     [InlineData("codex")]
@@ -102,6 +107,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md the post-write hook waits at most 4 seconds for its payload, inside the 5-second deadline: with stdin held open and no payload it exits 0 with no notice and no deadline warning, on Claude's and Codex's argv")]
     [Trait("Job", "contract: guard-system-hook.md the post-write hook waits at most 4 seconds for its payload, inside the 5-second deadline: with stdin held open and no payload it exits 0 with no notice and no deadline warning, on Claude's and Codex's argv")]
     [InlineData("claude")]
     [InlineData("codex")]
@@ -117,6 +123,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), EndToEndTest, Trap("a late hook payload was called a missing session")]
     [Trait("Job", "trap: DYD-4850 a late hook payload was called a missing session")]
     public void PreToolUse_OpenStdin_RefusesWithRetryAdvice()
     {
@@ -131,6 +138,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md a written file with no length, such as a FIFO, is not read; trap: a FIFO under skills/ hung the hook in its read")]
     [Trait("Job", "contract: guard-system-hook.md a written file with no length, such as a FIFO, is not read; trap: DYD-1892 a FIFO under skills/ hung the hook in its read")]
     public void AFifoUnderSkills_IsNotRead()
     {
@@ -146,6 +154,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md the check runs under a 5-second deadline, past which it is abandoned with a warning and still shows each comment whose marker it claimed; trap: / a FIFO at a second project's dydo.json hung the check, and its timeout spent the first file's marker unseen")]
     [Trait("Job", "contract: guard-system-hook.md the check runs under a 5-second deadline, past which it is abandoned with a warning and still shows each comment whose marker it claimed; trap: DYD-1895/DYD-1898 a FIFO at a second project's dydo.json hung the check, and its timeout spent the first file's marker unseen")]
     public void ACheckPastItsDeadline_ShowsWhatItFound()
     {
@@ -167,6 +176,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.guard"), EndToEndTest, Trap("a marker that could not be written in one project cost another project's comment its notice")]
     [Trait("Job", "trap: DYD-1900 a marker that could not be written in one project cost another project's comment its notice")]
     public void AMarkerThatCannotBeWritten_CostsNoOtherCommentItsNotice()
     {
@@ -186,6 +196,7 @@ public sealed class GuardPostWriteProcessTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.guard"), EndToEndTest, Contract("guard-system-hook.md --post-write chooses the lane before the payload is read, so no payload, however malformed or deeply nested, leads it into a refusal: every outcome is exit 0 with no decision")]
     [Trait("Job", "contract: guard-system-hook.md --post-write chooses the lane before the payload is read, so no payload, however malformed or deeply nested, leads it into a refusal: every outcome is exit 0 with no decision")]
     [InlineData("claude", "offlimits")]
     [InlineData("codex", "pretooluse")]

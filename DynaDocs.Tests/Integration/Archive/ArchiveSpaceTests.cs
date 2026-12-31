@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -10,6 +11,7 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
     private const long GiB = 1L << 30;
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("configuration.md archive reserve (the larger of the byte and percentage floors decides, default or configured; at the floor the archive runs, one byte under it refuses and prints the numbers)")]
     [Trait("Job", "contract: configuration.md archive reserve (the larger of the byte and percentage floors decides, default or configured; at the floor the archive runs, one byte under it refuses and prints the numbers)")]
     [InlineData("the default 5 GiB byte floor", null, 20 * GiB, 5 * GiB, 5 * GiB, 10)]
     [InlineData("the default 10% floor", null, 100 * GiB, 10 * GiB, 5 * GiB, 10)]
@@ -43,6 +45,7 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Contract("configuration.md archive reserve (an invalid setting refuses before anything is archived, and the settings file is not rewritten)")]
     [Trait("Job", "contract: configuration.md archive reserve (an invalid setting refuses before anything is archived, and the settings file is not rewritten)")]
     [InlineData("""{ "archive": { "reservePercent": 100.5 } }""")]
     [InlineData("""{ "archive": { "reserveBytes": 1.5 } }""")]
@@ -65,6 +68,7 @@ public sealed partial class ArchiveSpaceTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), IntegrationTest(typeof(DynaDocs.Commands.ArchiveCommand)), Contract("configuration.md archive and dydo archive --dry-run (the dry run prints both estimates and their sum, the same the space check uses, and writes nothing)")]
     [Trait("Job", "contract: configuration.md archive and dydo archive --dry-run (the dry run prints both estimates and their sum, the same the space check uses, and writes nothing)")]
     [InlineData("branch")]
     [InlineData("worktree")]

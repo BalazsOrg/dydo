@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
 {
@@ -35,6 +37,7 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
             "Remove-Item -Recurse -Force 'C:\\Users\\me\\.t3\\worktrees\\Dyna Docs\\my thread'"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md §1 every git worktree remove form and a recursive delete of a worktree are refused on every try, naming dydo archive worktree")]
     [Trait("Job", "contract: guard-system-bash.md §1 every git worktree remove form and a recursive delete of a worktree are refused on every try, naming dydo archive worktree")]
     [MemberData(nameof(RawRemovals))]
     public async Task RawWorktreeRemoval_IsRefusedOnEveryTry_ForEveryCaller(string lane, string command)
@@ -51,6 +54,7 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md §1 plain git worktree remove is refused on every try, even outside a worktrees folder and after a quoted git -C, saying to run dydo archive worktree from outside the tree; trap: plain git worktree remove got the destructive-Git text, not bash §1's")]
     [Trait("Job", "contract: guard-system-bash.md §1 plain git worktree remove is refused on every try, even outside a worktrees folder and after a quoted git -C, saying to run dydo archive worktree from outside the tree; trap: DYD-3493 plain git worktree remove got the destructive-Git text, not bash §1's")]
     [InlineData("claude-bash", "git worktree remove ../wt")]
     [InlineData("claude-powershell", "git -C \"C:\\My Repo\" worktree remove x")]
@@ -68,6 +72,7 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("rewording the stale text in the guard's own list would make the guard print it again from such a dydo.json")]
     [Trait("Job", "trap: DYD-1261 rewording the stale text in the guard's own list would make the guard print it again from such a dydo.json")]
     public async Task TheShippedWorktreeCleanupText_IsDropped()
     {
@@ -106,6 +111,7 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
             "Remove-Item -Recurse 'C:\\Users\\me\\.t3\\worktrees\\Dyna Docs\\my thread\\bin'"));
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md §1 deleting inside a tree stays allowed; guard-system-hook.md dydo clean and dydo archive pass, in the worker lane too")]
     [Trait("Job", "contract: guard-system-bash.md §1 deleting inside a tree stays allowed; guard-system-hook.md dydo clean and dydo archive pass, in the worker lane too")]
     [MemberData(nameof(SafeForms))]
     public async Task DeleteInsideATree_AndDydoCleanOrArchive_Pass_ForEveryCaller(string lane, string command)

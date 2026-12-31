@@ -1,10 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
+
 public sealed partial class GuardRoutesMergeTests
 {
     // ---- R30-R32: raw merges ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md gh pr merge is refused into any base, with --auto, -R/--repo before pr, gh under any path, case or .exe")]
     [Trait("Job", "contract: guard-system-enforcement.md gh pr merge is refused into any base, with --auto, -R/--repo before pr, gh under any path, case or .exe")]
     [InlineData("gh pr merge 5")]
     [InlineData("gh pr merge 5 --auto --merge")]
@@ -24,6 +27,7 @@ public sealed partial class GuardRoutesMergeTests
 
     // gh under a Windows path: only PowerShell keeps the backslashes.
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md gh pr merge is refused into any base, with --auto, -R/--repo before pr, gh under any path, case or .exe")]
     [Trait("Job", "contract: guard-system-enforcement.md gh pr merge is refused into any base, with --auto, -R/--repo before pr, gh under any path, case or .exe")]
     public async Task GhPrMerge_UnderAWindowsPath_IsRefusedInPowerShell()
     {
@@ -33,6 +37,7 @@ public sealed partial class GuardRoutesMergeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md gh api on pulls/N/merge, pulls/N/merge-async or merges, as a path or a URL, with any method, is refused")]
     [Trait("Job", "contract: guard-system-enforcement.md gh api on pulls/N/merge, pulls/N/merge-async or merges, as a path or a URL, with any method, is refused")]
     [InlineData("gh api -X PUT repos/o/r/pulls/5/merge")]
     [InlineData("gh api --method PUT /repos/o/r/pulls/5/merge -f sha=abc")]
@@ -52,6 +57,7 @@ public sealed partial class GuardRoutesMergeTests
     }
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md gh api graphql naming mergePullRequest, enablePullRequestAutoMerge or mergeBranch is refused")]
     [Trait("Job", "contract: guard-system-enforcement.md gh api graphql naming mergePullRequest, enablePullRequestAutoMerge or mergeBranch is refused")]
     [InlineData("gh api graphql -f 'query=mutation { mergePullRequest(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'")]
     [InlineData("gh api graphql -F 'query=mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'")]
@@ -67,6 +73,7 @@ public sealed partial class GuardRoutesMergeTests
     // ---- R33: default-branch changes ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a default-branch change, gh repo edit --default-branch or a gh api PATCH of repos/OWNER/REPO with default_branch, is refused as the user's")]
     [Trait("Job", "contract: guard-system-enforcement.md a default-branch change, gh repo edit --default-branch or a gh api PATCH of repos/OWNER/REPO with default_branch, is refused as the user's")]
     [InlineData("gh repo edit --default-branch feature/x")]
     [InlineData("gh repo edit o/r --default-branch=feature/x")]
@@ -85,6 +92,7 @@ public sealed partial class GuardRoutesMergeTests
     // ---- R34-R35: git push to the default branch, git state read offline ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a git push updating master, main (any case) or origin/HEAD's branch is refused as the user's, read per refspec, HEAD/@, glob, every-branch flags and upstream")]
     [Trait("Job", "contract: guard-system-enforcement.md a git push updating master, main (any case) or origin/HEAD's branch is refused as the user's, read per refspec, HEAD/@, glob, every-branch flags and upstream")]
     [InlineData(OnFeature, "git push origin HEAD:main")]
     [InlineData(OnFeature, "git push origin HEAD:master")]
@@ -124,6 +132,7 @@ public sealed partial class GuardRoutesMergeTests
 
     // The twins: the same lines where git names another branch pass.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md a git push updating another branch passes: git decides the current branch, its upstream and origin/HEAD")]
     [Trait("Job", "contract: guard-system-enforcement.md a git push updating another branch passes: git decides the current branch, its upstream and origin/HEAD")]
     [InlineData(OnFeature, "git push origin HEAD:trunk")]
     [InlineData(OnFeature, "git push origin HEAD")]
@@ -150,6 +159,7 @@ public sealed partial class GuardRoutesMergeTests
 
     // A Codex workdir, or the payload's cwd, is the call's directory, so its tree's HEAD is pushed.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md git state is read in the call's directory as the PR-ready check finds it")]
     [Trait("Job", "contract: guard-system-enforcement.md git state is read in the call's directory as the PR-ready check finds it")]
     [InlineData("git push origin HEAD")]
     [InlineData("git push")]
@@ -165,6 +175,7 @@ public sealed partial class GuardRoutesMergeTests
     // DYD-739: a git -C tree written with a backslash, as a Windows path is. Bash drops the backslash
     // and names no tree; the tree as written is on main, so every envelope refuses.
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Trap("a git -C tree written with a backslash names the tree as written")]
     [Trait("Job", "trap: DYD-739 a git -C tree written with a backslash names the tree as written")]
     public async Task PushOfHead_ThroughABackslashGitDashCTreeOnMain_IsRefused()
     {
@@ -176,6 +187,7 @@ public sealed partial class GuardRoutesMergeTests
     // State git cannot read resolves nothing: no repository, a detached HEAD, a -C tree that does
     // not exist. A named default destination still blocks, and so does a raw merge.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md unreadable git state never blocks on its own; a named default destination blocks everywhere")]
     [Trait("Job", "contract: guard-system-enforcement.md unreadable git state never blocks on its own; a named default destination blocks everywhere")]
     [InlineData(OutsideGit, "git push", false)]
     [InlineData(OutsideGit, "git push origin", false)]
@@ -197,6 +209,7 @@ public sealed partial class GuardRoutesMergeTests
     // ---- R36: the lines that pass ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md reads, help, look-alikes and ordinary pushes pass the merge-route blocks")]
     [Trait("Job", "contract: guard-system-enforcement.md reads, help, look-alikes and ordinary pushes pass the merge-route blocks")]
     [InlineData("gh pr view 5")]
     [InlineData("gh pr view 5 --json mergedAt,baseRefName")]

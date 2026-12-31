@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Reflection;
+using Dytest.TestTags;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -31,6 +32,7 @@ public sealed class SpeedBudgetTests(ITestOutputHelper output)
     private static readonly string SpeedFolder = Path.Combine(AppContext.BaseDirectory, "Speed");
 
     [Fact]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DYDA001 costs at most twice the median reference StyleCop analyzer on a fixture that passes it")]
     [Trait("Job", "contract: DYD-1609 acceptance 8 - DYDA001 costs at most twice the median reference StyleCop analyzer on a fixture that passes it")]
     public async Task DYDA001_costs_at_most_twice_the_median_reference_analyzer()
     {

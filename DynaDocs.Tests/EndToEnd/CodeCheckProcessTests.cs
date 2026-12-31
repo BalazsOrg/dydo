@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using DynaDocs.Tests.Integration.GuardHook;
 using DynaDocs.Tests.Integration.Setup;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class CodeCheckProcessTests : IDisposable
@@ -108,6 +109,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [PosixFact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dydo-commands-utilities.md dydo code-check, starts the runner directly in the configuration directory with its fixed arguments, then every caller argument exactly as supplied")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, starts the runner directly in the configuration directory with its fixed arguments, then every caller argument exactly as supplied")]
     public void CodeCheck_StartsTheRunnerInTheConfigDirectoryWithFixedThenCallerArguments()
     {
@@ -125,6 +127,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [PosixFact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dydo-commands-utilities.md dydo code-check, its exit code is the runner's exit code")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, its exit code is the runner's exit code")]
     public void CodeCheck_ExitsWithTheRunnersExitCode()
     {
@@ -140,6 +143,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [PosixFact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dydo-commands-utilities.md dydo code-check, a bare runner name is found on the platform search path, and an absolute one is used as given")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a bare runner name is found on the platform search path, and an absolute one is used as given")]
     public void CodeCheck_ResolvesABareOrAbsoluteRunner()
     {
@@ -179,6 +183,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     };
 
     [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dydo-commands-utilities.md dydo code-check, a configuration or startup failure exits 2 and starts no runner; both spellings fail alike, each naming the command the caller typed, so scripted dydo gap-check output is unchanged")]
     [MemberData(nameof(BrokenConfigurations))]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a configuration or startup failure exits 2 and starts no runner; DYD-1373 both spellings fail alike, each naming the command the caller typed, so scripted dydo gap-check output is unchanged")]
     public void CodeCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config, string says)
@@ -201,6 +206,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [PosixFact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dydo gap-check is a compatibility alias through 4.0.0: the same project runner, once, with the same arguments, streams and exit status")]
     [Trait("Job", "contract: DYD-1373 dydo gap-check is a compatibility alias through 4.0.0: the same project runner, once, with the same arguments, streams and exit status")]
     public void GapCheckAlias_RunsTheSameRunnerWithTheSameOutcome()
     {
@@ -220,6 +226,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("help and completion offer dydo code-check and never the compatibility alias")]
     [Trait("Job", "contract: DYD-1373 help and completion offer dydo code-check and never the compatibility alias")]
     public void Discovery_OffersOnlyTheCanonicalName()
     {
@@ -234,6 +241,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [PosixFact]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("dydo-commands-utilities.md dydo code-check, a cancelled run exits 2 under either spelling, and the cancel ends the runner and the processes it started")]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a cancelled run exits 2 under either spelling, and the cancel ends the runner and the processes it started")]
     public void CodeCheck_Cancelled_EndsTheRunnerAndExitsTwo()
     {
@@ -280,6 +288,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     }
 
     [PosixFact]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("a project whose folder name holds an apostrophe and spaces keeps every runner write inside it and its sibling sentinels untouched")]
     [Trait("Job", "trap: DYD-3413 B2, a project whose folder name holds an apostrophe and spaces keeps every runner write inside it and its sibling sentinels untouched")]
     public void CodeCheck_AProjectNamedWithAnApostrophe_KeepsItsSiblingsUntouched()
     {

@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -10,6 +11,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("submodule work was lost with its tree; staged, unstaged or untracked changes, or a commit on HEAD, a branch, a tag or the stash that no remote ref reaches, skip the tree with a reason naming the submodule")]
     [InlineData("untracked", "has uncommitted or untracked changes")]
     [InlineData("unstaged", "has uncommitted or untracked changes")]
     [InlineData("staged", "has uncommitted or untracked changes")]
@@ -63,6 +65,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, a worktree whose submodules are clean and pushed is removed as usual")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a worktree whose submodules are clean and pushed is removed as usual")]
     public void ATreeWithACleanPushedSubmodule_IsRemoved()
     {
@@ -76,6 +79,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a worktree whose pushed submodule stands at another commit than the index says, as after a pull, was removed with an entry no restore accepted, then refused; it goes, and restore says where the submodule stood")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-3807 blocker 4 and DYD-3913, a worktree whose pushed submodule stands at another commit than the index says, as after a pull, was removed with an entry no restore accepted, then refused; it goes, and restore says where the submodule stood")]
@@ -101,6 +105,7 @@ public sealed class CleanSubmoduleTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a dry run refreshed the index; dydo runs git with optional locks off, so a dry run leaves the tree's and its submodule's index as they were")]
     [Trait("Job", "trap: DYD-362 a dry run refreshed the index; dydo runs git with optional locks off, so a dry run leaves the tree's and its submodule's index as they were")]
     public void ADryRun_LeavesTheIndexOfTheTreeAndItsSubmoduleUnchanged()
     {

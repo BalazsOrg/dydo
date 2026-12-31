@@ -1,8 +1,11 @@
 namespace Dydo.Analyzers.Tests;
 
+using Dytest.TestTags;
+
 public sealed class DirectiveReasonTests
 {
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("a tool directive with no reason fails, its content otherwise clean")]
     [Trait("Job", "contract: DYD-2458 - a tool directive with no reason fails, its content otherwise clean")]
     [InlineData("#pragma warning disable CS0618\nclass C { }", 1)]
     [InlineData("#pragma warning restore CS0618\nclass C { }", 1)]
@@ -18,6 +21,7 @@ public sealed class DirectiveReasonTests
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("a reason is at least one word with a letter, on the directive's own line, after the separator")]
     [Trait("Job", "contract: DYD-2458 - a reason is at least one word with a letter, on the directive's own line, after the separator")]
     [InlineData("#pragma warning disable CS0618 //\nclass C { }")]
     [InlineData("#pragma warning disable CS0618 //:\nclass C { }")]
@@ -28,15 +32,16 @@ public sealed class DirectiveReasonTests
     [InlineData("// ReSharper disable All -- .\nclass C { }")]
     [InlineData("// ReSharper disable All // Vendor shim.\nclass C { }")]
     [InlineData("// ReSharper disable All Vendor shim.\nclass C { }")]
-    [InlineData("#pragma warning disable CS0618 // \U0001F600\nclass C { }")]
-    [InlineData("#pragma warning disable CS0618 // \U0001D7D8\nclass C { }")]
-    [InlineData("// ReSharper disable All -- \U0001F600\nclass C { }")]
+    [InlineData("#pragma warning disable CS0618 // {U+1F600}\nclass C { }")]
+    [InlineData("#pragma warning disable CS0618 // {U+1D7D8}\nclass C { }")]
+    [InlineData("// ReSharper disable All -- {U+1F600}\nclass C { }")]
     public async Task A_reason_that_is_not_a_word_after_the_separator_fails(string source)
     {
-        await Analysis.AssertFails(source, "reason");
+        await Analysis.AssertFails(source.Replace("{U+1F600}", "\U0001F600").Replace("{U+1D7D8}", "\U0001D7D8"), "reason");
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("a tool directive with a one-line reason after its separator passes")]
     [Trait("Job", "contract: DYD-2458 - a tool directive with a one-line reason after its separator passes")]
     [InlineData("#pragma warning disable CS0618 // Vendor shim.\nclass C { }")]
     [InlineData("#pragma warning restore CS0618 // IE\nclass C { }")]
@@ -45,14 +50,15 @@ public sealed class DirectiveReasonTests
     [InlineData("// ReSharper disable once UnusedMember.Local -- the vendor shim reads it\nclass C { }")]
     [InlineData("// ReSharper restore All -- the vendor shim ends\nclass C { }")]
     [InlineData("// ReSharper disable All --- IE\nclass C { }")]
-    [InlineData("#pragma warning disable CS0618 // \U00020BB7\nclass C { }")]
-    [InlineData("// ReSharper disable All -- \U00020BB7\nclass C { }")]
+    [InlineData("#pragma warning disable CS0618 // {U+20BB7}\nclass C { }")]
+    [InlineData("// ReSharper disable All -- {U+20BB7}\nclass C { }")]
     public async Task A_directive_with_a_reason_passes(string source)
     {
-        await Analysis.AssertPasses(source);
+        await Analysis.AssertPasses(source.Replace("{U+20BB7}", "\U00020BB7"));
     }
 
     [Theory]
+    [Feature("dydo.analyzers"), IntegrationTest(typeof(CommentFormAnalyzer)), Contract("DR 074 §7 - a content ban still fails when the reason is valid")]
     [Trait("Job", "contract: DYD-2458 and DR 074 §7 - a content ban still fails when the reason is valid")]
     [InlineData("#pragma warning disable CS0618 // Vendor shim in src/a.cs.\nclass C { }", "path")]
     [InlineData("#pragma warning restore CS0618 // Since ab05c7f.\nclass C { }", "hash")]

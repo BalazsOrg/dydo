@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Integration.GuardHook;
 
 using DynaDocs.Commands;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class GuardHookNudgeCompilationTests : GuardHookCaseBase
 {
     [Theory]
+    [Feature("dydo.guard"), IntegrationTest(typeof(GuardCommand)), Trap("the block check and the warn check each compiled every command nudge's pattern, on every allowed shell call; twin: a nudge added to dydo.json between two calls still fires")]
     [Trait("Job", "trap: DYD-1215 the block check and the warn check each compiled every command nudge's pattern, on every allowed shell call; twin: a nudge added to dydo.json between two calls still fires")]
     [InlineData(false)]
     [InlineData(true)]

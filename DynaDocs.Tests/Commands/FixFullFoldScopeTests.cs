@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Utils;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class FixFullFoldScopeTests
 {
     [SkippableFact]
+    [Feature("dydo.casefold"), EndToEndTest, Trap("single-file fix misses the selected guide when the volume accepts STRASSE for Straße")]
     [Trait("Job", "trap: DYD-1821 single-file fix misses the selected guide when the volume accepts STRASSE for Straße")]
     public void Fix_ExplicitFile_FullFoldAliasConvertsWikilinksOnlyInTheSelectedGuide()
     {

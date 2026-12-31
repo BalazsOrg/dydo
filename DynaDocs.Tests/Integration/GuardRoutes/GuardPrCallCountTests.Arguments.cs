@@ -1,5 +1,7 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
+using Dytest.TestTags;
+
 public sealed partial class GuardPrCallCountTests
 {
     // ---- R04: data versus substitutions ----
@@ -29,6 +31,7 @@ public sealed partial class GuardPrCallCountTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, quoted text, comments and heredoc bodies are data; a command substitution runs wherever its shell expands it")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, quoted text, comments and heredoc bodies are data; a command substitution runs wherever its shell expands it")]
     [MemberData(nameof(DataAndSubstitutions))]
     public Task QuotedCall_IsData_ButASubstitutionRuns(Lane lane, string line, Count count) => AssertCount(lane, line, count);
@@ -66,6 +69,7 @@ public sealed partial class GuardPrCallCountTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, a wrapper whose command string makes a PR call, and any -EncodedCommand, is refused unread, asking to run gh directly")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a wrapper whose command string makes a PR call, and any -EncodedCommand, is refused unread, asking to run gh directly")]
     [MemberData(nameof(Wrappers))]
     public Task WrappedCall_IsRefusedUnread(Lane lane, string line, Count count) => AssertCount(lane, line, count);
@@ -87,6 +91,7 @@ public sealed partial class GuardPrCallCountTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, a line it cannot finish is refused when it holds a partial call or a nested part and gh, pwsh or powershell; else it makes no call; trap: an unreadable line without a gh word was refused as a PR call")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a line it cannot finish is refused when it holds a partial call or a nested part and gh, pwsh or powershell; else it makes no call; trap: DYD-515 an unreadable line without a gh word was refused as a PR call")]
     [MemberData(nameof(UnfinishedLines))]
     public Task UnfinishedLine_IsRefusedOnlyWhenItMayHideACall(Lane lane, string line, Count count) => AssertCount(lane, line, count);
@@ -94,6 +99,7 @@ public sealed partial class GuardPrCallCountTests
     // ---- R07: aliases, functions and other programs ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, aliases, functions and other programs are not followed")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, aliases, functions and other programs are not followed")]
     [InlineData("alias prr='gh pr ready'; prr 12")]
     [InlineData("prr 12")]
@@ -128,6 +134,7 @@ public sealed partial class GuardPrCallCountTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, a Codex shell envelope is its script; any other argv array is refused when its program wraps a call or a word reads as one (admiral ruling 2026-10-27)")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, a Codex shell envelope is its script; any other argv array is refused when its program wraps a call or a word reads as one (admiral ruling 2026-10-27)")]
     [MemberData(nameof(ArgvArrays))]
     public Task ArgvArray_IsReadByItsEnvelope(string words, Count count) => AssertCount(Lane.Argv, words, count);
@@ -149,6 +156,7 @@ public sealed partial class GuardPrCallCountTests
     };
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-enforcement.md PR-ready check, --help or -h as its own flag on create, new or ready is no PR; as a flag's value, after --, or before a real call it still counts")]
     [Trait("Job", "contract: guard-system-enforcement.md PR-ready check, --help or -h as its own flag on create, new or ready is no PR; as a flag's value, after --, or before a real call it still counts")]
     [MemberData(nameof(HelpRequests))]
     public Task HelpRequest_IsNoPr(string line, Count count) => AssertCount(Lane.Bash, line, count);

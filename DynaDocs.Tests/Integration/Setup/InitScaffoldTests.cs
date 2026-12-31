@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.RegularExpressions;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class InitScaffoldTests : SetupCaseBase
@@ -17,6 +18,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: every mode writes dydo.json, the tree, AGENTS.md (never CLAUDE.md) and the four .gitignore rows")]
     [InlineData("none")]
     [InlineData("claude")]
     [InlineData("codex")]
@@ -35,6 +37,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: none stops at the tree, with no runtime integration")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: none stops at the tree, with no runtime integration")]
     public async Task None_WiresNoRuntime()
     {
@@ -48,6 +51,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("scaffold-and-customization.md Framework documents: Scaffold/dydo/** is copied verbatim under its final name")]
     [MemberData(nameof(ScaffoldFiles))]
     [Trait("Job", "contract: scaffold-and-customization.md Framework documents: Scaffold/dydo/** is copied verbatim under its final name")]
     public async Task EachFrameworkDocument_IsTheScaffoldFileVerbatim(string file)
@@ -60,6 +64,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("scaffold-and-customization.md: Scaffold/entry-point.md becomes AGENTS.md with {{PROJECT_NAME}} substituted, and no placeholder is left anywhere")]
     [Trait("Job", "contract: scaffold-and-customization.md: Scaffold/entry-point.md becomes AGENTS.md with {{PROJECT_NAME}} substituted, and no placeholder is left anywhere")]
     public async Task EntryPoint_IsTheTemplateWithTheProjectName()
     {
@@ -72,6 +77,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("configuration.md dydoVersion: a fresh init records the running release; dydo.json carries structure.root and no retired field")]
     [Trait("Job", "contract: configuration.md dydoVersion: a fresh init records the running release; dydo.json carries structure.root and no retired field")]
     public async Task FreshInit_RecordsTheRunningRelease_AndNoRetiredField()
     {
@@ -87,6 +93,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: an existing documentation or entry-point file is left as it is")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: an existing documentation or entry-point file is left as it is")]
     public async Task ExistingDocumentsAndEntryPoint_AreLeftAsTheyAre()
     {
@@ -102,6 +109,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("scaffold-and-customization.md: init never compares _system/types.json with its own; the project's types stay")]
     [Trait("Job", "contract: scaffold-and-customization.md: init never compares _system/types.json with its own; the project's types stay")]
     public async Task TypesFile_KeepsTheProjectsOwnTypes()
     {
@@ -113,6 +121,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("getting-started.md step 2: an existing tree, with dydo.json at its root, is not re-initialized")]
     [Trait("Job", "contract: getting-started.md step 2: an existing tree, with dydo.json at its root, is not re-initialized")]
     public async Task ExistingProject_IsNotReinitialized()
     {
@@ -128,6 +137,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("the scanExclude invariant: a fresh init passes dydo check, and agent scratch under dydo/agents/ stays out of it")]
     [InlineData(null)]
     [InlineData("dydo/agents/sample/bad-doc.md")]
     [Trait("Job", "trap: the scanExclude invariant: a fresh init passes dydo check, and agent scratch under dydo/agents/ stays out of it")]
@@ -143,6 +153,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("getting-started.md step 6: dydo check warns about the uncustomized foundation documents until the project fills them in")]
     [Trait("Job", "contract: getting-started.md step 6 and DYD-99: dydo check warns about the uncustomized foundation documents until the project fills them in")]
     public async Task CustomizingTheFoundationDocuments_ClearsTheirWarnings()
     {
@@ -193,6 +204,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("DR 073 §4: dydo's product law reaches a project as a reference doc, written from the dydo-principles skill, that nothing points at")]
     [Trait("Job", "contract: DR 073 §4: dydo's product law reaches a project as a reference doc, written from the dydo-principles skill, that nothing points at")]
     public async Task PrinciplesReference_CarriesTheSkillsLaw_AndNothingPointsAtIt()
     {
@@ -215,6 +227,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("an init that stopped partway had already written dydo.json, so the rerun was refused and --join left the docs missing")]
     [InlineData("claude")]
     [InlineData("all")]
     [Trait("Job", "trap: DYD-4360, an init that stopped partway had already written dydo.json, so the rerun was refused and --join left the docs missing")]

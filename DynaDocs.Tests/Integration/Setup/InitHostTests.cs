@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.RegularExpressions;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class InitHostTests : SetupCaseBase
@@ -20,6 +21,7 @@ public sealed class InitHostTests : SetupCaseBase
     private static string Rule(string words) => $@"prefix_rule\(\s*pattern = \[{words}\],\s*decision = ""allow"",";
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md init host table, claude rows; DR 055 §1; DR 056: the guard is committed, the allow list stays local")]
     [InlineData("claude")]
     [InlineData("all")]
     [Trait("Job", "contract: dydo-commands-core.md init host table, claude rows; DR 055 §1; DR 056: the guard is committed, the allow list stays local")]
@@ -42,6 +44,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md init host table, codex rows; configuration.md Hook configuration; DR 055 §1; trap: issue 0295 (a Codex shell name missing from the matcher went unguarded)")]
     [InlineData("codex")]
     [InlineData("all")]
     [Trait("Job", "contract: dydo-commands-core.md init host table, codex rows; configuration.md Hook configuration; DR 055 §1; trap: issue 0295 (a Codex shell name missing from the matcher went unguarded)")]
@@ -69,6 +72,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a tool the Claude matcher does not name bypasses every guard layer (PowerShell, NotebookEdit, Agent)")]
     [Trait("Job", "trap: a tool the Claude matcher does not name bypasses every guard layer (PowerShell, NotebookEdit, Agent)")]
     public async Task ClaudeGuardMatcher_NamesEveryGuardedTool()
     {
@@ -80,6 +84,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("existing Claude local settings were replaced; the allow list is merged in, each dydo entry once")]
     [Trait("Job", "trap: existing Claude local settings were replaced; the allow list is merged in, each dydo entry once")]
     public async Task ClaudeLocalSettings_AreMergedNotReplaced()
     {
@@ -95,6 +100,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("init changes only dydo's own lines of a project's committed Codex files; foreign hooks, tables and comments keep their bytes")]
     [Trait("Job", "trap: DYD-392: init changes only dydo's own lines of a project's committed Codex files; foreign hooks, tables and comments keep their bytes")]
     public async Task CodexFiles_KeepTheProjectsOwnLines()
     {
@@ -113,6 +119,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: the integration is claude, codex, all or none; anything else is refused and nothing is written")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: the integration is claude, codex, all or none; anything else is refused and nothing is written")]
     public async Task AnUnknownIntegration_IsRefused_AndWritesNothing()
     {
@@ -123,6 +130,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: the runtime modes add files per selected host only")]
     [InlineData("claude", ".codex")]
     [InlineData("codex", ".claude")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: the runtime modes add files per selected host only")]
@@ -159,6 +167,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init and DR 056 §§1-2: one dydo guard entry where dydo's first stood; other dydo guard commands, the Stop entry and dydo hooks in settings.local.json go; foreign hooks, mixed in or not, stay; the committed file gets no allow list")]
     [InlineData("init")]
     [InlineData("join")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init and DR 056 §§1-2: one dydo guard entry where dydo's first stood; other dydo guard commands, the Stop entry and dydo hooks in settings.local.json go; foreign hooks, mixed in or not, stay; the committed file gets no allow list")]
@@ -184,6 +193,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: in .codex/hooks.json one dydo guard entry where dydo's first stood; the Stop entry goes; foreign hooks, mixed in or not, stay")]
     [InlineData("init")]
     [InlineData("join")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: in .codex/hooks.json one dydo guard entry where dydo's first stood; the Stop entry goes; foreign hooks, mixed in or not, stay")]
@@ -200,6 +210,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: an edited JSON file keeps its text: unchanged values' bytes, key order, unknown keys, BOM, line endings and trailing newline")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: an edited JSON file keeps its text: unchanged values' bytes, key order, unknown keys, BOM, line endings and trailing newline")]
     public async Task ClaudeSettings_KeepTheirText()
     {
@@ -221,6 +232,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init and getting-started.md step 7: a conflicting managed value (a spawn depth or thread cap the three-layer tree cannot run under) stops init before it writes anything")]
     [InlineData(".claude/settings.json", "{ \"env\": { \"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH\": \"1\" } }")]
     [InlineData(".claude/settings.json", "{ \"env\": { \"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH\": \"deep\" } }")]
     [InlineData(".codex/config.toml", "[agents]\nmax_depth = 1\n")]
@@ -238,6 +250,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("DR 055 §1: init writes native memory off for both hosts, over a project's own true")]
     [Trait("Job", "contract: DR 055 §1: init writes native memory off for both hosts, over a project's own true")]
     public async Task NativeMemory_IsTurnedOff_OverAProjectsTrue()
     {
@@ -251,6 +264,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: claude removes a CLAUDE.md that is dydo's own copy of the entry point")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: claude removes a CLAUDE.md that is dydo's own copy of the entry point")]
     public async Task AGeneratedClaudeMd_IsRemoved()
     {
@@ -264,6 +278,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: a CLAUDE.md the user wrote, CLAUDE.local.md and .claude/CLAUDE.md are kept, each with its own warning")]
     [InlineData("CLAUDE.md", "# Our own Claude notes\n", "@AGENTS.md")]
     [InlineData("CLAUDE.local.md", "# Machine notes\n", "@AGENTS.md")]
     [InlineData(".claude/CLAUDE.md", "# Folder notes\n", "@../AGENTS.md")]
@@ -281,6 +296,7 @@ public sealed class InitHostTests : SetupCaseBase
     }
 
     [PosixFact]
+    [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md dydo init: init appends a dydo completions line to the shell profile it detects")]
     [Trait("Job", "contract: dydo-commands-core.md dydo init: init appends a dydo completions line to the shell profile it detects")]
     public async Task Init_AppendsTheCompletionLineToTheDetectedProfile()
     {

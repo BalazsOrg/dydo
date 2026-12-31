@@ -4,6 +4,7 @@ using System.Text.Json;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
 /// <summary>
@@ -49,6 +50,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
     // Data a shell only reads: a comment, a heredoc body, a quoted mention. On a branch whose
     // upstream is main, so a bare push read out of a continuation would be refused.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md a comment, heredoc body or quoted mention of a route passes")]
     [Trait("Job", "contract: guard-system-enforcement.md a comment, heredoc body or quoted mention of a route passes")]
     [InlineData("# gh pr merge 5")]
     [InlineData("cat <<'EOF' > notes.txt\ngh pr merge 5 --auto\ngit push origin HEAD:main\nEOF")]
@@ -67,6 +69,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
 
     // A route that runs: after a separator, on its own line, in a substitution, inside double quotes too.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md the line is read as the PR-ready check reads it: command position and substitutions")]
     [Trait("Job", "contract: guard-system-enforcement.md the line is read as the PR-ready check reads it: command position and substitutions")]
     [InlineData("git status && gh pr merge 5")]
     [InlineData("git status\ngh pr merge 5")]
@@ -82,6 +85,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
 
     // PowerShell's own separators and quotes: a CR, a curly quote, a caret is no escape, a backtick continuation.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md the line is read in PowerShell as the PR-ready check reads it")]
     [Trait("Job", "contract: guard-system-enforcement.md the line is read in PowerShell as the PR-ready check reads it")]
     [InlineData("& gh.exe api graphql -f query='x'; git push origin `\n  HEAD:main")]
     [InlineData("echo 'x'\rgh pr merge 5")]
@@ -100,6 +104,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
     }
 
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md dydo merge passes in the worker lane")]
     [Trait("Job", "contract: guard-system-enforcement.md dydo merge passes in the worker lane")]
     public async Task DydoMerge_Passes_InTheWorkerLaneToo()
     {
@@ -111,6 +116,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
     // ---- R37: wrappers and Codex argv ----
 
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md a wrapper's command string is read and refused for the route it holds")]
     [Trait("Job", "contract: guard-system-enforcement.md a wrapper's command string is read and refused for the route it holds")]
     [InlineData(OnFeature, "bash -c 'gh pr merge 5'")]
     [InlineData(OnFeature, "sh -c 'git status; git push origin HEAD:main'")]
@@ -136,6 +142,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
 
     // A force push to main is the dangerous pattern's refusal: the merge-route blocks run after it.
     [Fact]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Contract("guard-system-enforcement.md the merge-route blocks run right after the dangerous patterns")]
     [Trait("Job", "contract: guard-system-enforcement.md the merge-route blocks run right after the dangerous patterns")]
     public async Task ForcePushToMain_IsTheDangerousPatternsRefusal()
     {
@@ -152,6 +159,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
     // DYD-386: before every nudge. A block nudge on the same words is not the refusal, and a warn
     // nudge matching everything is never armed, so the refusal repeats on every try.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Trap("a merge-route refusal runs before every nudge and never arms a warn")]
     [Trait("Job", "trap: DYD-386 a merge-route refusal runs before every nudge and never arms a warn")]
     [InlineData("block", null)]
     [InlineData("block", Worker)]
@@ -178,6 +186,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
     // Inside a word, pwsh keeps a backtick-escaped CR and ends the statement at the LF after it, so
     // the route on the next line runs.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Trap("a backtick before CRLF inside a word ends the PowerShell statement, so the next line's route runs")]
     [Trait("Job", "trap: DYD-665 a backtick before CRLF inside a word ends the PowerShell statement, so the next line's route runs")]
     [InlineData("x`\r\ngh pr merge 5")]
     [InlineData("x`\r\ngit push origin main")]
@@ -191,6 +200,7 @@ public sealed partial class GuardRoutesMergeTests : GuardHookCaseBase, IAsyncLif
     // Its twin: between words, or after a quoted argument, the backtick continues the line, so pwsh
     // runs one echo whose arguments spell the route.
     [Theory]
+    [Feature("dydo.guard.routes"), IntegrationTest(typeof(GuardCommand)), Trap("a backtick before CRLF between words or after a quoted argument continues the line, so the route is an argument")]
     [Trait("Job", "trap: DYD-665 a backtick before CRLF between words or after a quoted argument continues the line, so the route is an argument")]
     [InlineData("echo x `\r\ngit push origin main")]
     [InlineData("echo 'x'`\r\ngh pr merge 5")]

@@ -1,6 +1,7 @@
 namespace DynaDocs.Tests.Statechart;
 
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 
 [Collection("EndToEnd")]
 public sealed class StatechartDoctorTests : IDisposable
@@ -12,6 +13,7 @@ public sealed class StatechartDoctorTests : IDisposable
     public void Dispose() => _sandbox.Dispose();
 
     [Theory]
+    [Feature("dydo.statechart"), EndToEndTest, Contract("dydo-commands-utilities.md doctor exits 2, claims no readiness, downloads nothing and changes no PATH, home or managed state")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "contract: dydo-commands-utilities.md doctor exits 2, claims no readiness, downloads nothing and changes no PATH, home or managed state")]

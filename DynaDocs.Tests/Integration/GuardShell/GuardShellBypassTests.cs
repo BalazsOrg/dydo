@@ -1,9 +1,12 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
+using Dytest.TestTags;
+
 [Collection("Integration")]
 public sealed class GuardShellBypassTests : LiteralDataCaseBase
 {
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 command substitution, base64 or hex decode, variable expansion and embedded newlines each warn on stderr and the command proceeds (cat $FILE)")]
     [Trait("Job", "contract: guard-system-bash.md part 4 command substitution, base64 or hex decode, variable expansion and embedded newlines each warn on stderr and the command proceeds (cat $FILE)")]
     [InlineData("Bash", "cat $FILE", "variable")]
     [InlineData("Bash", "cat \"${FILE}\"", "variable")]
@@ -24,6 +27,7 @@ public sealed class GuardShellBypassTests : LiteralDataCaseBase
     }
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 any bypass pattern with an extracted write, delete, move, copy or permission change is blocked outright (echo x > $OUT)")]
     [Trait("Job", "contract: guard-system-bash.md part 4 any bypass pattern with an extracted write, delete, move, copy or permission change is blocked outright (echo x > $OUT)")]
     [InlineData("Bash", "echo x > $OUT")]
     [InlineData("Bash", "echo x >> \"$OUT\"")]
@@ -44,6 +48,7 @@ public sealed class GuardShellBypassTests : LiteralDataCaseBase
         await AssertUnverifiableWriteRefused(tool, command, agentId);
 
     [Theory]
+    [Feature("dydo.guard.shell"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-bash.md part 4 the refusal needs the bypass pattern: the same change to a literal path with no pattern proceeds")]
     [Trait("Job", "contract: guard-system-bash.md part 4 the refusal needs the bypass pattern: the same change to a literal path with no pattern proceeds")]
     [InlineData("echo x > out.md")]
     [InlineData("rm build.log")]

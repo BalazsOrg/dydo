@@ -1,8 +1,11 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed partial class CheckDocumentTests
 {
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("_future-features.md (a legacy record's area, type, status, Rationale, Related link, linear-reference and delivery fields)")]
     [Trait("Job", "contract: _future-features.md (a legacy record's area, type, status, Rationale, Related link, linear-reference and delivery fields)")]
     [InlineData(Idea + Sections, 0, null)]
     [InlineData(Promoted + "linear-reference: https://linear.app/acme/issue/DYD-34/close-validators\n---\n\n# Idea\n" + Sections, 0, null)]
@@ -46,6 +49,7 @@ public sealed partial class CheckDocumentTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("_future-features.md (the legacy shape binds records in the folder itself, nowhere else)")]
     [Trait("Job", "contract: _future-features.md (the legacy shape binds records in the folder itself, nowhere else)")]
     [InlineData("project/future-features/nested/idea.md")]
     [InlineData("project/ideas/idea.md")]

@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Workflow;
 
 using System.ComponentModel;
 using System.Diagnostics;
+using Dytest.TestTags;
 
 [Trait("Job", "trap: DYD-622 (node exits 0 on skipped tests)")]
 public sealed class NodeTestGuardTests : IDisposable
@@ -13,6 +14,7 @@ public sealed class NodeTestGuardTests : IDisposable
     public void Dispose() => TestDirectory.Delete(_directory);
 
     [SkippableFact]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     public void Guard_AcceptsAReportInWhichEveryTestRanAndPassed()
     {
         var (exitCode, output) = RunGuard(Report(tests: 6, pass: 6));
@@ -22,6 +24,7 @@ public sealed class NodeTestGuardTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     public void Guard_RejectsAMissingReport()
     {
         var (exitCode, output) = RunGuard(Path.Combine(_directory, "absent.tap"));
@@ -31,6 +34,7 @@ public sealed class NodeTestGuardTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     [InlineData("TAP version 13\nok 1 - case 1\n1..1\n", "tests, pass, fail, cancelled, skipped, todo")]
     [InlineData("TAP version 13\n1..6\n# tests 6\n# pass 6\n# fail 0\n# cancelled 0\n# skipped 0\n", "todo")]
     public void Guard_RejectsAReportWithoutEverySummaryCounter(string report, string missing)
@@ -42,6 +46,7 @@ public sealed class NodeTestGuardTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     [InlineData(0, 0, 0, 0, 0, 0, "Fewer than 6 tests ran")]
     [InlineData(2, 2, 0, 0, 0, 0, "Fewer than 6 tests ran")]
     [InlineData(6, 5, 0, 0, 1, 0, "A test skipped instead of running")]
