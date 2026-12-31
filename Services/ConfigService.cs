@@ -100,9 +100,13 @@ public class ConfigService : IConfigService
         return configPath == null ? null : ReadFile(configPath, validateTesting);
     }
 
-    internal static DydoConfig ReadFile(string path, bool validateTesting = false)
+    internal static DydoConfig ReadFile(string path, bool validateTesting = false) =>
+        ReadFile(path, out _, validateTesting);
+
+    internal static DydoConfig ReadFile(string path, out byte[] original, bool validateTesting = false)
     {
-        var config = Parse(Decode(File.ReadAllBytes(path)), validateTesting);
+        original = File.ReadAllBytes(path);
+        var config = Parse(Decode(original), validateTesting);
         var root = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, ConfigFileLocator.RootFolder(config.Structure.Root));
         if (ConfigFileLocator.FileInTheWay(root) is { } file)
             throw new InvalidDataException($"dydo.json structure.root runs through a file, not a folder: {file}");
@@ -182,12 +186,20 @@ public class ConfigService : IConfigService
     internal static FileStream CreateNewSibling(string path) =>
         new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
-    internal void SaveConfig(DydoConfig config, string path, ConfigSaveOperations operations)
+    internal void SaveConfig(DydoConfig config, string path, ConfigSaveOperations operations) =>
+        SaveIfUnchanged(config, path, StoredText.ReadBytes(path), operations);
+
+    internal static void SaveIfUnchanged(DydoConfig config, string path, byte[]? source,
+        ConfigSaveOperations? operations = null)
     {
-        var original = StoredText.Read(path);
+        operations ??= ConfigSaveOperations.Default;
+        var original = StoredText.FromBytes(source);
         var json = JsonText.Render(original?.Text, Patch(original?.Text, config));
         if (json == original?.Text)
+        {
+            StoredText.RequireUnchanged(path, source);
             return;
+        }
         var bytes = JsonText.Encode(original, json);
         var temporaryPath = operations.ChooseTemporaryPath(path);
         FileStream? stream = null;
@@ -200,6 +212,7 @@ public class ConfigService : IConfigService
             operations.DurableFlush(stream);
             operations.Close(stream);
             stream = null;
+            StoredText.RequireUnchanged(path, source);
             operations.Replace(temporaryPath, path);
             ownsTemporary = false;
         }

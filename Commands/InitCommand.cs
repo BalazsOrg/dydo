@@ -73,7 +73,7 @@ public static partial class InitCommand
 
             ScaffoldProject(config, projectRoot, integrations);
             WriteHostSettings(hostSettings, projectRoot, integrations);
-            configService.SaveConfig(config, Path.Combine(projectRoot, ConfigService.ConfigFileName));
+            ConfigService.SaveIfUnchanged(config, Path.Combine(projectRoot, ConfigService.ConfigFileName), null);
             Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
             PrintInitSummary(integrations);
 
@@ -151,8 +151,8 @@ public static partial class InitCommand
         {
             var projectRoot = Path.GetDirectoryName(configPath)!;
             var integrations = ExpandIntegrations(integration);
-            var config = configService.LoadConfig(projectRoot);
-            var docsRoot = ConfigFileLocator.RootFolder(config?.Structure.Root ?? "");
+            var config = ConfigService.ReadFile(configPath, out var original);
+            var docsRoot = ConfigFileLocator.RootFolder(config.Structure.Root);
             var hostSettings = CheckedHostSettings(projectRoot, integrations);
 
             if (integrations.Contains("claude") || integrations.Contains("codex"))
@@ -163,16 +163,6 @@ public static partial class InitCommand
 
             UpdateGitignore(projectRoot, docsRoot, integrations, beforeWrite);
 
-            var pendingConfig = config != null && integrations.Any(name => !config.Integrations.GetValueOrDefault(name))
-                ? config
-                : null;
-            if (pendingConfig != null)
-            {
-                foreach (var name in integrations)
-                    pendingConfig.Integrations[name] = true;
-                Console.WriteLine($"  ✓ Recorded integration(s) in {ConfigService.ConfigFileName}: {string.Join(", ", integrations)}");
-            }
-
             var completionResult = ShellCompletionInstaller.Install();
             if (completionResult != null)
             {
@@ -180,10 +170,13 @@ public static partial class InitCommand
                 Console.WriteLine($"  {completionResult}");
             }
 
-            if (pendingConfig != null)
+            if (integrations.Any(name => !config.Integrations.GetValueOrDefault(name)))
             {
+                foreach (var name in integrations)
+                    config.Integrations[name] = true;
                 beforeConfigCommit?.Invoke();
-                configService.SaveConfig(pendingConfig, configPath);
+                ConfigService.SaveIfUnchanged(config, configPath, original);
+                Console.WriteLine($"  ✓ Recorded integration(s) in {ConfigService.ConfigFileName}: {string.Join(", ", integrations)}");
             }
 
             WriteHostSettings(hostSettings, projectRoot, integrations, beforeWrite);

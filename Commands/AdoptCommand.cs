@@ -41,11 +41,11 @@ public static partial class AdoptCommand
         List<NudgeConfig> added;
         try
         {
-            var config = configService.LoadConfigStrict(Path.GetDirectoryName(configPath))!;
+            var config = ConfigService.ReadFile(configPath, out var original, validateTesting: true);
             added = ApplyMigrations(config, version);
             config.DydoVersion = version;
             beforeConfigCommit?.Invoke();
-            configService.SaveConfig(config, configPath);
+            ConfigService.SaveIfUnchanged(config, configPath, original);
         }
         catch (Exception ex)
         {
