@@ -214,8 +214,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    - each host links every new skill (including renames) outside step 4's exclusions, every
      project skill and `statechart` where installed;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
-   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
-     project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
+   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**" ":(exclude)skills/engineering/statechart" ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo"`
+     lists is the project's own or an edited copy kept in step 6. None matches a shipped version.
    - each protected file the user applied equals its merge result, line endings aside;
    - every file step 6 gave a mode has it, and each one without project edits has new's blob too.
      Compare a rendered file, such as the entry file, with its rendering. Stage the update, then

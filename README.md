@@ -192,8 +192,9 @@ the project for `<clone>` and the release matching `dydo version` for `<tag>`. F
 `update-dydo` to keep your edits.
 
 This checks every destination before extracting. If it lists conflicts, stop before linking.
-Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
-choose what to keep, take or merge.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
 
 ```bash
 git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
