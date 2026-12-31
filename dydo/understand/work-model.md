@@ -46,8 +46,8 @@ harness improvement, read from the papercuts, and bro his corrective for agent-s
   ticket, load no role, share the captain's checkout, and the captain commits their work.
 - **Methods** are plain skills - reference and procedure a session applies inside its own thread, never a separate
   session.
-- Some methods load only when the user asks for them; `handoff` also when an officer briefs an
-  agent it dispatches. For each Milestone's tour and the landing's, the coordinator queues the
+- Some methods load only when the user asks, including `handoff` to continue a conversation in a
+  fresh thread. For each Milestone's tour and the landing's, the coordinator queues the
   Walkthrough Ticket and the ticket captain holding it loads `walkthrough` (H15, H16, H23;
   [DR 060](../project/decisions/060-milestone-walkthroughs-and-the-walking-skeleton.md)).
 - **User commands** are invoked by the user typing their name, and by nothing else.

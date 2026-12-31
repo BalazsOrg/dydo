@@ -96,8 +96,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
   maintain-formal-verification-skill, statechart, author-principles, tech-principles, council. These load only when the user asks: to-project, to-ticket,
-  in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
-  when an officer briefs an agent it dispatches).
+  in-your-own-words, catch-up, teach, handoff (to continue a conversation in a fresh thread)
+  and walkthrough (also at the map holder's Milestone and landing steps).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
   grill-me, grill-with-docs, bro, improve-codebase-architecture, create-verification-skill,
   create-formal-verification-skill, update-dydo, retro, to-spec.

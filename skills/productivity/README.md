@@ -9,7 +9,7 @@
 - **gg** (user-invoked): Great session: settle this thread if we're done.
 - **grill-me** (user-invoked): A relentless interview to sharpen a plan or design.
 - **grilling** (model-invoked): Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
-- **handoff** (model-invoked): Compact the current conversation into a handoff document for another agent to pick up. Load only when the user asks, or when an officer briefs an agent it dispatches.
+- **handoff** (model-invoked): Write a handoff only when the user asks to continue this conversation in a fresh thread.
 - **in-your-own-words** (model-invoked): Restate in your own words what you think the user's goals are and what problem they're trying to solve. Load when the user asks, including the user's muster request relayed by the chief of staff.
 - **overnight-mode** (model-invoked): Overnight mode, the user away while the chief of staff keeps the night watch. Load only on the chief of staff's muster or morning-brief announcement, or when the user calls overnight mode.
 - **papercut** (model-invoked): Report a papercut: something slowed you down, such as a missing lever, misleading output, a guard or harness obstacle, or a wrong or stale instruction. Small ones count.
