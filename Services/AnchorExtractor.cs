@@ -14,7 +14,8 @@ internal static partial class AnchorExtractor
 
         foreach (var heading in document.Descendants<HeadingBlock>())
         {
-            var text = GetHeadingText(heading);
+            if (heading.Inline == null) continue;
+            var text = GetHeadingText(heading.Inline);
             var anchor = GenerateAnchor(text);
             if (!string.IsNullOrEmpty(anchor))
             {
@@ -25,23 +26,15 @@ internal static partial class AnchorExtractor
         return anchors;
     }
 
-    private static string GetHeadingText(HeadingBlock heading)
-    {
-        var text = "";
-        if (heading.Inline != null)
+    private static string GetHeadingText(ContainerInline heading) =>
+        string.Concat(heading.Descendants<LeafInline>().Select(inline => inline switch
         {
-            foreach (var inline in heading.Inline)
-            {
-                if (inline is LiteralInline literal)
-                    text += literal.Content.ToString();
-                else if (inline is LinkInline link && link.FirstChild is LiteralInline linkText)
-                    text += linkText.Content.ToString();
-            }
-        }
-        return text;
-    }
+            LiteralInline literal => literal.Content.ToString(),
+            CodeInline code => code.Content,
+            _ => ""
+        }));
 
-    private static string GenerateAnchor(string text)
+    internal static string GenerateAnchor(string text)
     {
         return AnchorCleanupRegex()
             .Replace(text.ToLowerInvariant().Replace(' ', '-'), "");

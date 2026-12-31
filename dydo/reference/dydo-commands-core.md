@@ -189,6 +189,10 @@ it was given, says which folder or file is missing and exits `1`. `fix`, `index`
 nothing, and none of them turns to another folder. A missing `index.md` alone is what `dydo index` writes. When no root is named, dydo looks for the project's
 `dydo/index.md`, then `docs/index.md`, then a single indexed child of `docs/`. Multiple candidates at that last step
 require an explicit `structure.root`. A component folder cannot shadow the project's docs.
+With neither a `dydo.json` nor an indexed docs folder, `check` exits `2`. If a configuration names
+no root and no docs folder is found, `check` warns that it checked no documents. It still checks the configuration.
+Both `check` and `graph` follow reference-style Markdown links. Heading anchors include the words in
+inline code, emphasis and link labels.
 Relative links to evidence files such as `run.log` pass when the file exists. Missing targets still fail.
 
 ```bash
@@ -234,7 +238,10 @@ At the project root, `dydo fix .` selects all docs. Other project folders contai
 A named file outside the docs, an unrelated folder or an excluded path is refused (exit 2). The scanner skips symbolic links.
 Fix warns when a project file or folder cannot be checked for incoming links. Review those paths before committing a rename.
 Required exclusions apply even when missing from `dydo.json`. Ask the owner to add entries reported by `check` or `fix`.
-Fix and index leave undecodable files alone. Review the Git diff afterward.
+Fix keeps the initial underscore of navigation pages. If it cannot suggest a valid filename, it leaves
+the file for you to rename. A wikilink to a heading becomes a link to its anchor only if that anchor exists.
+Fix and index leave undecodable files alone. After saving a page as UTF-8, repeat the original command
+from the same directory with the same arguments. Review the Git diff afterward.
 
 ### dydo index
 

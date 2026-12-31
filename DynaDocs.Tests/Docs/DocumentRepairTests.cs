@@ -78,4 +78,37 @@ public sealed class DocumentRepairTests
         Assert.Contains("Fixed 0 issues", fix);
         Assert.Equal(before, docs.Snapshot());
     }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4406 fix escaped the words of a heading instead of writing its anchor")]
+    public void Fix_UsesTheTargetHeadingAndKeepsTheLabel()
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/target.md", Guide + "## Some Heading\n");
+        var page = docs.Write("guides/source.md", Guide + "[[target#Some Heading]] [[target#some-heading|read]]\n");
+
+        docs.Expect(0, "fix", page);
+
+        Assert.Equal(Guide + "[target#Some Heading](./target.md#some-heading) [read](./target.md#some-heading)\n", File.ReadAllText(page));
+        docs.Expect(0, "check");
+        var before = docs.Snapshot();
+        docs.Expect(0, "fix");
+        Assert.Equal(before, docs.Snapshot());
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4406 fix claimed success for a link to a heading that did not exist")]
+    public void AnUnknownHeading_StaysForManualRepair()
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/target.md", Guide);
+        docs.Write("guides/source.md", Guide + "[[target#Some Heading]]\n");
+        var before = docs.Snapshot();
+
+        var (_, output) = docs.Expect(0, "fix");
+
+        Assert.Contains("NEEDS MANUAL FIX", output);
+        Assert.Contains("[[target#Some Heading]]", output);
+        Assert.Equal(before, docs.Snapshot());
+    }
 }

@@ -110,7 +110,7 @@ internal static class FixFileHandler
 
     private static List<LinkInfo> ReadLinks(string file)
     {
-        try { return LinkExtractor.Extract(File.ReadAllText(file), includeReferences: true); }
+        try { return LinkExtractor.Extract(File.ReadAllText(file), includeTitle: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             ConsoleOutput.WriteWarning($"Could not check incoming links in {file}: {ex.Message}");
@@ -141,13 +141,8 @@ internal static class FixFileHandler
 
             foreach (var link in wikilinks)
             {
-                var resolvedPath = linkResolver.FindFileByName(link.Target + ".md", resolutionCorpus);
-                if (resolvedPath != null)
+                if (WikilinkDestination(doc, link, resolutionCorpus, linkResolver) is { } destination)
                 {
-                    var relativePath = PathUtils.GetRelativePath(doc.RelativePath, resolvedPath);
-                    var destination = string.Join('/', relativePath.Split('/').Select(Uri.EscapeDataString));
-                    if (link.Anchor != null)
-                        destination += "#" + Uri.EscapeDataString(link.Anchor);
                     var label = string.Concat(link.DisplayText.Select(c =>
                         @"\[]*_`<&".Contains(c) ? "\\" + c : c.ToString()));
                     rewritten.Append(doc.Content, unchangedStart, link.WikilinkOffset - unchangedStart);
@@ -161,7 +156,8 @@ internal static class FixFileHandler
                 else
                 {
                     unresolvedEnd = link.WikilinkOffset + link.RawText.Length;
-                    manualFixes.Add($"{doc.RelativePath} - Ambiguous wikilink: {link.RawText}");
+                    var reason = link.Anchor == null ? "Ambiguous wikilink" : "Cannot resolve wikilink to heading";
+                    manualFixes.Add($"{doc.RelativePath} - {reason}: {link.RawText}");
                 }
             }
 
@@ -174,6 +170,19 @@ internal static class FixFileHandler
         }
 
         return (linksConverted, manualFixes, undecodable);
+    }
+
+    private static string? WikilinkDestination(DocFile source, LinkInfo link, List<DocFile> docs, LinkResolver resolver)
+    {
+        var path = resolver.FindFileByName(link.Target + ".md", docs);
+        if (path == null) return null;
+        var relative = PathUtils.GetRelativePath(source.RelativePath, path);
+        var destination = string.Join('/', relative.Split('/').Select(Uri.EscapeDataString));
+        if (link.Anchor == null) return destination;
+
+        var anchor = AnchorExtractor.GenerateAnchor(link.Anchor);
+        var target = docs.First(doc => doc.RelativePath == path);
+        return target.Anchors.Contains(anchor) ? destination + "#" + Uri.EscapeDataString(anchor) : null;
     }
 
     private static void WriteRepair(DocFile doc, string text)
