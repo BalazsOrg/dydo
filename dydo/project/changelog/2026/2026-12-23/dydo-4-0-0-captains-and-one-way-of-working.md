@@ -56,9 +56,9 @@ on it.
    project's copy in place for the merge. If an older updater brought you here, stop before it merges
    and start with the 4.0.0 copy.
 
-   **If the update stops during the merge,** undo its changes, new files included, back to the last commit, and start again at
-   the updater's step 4. **If the project ever adopted a preview,** compare its files with every commit of the clone, not only
-   the tags: one that equals a file of dydo's there is dydo's.
+   **If the update stops during the merge,** put only its own edits back to how they were before the merge. If you can't tell
+   them apart, stop and ask. Then start again at the updater's step 4. **If the project ever adopted a preview,** compare its
+   files with every commit of the clone, not only the tags: one that equals dydo's file at the matching path is dydo's.
 
    The new updater doesn't copy the tests dydo keeps for its own skills. It removes the unchanged copies
    an older update brought in, and lists them. A copy your project changed stays until you decide, and
@@ -98,7 +98,7 @@ on it.
    - `THIRD-PARTY-NOTICES.md` is now the folder `third-party-notices/`. Take it whole,
      even if the project had cut parts of the old file: the licences go with the skills.
      An old file with the project's own notices stays beside it.
-   - A file of dydo's that the project's `.gitignore` covers, as `*.png` does, needs `git add -f`, or it is silently missing.
+   - Where Git ignores a new file of dydo's, as with `*.png`, use `git add -f -- <file>`, or it is silently missing.
    - If `AGENTS.md` is the project's own text, put dydo's entry point above it, under the project's name
      as the heading. List each of their lines that contradicts the new ones, such as one that names the
      admiral, beside the diff you show them.
@@ -251,7 +251,7 @@ on it.
 
 ### Merge normalisations
 
-None. The renamed skills and pages have new text, so no word-for-word replacement fits them.
+None. The renamed skills and pages have new text.
 
 ## Files Changed
 
