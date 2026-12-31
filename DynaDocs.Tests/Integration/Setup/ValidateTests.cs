@@ -122,7 +122,7 @@ public sealed class ValidateTests : SetupCaseBase
     [InlineData("missing", null)]
     [InlineData("no guard", null)]
     [InlineData("bare dydo guard", null)]
-    [InlineData("guard only in settings.local.json", null)]
+    [InlineData("guard only in settings.local.json", "fresh clone")]
     [InlineData("guard only under PostToolUse", null)]
     [InlineData("not valid JSON", "Fix the JSON")]
     [InlineData("not an object", "Fix the JSON")]
