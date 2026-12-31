@@ -195,12 +195,14 @@ the project for `<clone>` and the release matching `dydo version` for `<tag>`. F
 git clone https://github.com/BalazsOrg/dydo "<clone>"
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart"
 tar -xf "<clone>/dydo-skills.tar"
 ```
 
-Keep the MIT notices with the adapted skills. The archive leaves out dydo's own `dydo-principles`,
-its skills' test trees and the separately installed `statechart`. Keep your own skills' tests.
+Keep the MIT notices with the adapted skills. The archive leaves out `dydo-principles` and
+`verify-dydo` (both specific to this repository), upstream test trees and the separately installed
+`statechart`. Keep your own skills' tests.
 
 **Linux x64 or Arm64 and Windows x64.** The CLI installs `statechart` with the receipt it checks
 on use. If you already copied that folder without a receipt, move the whole folder outside

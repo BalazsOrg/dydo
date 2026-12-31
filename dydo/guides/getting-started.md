@@ -92,12 +92,13 @@ use the `update-dydo` skill instead.
 git clone https://github.com/BalazsOrg/dydo "<clone>"
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart"
 tar -xf "<clone>/dydo-skills.tar"
 ```
 
-This leaves out dydo's own `dydo-principles`, upstream test trees and `statechart`. Keep your
-own skills' tests and the adapted skills' MIT notices.
+This leaves out dydo's own `dydo-principles` and `verify-dydo`, upstream test trees and
+`statechart`. Keep your own skills' tests and the adapted skills' MIT notices.
 
 On Linux x64 or Arm64 and Windows x64, run `dydo statechart install-skill --root "<absolute project path>"`
 with the matching CLI. It writes the receipt that a plain copy lacks. On Windows use a path such

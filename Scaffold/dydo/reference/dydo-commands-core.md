@@ -81,13 +81,14 @@ If you already copied the skills, skip this command block to preserve your local
 git clone https://github.com/BalazsOrg/dydo "<clone>"
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart"
 tar -xf "<clone>/dydo-skills.tar"
 ```
 
 Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
-`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
-upstream skill. Keep the tests of any skill unique to your project.
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
 
 If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
 receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links

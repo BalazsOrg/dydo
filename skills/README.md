@@ -10,8 +10,8 @@ The 48 canonical dydo skills, sorted by kind:
 - [`productivity/`](productivity/README.md) - 24 skills. Thinking, writing, and moving work along
   with the user.
 
-3 + 21 + 24 = 48, the full canonical set. A project copies 47 of them: `dydo-principles` is
-dydo's own law, and never a project's skill.
+A project copies 45 of the 48 skills. On supported Linux and Windows systems, the CLI installs
+`statechart` separately. Only this repository needs `dydo-principles` and `verify-dydo`.
 
 `setup-skills.mjs` walks the tree by rule, not by depth: a folder holding `SKILL.md` is a skill, and
 any other folder under `skills/` is a category to walk into. It still projects every skill flat into

@@ -122,9 +122,8 @@ on it.
    user can turn its rules into lint settings and a principles skill with `/author-principles` later.
 6. **After the merge, fix what `dydo check` newly reports,** and list the pages you changed.
    - A link whose upper or lower case differs from the file's name is now broken on Linux.
-   - Older versions skipped a link that follows inline code broken over two lines. "Link missing .md
-     extension" on a file that exists means the page links to something other than a document or an
-     image. Name such a file in inline code instead.
+   - Older versions skipped links after inline code spanning two lines. Keep links to existing
+     evidence such as `run.log` or a file without an extension. Fix broken targets.
    - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
      logs and archives, and pictures too. So does a page with the executable bit. Each stops
      `gh pr create`, as in step 1. Ask before removing or moving a file.
