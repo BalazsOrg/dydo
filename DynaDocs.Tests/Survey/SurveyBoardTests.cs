@@ -202,12 +202,17 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
-    [Trait("Job", "trap: DYD-5466, a Review opened only for rulings hid the standing verdict")]
+    [Trait("Job", "trap: DYD-5466 and DYD-5522, rulings hid the standing verdict or left a PASS up despite an unreadable FAIL")]
     [InlineData("rulings only", "The nit stands.", "PASS DYD-2")]
+    [InlineData("rulings only", "The test FAILED before the fix.", "PASS DYD-2")]
+    [InlineData("rulings only", "Result: FAIL, 1 blocker", "unknown DYD-3")]
+    [InlineData("rulings only", "- FAIL - 1 blocker", "unknown DYD-3")]
+    [InlineData("rulings only", "FAIL 1 blocker", "unknown DYD-3")]
+    [InlineData("rulings only", "The nit is a blocker, so this is a FAIL.", "unknown DYD-3")]
     [InlineData("rulings only", "FAIL - 1 blocker", "FAIL DYD-3")]
     [InlineData("rulings only", "PASS\nFAIL", "unknown DYD-3")]
     [InlineData("check the rulings only", "No verdict yet.", "unknown DYD-3")]
-    public void RulingsOnly_LeaveTheVerdictUpUnlessTheyDeclareOne(string purpose, string comment, string expected)
+    public void RulingsOnly_LeaveTheVerdictUpUnlessTheyDeclareOneOrMentionFail(string purpose, string comment, string expected)
     {
         _board.Add(1).Review(2, "Review DYD-1").Comment(2, PassLine)
             .Review(3, $"Review DYD-1: {purpose}").Comment(3, comment).Comment(3, "FAIL", reply: true);
