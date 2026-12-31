@@ -32,9 +32,9 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 ## Fog and Question Tickets
 
 - **Fog** - the unknown unknowns: relevant uncertainty not yet sharp enough to state as a question.
-  The rule is *fog → discovery → Question Ticket*. Search the Decision Records, the feature specs, the
-  ticket's own links, the glossaries (the root, then the area glossaries the work touches), and the
-  code first; file only what that leaves open.
+  The rule is *fog → discovery → Question Ticket*. Search the Project spec, any applicable feature
+  spec, the Decision index, the ticket's own links, the root glossary, the relevant area glossaries
+  and the code. File only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
   **answer** on the ticket. Whoever receives a passed-up need opens it: a Sub-ticket under a
   captain, a ticket under the outcome it serves for the coordinator. A fresh captain holds it and researches first,

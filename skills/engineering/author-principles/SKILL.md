@@ -14,7 +14,6 @@ A **principle** is a value judgement that follows from an axiom or a broader pri
 
 The shipped `tech-principles` has titles and filenames but no assigned slugs, axioms or retired list.
 Name those principles by title in prose. Never invent a slug for `applies:` or `weighed:`.
-With that index, `dydo check` warns even for a made-up `tech-` citation.
 
 Every principle is the **owner's**. Write it only after the owner approves the exact text. Case law, axioms and the retired list stay in docs. A principle names no axiom.
 
