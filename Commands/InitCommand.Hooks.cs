@@ -71,21 +71,17 @@ public static partial class InitCommand
         var first = entries.ToList().FindIndex(entry => entry is JsonObject candidate &&
             candidate["hooks"] is JsonArray entryHooks &&
             entryHooks.Any(hook => IsCommand(hook, DydoGuardCommands)));
+        var guardEntry = first < 0 ? new JsonObject() : entries[first]!.AsObject();
+        var hookCommand = (guardEntry["hooks"] as JsonArray)?
+            .First(hook => IsCommand(hook, DydoGuardCommands))?.AsObject() ?? new JsonObject();
         RemoveDydoGuardEntries(entries, DydoGuardCommands);
 
-        var hookCommand = new JsonObject
-        {
-            ["type"] = "command",
-            ["command"] = guardCommand
-        };
-        var hooksArray = new JsonArray();
-        hooksArray.Add((JsonNode)hookCommand);
-
-        var guardEntry = new JsonObject
-        {
-            ["matcher"] = matcher,
-            ["hooks"] = hooksArray
-        };
+        if (guardEntry.Parent != null)
+            guardEntry = guardEntry.DeepClone().AsObject();
+        hookCommand["type"] = "command";
+        hookCommand["command"] = guardCommand;
+        guardEntry["matcher"] = matcher;
+        guardEntry["hooks"] = new JsonArray(hookCommand);
         entries.Insert(first < 0 ? entries.Count : first, guardEntry);
     }
 

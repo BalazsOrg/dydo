@@ -62,12 +62,16 @@ Fresh tree:
 dydo init codex       # or: dydo init claude / dydo init all / dydo init none
 ```
 
-Every mode creates the documentation tree and `AGENTS.md`, the one entry file Claude Code and Codex both read, and adds both skill projection folders
-to `.gitignore` - `/.claude/skills/` for Claude Code and `/.agents/skills/` for Codex. The `claude`,
-`codex` and `all` modes also wire the guard hooks for the chosen runtimes into committed files, so a
-fresh clone is guarded. Claude Code must be 2.1.281 or later to read `AGENTS.md`. The [command reference](./../reference/dydo-commands-core.md#dydo-init) lists every file init
-writes. Initialization creates durable Decisions, changelog and pitfalls documentation;
-live work, FutureFeatures included, stays in Linear.
+Every mode creates the documentation tree. If `AGENTS.md` exists, init keeps it. Make sure it
+links to `dydo/index.md`. Otherwise init writes the entry file for you. Claude Code needs
+2.1.281 or later to read it. Both skill folders go in `.gitignore`, `/.claude/skills/` for
+Claude Code and `/.agents/skills/` for Codex.
+
+Commit the hooks for the hosts you selected, `.claude/settings.json` and/or `.codex/hooks.json`.
+If Git ignores one, init and `dydo validate` warn that new clones will miss it.
+**Everyone using Codex** must open or reopen the project and review and trust the hooks after
+setup, joining or a change to the hooks. Until then Codex runs without the guard.
+The [command reference](../reference/dydo-commands-core.md#dydo-init) lists what init writes.
 
 An existing tree, which has `dydo.json` at its root, is not re-initialized. The framework documents
 under `dydo/` are the project's own from then on; edit them in place. Another machine or runtime
@@ -77,22 +81,51 @@ for Claude Code, and keeps both skill projection lines in `.gitignore`.
 
 ## 3. Install the skills
 
-Do this before the first agent session: the scaffolded `AGENTS.md` sends a session
-that thinks with the user to the `co-thinker` skill, and every role is a skill. The skills do not
-come with the package, and `dydo init` does not write them.
+Install the skills before the first agent session. The scaffolded `AGENTS.md` names `co-thinker`
+and every role is a skill. `dydo init` leaves installation to you.
 
-1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the
-   [dydo repository](https://github.com/BalazsOrg/dydo) into the project root. A skill is one
-   plain `skills/<category>/<name>/` folder: the roles under `roles/officers/`,
-   every other skill under `engineering/` or `productivity/`. The notices carry the MIT licences of
-   the adapted skills and travel with them.
-2. Commit all three. From then on they are the project's own, edited in place; there is no compile
-   step. To update them later, load the `update-dydo` skill.
-3. Run `node setup-skills.mjs` from the project root. It walks the tree by rule, so a folder holding
-   `SKILL.md` is a skill and any other folder a category, and links each skill flat into
-   `.claude/skills/<name>/` and `.agents/skills/<name>/`. Every fresh clone runs it once.
-4. The script always creates both folders, and init gitignores both regardless of which host is
-   wired, so no single-host project needs to add the other folder's line itself.
+For a fresh copy, run this from the project root in Bash (Git Bash on Windows). Use a new directory
+outside the project for `<clone>` and the release matching `dydo version` for `<tag>`. For updates,
+use the `update-dydo` skill instead.
+
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
+choose what to keep, take or merge.
+
+```bash
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
+```
+
+This leaves out dydo's own `dydo-principles` and `verify-dydo`, upstream test trees and
+`statechart`. Keep your own skills' tests and the adapted skills' MIT notices.
+
+On Linux x64 or Arm64 and Windows x64, run `dydo statechart install-skill --root "<absolute project path>"`
+with the matching CLI. It writes the receipt that a plain copy lacks. On Windows use a path such
+as `C:/Work/My Project`. If you already copied `skills/engineering/statechart/` without its
+receipt, move the whole folder outside `skills/` first and keep it. See the
+[platform commands and recovery](../reference/dydo-commands-core.md#dydo-init).
+
+Once the installer succeeds, or directly on macOS, run `node setup-skills.mjs`. It links each
+skill into `.claude/skills/` and `.agents/skills/`. Run it once per clone. Commit `skills/`,
+`setup-skills.mjs` and `third-party-notices/`, including the installed `.statechart-skill.json`
+receipt. Leave the installed statechart folder unchanged. Edit the other skills in place.
 
 Done when the Claude and Codex discovery roots contain whole-directory projections for every skill.
 OpenCode may read those roots as well; that is untested, and dydo has no OpenCode init mode.
@@ -160,10 +193,10 @@ coordinator's: ticket-captain, a sub-captain, and a native helper under it.
 - Codex: the project's `.codex/config.toml` contains `[agents]` with `max_depth = 3` and
   `max_concurrent_threads_per_session = 16`.
 
-`dydo init claude`, `codex`, or `all` writes the selected project settings and rejects conflicting
-managed values instead of replacing them. These settings express project configuration intent; they do
-not prove host acceptance or available runtime capacity. Codex V2 and configuration reload behavior
-remain host qualifications. Done when the selected files carry the keys.
+Init and `--join` reject conflicting spawn limits. They turn native memory off even if set to
+`true`, with `autoMemoryEnabled` in Claude settings and `memories = false` under `[features]` in
+Codex. Check the selected files for those settings. The files alone cannot prove runtime
+capacity or hook trust.
 
 ## 8. Check
 
@@ -182,9 +215,16 @@ The operating model is in the [Work Model](../understand/work-model.md): an idea
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
 captains on its ready tickets (H4, H5), captains own tickets, and the user acts at the gates.
 
-The writer's officer merges a change into the feature branch on a PASS. The same officer merges
-a two-way PR into main AFK once its evidence is complete and the coordinator gives it a turn.
-A one-way PR into main waits for the user to click Merge. A change is Done only after it merges:
+You merge a one-way PR or one you've reserved. For other PRs, the writer's officer merges
+once the evidence is complete and the coordinator approves.
+
+Before agents can merge into the default branch, the owner must put
+[`guardPaths`](../reference/dydo-merge-into-master.md#the-list) in `dydo.json` on that branch.
+Init leaves this choice to the owner. List the paths whose changes need your click, such as CI
+workflows and migrations. Each entry must match a file there. Until then, you merge into main
+yourself.
+
+A change is Done only after it merges,
 when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a green
 receipt on the merge tree.
 

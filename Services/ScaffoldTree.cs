@@ -42,10 +42,17 @@ public static class ScaffoldTree
         }
     }
 
-    public static string EntryPoint(string projectName) =>
-        Read($"{Root}entry-point.md")
+    public static string EntryPoint(string projectName) => EntryPoint(projectName, "dydo");
+
+    internal static string EntryPoint(string projectName, string docsRoot)
+    {
+        var index = docsRoot.Replace('\\', '/').TrimEnd('/') + "/index.md";
+        var target = string.Join("/", index.Split('/').Select(Uri.EscapeDataString));
+        return Read($"{Root}entry-point.md")
+            .Replace("[dydo/index.md](dydo/index.md)", $"[{index}]({target})")
             .Replace("{{PROJECT_NAME}}", projectName)
             .TrimEnd('\r', '\n');
+    }
 
     public static string Read(string resourceName)
     {

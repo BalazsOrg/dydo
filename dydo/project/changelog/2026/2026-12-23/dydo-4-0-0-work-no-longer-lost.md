@@ -11,6 +11,8 @@ date: 2026-12-23
 Earlier versions lost work in the cases below, and mostly said nothing. These are cured. If one of them may have happened to
 you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-still-lose) is at the end.
 
+- **Hook settings.** Init and `--join` used to drop settings such as `timeout` when refreshing
+  a dydo hook. They keep those fields now. Check the file's Git history for lost settings.
 - **`dydo init` and a linked `CLAUDE.md`.** Where `AGENTS.md` was a link to `CLAUDE.md`,
   `dydo init claude` deleted `CLAUDE.md`, the only real file. It now keeps your text.
 - **`dydo init` and a slip in a settings file.** It replaced a `.claude/settings.local.json` or
@@ -26,8 +28,15 @@ you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-sti
   that runs over several lines in `.codex/config.toml`, and the file could stop working. It now finds the
   right place, or stops and changes nothing. Rules you added to `.codex/rules/dydo.rules` were
   overwritten. They still leave that file, but dydo first copies it to `dydo.rules.bak` and says so.
-- **The guard itself.** Where Claude's `settings.json` and `settings.local.json` are one linked file, every
-  second `dydo init claude --join` took the guard out. It now stays.
+- **Claude settings.** When `settings.json` and `settings.local.json` pointed to the same file,
+  join could remove the hook or copy local permissions into the shared file. Init and join now
+  ask you to separate the files. Check the committed file for local permissions already copied.
+- **Codex settings.** Put project rules in a separate file such as `.codex/rules/project.rules`.
+  Init respects the old `max_threads` limit when the new key is absent. If it cannot edit valid
+  TOML, it explains how to write the `[features]` table.
+- **Your skills.** The copy commands list conflicts before extracting anything, even for
+  uncommitted files. The updater keeps a colliding skill folder together, lists edited tests
+  it keeps and defers activation if joining would recreate a deliberately missing `AGENTS.md`.
 - **`dydo clean` and a branch with nothing left to merge.** It deleted the branch and kept none of its
   commits, even when nothing else held them. `dydo archive clean` now saves them in the archive first.
 - **`dydo clean` and a default branch you no longer fetch.** If Git was set to fetch only other branches, and

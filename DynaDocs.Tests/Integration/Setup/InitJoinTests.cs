@@ -142,6 +142,28 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [InlineData("claude", "knowledge", "knowledge/index.md")]
+    [InlineData("codex", "team notes/docs", "team%20notes/docs/index.md")]
+    [Trait("Job", "trap: DYD-5442: join pointed a new entry at dydo/index.md even with a custom docs root")]
+    public async Task Join_LinksTheConfiguredIndexAndKeepsAnAuthoredEntry(string host, string root, string target)
+    {
+        await InitAsync("none");
+        var config = Json("dydo.json");
+        config["structure"]!["root"] = root;
+        WriteText("dydo.json", config.ToJsonString());
+        WriteText(root + "/index.md", "# Our docs\n");
+        File.Delete(PathOf("AGENTS.md"));
+
+        await InitAsync(host, "--join");
+
+        Assert.Contains($"[{root}/index.md]({target})", ReadFile("AGENTS.md"));
+        WriteText("AGENTS.md", "# Our instructions\r\n");
+        var own = Bytes("AGENTS.md");
+        await InitAsync(host, "--join");
+        Assert.Equal(own, Bytes("AGENTS.md"));
+    }
+
+    [Theory]
     [InlineData("0.9.0")]
     [InlineData(null)]
     [Trait("Job", "contract: dydo-commands-core.md --join and configuration.md dydoVersion: --join leaves dydoVersion alone and never adds it")]

@@ -179,8 +179,17 @@ remote too:** `dydo archive branch` and `dydo archive worktree` do that once the
 - `dydo init <host> --join`, which the updater runs, adds a hook that runs after an agent writes a
   file. It warns about a file past the token limit and about an HTML comment in a skill file. It
   never blocks.
+- `dydo init` keeps an existing `AGENTS.md` and shows how to link the docs. If Claude and Codex
+  share a settings file, separate the files and repeat your original command.
+- Init and `dydo validate` warn when Git ignores either host's hook file. Commit the file for new
+  clones. Each Codex user must review and trust the hooks.
+- The setup pages and updater install `statechart` with its receipt on Windows and Linux.
+  If you copied it without one, keep the whole folder outside `skills/` before reinstalling.
 - `node setup-skills.mjs` links the new skills and removes the links of retired ones.
-- `dydo adopt 4.0.0` records the version.
+- Join links a new entry to the configured docs root. Init keeps CRLF in `.gitignore` and checks
+  whole lines. Claude's local rules also allow `dydo archive clean`.
+- After `dydo adopt 4.0.0`, the updater checks the staged version. Refresh the main checkout
+  after the update lands.
 
 ## What the guard still misses
 

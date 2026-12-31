@@ -70,22 +70,103 @@ exposes it flat (no category level) through Claude Code and Codex discovery root
 those roots too; that is untested, and dydo has no OpenCode init mode. There is no compile step or
 generated agent definition. The host runtime owns agent identity and orchestration.
 
-Skills do not ship with the package or `dydo init`. Copy `skills/`, `setup-skills.mjs` and
-`third-party-notices/` (the MIT notices of the adapted skills travel with them) from the dydo
-repository into the project root, leaving out each skill's test tree: any `test` or `tests` folder
-inside a `skills/<category>/<name>/` folder, which dydo keeps and runs in its repository. With the
-repository cloned outside the project, run from the project root, `<tag>` being the release to
-install:
+`dydo init` leaves skill installation to you. Copy the ordinary skills from the repository.
+Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
+the ordinary skills directly.
+
+On Windows, use Git Bash for this recipe. PowerShell's `pwd` doesn't support `-P`.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
+
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
+choose what to keep, take or merge.
 
 ```bash
-git clone https://github.com/BalazsOrg/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-tar -xf <clone>/dydo-skills.tar
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
-A skill only the project has keeps its own tests. Commit the files and run
-`node setup-skills.mjs`. The script always
-creates both `.claude/skills/` and `.agents/skills/`, and `dydo init` and every
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
+
+If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
+receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
+every skill it finds but cannot create the receipt. The installer refuses to overwrite a
+copy without one.
+
+Run only the setup instructions for your platform from the project root.
+
+**macOS.** Skip `dydo statechart install-skill`. It can write the receipt before it fails
+to link the skill. If a failed attempt created `skills/engineering/statechart/`, move that
+whole folder outside `skills/` and keep it, even if it has a receipt. Leave an existing
+project installation intact. Setup can link it, but `dydo statechart` cannot check models
+on macOS.
+
+After moving a copied or stranded `statechart`, check `skills/engineering/` before running
+setup. If it still contains other skills, even in nested categories, leave it in place.
+Otherwise, move the entire `engineering/` folder, including its README and any local files,
+to a separate unused location outside `skills/`. Setup stops at a category with no
+subdirectories, even if it contains files.
+
+```bash
+node setup-skills.mjs
+```
+
+**Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
+and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
+and the installed files.
+
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
+converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
+keep the whole path together as one argument to `--root`.
+
+```bash
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**Linux x64 and Linux Arm64.**
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+**After setup succeeds**, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`.
+If `statechart` is installed, include its receipt and keep its files unchanged. Editing them
+breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. `dydo init` and every
 `dydo init <integration> --join` add both to `.gitignore` in every mode.
 
 ### 3. Enforced project rules

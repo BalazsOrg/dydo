@@ -170,11 +170,13 @@ dydo check            # validate the documentation tree
 dydo fix              # repair supported documentation issues
 ```
 
-Every mode writes `dydo.json`, the `dydo/` documentation tree and `AGENTS.md`, the one entry file Claude Code and Codex both read. The `claude`, `codex`
-and `all` modes also wire `dydo guard` as a hook for the chosen hosts, set the host's agent spawn
-depth, and add the host's skill folder to `.gitignore`. `none`
-wires no host. Initialization creates durable Decisions, changelog and pitfalls documentation;
-live work, FutureFeatures included, stays in Linear.
+Every mode writes `dydo.json` and creates the `dydo/` documentation tree. If you already have
+`AGENTS.md`, init leaves it alone. Make sure it links to `dydo/index.md`. Otherwise init writes
+that entry file for Claude Code and Codex. Live work, FutureFeatures included, stays in Linear.
+
+`claude`, `codex` and `all` wire the selected hosts and set their agent spawn depth. Commit the
+hook files init writes so teammates get them. Everyone using Codex must open or reopen the
+project, review the new or changed hooks and trust them before the guard runs. `none` wires no host.
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
 `dydo.json` to the project. Use `dydo init <integration> --join`
@@ -184,28 +186,64 @@ and host configuration included, is
 
 ## Install the skills
 
-The skills do not come with the package, and `dydo init` does not write them. Each skill
-is one plain `skills/<category>/<name>/` folder in the [dydo repository](https://github.com/BalazsOrg/dydo).
-Before the first agent session:
+Install skills before the first agent session. `dydo init` leaves this to you. For a fresh install,
+run the following from the project root in Bash (Git Bash on Windows). Use a new directory outside
+the project for `<clone>` and the release matching `dydo version` for `<tag>`. For updates, use
+`update-dydo` to keep your edits.
 
-1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the dydo repository into
-   the project root, leaving out each skill's test tree. The notices carry the MIT licences of the
-   adapted skills and travel with them. Clone the repository outside the project, then run from
-   the project root, `<tag>` being the release to install:
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
+choose what to keep, take or merge.
 
-   ```bash
-   git clone https://github.com/BalazsOrg/dydo <clone>
-   git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-   tar -xf <clone>/dydo-skills.tar
-   ```
+```bash
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
+```
 
-   A skill's test tree is any `test` or `tests` folder inside its `skills/<category>/<name>/`
-   folder. dydo keeps the trees of its own skills in its repository and runs them there; a skill
-   only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill.
-2. Commit them. They are the project's own from then on: edit them in place. To update them
-   later, load the `update-dydo` skill.
-3. Run `node setup-skills.mjs`. It links every skill folder, flat, into `.claude/skills/` and
-   `.agents/skills/`.
+Keep the MIT notices with the adapted skills. The archive leaves out `dydo-principles` and
+`verify-dydo` (both specific to this repository), upstream test trees and the separately installed
+`statechart`. Keep your own skills' tests.
+
+**Linux x64 or Arm64 and Windows x64.** The CLI installs `statechart` with the receipt it checks
+on use. If you already copied that folder without a receipt, move the whole folder outside
+`skills/` and keep it for comparison. Leave an unchanged installation in place. If the installer
+reports edits, keep the edited folder outside `skills/` before retrying.
+
+```bash
+# Linux
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+```bash
+# Windows (Git Bash)
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**macOS.** Skip the statechart installer. Run `node setup-skills.mjs` for the ordinary skills.
+
+After setup succeeds, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`. Keep
+`skills/engineering/statechart/` and its `.statechart-skill.json` receipt unchanged. Edit the
+other skills in place. The script links them into `.claude/skills/` and `.agents/skills/`.
 
 The script always creates both folders, and `dydo init` and every `dydo init <integration> --join`
 add both to `.gitignore` in every mode - `/.claude/skills/` for Claude Code and `/.agents/skills/`

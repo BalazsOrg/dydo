@@ -33,7 +33,7 @@ public sealed class ValidateTests : SetupCaseBase
         Assert.DoesNotContain("Errors", result.Stderr);
         var line = result.Stderr.Split('\n').FirstOrDefault(l => l.Contains($"{Settings}:", StringComparison.Ordinal));
         Assert.True(line != null, $"No warning against {Settings}:\n{result.Stderr}");
-        Assert.Contains("without the dydo guard", line);
+        Assert.Contains("Cannot confirm the dydo guard", line);
         Assert.Contains("dydo init claude --join", line);
         if (firstStep != null) Assert.Contains(firstStep, line);
     }
@@ -48,6 +48,27 @@ public sealed class ValidateTests : SetupCaseBase
     {
         await InitAsync(integration);
 
+        AssertPasses(await DydoAsync("validate"));
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-4372: init and validate silently passed when Git would omit both hosts' hooks from a clone")]
+    public async Task IgnoredHooksWarnUntilTracked()
+    {
+        PushedRepository.Git(TestDir, "init");
+        WriteText(".gitignore", ".claude/\r\n.codex/\r\n");
+        const string Codex = ".codex/hooks.json";
+
+        var init = await InitAsync("all");
+        var validation = await DydoAsync("validate", "--root", PathOf("dydo"));
+
+        validation.AssertSuccess();
+        foreach (var output in new[] { init.Stdout, validation.Stderr })
+            foreach (var file in new[] { Settings, Codex })
+                Assert.Contains(output.Split('\n'), line => line.Contains(file) &&
+                    line.Contains("ignor", StringComparison.OrdinalIgnoreCase) && line.Contains("clone"));
+
+        PushedRepository.Git(TestDir, "add", "-f", "--", Settings, Codex);
         AssertPasses(await DydoAsync("validate"));
     }
 
@@ -101,7 +122,7 @@ public sealed class ValidateTests : SetupCaseBase
     [InlineData("missing", null)]
     [InlineData("no guard", null)]
     [InlineData("bare dydo guard", null)]
-    [InlineData("guard only in settings.local.json", null)]
+    [InlineData("guard only in settings.local.json", "Local settings were not checked")]
     [InlineData("guard only under PostToolUse", null)]
     [InlineData("not valid JSON", "Fix the JSON")]
     [InlineData("not an object", "Fix the JSON")]

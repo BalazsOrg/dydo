@@ -155,17 +155,34 @@ For a fresh copy, run these commands from your project root. Replace `<clone>` w
 directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
 If you already copied the skills, skip this command block to preserve your local edits.
 
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
+choose what to keep, take or merge.
+
 ```bash
-git clone https://github.com/BalazsOrg/dydo "<clone>"
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
-tar -xf "<clone>/dydo-skills.tar"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
 Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
-`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
-upstream skill. Keep the tests of any skill unique to your project.
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
 
 If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
 receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links

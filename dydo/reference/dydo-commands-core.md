@@ -42,34 +42,49 @@ dydo init <integration> --join       # wire this machine, or an added runtime, i
 Every mode writes `dydo.json`, scaffolds the `dydo/` folders with their framework documents,
 `files-off-limits.md` and `_system/types.json`, writes the `AGENTS.md` entry point (never `CLAUDE.md`), and adds
 `dydo/agents/`, `dydo/_system/.local/`, `/.claude/skills/` and `/.agents/skills/` to `.gitignore`. A
-documentation or entry-point file that already exists is left as it is. A fresh init records the
+documentation or entry-point file that already exists is left as it is. In an existing `AGENTS.md`,
+add a link to `dydo/index.md` if needed. A fresh init records the
 running dydo version in `dydo.json` as `dydoVersion`. `none` stops there: no runtime integration.
 The runtime modes add, per selected host:
 
 | Host | Files | What they carry |
 |---|---|---|
 | `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment and token-limit nudges, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
-| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
+| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo archive clean:*)`, `PowerShell(dydo archive clean:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
 | `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment and token-limit nudges |
 | `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join`, and first copies text it did not write to `dydo.rules.bak` |
-| `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
+| `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16`, and `[features]` with `memories = false` |
 | `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
 
-`all` selects both hosts. Only tool calls the hook's matcher names reach `dydo guard`. The guard
-hook is committed for both hosts, so a fresh clone is guarded; `settings.local.json` holds only
-this machine's allow list ([DR 056](../project/decisions/056-claude-guard-in-committed-settings.md)).
-Init keeps one dydo guard entry where dydo's earlier one stood, removes other dydo guard entries,
-a Stop entry running `dydo guard --stop` and any dydo hook in `settings.local.json`, and leaves
-hooks it did not write alone. A JSON file init or `adopt` edits keeps its text: unchanged values
-keep their bytes, key order and unknown keys, the file keeps its BOM, line endings and trailing
-newline, and a file with nothing to change is not written. When a host's JSON or TOML file holds a
-conflicting value for a key init manages, or init cannot read it (JSON with a comment or a trailing
-comma included), init stops with an error before it writes anything. Init and `--join` also append a
-`dydo completions` line to the shell profile they detect, when they detect one.
+`all` selects both hosts. Only tool calls the hook's matcher names reach `dydo guard`. Commit the
+hook files for the hosts you use. Init, `--join` and `dydo validate` warn if Git ignores one,
+since new clones would miss it. Each Codex user must open or reopen the project and review and
+trust the new or changed hooks before the guard runs. The Claude allow list stays local
+([DR 056](../project/decisions/056-claude-guard-in-committed-settings.md)).
+
+Init keeps one dydo guard entry where the first stood, including your extra settings such as
+`timeout`. It removes duplicate dydo guard entries, a Stop entry running `dydo guard --stop`
+and dydo hooks in `settings.local.json`. Other hooks stay. Claude's two settings files must
+be separate from each other and from Codex's hooks. If two paths point to one file,
+separate them and repeat the same command.
+
+Keep your own Codex rules in a separate file such as `.codex/rules/project.rules`.
+Codex's current thread limit takes precedence over the old `max_threads`. Init keeps
+either setting at 16 or higher and stops on a lower effective limit. If init cannot edit
+a dotted, inline or quoted memory setting, use a plain `[features]` table with an unquoted
+`memories` key.
+
+A JSON file init or `adopt` edits keeps its text. Unchanged values keep their bytes, key order and
+unknown keys. The file keeps its BOM, line endings and trailing newline. A file with nothing to
+change is left alone. A conflicting spawn limit or unreadable host JSON or TOML file stops init
+before it writes anything. This includes JSON with comments or trailing commas. Init and `--join`
+turn native memory off even if set to `true` for either host. They also add a `dydo completions`
+line to the detected shell profile.
 
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
-writes the selected hosts' rows above, and the entry point when it is missing, without re-scaffolding
+writes the selected hosts' rows above and a missing entry point linking to the configured docs
+root's `index.md`, without re-scaffolding
 or overwriting the tree, and records the integration in `dydo.json`. It leaves `dydoVersion` alone and
 never adds it: a teammate's newer CLI has not adopted that release's skills and documents. `dydo adopt`
 records it.
@@ -92,17 +107,34 @@ For a fresh copy, run these commands from your project root. Replace `<clone>` w
 directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
 If you already copied the skills, skip this command block to preserve your local edits.
 
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
+choose what to keep, take or merge.
+
 ```bash
-git clone https://github.com/BalazsOrg/dydo "<clone>"
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
-tar -xf "<clone>/dydo-skills.tar"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
 Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
-`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
-upstream skill. Keep the tests of any skill unique to your project.
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
 
 If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
 receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links

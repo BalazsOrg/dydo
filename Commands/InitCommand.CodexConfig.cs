@@ -42,6 +42,9 @@ public static partial class InitCommand
         var line = Regex.Match(section,
             @"^[ \t]*memories[ \t]*=[ \t]*(?<value>""(?:[^""\\\r\n]|\\.)*""|'[^'\r\n]*'|[^\s#]+)[^\r\n]*",
             RegexOptions.Multiline);
+        var features = document.RootNode["features"u8];
+        if (features.HasValue && (start < 0 || (!line.Success && features["memories"u8].HasValue)))
+            throw new InvalidDataException($"Cannot edit {relativePath} safely. Write features as a plain [features] table with an unquoted memories key. Nothing was written.");
         string content;
         string? notice = null;
         if (!line.Success)
@@ -95,7 +98,10 @@ public static partial class InitCommand
         if (hasAgentsTable)
         {
             ValidateTomlInteger(relativePath, agents["max_depth"u8], "max_depth", 3);
-            ValidateTomlInteger(relativePath, agents["max_concurrent_threads_per_session"u8], "max_concurrent_threads_per_session", 16);
+            if (agents["max_concurrent_threads_per_session"u8].HasValue)
+                ValidateTomlInteger(relativePath, agents["max_concurrent_threads_per_session"u8], "max_concurrent_threads_per_session", 16);
+            else
+                ValidateTomlInteger(relativePath, agents["max_threads"u8], "max_threads", 16);
             ValidateTomlEnabled(relativePath, agents["enabled"u8]);
         }
         return hasAgentsTable;
@@ -147,7 +153,7 @@ public static partial class InitCommand
         var additions = new List<string>();
         if (!hasAgentsTable || !agents["max_depth"u8].HasValue)
             additions.Add("max_depth = 3");
-        if (!hasAgentsTable || !agents["max_concurrent_threads_per_session"u8].HasValue)
+        if (!hasAgentsTable || (!agents["max_concurrent_threads_per_session"u8].HasValue && !agents["max_threads"u8].HasValue))
             additions.Add("max_concurrent_threads_per_session = 16");
         return additions;
     }

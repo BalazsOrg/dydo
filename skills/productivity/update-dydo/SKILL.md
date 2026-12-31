@@ -60,8 +60,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    reference puts it, except every upstream skill's **test tree**: the files a tag up to new holds
    in a `test` or `tests` folder inside a `skills/<category>/<name>/` folder. dydo keeps and runs
    those upstream; every other test file under `skills/` is the project's and stays. Leave out
-   dydo's own `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
-   only through `init`'s sources.
+   `skills/engineering/dydo-principles/` and `skills/engineering/verify-dydo/`, which belong
+   to dydo's own repository. Keep and list any project copies. Exclude these and all of
+   `skills/engineering/statechart/` from the merge, test cleanup and mode or blob comparisons.
+   Only the matching CLI updates statechart and its receipt in step 7.
 
    Each file's base is the upstream text it derives from: match each revision in
    its project history (`git log --follow`), line endings normalised, against that upstream file
@@ -95,15 +97,17 @@ changes as outstanding. Limit "current" to files you proved current against that
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
    else skip it.
 
-   **Collision.** For each file in the merge set present at new, find the first tag that shipped
-   it, even if the project skipped that release. A collision exists if project history shows the
-   project's own tailored skill or doc already occupied that path and is still there with
-   neither a proven base nor a record of how the user chose to handle the two versions at
-   that path and how the update applied that choice.
-   Include collisions still unresolved from earlier updates.
-   Keep the project's file. A skill collides as a whole folder: hold back upstream's other files for
-   it too. In step 9 list each path with both versions, as kept until the user chooses. Where they have
-   chosen, record how and the actual outcome (kept, merged or taken from upstream, for example).
+   **Collision.** Check actual destinations before writing, including untracked and ignored
+   paths. For each file at new, find the first tag shipping it, even a skipped release.
+   A project file already there before that tag, or with no history, collides unless a
+   proven base or a record establishes the user's choice and how it was applied. Include
+   unresolved collisions from earlier updates. List them before merging.
+   Keep the project's file. A collision on `SKILL.md` holds the whole folder, including new
+   resources. A collision on one resource in an adopted skill holds just that file. Carry a
+   folder decision into later updates. Keep means skip every path in it until the user changes
+   their choice. Take or merge applies to the whole folder. Show each missing dependency
+   beside the instruction that needs it. In step 9 record the choice and outcome for each path,
+   including those held pending a decision.
 
    Leave any other project file with no proven ancestor alone and list it for manual
    reconciliation, base unknown. If every base is new and there are no additions or collisions,
@@ -116,7 +120,7 @@ changes as outstanding. Limit "current" to files you proved current against that
    activation, adopt; and any step that fetches an older copy of this skill. Where the steps of two
    releases disagree, the newer release wins. Run each other step where its text puts it: acting on
    merge results, after step 6; on `init` output or the new wiring, after step 7; else before step 6.
-6. **Merge** file by file. Skip each step 4 collision the user has not decided.
+6. **Merge** file by file. Skip all paths step 4 holds or the user chose to keep.
 
    Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
    and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
@@ -151,8 +155,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    edit. Set `chmod +x` for `100755` and `chmod -x` for `100644`. Where `git config core.fileMode` is
    `false`, as on Windows, set it in the index: `git add --chmod=+x <path>`, or `--chmod=-x`.
 
-   **Entry file.** Ours is the project file derived from a rendered entry point: it keeps its
-   first heading and most of its lines. Several derive: merge the one at the reference's entry
+   **Entry file.** If the project deleted `AGENTS.md` or deferred its replacement, leave it
+   absent and list it with the protected files. Otherwise, ours is the file derived from a
+   rendered entry point, with its first heading and most of its lines. Several derive:
+   merge the one at the reference's entry
    path first, then the others' edits into that. None derives: render the new one fresh. Write the
    result where the reference writes the entry point. A non-derived file there is the user's: put
    the result at its top, keep their text below and list it; when their text already covers the
@@ -177,9 +183,21 @@ changes as outstanding. Limit "current" to files you proved current against that
 
    **Ask once.** In one turn, show the user the diff of each protected file to apply, and each file
    over the limit with its size and your proposed answer. Then carry on.
-7. **Activate** the update's own checkout: for each host `dydo.json` wires, run
-   `dydo init <host> --join`, then `node setup-skills.mjs` from its root. Every other checkout
-   `git worktree list` shows is deferred unless the user says go naming it: `--join` writes the
+7. **Activate** the update's own checkout. In every checkout, including after landing, if
+   `AGENTS.md` is absent by choice or awaiting a decision, defer activation and adoption.
+   `--join` would recreate it. Report the block and stop.
+   For each host `dydo.json` wires, run
+   `dydo init <host> --join`. On Linux x64 or Arm64 and Windows x64, run
+   `dydo statechart install-skill --root "<absolute project path>"` once before setup. Use
+   the physical path, such as `C:/Work/My Project` on Windows. Leave a receipted installation
+   in place for the CLI to verify or update. For an unreceipted copy or reported edits, keep
+   the whole folder outside `skills/` for comparison before retrying. Never overwrite local
+   work or install into an off-limits path. Report a blocked install and leave it pending.
+   On macOS skip the installer and keep an existing project installation. After success, or
+   directly on macOS, run `node setup-skills.mjs` from the root. A duplicate skill name across
+   categories or a conflicting host path stops even unrelated links. Show both paths, keep both
+   copies and defer adoption until the user resolves the conflict. Rerun setup and prove the links.
+   Defer every other checkout in `git worktree list` unless the user names it. `--join` writes the
    committed `.claude/settings.json` (DR 056), so on a branch lacking the update it edits that
    branch. List each deferred checkout with what to run there once it holds the update: its
    `git -C <checkout> show HEAD:dydo.json` records `dydoVersion` new, without its `v`, or later.
@@ -188,10 +206,12 @@ changes as outstanding. Limit "current" to files you proved current against that
    hooks; an untrusted hook leaves every session unguarded. Then run the Upgrade steps step 5 put
    after activation.
 8. **Prove.** The update is done only when all of these hold:
+   - where the installer ran, stage the entire statechart folder, including `.statechart-skill.json`,
+     unchanged. Preserve its line endings on every checkout.
    - every link `setup-skills.mjs` makes into `skills/` resolves to a `skills/**/<name>/SKILL.md`
      (read its host folders from the script; it leaves other entries alone);
-   - every skill the new release added (rename targets included), `dydo-principles` aside, and
-     every project-only skill is linked in each of those folders;
+   - each host links every new skill (including renames) outside step 4's exclusions, every
+     project skill and `statechart` where installed;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
    - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
      project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
@@ -213,19 +233,28 @@ changes as outstanding. Limit "current" to files you proved current against that
    - in each checkout step 7 activated, `git status --short` lists only the update's changes;
      each untracked leftover of a path upstream removed is listed for the user to delete.
 
-   With every proof holding, run `dydo adopt <new>` to record the new version in `dydo.json`.
+   With every proof holding, run `dydo adopt <new>`. Then stage the version change without
+   staging unrelated edits. Verify `git show :dydo.json` has `dydoVersion` new without its `v`.
+   If the user must stage it, report the block and wait for that proof before handoff.
 9. **Report** to the user: old, new and CLI versions; files taken from upstream; files merged with
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;
-   files left for them to decide; leftovers to delete; test trees removed; mode and blob mismatches;
+   files left for them to decide; leftovers to delete; test trees removed; each kept test file
+   by path on every update; mode and blob mismatches;
    files over the token limit, each with its size, the user's answer and any entry added; what you
    added in Linear; choices you made for them; upgrade steps applied; project tweaks kept;
    checkouts step 7 deferred, each with what to run there; dydo defects found; the step 8 output.
    Name the machine-local files, the git-ignored ones `init` and `setup-skills.mjs` write
    (`.gitignore`, the reference install): after pulling, each teammate needs a CLI at new or
-   later, then runs `dydo init <host> --join` and `node setup-skills.mjs`.
+   later, then runs `dydo init <host> --join` and `node setup-skills.mjs` subject to step 7.
+
+   **After landing on the default branch**, fast-forward the main checkout to it. Agents
+   load skills there. If dirty, diverged or on another branch, leave it and report the block.
+   On a version change repeat step 7's join and hook trust there. On a skill addition, removal
+   or rename rerun `node setup-skills.mjs` there. Leave other worktrees deferred.
 
    The commit is the user's: hand them a commit message and PR text holding the report's file
    lists, exceptions included (skipped, base unknown, left to them, protected not applied), the
    record the next update's step 4 reads. Once they have committed and pushed it, run
-   `dydo pr-ready <the tree the PR comes from>` and fix what it lists until it prints `ready:`.
+   `dydo pr-ready <the tree the PR comes from> --base origin/<the PR's target branch>`. Use
+   the same target as for `dydo token-limit`. Fix what it lists until it prints `ready:`.

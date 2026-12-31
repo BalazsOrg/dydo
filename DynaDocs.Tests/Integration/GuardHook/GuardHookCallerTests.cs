@@ -80,7 +80,7 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
 
         result.AssertPreToolUseAllowed();
         Assert.StartsWith("Daily validation found issues:", result.Stderr);
-        Assert.Contains("[warning] .claude/settings.json: Claude agents run without the dydo guard", result.Stderr);
+        Assert.Contains("[warning] .claude/settings.json: Cannot confirm the dydo guard for a fresh clone", result.Stderr);
         if (drift == "settings that cannot be opened") Assert.Contains("the file cannot be read", result.Stderr);
     }
 
