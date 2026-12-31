@@ -8,8 +8,8 @@ date: 2026-12-23
 
 ## Summary
 
-Earlier versions lost work in the cases below, and mostly said nothing. 4.0.0 doesn't. If one of them may have happened to
-you, the entry says where to look.
+Earlier versions lost work in the cases below, and mostly said nothing. These are cured. If one of them may have happened to
+you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-still-lose) is at the end.
 
 - **`dydo init` and a linked `CLAUDE.md`.** Where `AGENTS.md` was a link to `CLAUDE.md`,
   `dydo init claude` deleted `CLAUDE.md`, the only real file. It now keeps your text.
@@ -42,11 +42,32 @@ you, the entry says where to look.
   never pushed for merged and delete it. `dydo archive clean` reads the commits as they were written.
 - **`dydo clean` and files Git ignores.** It dropped them without a word, such as a `.env` or a local
   config beside your own source. Only those under `dydo/agents/` were kept. `dydo archive clean` saves
-  them all, except a folder that Git ignores as a whole, which it names.
+  each file that Git ignores one by one, and says what it leaves out. The next section has the list.
 - **`dydo clean` and work Git calls unchanged.** Three kinds of work went without a word: an edited file outside a sparse checkout,
   what a clean filter leaves out of a file, such as the outputs of a notebook under nbstripout, and the changes that a paused
   `git rebase --autostash` or `git am` holds in a submodule or clone inside the worktree. `dydo archive clean` compares the
   bytes, archives what Git would not write again, and keeps the worktree where such work sits in a repository inside it.
+
+## What 4.0.0 can still lose
+
+**`dydo archive clean` leaves these out on purpose,** and they go with the worktree:
+
+- folders that Git ignores as a whole, and ignored links
+- what a submodule ignores, its `.env` included
+- a clone whose remotes hold its commits, with everything Git ignores in it. Only the clone's folder is named
+
+The warning names them as `NOT KEPT`, in a dry run too. Build folders (`bin`, `obj`, `node_modules`, `.vs`) are only summed up on the
+worktree's own line.
+
+**These rare losses are faults,** still open in 4.0.0:
+
+- Ignored files in a folder that took the place of a tracked file of the same name, while that change isn't staged. Nothing names them.
+- On Linux, unpushed work in a clone below a folder whose name isn't valid UTF-8. The warning shows a garbled name.
+- In a submodule or clone, a tag with a message that was never pushed, on a commit that was.
+- In a submodule or clone, a Git LFS file whose commit was pushed without the file, as with `git push --no-verify`.
+
+**So run `dydo archive clean --dry-run <worktree>` first,** and copy out what you need. `dydo archive worktree <path>` keeps every
+file, but it refuses a worktree with a submodule or clone set up inside.
 
 ## Related
 

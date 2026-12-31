@@ -8,12 +8,13 @@ date: 2026-12-23
 
 ## Summary
 
-On Linux and macOS `dotnet tool` now installs a native dydo with .NET built in. On a busy Linux machine its guard answered
+On macOS and most Linux machines `dotnet tool` now installs a native dydo with .NET built in. On a busy Linux machine its guard answered
 `git status` in 15 ms, where 3.6.0 took 662 ms.
 
 In 4.0.0 every agent that holds a ticket is that ticket's captain. The separate crew skills, such as
 `code-writer` and `reviewer`, are gone, and their work is described in skills any captain can use. One
-command, `dydo archive`, removes branches and worktrees and keeps a copy.
+command, `dydo archive`, removes branches and worktrees and saves your work first, with
+[a few exceptions](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose).
 
 Most of the upgrade runs by itself. It keeps what you wrote and lists every choice it made for you.
 These parts are yours: update dydo on every machine, trust the changed Codex hooks, apply the changes to
@@ -31,8 +32,9 @@ on it.
    - Run `dotnet tool update -g dydo`, outside your project, because a `global.json` there can stop it. It
      needs a .NET SDK, 10 or later. When it is cut off, run it again at once: until then there may be no
      `dydo`, and without one there is no guard.
-   - Open a new shell. `which -a dydo` lists the new copy alone, and `dydo version` prints 4.0.0.
-   - On Windows and Alpine Linux dydo runs on the installed .NET instead.
+   - Open a new shell. `which -a dydo` lists the new copy alone, and `dydo version` prints `dydo version 4.0.0`.
+   - The native program is for macOS and for Linux with glibc 2.27 or later, on x64 and arm64. Every other machine, Windows
+     and Alpine Linux included, runs dydo on the installed .NET.
      [The install page](../../../../guides/getting-started.md#1-install-or-update-dydo) says what it needs there.
 
    The new dydo is stricter at once, in every project on the machine. So before agents work again, run
@@ -150,10 +152,11 @@ on it.
 12. **After the merge, list scripts that call `dydo clean`.** The old name still works, so they stay. The
     new one is `dydo archive clean`, with the same arguments, and `dydo clean --archive` is now
     `dydo archive list`. A script that writes `dydo` twice, as in `dydo dydo check`, needs the
-    second one gone: that now runs nothing and exits 2. Two answers of `clean` changed:
+    second one gone: that now runs nothing and exits 2. Two answers changed
+    for a worktree that the script names:
     - For a worktree in T3's folder both now exit 0 and remove nothing, where `dydo clean` exited 2.
     - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
-      has unresolved conflicts.
+      has unresolved conflicts. With `--all` it is only skipped, and doesn't make the run exit 2.
 
     Over SSH, `dydo archive` now asks nothing: no passphrase, no password, no question about an unknown host.
     Tell the user to load a key that has a passphrase into an ssh agent first.

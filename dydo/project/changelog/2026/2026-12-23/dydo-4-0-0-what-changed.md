@@ -11,11 +11,11 @@ What is different once you run 4.0.0. The steps to get there are in the
 
 ## Installing dydo
 
-- **A native program on Linux and macOS.** `dotnet tool` fetches the one for your machine, with .NET built in.
-  On a busy Linux machine one call of the guard took 15 ms for `git status` and 14 ms for reading a file. In 3.6.0 those took
+- **A native program, with .NET built in,** on macOS and on Linux with glibc 2.27 or later, for x64 and arm64. `dotnet tool`
+  fetches the one for your machine. On a busy Linux machine one call of the guard took 15 ms for `git status` and 14 ms for reading a file. In 3.6.0 those took
   662 ms and 276 ms.
 - **Security fixes in .NET** reach that program only with a new dydo. Update dydo when a release says so.
-- **On Windows and Alpine Linux** dydo runs on the installed .NET. On a .NET 10 older than 10.0.16 the guard works, dydo
+- **On every other machine,** Windows and Alpine Linux included, `dotnet tool` gives you a dydo that runs on the installed .NET. On a .NET 10 older than 10.0.16 the guard works, dydo
   warns, and `map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run.
 - **An update is tried before it goes out.** The release takes a project from the last version to the new one on five
   kinds of machine, and its hooks must still refuse what they should.
@@ -39,11 +39,11 @@ What is different once you run 4.0.0. The steps to get there are in the
 
 - **`dydo archive`** is the one command for removing branches and worktrees. `dydo archive clean` does
   what `dydo clean` did, and the old name still works. It saves uncommitted work first, now including
-  files such as `.env`, and `dydo archive restore <id>` brings it back. Entries that `dydo clean` made
+  files that Git ignores one by one, such as a `.env`, and `dydo archive restore <id>` brings it back. Entries that `dydo clean` made
   stay where they are until their 90 days are over, and `restore` reads them too. New entries are kept
   for 90 days from `archive clean`, and for 30 days from `archive branch` and `archive worktree`.
   An entry goes only when its time is over.
-  - **A full archive no longer drops old entries.** `archive clean` keeps up to 1 GB of uncommitted work,
+  - **A full archive no longer drops old entries.** `archive clean` keeps up to 1 GiB of uncommitted work,
     or what `clean.archiveSizeCapMb` in `dydo.json` says. It leaves a worktree alone when its work
     wouldn't fit, and says what is large and how to go on. `dydo clean` deleted the oldest entries
     instead.
@@ -63,8 +63,11 @@ What is different once you run 4.0.0. The steps to get there are in the
   - `dydo archive` refuses more than `dydo clean` did, for example a worktree in the middle of a
     merge, one that was locked after the command started, or a submodule with work its remote lacks.
     It never deletes the default branch.
-  - `archive clean` doesn't save a folder that Git ignores as a whole. The warning names each one as
-    `NOT KEPT`. `dydo archive worktree <path>` keeps everything.
+  - **`archive clean` doesn't save everything.** It leaves out folders that Git ignores as a whole, ignored links, what a
+    submodule ignores, its `.env` included, and clones whose remotes hold their commits. The warning names these as `NOT KEPT`.
+    Build folders such as `node_modules` are only summed up on the worktree's line. `dydo archive worktree <path>` keeps every
+    file, but refuses a worktree with a submodule or clone set up inside: copy what you need out of it first.
+    [Some rare losses](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) come without a clear warning.
 - **T3 worktrees.** If you use T3 Code, dydo leaves the worktrees in T3's folder alone and says that T3
   cleans them up. T3 does that only when you turn it on, under **Settings, Worktrees, Cleanup**. T3's
   cleanup keeps a worktree with uncommitted changes. It deletes ignored files, such as `.env`, without
@@ -82,7 +85,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo statechart`** no longer tries every combination of regions that always change together, which
   could use up all memory on a small model. When it draws a counterexample that repeats, it no longer
   shows a way out of the loop that the loop can't take. It also no longer refuses some correct charts.
-  **It says "No rule was checked." when the config names no rule.** That used to read like a pass, and still exits 0.
+  **When the config names no rule, it says so:** "Only the deadlock check ran.", or "No rule was checked." with that check
+  off too. Both used to read like a pass, and still exit 0.
 - **`dydo token-limit`** lists the files over the size limit. With `--base <branch>` it looks only at what
   changed since that branch. `dydo check --base <branch>` warns about documents that may need a look
   after your change.
@@ -107,14 +111,16 @@ What is different once you run 4.0.0. The steps to get there are in the
   `dytest.profile.json` with its gate turned on, `dydo merge` asks DYTEST before it lands a change to
   the source files that profile lists, and refuses without a green result. Without a profile nothing
   changes, and a note says that DYTEST covered nothing.
-- **`dydo pr-ready`** refuses a branch that adds or changes a file over 5,000 tokens, counted as bytes
-  divided by 4. It passes over the skill files dydo ships, until you edit one. With `--opening` it checks a pull request
+- **`dydo pr-ready`** refuses a branch that adds or changes a file over the size limit: 5,000 tokens unless `dydo.json` says
+  otherwise, counted as bytes divided by 4. It passes over the files in your ignore list, and over the skill files dydo ships
+  until you edit one. With `--opening` it checks a pull request
   whose review is still to come. It also reports a PASS line that names no Review ticket, which `dydo merge` would
   refuse later.
 - **`dydo survey board <project>`** shows a Linear Project's open work: what has gone quiet, what runs, who holds it, the
   latest verdict, what is inside a ticket and what it waits for, and what waits on you.
-  A ticket in progress with nothing open inside counts as quiet two hours after its last change in Linear. A `liveness`
-  comment, or closing a Review or a sub-ticket of it, starts the two hours again.
+  A ticket in progress with no open Review or sub-ticket counts as quiet two hours after its last change in Linear. Closing
+  one of these starts the two hours again, and so does a comment such as `liveness 14:20 UTC: tests pass`, but not a reply.
+  Sub-tickets labelled `should` or `nit` don't count.
 - **`dydo survey <project>`** reads open tickets only. It
   calls a ticket `pickable` only when the ticket has the Type Feature, Bug, Review, Enablement or
   Prototype and no `nit` label. A ticket in `FutureFeature` stays out until you move it.
@@ -144,8 +150,8 @@ What is different once you run 4.0.0. The steps to get there are in the
 
 ## Work that earlier versions could lose
 
-`dydo clean`, `dydo init` and `dydo fix` lost work in some cases, and mostly said nothing. 4.0.0 doesn't.
-[The cases](./dydo-4-0-0-work-no-longer-lost.md) are on a page of their own, with where to look for old damage.
+`dydo clean`, `dydo init` and `dydo fix` lost work in some cases, and mostly said nothing.
+[A page of its own](./dydo-4-0-0-work-no-longer-lost.md) has the cases that are cured, where to look for old damage, and what 4.0.0 can still lose.
 
 ## The guard refuses more
 
