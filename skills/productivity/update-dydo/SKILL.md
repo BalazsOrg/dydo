@@ -61,7 +61,9 @@ changes as outstanding. Limit "current" to files you proved current against that
    in a `test` or `tests` folder inside a `skills/<category>/<name>/` folder. dydo keeps and runs
    those upstream; every other test file under `skills/` is the project's and stays. Leave out
    dydo's own `skills/engineering/dydo-principles/` too: it is dydo's law, which reaches the project
-   only through `init`'s sources.
+   only through `init`'s sources. Exclude all of `skills/engineering/statechart/` from the merge,
+   test cleanup and mode or blob comparisons. Only the matching CLI updates its files and receipt,
+   in step 7.
 
    Each file's base is the upstream text it derives from: match each revision in
    its project history (`git log --follow`), line endings normalised, against that upstream file
@@ -102,7 +104,9 @@ changes as outstanding. Limit "current" to files you proved current against that
    that path and how the update applied that choice.
    Include collisions still unresolved from earlier updates.
    Keep the project's file. A skill collides as a whole folder: hold back upstream's other files for
-   it too. In step 9 list each path with both versions, as kept until the user chooses. Where they have
+   it too. With both versions, name each instruction that would lose a required file if the
+   project keeps its skill. Show the caller and missing path together for the same decision.
+   In step 9 list each path as kept until the user chooses. Where they have
    chosen, record how and the actual outcome (kept, merged or taken from upstream, for example).
 
    Leave any other project file with no proven ancestor alone and list it for manual
@@ -177,8 +181,15 @@ changes as outstanding. Limit "current" to files you proved current against that
 
    **Ask once.** In one turn, show the user the diff of each protected file to apply, and each file
    over the limit with its size and your proposed answer. Then carry on.
-7. **Activate** the update's own checkout: for each host `dydo.json` wires, run
-   `dydo init <host> --join`, then `node setup-skills.mjs` from its root. Every other checkout
+7. **Activate** the update's own checkout. For each host `dydo.json` wires, run
+   `dydo init <host> --join`. On Linux x64 or Arm64 and Windows x64, run
+   `dydo statechart install-skill --root "<absolute project path>"` once before setup. Use
+   the physical path, such as `C:/Work/My Project` on Windows. Leave a receipted installation
+   in place for the CLI to verify or update. For an unreceipted copy or reported edits, keep
+   the whole folder outside `skills/` for comparison before retrying. Never overwrite local
+   work or install into an off-limits path. Report a blocked install and leave it pending.
+   On macOS skip the installer and keep an existing project installation. After success, or
+   directly on macOS, run `node setup-skills.mjs` from the root. Every other checkout
    `git worktree list` shows is deferred unless the user says go naming it: `--join` writes the
    committed `.claude/settings.json` (DR 056), so on a branch lacking the update it edits that
    branch. List each deferred checkout with what to run there once it holds the update: its
@@ -188,6 +199,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    hooks; an untrusted hook leaves every session unguarded. Then run the Upgrade steps step 5 put
    after activation.
 8. **Prove.** The update is done only when all of these hold:
+   - where the installer ran, stage the entire statechart folder, including `.statechart-skill.json`,
+     unchanged. Preserve its line endings on every checkout.
    - every link `setup-skills.mjs` makes into `skills/` resolves to a `skills/**/<name>/SKILL.md`
      (read its host folders from the script; it leaves other entries alone);
    - every skill the new release added (rename targets included), `dydo-principles` aside, and
@@ -228,4 +241,5 @@ changes as outstanding. Limit "current" to files you proved current against that
    The commit is the user's: hand them a commit message and PR text holding the report's file
    lists, exceptions included (skipped, base unknown, left to them, protected not applied), the
    record the next update's step 4 reads. Once they have committed and pushed it, run
-   `dydo pr-ready <the tree the PR comes from>` and fix what it lists until it prints `ready:`.
+   `dydo pr-ready <the tree the PR comes from> --base origin/<the PR's target branch>`. Use
+   the same target as for `dydo token-limit`. Fix what it lists until it prints `ready:`.

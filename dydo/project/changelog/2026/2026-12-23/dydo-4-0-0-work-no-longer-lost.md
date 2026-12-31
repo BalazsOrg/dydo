@@ -11,6 +11,8 @@ date: 2026-12-23
 Earlier versions lost work in the cases below, and mostly said nothing. These are cured. If one of them may have happened to
 you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-still-lose) is at the end.
 
+- **Hook settings.** Init and `--join` used to drop settings such as `timeout` when refreshing
+  a dydo hook. They keep those fields now. Check the file's Git history for lost settings.
 - **`dydo init` and a linked `CLAUDE.md`.** Where `AGENTS.md` was a link to `CLAUDE.md`,
   `dydo init claude` deleted `CLAUDE.md`, the only real file. It now keeps your text.
 - **`dydo init` and a slip in a settings file.** It replaced a `.claude/settings.local.json` or

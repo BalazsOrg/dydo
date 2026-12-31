@@ -60,13 +60,11 @@ on it.
    them apart, stop and ask. Then start again at the updater's step 4. **If the project ever adopted a preview,** compare its
    files with every commit of the clone, not only the tags: one that equals dydo's file at the matching path is dydo's.
 
-   The new updater doesn't copy the tests dydo keeps for its own skills. It removes the unchanged copies
-   an older update brought in, and lists them. A copy your project changed stays until you decide, and
-   tests your project wrote stay.
+   The updater leaves out dydo's skill tests, removes and lists unchanged copies, and keeps
+   edited and project tests. It updates `statechart` through the CLI to keep its receipt valid.
 
-   One rule of the updater to narrow: if `dydo.json` records a `dydoVersion`, use only the upgrade steps
-   and merge normalisations of the releases after it, however old a page's base is. Older ones would
-   change the project's own wording.
+   If `dydo.json` records a `dydoVersion`, use only later releases' upgrade steps and merge
+   normalisations, even for an older base. Earlier ones could rewrite the project's wording.
 3. **During the merge, follow these moves, splits and rewrites.** Carry the project's edits to the new
    place. Before you remove an old path, search every tracked file for it, code, tests and CI included.
    While something outside the docs reads the page, keep it there and list both.
@@ -115,7 +113,9 @@ on it.
 
    New skills: `animatic`, `author-principles`, `coordinator`, `council`, `gg`, `grill-with-docs`,
    `implement`, `papercut`, `review`, `setup-animatic`, `tdd`, `tech-principles`, `to-spec` and the moved
-   `research`. A project skill already at one of these paths stays as it is.
+   `research`. Keep a project skill already there. Show missing dependencies with that choice.
+   The coordinator's `survivors.md` needs `review/resources/break.md` and its `envoy-brief.md`
+   needs `council/resources/prepare.md`.
 5. **During the merge, decide about `dydo/guides/coding-standards.md`.** dydo no longer ships it. Its
    general advice is now in the `tech-principles` skill, and rules a tool can check are listed in
    `dydo/reference/stacks/`. Remove a copy the project never edited. An edited one stays as the project's own page. The
@@ -149,11 +149,10 @@ on it.
     `skills/roles/officers/ticket-captain/resources/roster.md`. The short list it ships with is a
     placeholder that works. Keep a list the project already wrote. Tell the user that they can write their
     own there any time.
-11. **After the merge, look at `testing.runner` in `dydo.json`.** dydo now looks for a bare name on `PATH`
-    only. If the first item is the plain name of a file in the project, such as `run.sh`, it has to become
-    a path, `./run.sh`. Names of installed programs, such as `python`, stay, if they are on the `PATH`
-    of every machine that runs the checks. The guard protects
-    `dydo.json`, so give the user the line to change. Without a `testing.runner`, skip this step.
+11. **After the merge, check `testing.runner`**, if set in `dydo.json`. For a bare name such as
+    `python`, dydo searches only absolute directories on `PATH`. Activate the venv on each machine
+    or name a path such as `./.venv/bin/python`. For a project file use `./run.sh` in place of
+    `run.sh`. Give the user the change to this protected file.
 12. **After the merge, list scripts that call `dydo clean`.** The old name still works, so they stay. The
     new one is `dydo archive clean`, with the same arguments, and `dydo clean --archive` is now
     `dydo archive list`. A script that writes `dydo` twice, as in `dydo dydo check`, needs the
