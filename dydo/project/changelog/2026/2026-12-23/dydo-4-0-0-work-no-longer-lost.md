@@ -36,11 +36,13 @@ you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-sti
   join could remove the hook or copy local permissions into the shared file. Init and join now
   ask you to separate the files. Check the committed file for local permissions already copied.
 - **Codex settings.** Put project rules in a separate file such as `.codex/rules/project.rules`.
-  Init respects the old `max_threads` limit when the new key is absent. If it cannot edit valid
-  TOML, it explains how to write the `[features]` table.
+  Init respects the old `max_threads` limit when the new key is absent. It can add `[features]`
+  after a subtable such as `[features.example]`. If it cannot edit valid TOML, it explains
+  how to write the `[features]` table.
 - **Your skills.** The copy commands list conflicts before extracting anything, even for
-  uncommitted files. The updater keeps a colliding skill folder together, lists edited tests
-  it keeps and defers activation if joining would recreate a deliberately missing `AGENTS.md`.
+  uncommitted files. On conflict, the updater is in `dydo-skills.tar`. It keeps a colliding
+  skill folder together, lists edited tests it keeps and skips tests in excluded folders.
+  It defers activation if joining would recreate a deliberately missing `AGENTS.md`.
 - **`dydo clean` and a branch with nothing left to merge.** It deleted the branch and kept none of its
   commits, even when nothing else held them. `dydo archive clean` now saves them in the archive first.
 - **`dydo clean` and a default branch you no longer fetch.** If Git was set to fetch only other branches, and

@@ -44,9 +44,6 @@ public static partial class InitCommand
         var line = Regex.Match(section,
             @"^[ \t]*memories[ \t]*=[ \t]*(?<value>""(?:[^""\\\r\n]|\\.)*""|'[^'\r\n]*'|[^\s#]+)[^\r\n]*",
             RegexOptions.Multiline);
-        var features = document.RootNode["features"u8];
-        if (features.HasValue && (start < 0 || (!line.Success && features["memories"u8].HasValue)))
-            throw new InvalidDataException($"Cannot edit {relativePath} safely. Write features as a plain [features] table with an unquoted memories key. Nothing was written.");
         string content;
         string? notice = null;
         if (!line.Success)
@@ -61,7 +58,7 @@ public static partial class InitCommand
             notice = MemoryOffNotice(relativePath, line.Value.Trim());
         }
 
-        if (!IsCodexMemoriesOff(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath)))
+        if (!IsCodexMemoriesOff(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath, afterFeatureEdit: true)))
             throw HostSettingError(relativePath, "features.memories in a plain [features] table", "another form");
         return (content, notice);
     }
@@ -76,7 +73,7 @@ public static partial class InitCommand
             && memories.TryGetBool(out var on) && !on;
     }
 
-    private static TomlDocument ReadTomlDocument(byte[] bytes, string relativePath)
+    private static TomlDocument ReadTomlDocument(byte[] bytes, string relativePath, bool afterFeatureEdit = false)
     {
         try
         {
@@ -84,6 +81,8 @@ public static partial class InitCommand
         }
         catch (CsTomlSerializeException ex)
         {
+            if (afterFeatureEdit)
+                throw new InvalidDataException($"Cannot edit {relativePath} safely. Write features as a plain [features] table with an unquoted memories key. Nothing was written.", ex);
             var parse = ex.ParseExceptions?.FirstOrDefault();
             var detail = parse == null
                 ? ex.Message
