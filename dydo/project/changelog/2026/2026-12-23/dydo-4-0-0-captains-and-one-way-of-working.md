@@ -56,6 +56,10 @@ on it.
    project's copy in place for the merge. If an older updater brought you here, stop before it merges
    and start with the 4.0.0 copy.
 
+   **If the update stops during the merge,** undo its changes, new files included, back to the last commit, and start again at
+   the updater's step 4. **If the project ever adopted a preview,** compare its files with every commit of the clone, not only
+   the tags: one that equals a file of dydo's there is dydo's.
+
    The new updater doesn't copy the tests dydo keeps for its own skills. It removes the unchanged copies
    an older update brought in, and lists them. A copy your project changed stays until you decide, and
    tests your project wrote stay.
@@ -70,7 +74,7 @@ on it.
    **A rule the project added to a page or skill that is gone or rewritten** goes to the end of its
    successor, under `## This project's own rules`, in the project's words, with retired names replaced.
    Leave out one that contradicts the new text or speaks only of retired things, such as Merge tickets,
-   and list it with its words. The user decides about those later.
+   and list it with its words. The user decides about those later. Don't carry over differences in punctuation alone.
 
    **Links to a page that is gone,** in old records too, get a new target and keep their words:
 
@@ -82,8 +86,7 @@ on it.
 
    - `skills/roles/crew/research/` is now `skills/engineering/research/`. Move an edited copy too:
      two skills with one name stop `setup-skills.mjs`.
-   - `dydo/guides/working-tree-contract.md` is now `dydo/guides/working-tree-standard.md`. The text is
-     new and much shorter.
+   - `dydo/guides/working-tree-contract.md` is now `dydo/guides/working-tree-standard.md`.
    - `dydo/reference/dydo-commands.md` is now a short list. Its text moved to the pages beside it whose
      names start with `dydo-commands-`. Look up each edit the project made in the old page, removals
      included, and make it in the page the text moved to.
@@ -94,6 +97,8 @@ on it.
      recorded it as kept. Change only its mentions of removed skills, as in step 4.
    - `THIRD-PARTY-NOTICES.md` is now the folder `third-party-notices/`. Take it whole,
      even if the project had cut parts of the old file: the licences go with the skills.
+     An old file with the project's own notices stays beside it.
+   - A file of dydo's that the project's `.gitignore` covers, as `*.png` does, needs `git add -f`, or it is silently missing.
    - If `AGENTS.md` is the project's own text, put dydo's entry point above it, under the project's name
      as the heading. List each of their lines that contradicts the new ones, such as one that names the
      admiral, beside the diff you show them.
@@ -257,4 +262,4 @@ None. The renamed skills and pages have new text, so no word-for-word replacemen
 - [What changed in 4.0.0](./dydo-4-0-0-what-changed.md)
 - [Work that earlier versions could lose](./dydo-4-0-0-work-no-longer-lost.md)
 - [dydo 3.6.0](../2026-10-29/dydo-3-6-0-severities-walkthroughs-inquisition-proof.md)
-- [Changelog](../../_changelog.md) - Releases and the Upgrade steps rule
+- [Changelog](../../_changelog.md)
