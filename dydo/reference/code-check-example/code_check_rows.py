@@ -212,13 +212,16 @@ def run_row(stack, capability, root, since, forwarded, deadline):
             return result(stack, capability, "interrupted", argv=argv, environment=environment,
                           childExit=child.returncode, artifacts=artifacts,
                           reason=stopped("row deadline exceeded after adapter cleanup", child))
+        row = completed_row(stack, capability, argv, environment, child, artifacts)
+        if row["state"] == "interrupted":
+            return row
         error = artifact_error(root, capability, artifacts, before)
         if interrupted:
             raise KeyboardInterrupt
         if error:
             return result(stack, capability, "invalid", argv=argv, environment=environment,
                           childExit=child.returncode, artifacts=artifacts, reason=error)
-        return completed_row(stack, capability, argv, environment, child, artifacts)
+        return row
     except KeyboardInterrupt:
         if child is None:
             return result(stack, capability, "interrupted", argv=argv, environment=environment, artifacts=artifacts, reason="interrupted before adapter launch")
