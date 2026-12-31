@@ -12,11 +12,15 @@ Open each Review beside the part. [Brief](brief.md) a fresh independent reviewer
 
 **The verdict is FAIL**
 
-Return the part and its blocker Bugs to the writer. Replace the writer if its context is full or the approach was wrong.
+Route each blocker as soon as it appears.
+
+- Replan a part with a fundamental problem, new requirement or missing prerequisite before repair. If that exceeds your ticket, [hand it back](cut.md).
+- For a decision only the user can make, [Ask](ask.md) at once.
+- Return repairs to the writer with their Bugs. Replace the writer if its context is full or the approach was wrong. After a security hole, have every lens check the fix first next round.
 
 **Third FAIL.** Compare new evidence with prior blockers. Reassess if stalled. Record one line on the Review that gave the third FAIL, whatever its round number.
 
-- `checkpoint: one more round, because …` for progress.
+- `checkpoint: one more round, because …` for progress or a revised approach.
 - `escalated: …` only for a fundamental problem, a new requirement or a decision reserved for the user.
 
 Start a fresh Review once any escalation is resolved, all blockers are fixed and the writer proves the new head.
