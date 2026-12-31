@@ -253,6 +253,28 @@ public sealed class InitJoinTests : SetupCaseBase
         Assert.Contains("dydo completions zsh", File.ReadAllText(Path.Combine(Home, ".zshrc")));
     }
 
+    [Theory]
+    [InlineData("docs/")]
+    [InlineData("./docs")]
+    [Trait("Job", "trap: DYD-5471: Git offered local workspace and runtime files after joining with a non-canonical docs root")]
+    public async Task Join_IgnoresLocalStateUnderTheConfiguredRoot(string root)
+    {
+        PushedRepository.Git(TestDir, "init");
+        await InitAsync("none");
+        var config = Json("dydo.json");
+        config["structure"]!["root"] = root;
+        WriteText("dydo.json", config.ToJsonString());
+        WriteText("docs/index.md", "# Docs\n");
+        WriteText("docs/agents/team/session.txt", "local");
+        WriteText("docs/_system/.local/state.txt", "local");
+
+        await InitAsync("all", "--join");
+
+        var untracked = PushedRepository.Git(TestDir, "ls-files", "--others", "--exclude-standard", "--", "docs");
+        Assert.Equal("docs/index.md", untracked.Text.Trim());
+        Assert.Equal(root, (string?)Json("dydo.json")["structure"]?["root"]);
+    }
+
     [Fact]
     [Trait("Job", "contract: getting-started.md step 2: --join keeps both skill projection lines and adds the local settings line to .gitignore")]
     public async Task Join_KeepsTheGitignoreRows()
