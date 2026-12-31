@@ -13,7 +13,7 @@ model replacement and recovery in `model-repair.mjs`, the
 extracted speech and video stages in `speech.mjs` and `stitch.mjs`, and the shared
 ffmpeg commands, readiness check and temporary folders in `media.mjs`. `native-speech.mjs` checks native
 speech requirements. `programs.mjs` finds the programs they start and fills in the voice command, and `sh-places.mjs`
-says how each placeholder of that command stands for `sh`. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build made.
+says how each placeholder of that command stands for `sh`. `outputs.mjs` plans and publishes files, and `made.mjs` records which files a build or `say` made.
 All fourteen enter Node measurement.
 The PNG, WAV and concat list in `probe/` are original dydo test inputs for this check.
 Only `scripts/frames.mjs` and `kit/house.css` still match their
@@ -32,9 +32,10 @@ the stitcher's file output. It tests conversion of recordings and fresh speech t
 48 kHz mono PCM WAV and checks the selected SAPI voice when applicable.
 Sheet HTML, speech sources, converted takes, stitch inputs and verification
 lists use private temporary directories. Commands check declared inputs for output
-collisions and replace only files an earlier build of the storyboard made. They stage deliverables
-privately, keep each checked take as it is voiced, and save the speaking rate after
-publication. A build verifies the staged movie before
+collisions. A build replaces only unchanged files an earlier build of the storyboard made.
+`say` checks its own samples the same way. Both stage deliverables
+privately. A build keeps each checked take as it is voiced and saves the speaking rate after
+publication. It verifies the staged movie before
 publication and rolls back earlier replacements if publication fails. Screenshots use
 the same Playwright discovery as rendering.
 Speech and rendering support separate checks. Each npm step installs its missing

@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fixture, approval, succeeds, stopped } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 function isolated(t, extra = "") {
   const f = fixture(t);
@@ -133,14 +133,15 @@ function custom(t) {
 for (const mode of ["failure", "empty", "success"]) {
   test("trap: DYD-2612, failed commands can leave a decodable but incomplete recording. | command status and retry " + mode, t => {
     const f = custom(t);
-    f.put("sample.wav", "prior");
+    const prior = earlierSample(f);
     const result = f.run("say", ["--tts-command", "synthesize {out}"], { RETRY: mode });
     if (mode === "success") {
       succeeds(result, /sample.wav/);
       assert.match(f.read("sample.wav"), /^RIFF/);
+      assert.notDeepEqual(fs.readFileSync(f.file("sample.wav")), prior);
       assert.equal(f.read("tries"), "xx");
     } else {
-      assert.equal(f.read("sample.wav"), "prior");
+      assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);
       stopped(result, /say/i);
       assert.doesNotMatch(result.output, /is not defined|ReferenceError/i);
       assert.equal(f.read("tries"), "xxxx");

@@ -24,6 +24,7 @@ function keys(file) {
 
 function refuse(files) {
   if (!files.length) return;
+  if (verb === "say") throw Error(`${files[0]} exists. It isn't a recorded sample from say, or it changed since. Choose another -o path.`);
   throw Error("Files in the way. No earlier build of this storyboard made them, or they changed since:\n"
     + files.map(file => "  " + file + "\n").join("")
     + "None of them was replaced. Move them, or put this animatic elsewhere with --to <folder>. "
@@ -38,6 +39,12 @@ class Outputs {
     this.created = [];
     this.published = [];
     this.retain = new Set();
+  }
+
+  planSample(wav) {
+    this.made = new Made(path.join(path.dirname(wav), "build"), "say");
+    refuse(this.made.inTheWay([wav]));
+    this.plan([], [wav]);
   }
 
   plan(inputs, targets) {

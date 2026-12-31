@@ -372,9 +372,9 @@ const verbs = {
   },
   say: async () => {
     if (storyboardArg === undefined) die('usage: animatic.mjs say "<one line>" [-o sample.wav]');
-    await prepare();
     const wav = path.resolve(String(flags.o ?? "sample.wav"));
-    outputs.plan([], [wav]);
+    outputs.planSample(wav);
+    await prepare();
     const temp = outputs.stage(wav);
     checkJobParent(path.dirname(temp));
     await synthAll([{ text: storyboardArg, wav: temp, where: "say" }]);
