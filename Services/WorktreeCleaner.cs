@@ -180,15 +180,7 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
         var entry = work.IsEmpty ? null : run.Archive.NewEntryPath(tree.Label, run.Now);
         if (entry != null && (run.Archive.NoRoomFor(tree.Path, plan, run.Planned, run.Now) ?? NoSpaceFor(tree.Path, plan, run.Repository.Common)) is { } full)
             return Skipped(tree, full);
-        new CleanWarning(warnings).Print(work, entry, run.DryRun);
-        run.Planned += run.DryRun ? UncommittedArchive.SizeOf(tree.Path, plan) : 0;
-
-        if (run.DryRun)
-            return new Outcome(Describe(tree, entry, "would remove", "would archive and remove") + CleanWarning.BuildOutputNote(plan)
-                + BranchNote(tree, verdict, verdict.Delete ? "would be deleted" : "would be kept") + "; busy check not run in a dry run",
-                Removed: true, Failed: false);
-
-        if (entry != null)
+        if (!run.DryRun && entry != null)
         {
             try
             {
@@ -198,6 +190,15 @@ internal sealed class WorktreeCleaner(string currentDirectory, SafeDeleteDepende
             {
                 return Failure(tree, $"archiving its work failed, so nothing was removed: {ex.Message}");
             }
+        }
+
+        new CleanWarning(warnings).Print(work, entry, run.DryRun);
+        if (run.DryRun)
+        {
+            run.Planned += UncommittedArchive.SizeOf(tree.Path, plan);
+            return new Outcome(Describe(tree, entry, "would remove", "would archive and remove") + CleanWarning.BuildOutputNote(plan)
+                + BranchNote(tree, verdict, verdict.Delete ? "would be deleted" : "would be kept") + "; busy check not run in a dry run",
+                Removed: true, Failed: false);
         }
 
         dependencies.Checkpoint("before-clean-delete");

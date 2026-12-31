@@ -15,18 +15,18 @@ public static class ArchiveCommand
             var target = new Argument<string>("target");
             var remote = new Option<string?>("--remote");
             var dry = new Option<bool>("--dry-run");
-            var delete = new Command(kind, $"Archive and delete a {kind}; dry-run never fetches or purges");
+            var delete = new Command(kind, $"Archive and delete a {kind}. The archive lasts 30 days. This can delete the local and same-name remote branch even without --remote. Dry-run never fetches or purges.");
             delete.Arguments.Add(target); delete.Options.Add(remote); delete.Options.Add(dry);
             delete.SetAction(result => new SafeDeleteService(directory, dependencies, output).Archive(kind, result.GetValue(target)!, result.GetValue(remote), result.GetValue(dry)));
             command.Subcommands.Add(delete);
         }
-        command.Subcommands.Add(Clean("clean", "Remove linked worktrees safely: archive uncommitted work for 90 days, keep unmerged branches, leave remotes alone. "
+        command.Subcommands.Add(Clean("clean", "Remove linked worktrees, archive uncommitted work for 90 days and keep unmerged branches. Remote branches stay. Even a dry run can ask origin for its default branch. "
             + "Busy-worktree detection: Windows and Linux only.", directory, dependencies, output, _ => null));
         var list = new Command("list", "List every archive entry and recoverable tip ref without purging");
         list.SetAction(_ => new SafeDeleteService(directory, dependencies, output).List());
         command.Subcommands.Add(list);
         var id = new Argument<string>("id");
-        var branch = new Option<string?>("--branch");
+        var branch = new Option<string?>("--branch") { Description = "Restore to a new branch name if the original already exists, or attach a detached HEAD" };
         var path = new Option<string?>("--path");
         var publish = new Option<bool>("--remote");
         var restore = new Command("restore", "Restore locally, create only; --remote recreates only the absent original same-name ref");

@@ -1,13 +1,107 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
 public sealed class CleanUnseenWorkTests : IDisposable
 {
+    private const string LfsId = "a0ed8d261744889f04abc380dce6136d41946b10be0d7e5b567f0c2cefcb9026";
+
     private readonly CleanCase _case = new();
 
     public void Dispose() => _case.Dispose();
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A clone's ignored files went without being named")]
+    [Trait("Job", "trap: DYD-5200 the warning named only the clone, so its ignored files went without a word")]
+    public void WhatACloneIgnores_IsNamedAsNotKept()
+    {
+        var tree = _case.AddWorktree("feature");
+        var clone = Inner("clone", tree);
+        Write(clone, ".git/info/exclude", "*.local\n");
+        Write(clone, "config/private.local", "only here\n");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 0 && run.Stderr.Contains("NOT KEPT   clone/config/private.local", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.False(Directory.Exists(tree));
+    }
+
+    [Theory]
+    [InlineData("clone")]
+    [InlineData("submodule")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("The pushed commit did not include the tag message")]
+    [Trait("Job", "trap: DYD-5200 a pushed commit did not save the message of an unpushed annotated tag on it")]
+    public void AnAnnotatedTag_KeepsTheTreeUntilTheTagItselfIsPushed(string kind)
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = Inner(kind, tree);
+        Git(inner, "tag", "-a", "v1", "-m", "release notes");
+
+        var kept = _case.Clean(tree);
+
+        Assert.True(kept.Code == 2 && kept.Stdout.Contains("tag v1", StringComparison.Ordinal), kept.Stdout + kept.Stderr);
+        Assert.Contains("release notes", Git(inner, "tag", "-l", "-n", "v1").Text);
+        Git(inner, "push", "-q", "origin", "v1");
+        var removed = _case.Clean(tree);
+        Assert.True(removed.Code == 0 && !Directory.Exists(tree), removed.Stdout + removed.Stderr);
+    }
+
+    [Theory]
+    [InlineData("clone")]
+    [InlineData("submodule")]
+    [InlineData("submodule, not checked out")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("Pushing a Git LFS pointer did not prove the file was uploaded")]
+    [Trait("Job", "trap: DYD-5244 pushing a Git LFS pointer without its object lost the only copy when the inner repository went")]
+    public void ALocalLfsObject_KeepsTheWorktreeEvenWhenThePointerWasPushed(string kind)
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = Inner(kind, tree);
+        var store = Git(inner, "rev-parse", "--absolute-git-dir").Text.Trim();
+        var path = Path.Combine("lfs", "objects", "a0", "ed", LfsId);
+        Write(store, path, "ONLY COPY\n");
+        CommitFile(inner, "large.bin", $"version https://git-lfs.github.com/spec/v1\noid sha256:{LfsId}\nsize 10\n");
+        Push(inner);
+        if (kind.EndsWith("not checked out", StringComparison.Ordinal))
+            Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && run.Stdout.Contains("Git LFS", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.Contains("lfs.storage", real.Stdout);
+        Assert.Equal("ONLY COPY\n", File.ReadAllText(Path.Combine(store, path)));
+    }
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A clone could hold the last checked-out copy of a Git LFS file")]
+    [Trait("Job", "trap: DYD-5244, DYD-5530 a Git LFS pointer did not prove another copy existed and checking the file out again brought back the same refusal")]
+    public void ACheckedOutLfsFile_StaysUntilItsBytesAreSafeOutsideTheClone()
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = Inner("clone", tree);
+        var store = Path.Combine(_case.Root, "shared objects");
+        var local = Path.Combine(inner, ".git", "lfs");
+        Write(local, $"objects/a0/ed/{LfsId}", "ONLY COPY\n");
+        Git(inner, "config", "filter.lfs.clean", $"cat >/dev/null; printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:{LfsId}\\nsize 10\\n'");
+        Write(inner, ".gitattributes", "large.bin filter=lfs -text\n");
+        CommitFile(inner, "large.bin", "ONLY COPY\n");
+        Push(inner);
+
+        var first = _case.Clean(tree);
+        Assert.True(first.Code == 2 && first.Stdout.Contains("lfs.storage", StringComparison.Ordinal), first.Stdout + first.Stderr);
+        Directory.Move(local, store);
+        var kept = _case.Clean(tree);
+
+        Assert.True(kept.Code == 2 && kept.Stdout.Contains("large.bin", StringComparison.Ordinal), kept.Stdout + kept.Stderr);
+        Assert.Contains("lfs.storage", kept.Stdout);
+        Git(inner, "config", "lfs.storage", store);
+        var removed = _case.Clean(tree);
+        Assert.True(removed.Code == 0 && !Directory.Exists(tree), removed.Stdout + removed.Stderr);
+        Assert.Equal("ONLY COPY\n", File.ReadAllText(Path.Combine(store, "objects", "a0", "ed", LfsId)));
+    }
 
     [Theory]
     [InlineData("a folder left out", "--cone")]

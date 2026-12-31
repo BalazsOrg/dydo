@@ -54,8 +54,9 @@ What is different once you run 4.0.0. The steps to get there are in the
   - Those two refuse a remote that isn't on github.com. There, `archive clean` still removes worktrees and
     the branches that are merged. Any other branch you delete yourself, because the guard stops agents
     from doing it.
-  - **It never waits long and asks nothing.** A question to a remote ends after 30 seconds, a fetch after 10 minutes. What it
-    could not check stays, with the reason. Over SSH it can't ask for a passphrase, so load the key into an ssh agent.
+  - A question to a remote ends after 30 seconds, a fetch after 10 minutes. What dydo could not check stays, with the reason.
+    **A push to delete or restore a remote branch has no time limit.** A credential helper can still prompt you.
+    Load a passphrase-protected SSH key into an agent before starting an unattended run.
   - `archive clean` says before it starts when the disk has no room for its copy, also in a dry run.
   - In a shallow clone it now recognises squash-merged branches. This needs Git 2.40.
   - Those two also need free space: 10% of the disk, and at least 5 GiB, has to stay free. Change that
@@ -64,10 +65,11 @@ What is different once you run 4.0.0. The steps to get there are in the
     merge, one that was locked after the command started, or a submodule with work its remote lacks.
     It never deletes the default branch.
   - **`archive clean` doesn't save everything.** It leaves out folders that Git ignores as a whole, ignored links, what a
-    submodule ignores, its `.env` included, and clones whose remotes hold their commits. The warning names these as `NOT KEPT`.
-    Build folders such as `node_modules` are only summed up on the worktree's line. `dydo archive worktree <path>` keeps every
-    file, but refuses a worktree with a submodule or clone set up inside: copy what you need out of it first.
-    [Some rare losses](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) come without a clear warning.
+    clone or submodule ignores, its `.env` included, and clean clones whose remotes hold their commits and annotated tags.
+    The warning names these as `NOT KEPT`. Build folders such as `node_modules` are an exception.
+    `dydo archive worktree <path>` keeps every file, but refuses a worktree with a submodule or clone set up inside.
+    Copy what you need out of it first.
+    [Stop other writers first](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) to avoid losing work during cleanup or restore.
 - **T3 worktrees.** If you use T3 Code, dydo leaves the worktrees in T3's folder alone and says that T3
   cleans them up. T3 does that only when you turn it on, under **Settings, Worktrees, Cleanup**. T3's
   cleanup keeps a worktree with uncommitted changes. It deletes ignored files, such as `.env`, without

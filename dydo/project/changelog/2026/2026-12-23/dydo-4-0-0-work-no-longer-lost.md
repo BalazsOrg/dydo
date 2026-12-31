@@ -51,32 +51,39 @@ you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-sti
   never pushed for merged and delete it. `dydo archive clean` reads the commits as they were written.
 - **`dydo clean` and files Git ignores.** It dropped them without a word, such as a `.env` or a local
   config beside your own source. Only those under `dydo/agents/` were kept. `dydo archive clean` saves
-  each file that Git ignores one by one, and says what it leaves out. The next section has the list.
+  each file that Git ignores one by one, even one named `obj` or `bin`, and says what it leaves out. The next section has the list.
 - **`dydo clean` and work Git calls unchanged.** Three kinds of work went without a word: an edited file outside a sparse checkout,
   what a clean filter leaves out of a file, such as the outputs of a notebook under nbstripout, and the changes that a paused
   `git rebase --autostash` or `git am` holds in a submodule or clone inside the worktree. `dydo archive clean` compares the
   bytes, archives what Git would not write again, and keeps the worktree where such work sits in a repository inside it.
+- **`dydo clean` and repositories inside a worktree.** A clone below a folder whose name wasn't valid UTF-8 could go
+  with all its unpushed work. Cleanup now stops when it cannot read the folder name. It also checks a clone that has
+  taken the place of a tracked file, whether Git ignores it or not. A pushed commit in a clone or submodule
+  could also cost you an unpushed tag message or a Git LFS file that was never uploaded. A real run now checks for the
+  tag object on the remote. Local Git LFS objects that would be deleted keep the worktree even after an upload,
+  since dydo cannot verify it.
 
 ## What 4.0.0 can still lose
 
 **`dydo archive clean` leaves these out on purpose,** and they go with the worktree:
 
-- folders that Git ignores as a whole, and ignored links
-- what a submodule ignores, its `.env` included
-- a clone whose remotes hold its commits, with everything Git ignores in it. Only the clone's folder is named
+- folders that Git ignores as a whole, even when one has replaced a tracked file, and ignored links
+- what a clone or submodule ignores, its `.env` included
+- a clean clone whose remotes hold its commits and annotated tags
 
-The warning names them as `NOT KEPT`, in a dry run too. Build folders (`bin`, `obj`, `node_modules`, `.vs`) are only summed up on the
-worktree's own line.
+The warning names these as `NOT KEPT`, including ignored files and folders inside a clone, in a dry run too.
+The worktree's own build folders (`bin`, `obj`, `node_modules`, `.vs`) are only summed up on its line.
+Build folders inside a clone or submodule go without a warning.
 
-**These rare losses are faults,** still open in 4.0.0:
+**A branch that stays keeps its own reflog.** After an amend, the old commit may be in that log alone.
+If you need it, find it with `git reflog show <branch>` and give it a branch or tag before the log expires.
 
-- Ignored files in a folder that took the place of a tracked file of the same name, while that change isn't staged. Nothing names them.
-- On Linux, unpushed work in a clone below a folder whose name isn't valid UTF-8. The warning shows a garbled name.
-- In a submodule or clone, a tag with a message that was never pushed, on a commit that was.
-- In a submodule or clone, a Git LFS file whose commit was pushed without the file, as with `git push --no-verify`.
+**Stop other writers first.** If another program writes into or replaces the worktree while `dydo archive clean`
+or `dydo archive restore` runs, the last writes can still go with the worktree, including when a restore is refused.
 
-**So run `dydo archive clean --dry-run <worktree>` first,** and copy out what you need. `dydo archive worktree <path>` keeps every
-file, but it refuses a worktree with a submodule or clone set up inside.
+**Run `dydo archive clean --dry-run <worktree>` first** and copy out what you need. `dydo archive worktree <path>` keeps every
+file, but it refuses a worktree with a submodule or clone set up inside. It keeps the archive for 30 days and can delete
+the branch on the remote too. It requires Linux or Windows and, for an attached branch, either no remote or a selected remote on github.com.
 
 ## Related
 

@@ -36,7 +36,7 @@ internal sealed class UncommittedSnapshot : IDisposable
         snapshot.Git(working, "-c", "core.safecrlf=false", "-c", "core.fsmonitor=false", "add", "-u");
         snapshot.WorkingTree = snapshot.Git(working, "write-tree");
         snapshot.Tracked = [.. snapshot.Changed(snapshot.WorkingTree).Union(snapshot.Changed(snapshot.StagedTree))
-            .Union(UnstoredBytes.In(worktree, args => snapshot.Run(working, args))).Order(StringComparer.Ordinal)];
+            .Union(UnstoredBytes.In(worktree, args => snapshot.Run(working, args)).Select(item => item.Name)).Order(StringComparer.Ordinal)];
     });
 
     public static UncommittedSnapshot Staged(string record, string head) => Open(record, head, snapshot =>

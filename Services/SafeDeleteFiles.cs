@@ -23,8 +23,12 @@ internal static class SafeDeleteFiles
 
     internal static void CheckGitInputs(string cwd, SafeDeleteManifest manifest)
     {
-        if (!CaptureGitInputs(cwd).OrderBy(p => p.Key).SequenceEqual(manifest.GitInputs.OrderBy(p => p.Key)))
-            throw new InvalidDataException("Repository proof inputs changed; shared exclude/attributes retained");
+        var current = CaptureGitInputs(cwd);
+        if (!current.OrderBy(p => p.Key).SequenceEqual(manifest.GitInputs.OrderBy(p => p.Key)))
+        {
+            var changed = current.Except(manifest.GitInputs).Select(pair => pair.Key);
+            throw new InvalidDataException($"Repository proof inputs changed: {string.Join(", ", changed)}; shared exclude/attributes retained");
+        }
     }
 
     internal static void CopyGitInputs(string cwd, string entry, SafeDeleteManifest manifest, bool independent)
