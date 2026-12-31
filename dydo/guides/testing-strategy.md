@@ -9,8 +9,11 @@ For dydo's own C# work on Linux, use [DYTEST](../reference/coverage-tools-runnin
 Build both test projects with `dotnet build DynaDocs.sln -c Debug`. Run
 `dydo test --feature dydo.merge` for a merge change, replacing the feature with the owners in
 `dytest.profile.json`. Repeat `--feature` for each reached feature. Rebuild after edits.
-Use `dydo test --full --fresh` to account for every case, including tests for other systems.
-Record each skip. DYTEST 0.2.0 counts a skip as unknown, so that run cannot stand in for the
+For an everyday check of the whole portable suite, run `dydo test --feature dydo --fresh`.
+Expect exit 0. Use `dydo test --full --fresh` to account for every case, including the
+[three platform families](#platform-skips-and-the-merge-gate). On case-sensitive Linux without
+PowerShell, expect exit 2 with exactly those skips. Record each one. DYTEST 0.2.0 counts
+a skip as unknown, so that run cannot stand in for the
 [combined-tree gate](../reference/dydo-merge-dytest.md).
 
 The Python facade still runs the Python, Node, viewer and statechart suites, static checks
