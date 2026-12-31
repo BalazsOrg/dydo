@@ -211,8 +211,8 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 > included) and before assignment, work, sends or status and record changes.
 > Reviewers also re-read the ticket judged each time. Apply only holds covering your work.
 > An activation-only hold allows source review. Each applicable hold lasts until its authorised
-> owner records release there after its condition is met. While held, do no work, change
-> nothing and return `handed back <KEY>: held` to your officer.
+> owner records release there after its condition is met. While held, do no work or updates.
+> End with `handed back <KEY>: held` as the host result only. Send no wake.
 >
 > Before pickup and on every wake, verify your current ownership and scope against Linear and
 > the host. Check pending, active and completed work for this Project, ticket and candidate.
@@ -288,9 +288,9 @@ Charting starts from a Linear Project and a loose destination.
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
    other fog.
-4. **Create the tickets you can specify now** (at level 0 use Ask) by “Tickets” in the standard: the
-   outcomes, then the contracts below them. Group the outcomes into a few Milestones, walking skeleton
-   first and landing last, each with its Walkthrough. Wire blocking edges in a **second pass**.
+4. **Create the tickets you can specify** by “Tickets” in the standard (at level 0 use Ask).
+   Group outcomes into a few Milestones, walking skeleton first and landing last, each with its Walkthrough.
+   Put contracts below outcomes. Wire blockers in a **second pass**, including the skeleton's Walkthrough.
 5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
    on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
    parallel by `delegate_task`. Each records its cited answer on its ticket.

@@ -18,7 +18,7 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
    after release. For a nested Review this can be the captain that sent the reviewer.
    If ownership changes, the former officer stops. The Project coordinator rechecks the
    finding by “One dispatcher” in `/wayfinder`, including prior destinations and work underway.
-   If another officer owns it, only the coordinator delivers the finding and this section
+   If another officer owns it, only the coordinator delivers the finding and this page
    when still needed, using a distinct reference for each destination. Keep uncertain work
    pending. Follow a receipt at the current destination without resending.
 3. As owner, match the ticket, existing thread link and last posted SHA if available against
@@ -28,7 +28,9 @@ For a superseded landing tour, stop recovery of the old candidate. The Project c
    a restart still needs the original recovery action, even after a hold or officer restart.
 4. For a new finding, comment `liveness <UTC time>: <outcome>` once on the ticket.
    - `alive` snoozes the finding one window.
-   - `record behind` requires the missing update. For independent changes check [Land and close](writer-handoff.md#land-and-close) before Done.
+   - `record behind` requires the missing update. For a Review, verify the complete result and mark it Done.
+     For Questions follow “Before Wait or Ask” in `skills/productivity/wayfinder/resources/questions.md` from the repository root.
+     For independent changes check [Land and close](writer-handoff.md#land-and-close) before Done.
      For a [Returned part](../SKILL.md#3-watch), retain recovery. Before sending and on restart reconcile pending sends and receipts by “Delivery” in `/wayfinder`. Keep uncertain ownership or results pending. Route missing closure once to the merging officer if different. Follow receipts without resending.
    - `stopped` requires a reset to Todo, then a resume or a fresh captain.
 5. When the coordinator owns recovery, it resumes the same thread on the first stop and

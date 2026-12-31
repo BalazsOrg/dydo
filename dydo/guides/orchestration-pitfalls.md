@@ -98,13 +98,12 @@ answers arrives at the user.
 from skipping the middle: discovery first, then a question that is on the record.
 
 **Rule:** run bounded discovery - the Decision Records, the Project spec, any applicable feature spec,
-the ticket's links, the glossaries
-(the root, then the area glossaries the work touches), the code - and only when it comes up empty file a Question Ticket listing what you searched, wire it as a
-blocker, then release with branch pushed, resume SHA posted, the worktrees the captain or its sub-captains
-made (lanes, merge checkouts, temp checkouts) cleaned with `dydo archive clean --dry-run <worktree>`, then
-`dydo archive clean <worktree>`, run from outside that tree, parent Todo and unassigned. The worktree the
-captain's thread runs in belongs to T3: leave it. The coordinator resumes blocker-cleared work on its next wake (H5). Settle operational conflicts by
-precedence. The user's live instruction comes first, followed by the Decision Record. Next, consult
+the ticket's links, the root and area glossaries, the code. If still unanswered, follow Ask in
+`/ticket-captain`. Record what you searched on the Question. Block only work that needs the answer.
+Continue independent work. [Release](../understand/task-lifecycle.md#raising-a-hand) only when all
+remaining work is blocked.
+
+Settle operational conflicts by precedence. The user's live instruction comes first, followed by the Decision Record. Next, consult
 the Project spec and any applicable feature spec together. Then come the ticket contract, the
 principles skills and existing code, in that order. The contract keeps a frozen quote from each
 applicable spec section and links to that section. If the specs disagree or the contract conflicts

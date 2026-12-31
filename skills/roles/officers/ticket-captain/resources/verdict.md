@@ -7,7 +7,7 @@ You own the verdict. Use `/review` on the commit your brief names, at the Scope 
 - If you wrote or fixed any part of the candidate, change nothing. End with `handed back <KEY>: I wrote part of the candidate`.
 - If asked only for rulings, go straight to “Rulings only”.
 - At `Inquisition` scope follow [Inquisition](inquisition.md) instead of “A round after a fix” and “Alone, or split”.
-- Run a heavy PR's Review as a `/council`. It's heavy if this is the last check before the default branch, a mistake would be expensive to undo, or the choice between good options turns on the user's preference. Otherwise one reviewer from another family usually suffices.
+- Run a heavy PR's Review as a `/council`. It's heavy for a Project landing, when a mistake would be expensive to undo or when the choice between good options turns on the user's preference. Ordinary reviews take one reviewer from another family on any target.
 - In your Scope's row, do every **due** cell, judge each **if** and skip each **–**.
 
 The minimum level applies only to the root Review. Each sub-review keeps its parent's Scope and gets at most its parent's level minus one.

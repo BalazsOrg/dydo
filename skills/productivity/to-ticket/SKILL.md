@@ -66,7 +66,7 @@ Break the work into **tracer bullet** tickets.
 
 </vertical-slice-rules>
 
-In a Project, only its outcomes stand at the top level. Every slice goes below one. Group the outcomes into its Milestones: few and meaningful, the walking skeleton first, the landing last, each with its Walkthrough ticket.
+In a Project, only its outcomes stand at the top level. Every slice goes below one. Group outcomes into a few meaningful Milestones, walking skeleton first and landing last, each with its Walkthrough. Apply the walking skeleton's blocking rule in “Tickets”.
 
 Give each ticket its Type, its Mode where a captain holds the Type, and its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 

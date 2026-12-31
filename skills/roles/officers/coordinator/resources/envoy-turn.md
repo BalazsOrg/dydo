@@ -32,5 +32,6 @@ including replacements. Keep eligible AFK work moving.
    the exact eligible scope. On change or conflict stop and reconcile before reranking.
 4. Launch the envoy once in a fresh top-level thread with `t3_thread_launch`. Pass the pending
    reference as `clientRequestId` and the brief as `message`. For a Prototype,
-   use `workspaceStrategy` with `type: "worktree"` and `branch: "prototype/<name>"`. Link the response to the attempt.
+   use `workspaceStrategy` with `type: "worktree"`, `branch: "prototype/<name>"` and the assigned
+   `baseRef` (otherwise the default branch). Link the response to the attempt.
    After interruption or a lost reply, return to “Reconcile” before considering another launch.

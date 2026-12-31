@@ -13,7 +13,7 @@ A council buys independence. Each family has its own biases, and even one model 
 
 Read the instructions for your job before you write the case file.
 
-- **Review.** For a heavy PR, each judge reads the same candidate by `/review` with the same proof. The Review captain rules on the findings by [Verdict](../../roles/officers/ticket-captain/resources/verdict.md).
+- **Review.** For a heavy PR, each judge reads the same candidate by `/review` with the same proof. The Review captain rules on the findings by Verdict in `/ticket-captain`.
 - **Merge confidence.** The landing merge review is a Review council on the pinned landing candidate.
 - **Evaluate.** [Score](resources/score.md) what no deterministic check can measure, such as how a page looks, once or in a hill-climb.
 - **Judge.** For a hard call, [Decide](resources/decide.md) if it's yours or [Prepare](resources/prepare.md) it for the user. For a disputed ruling, follow [Judge](resources/judge.md).

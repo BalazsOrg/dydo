@@ -17,6 +17,6 @@ Before using an answer or acting on a return, follow “One dispatcher” in `/w
 
 - **A call for the user.** Before passing it up, check whether the records already settle it or another agent owns the decision. If it genuinely needs the user, leave the Question open and send its key to your officer with `t3_thread_send`.
 - **`needs level <m>`.** Go by its row in [Wait](wait.md).
-- **Anything else.** Whoever dispatched the Question may replace its captain only if “One dispatcher” allows it.
+- **Anything else.** The Question's current officer may replace its captain only if “One dispatcher” allows it.
 
 Only the work that depends on the answer waits.

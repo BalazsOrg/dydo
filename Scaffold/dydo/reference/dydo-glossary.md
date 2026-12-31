@@ -23,8 +23,9 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Sub-ticket** - optional decomposition when child tickets need independent tracking.
 - **Lane** - an ordered run of tickets one owner moves forward in a Project; it serves the Project's
   deliverables. The lane ledger is retired (S25). Distinct from a Lane Sub-ticket, a captain's parallel child ticket.
-- **Filler** - small, ready work, such as review `should` tickets, that an officer takes into a lane
-  when the next core ticket is blocked, toward a soft goal of four occupied lanes, not a cap (H10).
+- **Filler** - small, ready work for spare lanes. The coordinator aims for four active lanes across
+  the board. A ticket captain aims for two and draws filler only from open shoulds under its own
+  ticket. Both targets are soft (H10).
 - **Papercut** - one small thing that slowed an agent down.
 - **Cycle** - an optional team capacity timebox, orthogonal to Projects.
 - **Label** - restrained cross-cutting routing metadata, never a shadow work-type hierarchy.
@@ -36,10 +37,11 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   ticket's own links, the glossaries (the root, then the area glossaries the work touches), and the
   code first; file only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
-  **answer** on the ticket. Whoever receives a passed-up need opens it: a Sub-ticket under a
-  captain, a ticket under the outcome it serves for the coordinator. A fresh captain holds it and researches first,
-  then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
-  worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
+  **answer** on the ticket. A captain opens it under its ticket. A coordinator's own Question goes
+  under the outcome it serves. For a level-0 asker, the officer opens it under the asker's ticket.
+  If the officer knows the answer and no researcher is assigned, it records the answer and source
+  there without dispatch. Otherwise a researcher answers, convenes a council or routes a user decision
+  to the coordinator's HITL queue (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
 - **Council** - a mode of operation, the `council` skill: fresh judges from different model families,
   holding no tickets, each weigh one question alone, debate it and reach a verdict. It reviews a heavy PR or the landing,
   scores what no check can, decides or prepares a call, or judges a disputed ruling. The captain who
@@ -83,7 +85,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Coordinator** - the Project's officer. It decides mechanically only: it keeps the lanes full,
   watches liveness, paces merges and routes every judgement out to a fresh agent's ticket (H5;
   DYD-1082 1bc04dce change 9). It behaves the same day and night (DYD-1195 33520d6c).
-- **Envoy** - a ticket captain on a HITL Question, Grilling, Walkthrough, Wayfinding or Enablement
+- **Envoy** - a ticket captain on a HITL Question, Grilling, Walkthrough, Prototype, Wayfinding or Enablement
   ticket, loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
 - **Map holder** - who holds a map and charts it: for a Project, the captain on its governing
   Wayfinding ticket, who does the deciding while the coordinator keeps things on track

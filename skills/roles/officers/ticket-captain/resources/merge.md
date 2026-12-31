@@ -31,12 +31,14 @@ Start a fresh Review once any escalation is resolved, all blockers are fixed and
 - Follow the PR’s PASS to the completed root Review. Verify independence from dispatch and authorship records. Match ticket, contract, round, Scope, rubric, reviewed commit and base. The PR head is that commit, or a later one that adds only clean syncs. The target must contain that base.
 - Require one current PASS, zero blockers and complete, consistent evidence. A matching FAIL or superseding round blocks the merge, even if the round is pending.
 
+For the default branch follow [Land and close](../../coordinator/resources/writer-handoff.md#land-and-close).
+
 **Merge into `feature/*`**
 
 1. Pin the target tip. As the writer's officer, run “Final check” in `/pr` on the hosted body and mark a draft ready only on success. Merge the PR head into a local scratch branch at that tip and run the gates there. Never move the PR head.
 2. Recheck “Before merging”.
    - Only the user merges a one-way PR or one they've reserved. Follow [His click](../../coordinator/resources/click-request.md) to verify, ask, then record the request on the change ticket. Continue at step 3 once it lands.
-   - For an unreserved two-way PR, the coordinator approves the merge. As the writer's officer, run this command only after approval.
+   - For an unreserved two-way PR, run this command as the writer's officer once the gates and PR CI are green.
 
      `dydo merge <pr-number> --match-head-commit <full PR head SHA> --match-base-commit <full target tip SHA>`
 
@@ -49,5 +51,5 @@ Start a fresh Review once any escalation is resolved, all blockers are fixed and
 - **Stale target.** Only a confirmed refusal before writing permits a retry. Recheck the PASS and restart at step 1.
 - **The merge may have landed.** The command says so when GitHub's answer is lost. Before a second run, check that the PR is still open at the head you named and still targets the branch you meant, because the two SHAs don't name that branch: if not, stop and read the branch you meant; if so, run the same command again, and if that answer is lost too, read the branch instead of a third run.
 - **Unexpected parents or tree.** Keep the ticket open. Never retry. Verify the landed SHA and parents. Compare the intended tree, the automatic merge of the actual parents and the landed tree. Check the PASS, required gates and receipt, hosted CI and feature tip. Resume only if all agree. Seek independent judgment on confirmed deviations, even with green CI.
-- **Failed CI.** Rerun once on the same commit under the same conditions. If green, note the flake in one line on the change ticket. File a CI finding if the same check has flaked before. If the failure changes, establish the cause first.
+- **Failed CI.** Rerun once on the same commit under the same conditions. If green, note the flake in one line on the change ticket. Search Linear for the check's name and file a CI finding if it has flaked before. If the failure changes, establish the cause first.
 - **Reproducible failure caused by the merge.** File a CI finding. For a two-way change, revert immediately and write `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan. Return to the writer for repair and fresh review. For a repeat mistake, have the writer add a lasting lint, test or rule unless one already prevents it.

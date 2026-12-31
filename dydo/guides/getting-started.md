@@ -183,8 +183,8 @@ co-thinker, a ripe one becomes a Project through `to-project`, the Project's coo
 captains on its ready tickets (H4, H5), captains own tickets, and the user acts at the gates.
 
 After a PASS on any target, only the user merges one-way or reserved PRs.
-The writer's officer merges the rest. With the evidence complete, the officer waits for the
-coordinator's approval into the feature branch or a turn into the default branch.
+The writer's officer merges the rest. Once checks pass, the officer merges into the feature
+branch or waits for the coordinator's turn into the default branch.
 A change is Done only after it merges:
 when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a green
 receipt on the merge tree.

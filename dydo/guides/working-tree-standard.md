@@ -17,12 +17,12 @@ type: guide
 ## Branches
 
 - The coordinator opens `feature/<project-slug>` from the default branch before the first ticket branch.
-- After a PASS on any target, only the user merges one-way or reserved PRs. The writer's officer merges the rest. The coordinator approves two-way feature merges.
+- After a PASS on any target, only the user merges one-way or reserved PRs. The writer's officer merges the rest. Into `feature/*`, use `dydo merge` once checks pass.
 - The landing candidate is the feature branch with the current default branch merged in, the exact tree to land.
 
 ## Delivery scale and evidence
 
-- Each review round's seats scale with the breadth and depth of the work, with no constant pair; a small leaf may need no review.
+- Size each review round to the work. A small leaf without its own PR may need no separate review.
 - The author proves with receipts and a fresh reviewer judges through lenses; nothing is re-run the same way, and a DYTEST result for the same tree counts as proof unless later changes put it in doubt.
 
 ## Delegation
@@ -32,7 +32,8 @@ type: guide
 - Under T3, a native foreground sub-agent only when its dispatcher waits for it within its own turn, and no native background sub-agents; a dispatcher waiting on a native child, or a child awaiting a result it owns, stays in its turn until the result arrives.
 - A native child lives only inside its dispatcher's turn and cannot call `delegate_task`. On `parent_not_active`, it reports the need to its dispatcher. Follow “One dispatcher” in `/wayfinder`. Only the owner dispatches, after checking current authority and existing active or completed work.
 - Honour any concurrency limit in the brief. On `429 turn_rate_limit_exceeded`, retry in a few minutes with fewer agents.
-- Every agent dispatched onto a ticket is its captain; a native helper holds no ticket. A sub-captain takes its questions to its officer. For one missing fact when the user is already present, see Ask in `/ticket-captain`.
+- Every agent dispatched onto a ticket is its captain. A native helper holds no ticket.
+- At level 0, pass a Question to your officer, who opens it under your ticket and records a known answer and source there or dispatches a researcher. Above level 0, open and dispatch it yourself. See Ask in `/ticket-captain` for the one-line exception.
 - Within its contract and assigned level, a captain decides whether to divide its own work. Split work too big for one agent into parts that each fit one agent. Keep work that needs the same understanding together. Work that fits one agent stays whole unless other work waits on it and the parts share little enough to run in parallel.
 - If a coherent split requires changing the ticket's contract or moving work between siblings, the captain hands it back. The officer above decides changes to the cut it handed out. Above a top-level captain, a fresh Wayfinding captain decides the cut. The coordinator opens the Wayfinding ticket and sequences the work.
 - More depth is a separate request. A level-0 captain dispatches no captains. A captain that needs more depth hands its ticket back to its officer with `needs level <m>`. No agent raises its own level.

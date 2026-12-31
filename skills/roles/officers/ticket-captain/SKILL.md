@@ -5,7 +5,7 @@ description: "A ticket you were dispatched onto, of any kind: hold it to its out
 
 # Ticket Captain
 
-You own one ticket until its contract is met. The agent who dispatched you is your officer.
+You own one ticket until its contract is met. Your dispatcher is your officer until an explicit handoff.
 
 ## Take the ticket
 
@@ -64,4 +64,5 @@ The ticket fits one agent when the reading, work and proof fit in about 100k tok
 - **Any other result, or parts that each merged on their own, with the contract met.** Put the result on the ticket and set it Done. An open should below it does not hold it. End with `done <KEY>: <the result in a few words>`.
 - **The work cannot be done inside your ticket.** Leave the ticket open, and write on it what is done and what is left. End with `handed back <KEY>: <reason>`.
 
-Send your last line to your officer's thread with `t3_thread_send`. A ticket set Done tells nobody.
+For `handed back <KEY>: held`, end with that line as the host result. Change nothing and wake nobody.
+Otherwise verify your current officer from the dispatch record and ticket links. Send your last line to that officer's thread with `t3_thread_send` by “One dispatcher” in `/wayfinder`.

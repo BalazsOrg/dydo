@@ -71,7 +71,7 @@ A failure count alone never warrants escalation.
 Return the change to its writer. Use a fresh writer if context is full or the approach was wrong.
 
 - Have the writer repair broken behaviour, spec violations and security holes. After a security hole, have every lens check the fix first next round.
-- Open a Wayfinding ticket for a fresh captain to replan a fundamental problem or new requirement.
+- Open a Wayfinding ticket for a fresh captain to replan a fundamental problem, new requirement or missing prerequisite.
 - Pass a need for his decision or context up at once by “4. Route out every judgement”.
   Block only dependent work. Its Bug waits for the answer.
 
@@ -79,7 +79,7 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 
 ## Land and close
 
-1. Require authority and all applicable approvals. For the default branch await the coordinator's turn.
+1. Check your authority. For the default branch await the coordinator's turn.
    For Project landing also apply “5. Pace merges and the landing”. Check for a revert, including on restart.
    After a revert, stop and keep the change open unless an authorised route can undo the revert and
    restore the original change with the reviewed repair on the original target.
@@ -88,8 +88,8 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
    Match the sole `## Independent review` PASS and Review link to that verdict, including rubric, head and base.
 3. Read the target branch ref. Require its tip to contain the reviewed base.
    - Into `feature/*`, combine the head with the tip in scratch. Keep the PR head fixed.
-   - Into the default branch, if the head lacks the tip, [hold the third forced re-sync](forced-resync.md).
-     Otherwise have the writer merge the tip into the PR branch and push before checks. On conflict follow step 4.
+   - Into the default branch, if the head lacks the tip, have the writer merge it into the PR branch
+     and push before checks, unless [a third forced re-sync puts it on hold](forced-resync.md). On conflict follow step 4.
      A clean sync keeps an ordinary PASS. On a changed Project landing, stop for fresh review, Walkthrough and acceptance.
    - As the writer's officer, run “Final check” in `/pr` on the hosted body. Mark a draft ready only on success.
      Require green PR CI and all gates green on the exact combined tree, including any restoration.
@@ -112,7 +112,7 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 Keep the change open. A landed click request stays ended throughout recovery.
 Rerun the failed check once on the same merge SHA under the same conditions.
 
-- If it passes, note the flake in one line on the change ticket. File a CI finding if the same check has flaked before. Return to step 6.
+- If it passes, note the flake in one line on the change ticket. Search Linear for the check's name and file a CI finding if it has flaked before. Return to step 6.
 - If something else failed or changed, establish what failed and which change caused it before acting.
 - If the merge caused a reproducible failure, file a CI finding. For a two-way change, revert immediately
   and write `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan.

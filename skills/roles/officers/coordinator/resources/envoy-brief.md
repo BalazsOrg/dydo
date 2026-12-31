@@ -1,8 +1,5 @@
 # Envoy brief
 
-The coordinator launches each authorised session with the user in its own top-level thread
-by `t3_thread_launch` at the [reserved turn](envoy-turn.md).
-
 ## Slots
 
 - The ticket, and why it needs him.
