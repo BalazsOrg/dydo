@@ -6,16 +6,16 @@ disable-model-invocation: true
 
 # Update dydo
 
-Take the project as it is, tweaks included, apply what upstream added and changed, and resolve the
-conflicts. Update only. Skipping activation changes nothing, so steps 7 and 8 are the heart.
+**Before any edits**, record `git status --short -uall` in each checkout you will change. Recheck
+before staging or activating. If work is unrelated or uncertain, leave files and index untouched.
+In that case, report any interrupted update and its partial edits, then restart in a fresh worktree
+at the intended base. Defer other dirty checkouts.
 
-Find every concrete thing you compare in the project, the tags and a fresh reference install.
-Release-specific work lives in each release's changelog entry, not here. Exclude off-limits
-destinations from every comparison and merge, the search for bases included; list them for the
-user to handle, like protected files, and continue.
+Compare the project, tags and fresh reference install. Follow each release's changelog.
+Exclude off-limits paths from comparisons, base searches and merges. List them for the user and continue.
 
-Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
-`dydo adopt`, and the CLI install and protected-file merges need the user.
+Run in the user's top-level session. Sub-agents cannot run `dydo adopt`. CLI installation
+and protected edits need the user.
 
 **Choose the safe way yourself.** By default keep the project's edits, files, folders and
 settings. Report and continue. Ask only about step 4 collisions, principle drafts, local rule
@@ -219,7 +219,7 @@ changes as outstanding. Limit "current" to files you proved current against that
      lists is the project's own or an edited copy kept in step 6. None matches a shipped version.
    - each protected file the user applied equals its merge result, line endings aside;
    - every file step 6 gave a mode has it, and each one without project edits has new's blob too.
-     Compare a rendered file, such as the entry file, with its rendering. Stage the update, then
+     Compare rendered files with their renderings. Stage only the update's changes, then
      compare `git ls-files -s -- <paths>` in the project with `git ls-tree -r <new> -- <paths>` in
      the clone, each file paired as in step 4. Report every mismatch with both sides, then repair
      it; a blob that differs only in line endings stays. List, never repair, a path the project
@@ -232,8 +232,9 @@ changes as outstanding. Limit "current" to files you proved current against that
      link, put in the new target the Upgrade steps name and leave the words, in old records too;
    - every category of [What to compare](resources/what-to-compare.md), read at new, is walked, each
      finding resolved or listed for the user;
-   - in each checkout step 7 activated, `git status --short` lists only the update's changes;
-     each untracked leftover of a path upstream removed is listed for the user to delete.
+   - compare `git status --short -uall` with the start in each checkout activated in step 7.
+     Only the update's changes may be present.
+     List each untracked leftover of a path upstream removed for the user to delete.
 
    With every proof holding, run `dydo adopt <new>`. Then stage the version change without
    staging unrelated edits. From the project root verify `git show :./dydo.json` has
