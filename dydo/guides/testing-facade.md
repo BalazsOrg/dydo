@@ -80,6 +80,7 @@ only your own change, run it with `--since <base>`, and with `--stack <name>` fo
 Bare invocation prints help, creates no result, and exits 2. A recognized operation writes one
 `result.json` under the manifest's repository-contained `artifactRoot`. It records schema,
 candidate commit and dirty state, operation, selected stacks, ordered rows, and aggregate exit.
+If `git status` fails, `candidate.dirty` is `"unknown"`. The recorded commit still names HEAD when Git can read it.
 Each row records its stack, capability, state, argv, working directory, isolation requirement and
 evidence, raw child exit, result exit, artifacts, and any reason.
 The result destination is prepared before dispatch. An unusable destination starts no adapter;

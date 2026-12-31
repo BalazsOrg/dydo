@@ -1,9 +1,4 @@
-"""The testing facade's rows: states and exits, artifact freshness, argv, environment, deadlines
-and interrupts, driven at its command line with stand-in adapters.
-
-Spec: dydo/reference/coverage-tools-results.md (Row states, exits and evidence),
-dydo/reference/coverage-tools-running.md (Operations, Memory cap) and dydo/guides/testing-facade.md.
-Every expected value is the spec's."""
+"""Testing facade rows, driven at the command line with stand-in adapters."""
 import os
 from pathlib import Path
 import signal
@@ -39,6 +34,18 @@ class FacadeRowTests(unittest.TestCase):
                 row = outcome.result["results"][0]
                 self.assertEqual((state, int(code), result_exit), (row["state"], row["childExit"], row["resultExit"]), outcome)
                 self.assertEqual(result_exit, outcome.code)
+
+    def test_gate_exit_130_stops_dispatch_without_a_report(self):
+        """Job: trap: DYD-5429 a missing report hid a gate interruption and the next adapter ran"""
+        self.use(self.alpha, self.facade.stack("beta"))
+        self.facade.mode("alpha-static", "exit:130")
+
+        outcome = self.facade.run("gate", "static")
+
+        self.assertEqual(130, outcome.code, outcome)
+        self.assertEqual([("alpha", "static", "interrupted", 130)], outcome.rows())
+        self.assertEqual(130, outcome.result["results"][0]["childExit"])
+        self.assertEqual(["alpha-static"], [row["label"] for row in self.facade.launches()])
 
     def test_an_unavailable_capability_is_a_failed_closed_row_with_its_reason(self):
         """Job: contract: coverage-tools-results.md Row states, a capability the manifest declares unavailable is unavailable, exit 2, with its reason"""

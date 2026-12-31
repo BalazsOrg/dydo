@@ -92,6 +92,23 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains("dydo/renamed.md", run.NotReady[0]);
     }
 
+    [Theory]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("an unstaged rename's source crashed pr-ready or appeared as a phantom change")]
+    [Trait("Job", "trap: DYD-4849 git add -N after a rename left a second path that pr-ready read as a status")]
+    [InlineData("a")]
+    [InlineData("long-old-name")]
+    public void AnUnstagedRename_ReportsOnlyTheDestination(string source)
+    {
+        using var row = new GuardRoutesPrReadyCase(before: docs => docs.WriteFile(source, "start\n"));
+        File.Move(row.Docs.At(source), row.Docs.At("another name"));
+        row.Git(row.Tree, "add", "-N", "another name");
+
+        var run = row.Run("pr-ready");
+
+        run.AssertNotReady(1);
+        Assert.Equal("not ready: unstaged changes: another name", run.NotReady[0]);
+    }
+
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready, a body file in dydo/agents/workspace/ is no untracked file")]
     public void ABodyFileInTheWorkspace_IsNoUntrackedFile()

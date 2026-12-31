@@ -222,6 +222,7 @@ public sealed class CheckCommandTests
         var (_, output) = docs.Expect(1, "check");
 
         Assert.Contains("_system/.local/", output);
+        Assert.Contains("Found 1 error", output);
     }
 
     [Theory]

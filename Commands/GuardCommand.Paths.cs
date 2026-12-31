@@ -189,7 +189,7 @@ public static partial class GuardCommand
         Console.Error.WriteLine("BLOCKED: Path is off-limits to all agents.");
         Console.Error.WriteLine($"  Path: {path}");
         Console.Error.WriteLine($"  Pattern: {offLimitsPattern}");
-        Console.Error.WriteLine("  Configure exceptions in dydo/files-off-limits.md");
+        Console.Error.WriteLine("  Built-in rules allow no exceptions. Only the user can add exceptions to project rules in files-off-limits.md under the configured docs root.");
         return ExitCodes.ToolError;
     }
 

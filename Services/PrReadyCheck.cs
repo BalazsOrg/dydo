@@ -5,6 +5,7 @@ using DynaDocs.Utils;
 
 internal static class PrReadyCheck
 {
+    internal const string ChangelogProblem = "invalid changelog entry in Git's index: ";
     private const int ListedPaths = 5;
 
     public static List<string>? TreeProblems(string directory)
@@ -38,7 +39,7 @@ internal static class PrReadyCheck
             }
             if (x != ' ') staged.Add(path);
             if (y != ' ') unstaged.Add(path);
-            if (x is 'R' or 'C') i++;
+            if (x is 'R' or 'C' || y is 'R' or 'C') i++;
         }
 
         return [Listed("staged changes", staged), Listed("unstaged changes", unstaged), Listed("untracked files", untracked)];
@@ -103,7 +104,8 @@ internal static class PrReadyCheck
             {
                 var blob = GitRunner.Run(gitRoot, "cat-file", "blob", fields[1]);
                 if (!blob.Ok) problems.Add($"cannot inspect changelog record {path}: {blob.Error}");
-                else if (!IsText(blob.Output)) problems.Add(ReceiptProblem(path));
+                else if (!IsText(blob.Output))
+                    problems.Add($"{ChangelogProblem}{path}. Save the page as UTF-8 without NUL bytes and stage it with git add.");
             }
         }
         return problems;
@@ -140,5 +142,5 @@ internal static class PrReadyCheck
     }
 
     private static string ReceiptProblem(string path) =>
-        $"committed/staged gate evidence: {path}; keep only human-written Markdown records in the changelog; store gate output outside Git";
+        $"{ChangelogProblem}{path}. Keep only regular, non-executable .md files outside reserved output folders. Store gate output outside Git.";
 }

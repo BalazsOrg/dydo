@@ -39,7 +39,7 @@ public static class CodeCheckCommand
                 return Error(spelling, $"dydo.json testing.runner is required in {absoluteConfigPath}.");
             var configDirectory = Path.GetDirectoryName(absoluteConfigPath)!;
             var runnerPath = Path.GetFullPath(runner[0], configDirectory);
-            var start = new ProcessStartInfo
+            var start = new ProcessStartInfo(runner[0])
             {
                 WorkingDirectory = configDirectory,
                 UseShellExecute = false
@@ -58,11 +58,11 @@ public static class CodeCheckCommand
             }
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
             {
-                return Error(spelling, $"dydo.json testing.runner could not start {runnerPath} from {absoluteConfigPath}: {ex.Message}");
+                return Error(spelling, $"dydo.json testing.runner could not start {start.FileName} from {absoluteConfigPath}: {ex.Message}");
             }
 
             if (process == null)
-                return Error(spelling, $"dydo.json testing.runner could not start {runnerPath} from {absoluteConfigPath}.");
+                return Error(spelling, $"dydo.json testing.runner could not start {start.FileName} from {absoluteConfigPath}.");
 
             using (process)
             {
@@ -82,7 +82,7 @@ public static class CodeCheckCommand
                     }
 
                     await process.WaitForExitAsync(CancellationToken.None);
-                    return Error(spelling, $"dydo.json testing.runner was cancelled after starting {runnerPath} from {absoluteConfigPath}.");
+                    return Error(spelling, $"dydo.json testing.runner was cancelled after starting {start.FileName} from {absoluteConfigPath}.");
                 }
             }
         }

@@ -1,5 +1,9 @@
 namespace DynaDocs.Tests.Docs;
 
+using System.Text;
+using DynaDocs.Commands;
+using Dytest.TestTags;
+
 public sealed class ChangelogEvidenceTests : IDisposable
 {
     private const string Record = "---\narea: project\ntype: changelog\ndate: 2026-11-18\n---\n\n# Change\n\nA human-written account.\n";
@@ -20,6 +24,62 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     public void Dispose() => _docs.Dispose();
+
+    [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(GuardCommand)), Trap("a changelog refusal blamed a branch mismatch even on a clean, pushed branch")]
+    [Trait("Job", "trap: DYD-4482 the PR guard blamed the branch for a tracked picture in the changelog")]
+    public void ThePrGuard_NamesTheChangelogOnACleanPushedBranch()
+    {
+        _docs.Write("project/changelog/picture.png", "picture");
+        _docs.Push("add picture");
+
+        var (_, output) = _docs.Expect(2, "guard", "--command", "gh pr ready 12");
+
+        Assert.Contains("BLOCKED: The changelog", output);
+        Assert.Contains("picture.png", output);
+        Assert.DoesNotContain("would not match the branch", output);
+    }
+
+    [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(CheckCommand)), Trap("a staged changelog problem was missing from the error count")]
+    [Trait("Job", "trap: DYD-4485 check counted only document errors even when a staged changelog file failed")]
+    public void TheSummary_CountsChangelogProblemsAlongsideDocumentErrors()
+    {
+        _docs.Write("project/changelog/picture.png", "picture");
+        _docs.Write("project/changelog/logs/run.log", "log");
+        _docs.Git("add", "dydo/project/changelog");
+        _docs.Write("guides/broken.md", DocsCase.Guide + "\n# Broken\n\n[Gone](./gone.md)\n");
+
+        var (_, scoped) = _docs.Expect(1, "check", "dydo/guides/setup.md");
+        var (_, mixed) = _docs.Expect(1, "check", "dydo/guides");
+
+        Assert.Contains("Found 2 errors", scoped);
+        Assert.Contains("Found 3 errors", mixed);
+    }
+
+    [Fact]
+    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("a non-UTF-8 record was called gate evidence even after conversion in the working tree")]
+    [Trait("Job", "trap: DYD-4482 the refusal hid the encoding and the need to stage a converted changelog page")]
+    public void AConvertedRecord_NeedsStaging()
+    {
+        const string relative = "dydo/project/changelog/record.md";
+        const string text = Record + "\nKiadás.\n";
+        _docs.WriteFile(relative, text, Encoding.Latin1);
+        _docs.Git("add", relative);
+        _docs.WriteFile(relative, text);
+
+        foreach (var command in new[] { "check", "pr-ready" })
+        {
+            var (_, output) = _docs.Expect(1, command);
+            Assert.Contains(relative, output);
+            Assert.Contains("UTF-8", output);
+            Assert.Contains("git add", output);
+            Assert.DoesNotContain("gate evidence", output);
+        }
+
+        _docs.Git("add", relative);
+        _docs.Expect(0, "check");
+    }
 
     [Theory]
     [Trait("Job", "trap: DYD-1206 committed gate receipts in the changelog passed check and pr-ready, even under a check scoped elsewhere")]

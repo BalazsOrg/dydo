@@ -102,7 +102,7 @@ What is different once you run 4.0.0. The steps to get there are in the
   - It refuses a conflict before it writes anything, and a branch whose earlier merge was reverted
     until that work is back on it.
   - A required check that a GitHub ruleset ties to an app counts only when that app ran it.
-  - It stops with an error when GitHub's answer is cut off or incomplete. Earlier versions could miss a
+  - It stops if GitHub returns a cut-off or incomplete list of checks. Earlier versions could miss a
     failed check that way. Run the same command again, unless it said that the merge may have landed.
   - It can land a pull request on `master` or `main` without your click, if you turn that on. The pull
     request must say it is two-way, meaning a revert undoes it, and its evidence must be complete. One
