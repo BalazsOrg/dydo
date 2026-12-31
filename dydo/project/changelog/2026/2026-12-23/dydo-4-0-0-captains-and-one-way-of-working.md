@@ -227,11 +227,11 @@ on it.
 
 ### Manual renames
 
-1. **Papercuts project.** Record the team's `Agent friction` project ID with the user's approval
-   before editing. On retry use that ID, even after rename. Without a recorded ID or an
-   `Agent friction` project, skip. Never select by the name `Papercuts`.
-   Check both edits independently, apply only approved changes and
-   list the rest as pending.
+1. **Papercuts project.** Use the recorded project ID, even after a rename. If none is
+   recorded, find this team's `Agent friction` project and skip if absent. Never select by
+   the name `Papercuts`. Ask once about both edits and record the ID and the user's
+   decisions before editing. On retry check both edits independently. Apply only approved
+   changes and list the rest as pending.
    - Rename it to `Papercuts` so the `papercut` skill can find it.
    - In its description, replace the filing rule with: "Load the `papercut` skill
      (`skills/productivity/papercut/SKILL.md`) and follow it. The skill owns the filing rule; this

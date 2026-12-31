@@ -19,9 +19,10 @@ Run this in the user's own top-level session, never a sub-agent: the guard denie
 
 **Choose the safe way yourself.** Where a step leaves a choice, keep what the project has: its edited
 text, its files and folders, its settings. Say so in the report and go on; the user can change it any
-time. Ask only for what is theirs: applying a change to a protected file, the entry file and
-`dydo.json` included, trusting changed hooks, their own files over the token limit, and a change
-outside the project, such as a shared host profile. Ask for these together, in as few turns as the
+time. Ask only about where local rules go when retiring or rewriting a skill or page, applying
+protected changes (including the entry file and `dydo.json`), trusting changed hooks, their
+own files over the token limit and changes outside the project, such as a shared host profile.
+Ask for these together, in as few turns as the
 steps allow. **In Linear,** add missing labels and label groups yourself, and the Linear projects an
 Upgrade step tells you to create, and report them. Ask before you rename, delete or move anything
 there, and leave the ticket statuses to the user.
