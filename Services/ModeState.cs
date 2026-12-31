@@ -10,10 +10,7 @@ internal sealed class ModeState(string? root = null)
         ["overnight"] = ["off", "on"],
     };
 
-    public string FilePath { get; } = Path.Combine(
-        root ?? Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo"),
-        "mode.json");
+    public string FilePath { get; } = ModeFilePath(root);
 
     public IReadOnlyList<KeyValuePair<string, string>> Read()
     {
@@ -68,6 +65,11 @@ internal sealed class ModeState(string? root = null)
             DeleteQuietly(temporary);
         }
     }
+
+    private static string ModeFilePath(string? root) => Path.Combine(
+        root ?? Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo"),
+        "mode.json");
 
     private string ReadText()
     {

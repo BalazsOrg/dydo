@@ -6,7 +6,7 @@ using System.Text.Json;
 
 internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTimeOffset now)
 {
-    private readonly List<IGrouping<string, AccountUsage>> _providers = [.. accounts.GroupBy(account => account.Provider)];
+    private readonly List<IGrouping<string, AccountUsage>> _providers = GroupByProvider(accounts);
 
     public string Text()
     {
@@ -47,6 +47,9 @@ internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTime
         }
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
+
+    private static List<IGrouping<string, AccountUsage>> GroupByProvider(IReadOnlyList<AccountUsage> accounts) =>
+        [.. accounts.GroupBy(account => account.Provider)];
 
     private void WriteAccount(Utf8JsonWriter json, AccountUsage account)
     {

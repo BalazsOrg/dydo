@@ -8,7 +8,9 @@ internal sealed record ConfigSaveOperations(
     Action<FileStream> Close,
     Action<string, string> Replace)
 {
-    public static ConfigSaveOperations Default { get; } = new(
+    public static ConfigSaveOperations Default { get; } = CreateDefault();
+
+    private static ConfigSaveOperations CreateDefault() => new(
         ConfigService.TemporarySiblingPath,
         ConfigService.CreateNewSibling,
         (stream, bytes) => stream.Write(bytes),

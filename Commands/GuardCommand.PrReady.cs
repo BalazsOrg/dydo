@@ -8,8 +8,7 @@ using DynaDocs.Utils;
 
 public static partial class GuardCommand
 {
-    private static readonly StringComparer TreePaths =
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static readonly StringComparer TreePaths = TreePathComparer();
 
     internal static int? CheckPrReady(string command, IReadOnlyList<string>? argv, string? cwd, ShellDialect shell, GuardEnv env)
     {
@@ -59,6 +58,9 @@ public static partial class GuardCommand
             : "BLOCKED: This PR would not match the branch in your tree.";
         return RefusePr([headline, .. lines, "  Run dydo pr-ready there and fix what it reports."]);
     }
+
+    private static StringComparer TreePathComparer() =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private static string? ForeignRepository(PrCall call, string originUrl) =>
         call.Repo != null && PrCallScanner.InRepository(call.Repo, originUrl) is var named

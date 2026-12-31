@@ -13,7 +13,9 @@ public static class DydoVersion
     /// The running build, for a record that outlives it: two builds can share a version, so it adds the
     /// compiler's own id of the assembly's content and the commit it was built from.
     /// </summary>
-    public static string Build { get; } =
+    public static string Build { get; } = BuildDescription();
+
+    private static string BuildDescription() =>
         $"{Current}; build {typeof(DydoVersion).Module.ModuleVersionId}; commit {Commit(typeof(DydoVersion).Assembly) ?? "unknown"}";
 
     private static string Read(Assembly assembly) =>

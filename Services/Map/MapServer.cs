@@ -7,7 +7,7 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
     private const int BindAttempts = 5;
     private const string Json = "application/json; charset=utf-8";
 
-    private readonly Func<int> nextPort = portSource ?? NetworkGate.FreeLoopbackPort;
+    private readonly Func<int> nextPort = SelectPortSource(portSource);
 
     private HttpListener listener = null!;
 
@@ -55,6 +55,8 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
     }
 
     public void Dispose() => listener?.Close();
+
+    private static Func<int> SelectPortSource(Func<int>? portSource) => portSource ?? NetworkGate.FreeLoopbackPort;
 
     private async Task RespondAsync(HttpListenerContext context, CancellationToken ct)
     {

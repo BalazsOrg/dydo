@@ -2,8 +2,7 @@ namespace DynaDocs.Services;
 
 internal static class WorktreeProcessProbe
 {
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static readonly StringComparison PathComparison = PlatformPathComparison();
 
     public static string? FindUse(string worktree)
     {
@@ -62,6 +61,9 @@ internal static class WorktreeProcessProbe
 
         return null;
     }
+
+    private static StringComparison PlatformPathComparison() =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private static string? ReadLink(string link)
     {

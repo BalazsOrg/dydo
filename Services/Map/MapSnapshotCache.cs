@@ -9,11 +9,7 @@ using DynaDocs.Services.Map.Contract;
 internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root = null)
 {
     private const int Version = 5;
-    // QUIRK(.NET): without DoNotVerify a missing folder comes back empty, and the maps would land in the working directory.
-    private readonly string directory = Path.Combine(
-        root ?? Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo", "map"),
-        Hash(JsonSerializer.Serialize(new[] { endpoint.AbsoluteUri, apiKey }, MapJsonContext.Default.StringArray)));
+    private readonly string directory = CacheDirectory(endpoint, apiKey, root);
 
     public async Task<MapSnapshot?> ReadAsync(string projectId, CancellationToken ct)
     {
@@ -50,6 +46,12 @@ internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root
             catch (Exception ex) when (CacheFailure(ex)) { }
         }
     }
+
+    // QUIRK(.NET): without DoNotVerify a missing folder comes back empty, and the maps would land in the working directory.
+    private static string CacheDirectory(Uri endpoint, string apiKey, string? root) => Path.Combine(
+        root ?? Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo", "map"),
+        Hash(JsonSerializer.Serialize(new[] { endpoint.AbsoluteUri, apiKey }, MapJsonContext.Default.StringArray)));
 
     private string FileName(string projectId) => Path.Combine(directory, Hash(Canonical(projectId)) + ".json");
     private static string Canonical(string id) => Guid.TryParse(id, out var guid) ? guid.ToString("D") : id;
