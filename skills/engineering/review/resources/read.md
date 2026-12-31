@@ -17,6 +17,8 @@ You read the candidate for what is wrong with it: in each function, against the 
 - **Every comment that stays.** Trace the code it names: it must be true today and earn its place by Comment Sicko in `/tech-principles`. A comment you cannot prove true is a finding. When a comment excuses a workaround, name the symbol that needs reshaping.
 - **Docs, help text and messages.** Check each one that describes the changed code against what the code now does. A doc's reason for why the code is so rests on a recorded decision or a principle. Two passages that say different things about one fact are a finding.
 - **Exclusions.** An entry added to a check's ignore list, baseline or skip list that covers hand-written code is a finding unless its reason holds.
+- **File-token exclusions.** For files nobody writes by hand, check the reason and the exact path or generated-directory glob.
+  Authored code needs its own ticket, then a council check, then user approval. A PR cannot grant itself this exception.
 - **Siblings.** For each problem, search the whole codebase at the candidate's commit for the same pattern. Every place it occurs belongs to the finding.
 
 **Proof**
