@@ -8,10 +8,16 @@ type: guide
 The shared workflow below is portable policy; execution still needs a project's real commands.
 This repository's current facade has no `--feature`, `--plan`, `--heavy` or Ripple support.
 Coverage is a metric, never a gate ([DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md)
-G1 and its 2026-12-09 amendment), and no stage or process collects it by default. When a report is
-wanted, `code_check.py report coverage`, narrowed at most to whole stacks with `--stack`, measures
-each selected stack's whole suite; the manual `Coverage` workflow produces the same reports on
-hosted Linux and Windows. A coverage run fails only when its own tests fail.
+G1 and its 2026-12-09 amendment). No stage collects it by default.
+The manual `Coverage` workflow runs Python, .NET and statechart
+on Linux and Windows, and the viewer on Linux only. Windows runs selected .NET and statechart
+tests. Each platform's tests decide its result. CI runs Node tests, but `Coverage` omits Node.
+For a local Node report on Linux, use the [prepared interpreter](./testing-facade.md).
+
+```bash
+.static-gates/python/bin/python DynaDocs.Tests/coverage/code_check.py report coverage --stack node
+```
+
 Map the required selection to existing project selectors/adapters and record the commands in the
 ticket; return missing support rather than inventing flags or claiming later machinery shipped.
 

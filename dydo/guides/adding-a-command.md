@@ -83,14 +83,25 @@ owns them and the guard blocks direct writes.
 
 ## Verification
 
-Run the command's focused behavior tests through the worktree-isolated runner. Then run the
-help and classification checks and the .NET static gate.
+Run the command's focused behavior tests through the worktree-isolated runner. Then check help and classification.
 
 ```bash
 py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~IndexGraphHelpTests
 py DynaDocs.Tests/coverage/run_tests.py -- --filter FullyQualifiedName~GuardRoutesWorkerLaneTests
-py DynaDocs.Tests/coverage/code_check.py gate static --stack dotnet
 ```
+
+For the .NET static verdict on Linux, use the [prepared interpreter](./testing-facade.md).
+Replace `REF` with the base of your change. Measure the committed tree, then judge that report
+at the same commit, even if the whole-tree check exits 1.
+
+```bash
+py=.static-gates/python/bin/python
+"$py" DynaDocs.Tests/coverage/code_check.py gate static --stack dotnet
+"$py" DynaDocs.Tests/coverage/release_static.py --since REF --stack dotnet
+```
+
+Findings in changed files, type errors anywhere and findings with no tracked file fail the change.
+Exit 2 means the measurement is missing or incomplete.
 
 Finish with `dydo check` and `git diff --check`.
 
