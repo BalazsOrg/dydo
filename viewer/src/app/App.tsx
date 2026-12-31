@@ -36,7 +36,7 @@ export function App({ elk }: { elk: ELK }) {
   const [layout, setLayout] = useState<Layout | null>(null);
   const [fits, setFits] = useState(0);
   const [centreKey, setCentreKey] = useState(0);
-  const [drawn, setDrawn] = useState<Graph>();
+  const [drawn, setDrawn] = useState<Layout | null>(null);
   const { preference, theme, choose } = useThemePreference();
 
   const { url, refresh, refreshing, visit } = view;
@@ -51,10 +51,11 @@ export function App({ elk }: { elk: ELK }) {
   const exiting = useMemo(() => (refresh === null ? null : exitCascade(refresh.diff)), [refresh]);
   const laidOut = layout !== null && (layout.graph === graph || replacing) ? layout.loaded : null;
   const map = valueOf(laidOut);
-  const previous = refresh !== null && map !== null && (replacing || drawn === refresh.from) ? refresh : null;
+  const drawnCards = valueOf(drawn?.loaded ?? null)?.flow.nodes.length ?? 0;
+  const previous = map !== null && drawnCards > 0 && drawn?.graph === refresh?.from ? refresh : null;
   const savedAt = previous?.savedAt ?? view.savedAt;
   const mapFailure = failureOf(view.graph) ?? failureOf(laidOut);
-  const busy = refreshing || replacing || (graph !== null && map === null && mapFailure === null) || (map !== null && drawn !== layout?.graph);
+  const busy = refreshing || replacing || (graph !== null && map === null && mapFailure === null) || (map !== null && drawn?.graph !== layout?.graph);
   const failures = [failureOf(teams), failureOf(view.projects), mapFailure, view.refreshFailure];
 
   const navigate = useCallback((change: (current: UrlState) => UrlState, mode: 'push' | 'replace') => {
@@ -103,7 +104,7 @@ export function App({ elk }: { elk: ELK }) {
   }, [url.project, visit, navigate]);
 
   const refreshMap = useCallback(() => activeVisit.current?.refresh(), []);
-  const canvasDrawn = useCallback(() => setDrawn(layout?.graph), [layout]);
+  const canvasDrawn = useCallback(() => setDrawn(layout), [layout]);
   const canvasReady = useCallback(() => {
     if (graph !== null) activeVisit.current?.ready(graph);
   }, [graph]);
@@ -190,7 +191,7 @@ export function App({ elk }: { elk: ELK }) {
         )}
         {graph !== null && <MapPath graph={previous?.from ?? graph} at={at} notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)} onOpen={openMap} />}
         <main className="canvas">
-          {map !== null && map.flow.nodes.length === 0 && <Empty at={at} />}
+          {!replacing && map !== null && map.flow.nodes.length === 0 && <Empty at={at} />}
           {map === null ? (
             <Placeholder url={url} loading={mapFailure === null} />
           ) : (
