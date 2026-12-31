@@ -20,7 +20,8 @@ you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-sti
 - **Files that aren't UTF-8.** `dydo fix` turned the accented letters of a page in an older encoding,
   such as Windows-1250, into `�` when it converted a `[[link]]` in it. `dydo init` did the same to a
   `.gitignore`. Now `dydo fix` leaves such a page as it was, names it and ends with an error: save it as
-  UTF-8 and run it again. `dydo init` adds its own lines and leaves yours alone. To find old damage,
+  UTF-8 and repeat the original command from the same directory, keeping the file or folder you selected.
+  `dydo init` adds its own lines and leaves yours alone. To find old damage,
   search your files for `�`.
 - **`dydo init codex` and your Codex files.** It could write its settings into the middle of a list or text
   that runs over several lines in `.codex/config.toml`, and the file could stop working. It now finds the

@@ -110,8 +110,14 @@ public static class CheckCommand
         }
         if (basePath == null)
         {
-            Console.WriteLine("No docs folder found.");
-            return new DocsOutcome(false, false, false);
+            const string message = "No docs folder found. No documents were checked.";
+            if (config.FindConfigFile(projectRoot) == null)
+            {
+                ConsoleOutput.WriteError(message);
+                return new DocsOutcome(true, false, false);
+            }
+            ConsoleOutput.WriteWarning(message);
+            return new DocsOutcome(false, false, true);
         }
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
