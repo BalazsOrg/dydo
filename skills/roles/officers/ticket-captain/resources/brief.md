@@ -24,7 +24,7 @@ Include the following in every brief.
 | an answer | `/research`, the question, its stage, who asked and which ticket waits on it. For a level-0 asker, add your own relevant context. |
 | a route | `/wayfinder`, the ticket that needs a route and its spec |
 
-Give the review at least the level its Scope requires. No reviewer may have written or fixed any part of the candidate. Choose the reviewer's model family by “Reviews” in [Roster](roster.md).
+Set review levels by [Verdict](verdict.md). No reviewer may have written or fixed any part of the candidate. Choose the reviewer's model family by “Reviews” in [Roster](roster.md).
 
 **Dispatch**
 

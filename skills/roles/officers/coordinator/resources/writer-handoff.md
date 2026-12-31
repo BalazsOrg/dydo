@@ -3,7 +3,7 @@
 Apply “Holds” and “One dispatcher” in `/wayfinder` before each action.
 On receipt, restart, transfer and release, find the writer's current officer from the assignment.
 Check the change ticket, PR, Reviews, merge and any revert. Stop on unclear authority, a hold or a refusal.
-If another captain is that officer, route only missing work to it once. You still pace main-bound merges.
+If another captain is that officer, route only missing work to it once. You still pace merges into the default branch.
 As officer, reconcile any [click request](click-request.md) even with missing records.
 Follow active work and completed results. Stop on uncertainty. Resume at the first missing step.
 
@@ -19,7 +19,7 @@ Follow active work and completed results. Stop on uncertainty. Resume at the fir
    Check the branch is up to date with its target, conflicts resolved and gates run.
 2. Choose the initial Scope and minimum level by the work, even if one writer integrated all parts.
 
-   | Candidate | Scope | Minimum level |
+   | Candidate | Scope | Minimum root level |
    | --- | --- | --- |
    | Pre-landing examination of every area | `Inquisition` | 2, or 3 for large work |
    | A completed subsystem | `Feature / Milestone` | 1 |
@@ -70,7 +70,7 @@ A failure count alone never warrants escalation.
 
 Return the change to its writer. Use a fresh writer if context is full or the approach was wrong.
 
-- Have the writer repair broken behaviour, spec violations and security holes. After a security hole, require the security lens first next round.
+- Have the writer repair broken behaviour, spec violations and security holes. After a security hole, have every lens check the fix first next round.
 - Open a Wayfinding ticket for a fresh captain to replan a fundamental problem or new requirement.
 - Pass a need for his decision or context up at once by “4. Route out every judgement”.
   Block only dependent work. Its Bug waits for the answer.
@@ -79,7 +79,7 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 
 ## Land and close
 
-1. Require authority and all applicable approvals. For master await the coordinator's turn.
+1. Require authority and all applicable approvals. For the default branch await the coordinator's turn.
    For Project landing also apply “5. Pace merges and the landing”. Check for a revert, including on restart.
    After a revert, stop and keep the change open unless an authorised route can undo the revert and
    restore the original change with the reviewed repair on the original target.
@@ -95,7 +95,7 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 5. Pin the full PR head and checked target tip SHAs. After a revert use only the restoration route in step 1.
    On any target, only the user merges a one-way PR or one they've reserved. Ask by [His click](click-request.md) and resume at step 6 once it lands.
    For an authorised two-way merge use `dydo merge <pr> --match-head-commit <pr-head> --match-base-commit <checked-tip>`.
-   It cannot undo a revert. Into master it asks for more, as `dydo/reference/dydo-merge-into-master.md` says. Stop if it refuses.
+   It cannot undo a revert. Into the default branch (`master` or `main`) it asks for more, as `dydo/reference/dydo-merge-into-master.md` says. Stop if it refuses.
    If it says the merge may have landed, check that the PR is still open at the pinned head and still targets the branch you meant.
    If not, stop and read that branch. If so, run the same command again. If that answer is lost too, read the branch instead of a third run.
 6. Verify the commit on the intended target against both pins and the checked tree. After a revert, even on restart,

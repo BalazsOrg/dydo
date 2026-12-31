@@ -22,11 +22,11 @@ officer never becomes another officer ([Decision 050](../project/decisions/050-o
 | Think | any session, loading co-thinker | ripe intent, and a Decision Record when the choice earns one | - |
 | Chart and plan a Project | the user creates it; the map holder, the captain on its governing Wayfinding ticket, charts it with wayfinder (DYD-1621 f3449013, DYD-1663) | the map in the Linear Project, first tickets, Questions | user approval of the charted route |
 | Make a ticket exact | ticket-captain, through its compact acceptance contract | a just-in-time contract with no hidden implementation decisions; the route stays the writer's | none; a spec gets at most one scout pass, which returns Questions (R4) |
-| Implement | ticket-captain | a ticket branch, a PR into the feature branch, or into main for an atomic ticket, evidence on the ticket | reviewer PASS |
+| Implement | ticket-captain | a ticket branch, a PR into the feature branch, or into the default branch for an atomic ticket, evidence on the ticket | reviewer PASS |
 | Coordinate | the coordinator, mechanically (H5) | captains in flight, dead lanes restarted, merges paced; each judgement routed to a fresh agent's ticket | each merge into the feature branch: the combined gates on the merge SHA and hosted CI, with no merge review (R18, R20) |
-| Inquisition | a ticket captain with the inquisition-captain resource, on the ticket the coordinator opens (N5, H5) | a feature map, each slice read, broken with proof tests and driven through the app, each lens by its own reviewer; blocker Bugs, registered shoulds and a nit ticket; rounds from zero until clean (N5, S9, S11) | the Project lands only after a round with no blocker and no should (N5) |
+| Inquisition | a ticket captain following `skills/roles/officers/ticket-captain/resources/inquisition.md` on the Review the coordinator opens (N5, H5) | a fresh feature map, one reviewer per applicable lens per slice, Bugs for blockers and shoulds, one nit ticket per round (N5, S9, S11) | the Project lands only after a round with no blocker and no should (N5) |
 | Walkthrough | a ticket captain on the Walkthrough ticket, with the user, at each Milestone and on the landing candidate (H15, H23, N6) | the product inspected as it stands, his verdict or skip, findings as tickets in the same Project | the walking skeleton's verdict or skip holds back the next Milestone's tickets; the landing merges only once he accepts its candidate (N6) |
-| Land | the coordinator paces it (H5) | the feature branch, with master merged in, merged into main (N6) | merge review, then walkthrough acceptance, then the user's click for one-way or reserved PRs, otherwise an AFK merge (N6, R26, R27) |
+| Land | the coordinator paces it (H5) | the feature branch, synced with the default branch, merged back into it (N6) | merge review, then walkthrough acceptance, then the user's click for one-way or reserved PRs, otherwise an AFK merge (N6, R26, R27) |
 
 Some work has no stage of its own: chief-of-staff triages the user's attention and never delivers,
 and any session may reach for papercut, writing-for-agents and diagnosing-bugs; retro is the user's
@@ -101,15 +101,13 @@ to a ticket. They are not extra levels in the work graph.
    returns Questions, never PASS or FAIL (R4).
 2. **Merges** - no ticket stands for a merge. After a PASS, only the user merges one-way or reserved PRs.
    The writer's officer merges the rest with the coordinator's approval into the feature branch
-   or on the coordinator's turn into master (R26, R27). The change is Done once hosted CI is green
+   or on the coordinator's turn into the default branch (R26, R27). The change is Done once hosted CI is green
    on the merge SHA and, for source DYTEST covers, DYTEST has a green receipt on the merge tree (R18).
-3. **Inquisition** - held by a ticket captain with its inquisition-captain resource, on the ticket
-   the coordinator opens (N5, H5). The captain draws a feature map from the landed work, and
-   reviewers run the Read, Break and Drive lenses on each slice, each lens by its own reviewer,
-   Break proving with its own tests and Drive through the project's verification skill (N5;
-   DYD-1082 1bc04dce change 5). At the verdict, each blocker becomes a `Bug`, shoulds are
-   registered, and nits go on the round's nit ticket (S9, S11). Rounds repeat from zero until one
-   finds no blocker and no should
+3. **Inquisition** - the coordinator opens a Review under the landing. The root captain draws
+   a fresh map of small slices, including seams. Even for a single group, a group captain
+   sends separate reviewers in order for Read, Break and Drive. Prose gets Read alone.
+   The root combines sightings, rules on nits and files Bugs for blockers and shoulds.
+   A writer delivers the record. Rounds repeat from zero until one finds no blocker and no should
    ([DR 059](../project/decisions/059-inquisition-rebuilt-area-map-three-phases-rounds-until-clean.md), N5).
    It catches what got through; it never proves zero defects.
 4. **Landing** - the only merge review left: a Merge-confidence council on the landing candidate,
@@ -124,8 +122,8 @@ on the record. Fixes are deferred, never dropped
 ([DR 058](../project/decisions/058-review-severities-blocker-should-nit.md)).
 
 A reviewer is non-authoring: its commission and method produce
-verdicts, findings or source passages, never candidate edits. A reviewer on the Break lens commits
-only proof tests, to a proof branch that never merges. This is a methodological boundary, not
+verdicts, findings or source passages, never candidate edits. In an inquisition, the Break reviewer
+commits only proof tests to a proof branch that never merges. This is a methodological boundary, not
 a claim that every host enforces a read-only filesystem. The portable floor is a fresh commission,
 an isolated pinned candidate and an independent review; a native sandbox request strengthens that
 floor only when a live check establishes its enforcement.

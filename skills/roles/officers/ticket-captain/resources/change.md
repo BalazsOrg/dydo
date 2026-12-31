@@ -38,7 +38,7 @@ On a mismatch, change nothing. Record it on your ticket and end with `handed bac
 - **A failed review.** Fix every blocker from that round. Set its Bug In Progress when you start, and Done once your proof ran on the fixed head. Each fix commit carries its Bug's key. If a fix needs a change outside your ticket, leave that Bug open and end with `handed back <KEY>: <Bug's key>, outside my ticket`.
 - **Shoulds.** Only blockers hold up the merge. You may fix a should now if it's quick, cheap and fits the change. Consider whether later work will resolve it or let you fix several related issues together.
 - **A disputed severity.** Check the finding against its source. If you disagree, leave it unfixed, write your evidence on the Bug and take it to `/council` by Judge. Your officer records the ruling.
-- **A merge conflict.** Resolve it by `/implement`'s Conflict and record each hunk's intent on your ticket.
+- **A merge conflict.** Resolve it by `/implement`'s Conflict and record both sides' intent and how you resolved each hunk on your ticket.
 - **A failed gate.** Diagnose and repair the failure the change caused.
 
 Then make the change mergeable again.

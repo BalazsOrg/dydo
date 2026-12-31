@@ -55,12 +55,12 @@ Each source line below orders no step of a captain's run, or is carried by a par
 | H21, C21 | The work never stops for usage, and no usage limit goes to him: the model has no usage limits. |
 | H24 | A question to him names what each DR says: a question's content (IQ15). |
 | L1, L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L12, L13 | The law: its axioms, principles, case law, slugs, layout and gardening authority. A call above a captain's job goes up as a Question (IQ9); the law's content is not a step. |
-| L16, L17 | Which reviews convene a council of seats: how many seats a round has, inside the round (SP19). |
+| L16, L17 | A heavy PR's Review is a council, the landing merge review a Merge-confidence council. This happens inside the round (SP19). |
 | T1, T2, T3, T4, T5, T6, T7, T8, T9, T10, T11, T13, T14, T15, T16, T17, T19, T20, T21, T22 | What tests are for, the gate set and the file token limit: the content of the gates a ticket runs. RM14 carries the gates' result. |
 | T12 | No ticket or merge waits on mutation: nothing in the run waits on it, so the model has nothing to draw. |
 | D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12 | Descriptive docs and the glossary: content. |
 | Y1, Y2, Y3, Y5, Y6, Y7, Y8 | DYTEST's repo, readiness and CI app. Y4 is in RM14 and Y9 in RM18. |
-| N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12, N13, N14, N15 | The landing and the release: the landing's own machine, not a captain's run. |
+| N1, N2, N3, N4, N5, N6, N7, N8, N9, N10, N11, N12, N13, N14, N15 | The landing and the release. N5 and N12 give the Inquisition method inside the Review (SP2, SP19). |
 | C1, W6, W11 | The order of truth, and his ruling that the page the key ideas came from was temporary: how agents rank records, not a step. |
 | C17, W12 | "Mechanical": a quality of the process as a whole. Its "who sees what" is `positions.md`'s, checked by reading. |
 | C18 | Each agent gets only the skills its position needs: `positions.md` says what, and it is checked by reading. Its dispatch step is SP3. |
@@ -84,7 +84,7 @@ Each source line below orders no step of a captain's run, or is carried by a par
 1. **A splitter's own small change.** R16 lets a captain that splits author a change too small to need its own review, and G11 records it as a leaf step with no Implement hop. His later words say a captain that splits only orchestrates (C5): `AGENTS.md` as he accepted it (K34), with "or you just orchestrate and leave the writing to others completely" (DYD-1295 DECIDED). His later words win: SP1.
 2. **Revert of a one-way change.** R22 has a real red after a merge reverted at once. G12 limits revert to two-way changes, and R27 gives a one-way PR a recovery plan. Read together: a real red on a two-way merge is reverted (RM18), and one on a one-way merge follows its recovery plan, then a repair and a rule (RM27, with R30); RM19 holds the limit.
 3. **A Question's stages.** An agent ruled at DYD-1454 that the stages draw nothing, reading the simple chart as the whole process. His later words (W1) make the twin hold all the logic, and H16, H23 and L18 give the stages: IQ13 to IQ22 stand.
-4. **One more round, the checkpoint, the cheap mend.** An envoy read them out of the process (DYD-1440 `83827d42`, withdrawn the same day); W1 puts them back: RM5, RM10, RM11, RM13.
+4. **One more round, the checkpoint, the cheap mend.** An envoy read them out of the process (DYD-1440 `83827d42`, withdrawn the same day); W1 puts them back: RM5, RM10, RM11, RM13. The wording approved on 12 December (DYD-1619, `ebbc4dc4`) clarifies R10. Count FAILs, so a PASS can put the checkpoint on a later Review.
 5. **Who opens a Question.** The approved chart's comment says only that a call becomes a Question. H16 has the receiving officer open the Question for a need passed up. Balazs's later ruling on DYD-1554 (2026-11-29) keeps that for a level-0 captain only: a captain at level 1 or more opens its own Question under its ticket, and a receiving officer opens one under the level-0 raiser's ticket (IQ9, SP13, RM6). A research Question's captain also opens its own council or his-call child (IQ15, H23).
 6. **A flake.** Grilling C (its section C6) had a Bug filed for a flaky gate. R22 and Y9, later, count it as a DYTEST result and make a ticket only when it repeats: RM18.
 7. **A fix between every two rounds, and one more round after a PASS.** R8 says both. Grilling B (its section B6) gives the first its reason: "Never re-review an unfixed version." Read together, the fix comes between a round with a blocker and the next round, and the one more round after a PASS has nothing to fix: RM4, RM5. Found at review r2.

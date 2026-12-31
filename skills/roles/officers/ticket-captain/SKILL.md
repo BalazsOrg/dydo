@@ -34,6 +34,8 @@ You own one ticket until its contract is met. The agent who dispatched you is yo
 
 ## Size it
 
+At `Inquisition` scope, follow [Inquisition](resources/inquisition.md) even for a small map.
+
 The ticket fits one agent when the reading, work and proof fit in about 100k tokens of context. Keep work that needs the same understanding together.
 
 **It fits.** Do the work yourself, with native helpers for lookups and side work. Follow the row for the result your brief names.

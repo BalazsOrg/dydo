@@ -42,14 +42,14 @@ type: reference
 - A change's review is a Review ticket beside it, under the same parent and never under the change, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
 - A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
 - At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and the next round is a new Review, opened only once every blocker Bug of the round is Done.
-- A change is Done only when merged. No ticket stands for a merge. Only the user merges one-way or reserved PRs. The writer's officer runs `dydo merge` for the rest, with the coordinator's approval into `feature/*` or on the coordinator's turn into master.
+- A change is Done only when merged. No ticket stands for a merge. Only the user merges one-way or reserved PRs. The writer's officer runs `dydo merge` for the rest, with the coordinator's approval into `feature/*` or on the coordinator's turn into the default branch.
 - The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
 
 ## Communication and evidence
 
 - The verdict lives on the Review ticket: PASS or FAIL, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict; the parent gets no copy, and `dydo survey board` shows the latest verdict on its row.
-- The round-3 checkpoint is one line on the Review: `checkpoint: one more round, because …` or `escalated: …`.
+- On the Review that gave the third FAIL, write one line, either `checkpoint: one more round, because …` or `escalated: …`.
 - A nit is one line on its record; an inquisition round's nits go on that round's nit ticket.
 
 ## Shoulds

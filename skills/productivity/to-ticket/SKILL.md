@@ -138,7 +138,7 @@ Name missing support and any active gates needing explicit reconciliation.
 
 ## Base branch
 
-The branch it starts from: the Project's feature branch, or `main` for an atomic ticket.
+The branch it starts from: the Project's feature branch, or the default branch for an atomic ticket.
 
 </ticket-template>
 

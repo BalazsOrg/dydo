@@ -26,5 +26,6 @@ ticket tree without a Project, he invokes `to-spec` instead.
    spec as a Linear document on the Project and links it from the main spec. Until recipients can
    reach it, record the anchor as unresolved. An atomic outcome stays in its eventual ticket.
    Done when any shared anchor is reachable and linked, with unresolved intent explicit.
-4. Return the Project link and the next step: the user breaks it into tickets with `to-ticket`, or
-   starts its coordinator, himself or through the chief of staff. Done when the recorded Project can be read without this conversation.
+4. Return the Project link. The user starts with a Wayfinding ticket or breaks the plan into tickets
+   with `to-ticket`. Once the first work is planned, he or the chief of staff starts the coordinator.
+   Done when the recorded Project can be read without this conversation.

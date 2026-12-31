@@ -12,13 +12,13 @@ type: guide
 - No self-review. An agent never reviews its own work or rules on findings about it: its own context biases it, and a fresh context catches what it can't. A leaf's evidence check is a fresh seat the officer sends. Each level checks for itself, never taking a lower level's verdict as its proof. A captain authors only a change too small to need its own review; the review above covers it.
 - One writer per worktree, and commits touch owned paths only.
 - Every commit a writer makes on a ticket branch is named `<KEY>: <what>`, a fix commit carrying the key of the Bug it fixes, and is kept unsquashed; a merge commit keeps the subject `dydo merge` or Git gives it. Merges are merge commits only, never squash or rebase.
-- A ticket branch is `<KEY>-<slug>` off its feature branch, or off main for an atomic ticket, so Linear attaches the branch and PR; its branch, base SHA and worktree path are on the ticket before the first edit.
+- A ticket branch is `<KEY>-<slug>` off its feature branch, or off the default branch for an atomic ticket, so Linear attaches the branch and PR; its branch, base SHA and worktree path are on the ticket before the first edit.
 
 ## Branches
 
-- The coordinator opens `feature/<project-slug>` from main before the first ticket branch.
+- The coordinator opens `feature/<project-slug>` from the default branch before the first ticket branch.
 - Only the user merges a one-way or reserved PR on any branch. For other two-way feature merges, the coordinator approves and the writer's officer merges.
-- The landing candidate is the feature branch with master merged in: the exact tree master gets.
+- The landing candidate is the feature branch with the current default branch merged in, the exact tree to land.
 
 ## Delivery scale and evidence
 
@@ -49,9 +49,9 @@ type: guide
 - A merged change is Done when hosted CI is green on the merge SHA and, for source DYTEST covers, DYTEST holds a green receipt on the merge tree; no ticket stands for the merge.
 - Rerun a red gate once on the merge SHA. Green means a flake. If the merge caused a repeatable failure, the writer's officer files a CI finding. For a two-way change, the officer reverts at once and records `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan.
 - After a revert, the writer repairs the change on the ticket branch. Restore the original change with its repair, get fresh review and land both on the same target. Follow the commands `dydo merge` prints, explained under Reverted work in [the delivery commands](../reference/dydo-commands-delivery.md#dydo-merge).
-- A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard).
-- The writer's officer merges an unreserved two-way PR into master AFK once it has a PASS on the head or an ancestor, gates green on the combined tree with current master, CI green, and a body declaring it two-way.
-- Main-bound merges land one at a time, paced by the coordinator; each re-checks against current master just before landing, and a PR forced to re-sync a third time is held while the coordinator sequences the colliding work.
+- A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards the default branch (CI, branch protection, release workflows, the guard).
+- The writer's officer merges an unreserved two-way PR into the default branch (`master` or `main`) AFK once it has a PASS on the head or an ancestor, gates green on the combined tree with its current tip, CI green, and a body declaring it two-way.
+- The coordinator paces merges into the default branch one at a time. Recheck its tip just before landing. Hold a PR forced to re-sync a third time while the coordinator sequences the colliding work.
 
 ## Cleanup
 

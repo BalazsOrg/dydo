@@ -14,7 +14,7 @@ Open each Review beside the part. [Brief](brief.md) a fresh independent reviewer
 
 Return the part and its blocker Bugs to the writer. Replace the writer if its context is full or the approach was wrong.
 
-**Third FAIL.** Compare new evidence with prior blockers. Reassess if stalled. Record one line on the third Review before round four.
+**Third FAIL.** Compare new evidence with prior blockers. Reassess if stalled. Record one line on the Review that gave the third FAIL, whatever its round number.
 
 - `checkpoint: one more round, because …` for progress.
 - `escalated: …` only for a fundamental problem, a new requirement or a decision reserved for the user.

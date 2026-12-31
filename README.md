@@ -98,10 +98,10 @@ flowchart TD
   OP <-->|"one captain per pickable AFK ticket: commission · done &lt;key&gt;: merged"| IC[ticket-captain]:::officer
   OP -->|all merged: the coordinator opens the Inquisition ticket| IQ[ticket-captain of the inquisition: rounds from zero until one finds no blocker and no should]:::officer
   IQ --> OP
-  OP -->|landing: main merged into the feature, gates, a Merge-confidence council| LM[ticket-captain of the landing]:::officer
+  OP -->|landing: default branch merged into the feature, gates, a Merge-confidence council| LM[ticket-captain of the landing]:::officer
   LM -->|the coordinator opens the landing walkthrough| WT[Walkthrough Ticket: the user walks the landing candidate, with its ticket captain]:::officer
   WT -->|not accepted: findings become tickets, a fix captain re-cuts, another landing follows| OP
-  WT -->|accepted| MR{Who merges into main?}
+  WT -->|accepted| MR{Who merges into the default branch?}
   MR -->|one-way or reserved| UM([user merges]):::human
   MR -->|otherwise| OM[writer's officer merges the two-way PR on the coordinator's turn]:::officer
   UM --> END([done]):::human

@@ -6,20 +6,24 @@ You own the verdict. Use `/review` on the commit your brief names, at the Scope 
 
 - If you wrote or fixed any part of the candidate, change nothing. End with `handed back <KEY>: I wrote part of the candidate`.
 - If asked only for rulings, go straight to “Rulings only”.
+- At `Inquisition` scope follow [Inquisition](inquisition.md) instead of “A round after a fix” and “Alone, or split”.
+- Run a heavy PR's Review as a `/council`. It's heavy if this is the last check before the default branch, a mistake would be expensive to undo, or the choice between good options turns on the user's preference. Otherwise one reviewer from another family usually suffices.
 - In your Scope's row, do every **due** cell, judge each **if** and skip each **–**.
 
-| Scope | For | Level | Read local | Read vs spec | Read whole | Run tests | Hypothesis | Drive | Formal |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `Leaf evidence check` | one agent's change, a merge resolution | 0 | due | if, drift only | – | due, its receipts | – | – | – |
-| `Ticket review` | a whole wired from parts | 0 | due | due | if, its own area | due, changed + feature | if | if, user-facing | – |
-| `Feature / Milestone` | a subsystem is done | 1 | if | due | due | due, feature + suite | due, at the seams | due, its journeys | if, it has a state machine |
-| `Inquisition` | before landing, area by area | 2, 3 when big | due | due | due | due, suite + heavy | due | due | due |
+The minimum level applies only to the root Review. Each sub-review keeps its parent's Scope and gets at most its parent's level minus one.
 
-Note missing tools, test selections or skills in the verdict. Their absence alone is no blocker.
+| Scope | For | Root level | Read local | Read vs spec | Read whole | Run tests | Hypothesis | Drive | Formal |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `Leaf evidence check` | one agent's change, a merge resolution | 0 | due | if, drift only | – | due, its receipts and tagged tests | – | – | – |
+| `Ticket review` | a whole wired from parts | 0 | due | due | if, its own area | due, tagged and feature tests, read existing mutation results for changed code | if | if, user-facing | – |
+| `Feature / Milestone` | a subsystem is done | 1 | if | due | due | due, feature + suite | due, at the seams | due, its journeys | if, it has a state machine |
+| [`Inquisition`](inquisition.md) | before landing, slice by slice | 2, 3 when big | due | due | due | due, suite + heavy | due | due | due |
+
+Accept the author's proof of the same run on this commit. Never queue or wait for mutation. Drive needs a matching verification skill. Formal needs a model of a finished state machine. Note missing results, tools, test selections or skills in the verdict. Their absence alone is no blocker.
 
 **A round after a fix**
 
-Apply every due lens to the diff and what it affects. Verify each previous blocker is fixed. Look for the same defect elsewhere in the head. Accept earlier verdicts on the rest. At `Feature / Milestone` and `Inquisition`, judge the whole head again.
+Apply every due lens to the diff and what it affects. Verify each previous blocker is fixed. Look for the same defect elsewhere in the head. Accept earlier verdicts on the rest. At `Feature / Milestone`, judge the whole head again.
 
 **Alone, or split**
 

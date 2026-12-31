@@ -89,12 +89,12 @@ stateDiagram-v2
   %% FAIL means at least one blocker (R11), and a blocker is fixed now (DYD-1372, W9). R8, R9
   %% There is no Fix ticket (DYD-1621): the ticket goes back to In Progress, and each blocker Bug is set In Progress,
   %% fixed and closed Done, by default by the thread that wrote the change (S9).
-  %% A blocker that needs Balazs becomes a Question its Bug waits on (S10, H16). At round 3 the checkpoint decides (R10).
+  %% A blocker that needs Balazs becomes a Question its Bug waits on (S10, H16). The third FAIL triggers the checkpoint (RM10).
   InReview --> Fixing: the verdict is FAIL, so each blocker becomes a Bug under the ticket
   %% PASS means no blocker. A should becomes a ticket that waits; a nit gets a ruling. One more round may be
   %% ordered once (R8), and a cheap should is mended first (S17). DYD-1372 (W9), R11
   InReview --> Merging: the verdict is PASS
-  %% A blocker that is fundamental or a new requirement goes up at once, and at round 3 through the checkpoint. R9, R10
+  %% A blocker that is fundamental or a new requirement goes up at once, and on the third FAIL through the checkpoint. R9, R10
   %% A need for Balazs in the same verdict still becomes a Question, which the re-plan waits on. S10, H16
   InReview --> HandedBack: a blocker cannot be fixed inside this ticket, so it goes to its officer
 
@@ -105,7 +105,7 @@ stateDiagram-v2
   %% A blocker Bug comes back undone, or the repair cannot be done inside the ticket; the captain passes it on. H2
   Fixing --> HandedBack: a fix comes back undone, so it goes to its officer
 
-  %% Inside the merge: the gates, CI, the route RM14 gives, the coordinator's turn into master (RM24), the re-check against master just before landing
+  %% Inside the merge: the gates, CI, the route RM14 gives, the coordinator's turn into the default branch (RM24), the re-check against its tip just before landing
   %% and the re-sync, the landing, the rerun of a red gate. R20 to R31
   %% The ticket is done when its contract is met. K34 (DYD-1295), R20, R22, S6
   Merging --> Done: the merge is in and its gates are green, so it closes the ticket

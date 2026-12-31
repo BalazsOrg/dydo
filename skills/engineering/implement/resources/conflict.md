@@ -1,6 +1,6 @@
 # Conflict
 
-**Done when** you've recorded both sides' intent hunk by hunk and proved the merge preserves it.
+**Done when** you've recorded both sides' intent and your resolution for each hunk, and proved the merge preserves that intent.
 
 **Ways to get there**
 

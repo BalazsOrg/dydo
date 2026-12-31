@@ -26,7 +26,7 @@ You never author: captains do.
 
 ## 2. Keep the lanes full
 
-1. Open `feature/<project-slug>` from main before the first ticket branch.
+1. Open `feature/<project-slug>` from the default branch before the first ticket branch.
 1. At startup, on every wake and tick, reconcile the [HITL turn](resources/envoy-turn.md) across the Project before picking work. A pending turn blocks only new envoys.
 1. Before filling lanes, check Project tickets and side work for unfinished wakes, unresolved findings (even after delivery), pending handoffs, held returns and unfinished recovery, even in Todo without a survey finding. Skip normal pickup for these.
 1. Reconcile these by “One dispatcher” in `/wayfinder`. Handle held returns before ordinary handbacks, including after release. Follow [Recover a ticket](resources/recover-a-ticket.md) for unfinished recovery.
@@ -101,20 +101,20 @@ Resources:
 
 1. You approve two-way feature merges. The writer's officer merges by [A writer's handoff](resources/writer-handoff.md). Only the user merges one-way or reserved PRs.
 1. When he decides a guard-path addition or removal, open a ticket carrying his decision for a captain to edit `dydo.json`; its PR is one-way.
-1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy that feature SHA as the intended tree. Prefer master when it matches. Honour an explicit feature pin. A skip lets that Milestone proceed.
+1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy that feature SHA as the intended tree. Prefer the default branch when it matches. Honour an explicit feature pin. A skip lets that Milestone proceed.
 1. Open a ticket for each mistake found after landing and put a captain on it.
 1. Check open shoulds before each inquisition round and at landing. A should can outlive its parent. Any open should in the Project blocks landing, even one found after review. Recheck immediately before landing.
 1. Account for each should as Done, Canceled with a reason, or, only on his call, moved to another Project.
-1. Give main-bound merges their turn one at a time by blocking relations, then oldest ready PR first. On that turn the writer's officer follows “Land and close” in [A writer's handoff](resources/writer-handoff.md). The Project landing also requires the gates below.
-1. Once every delivery ticket is merged, open the root Review at Inquisition scope, under the landing, for a fresh captain.
+1. Give merges into the default branch their turn one at a time by blocking relations, then oldest ready PR first. On that turn the writer's officer follows “Land and close” in [A writer's handoff](resources/writer-handoff.md). The Project landing also requires the gates below.
+1. Once every delivery ticket is merged, open the root Review at Inquisition scope under the landing for a fresh captain. Only the first round waits in Backlog for the user to move it to Todo. Pass the captain's staffing choice to the next envoy as an FYI.
 1. The Project lands only after an inquisition round that finds no blocker and no should.
 1. If mutation testing ran, post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
-1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with current master merged in, the exact tree master would get.
-1. Open the landing merge review only once every should is closed. Mutation testing is optional.
+1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with the current default branch merged in, the exact tree to land.
+1. Once every should is closed, open the landing merge review as a Merge-confidence `/council`. Mutation testing is optional.
 1. Only after PASS for that candidate, [prepare the existing landing Walkthrough](resources/landing-walkthrough.md), including after restart or an interrupted tour. Queue it by “4. Route out every judgement” only when eligible.
 1. Before dispatch and immediately before merging, verify the reviewed head is current and the proposed merge still yields the reviewed tree. On drift, stop and put the new candidate through review, Walkthrough and acceptance again.
-1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with the security lens first after a security hole; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
-1. If he does not accept the landing Walkthrough and has findings, commission the captain of the first finding's Bug to re-cut the feature branch from main before anyone starts those fixes. Once the fixes merge, repeat the landing merge review and Walkthrough.
+1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with every lens checking the security fix first; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.
+1. If he does not accept the landing Walkthrough and has findings, commission the captain of the first finding's Bug to re-cut the feature branch from the default branch before anyone starts those fixes. Once the fixes merge, repeat the landing merge review and Walkthrough.
 1. On restart and immediately before merging, re-read the existing Walkthrough ticket. Require one current comment binding his explicit acceptance in his words to the exact head SHA, tree ID and matching merge-review PASS link. Verify the PASS itself.
 1. Stop on missing, ambiguous or superseded evidence. A skip, silence or no findings cannot accept a landing. Never combine an earlier verdict with later pins.
 1. On its turn the accepted candidate lands by “Land and close”.

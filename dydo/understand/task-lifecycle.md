@@ -80,7 +80,7 @@ In short:
   a writer captain (usually the one that wrote the change) fixes them, each Bug closing Done when
   fixed, and a fresh round, a new Review ticket, follows that judges the fix at full lenses and, for each blocker, every other place
   in the head where the same problem can occur (R8, S9, as amended by DYD-1633).
-- After round 3 comes a checkpoint, not a stop: by default one more round (R10).
+- The third FAIL triggers a checkpoint. By default, allow one more round (R10).
 - A feature merge needs a PASS on the change and has no separate review or ticket.
   It holds when hosted CI is green on the merge SHA and, for source the project has DYTEST cover,
   DYTEST has a green receipt on the merge tree (R18).
@@ -121,7 +121,7 @@ turns its findings into tickets in the same Project, and another landing follows
 
 Only the user merges one-way or reserved PRs on any branch (R27).
 For other two-way PRs the writer's officer merges once the evidence is complete, with the
-coordinator's approval into the feature branch or on the coordinator's turn into main (R26, R29).
+coordinator's approval into the feature branch or on the coordinator's turn into the default branch (R26, R29).
 
 The [workspace standard](../reference/linear-workspace-standard.md) owns the Type/Mode and priority rules.
 

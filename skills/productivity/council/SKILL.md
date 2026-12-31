@@ -1,6 +1,6 @@
 ---
 name: council
-description: Fresh judges from different model families each weigh one question alone, debate it and reach a verdict. Use to decide a call you doubt, prepare a call with trade-offs for the user, judge a disputed ruling, or score and hill-climb what no deterministic check can measure.
+description: Fresh judges from different model families each weigh one question alone, debate it and reach a verdict. Use for heavy PRs, landing merge reviews, hill-climbs, hard calls and disputed rulings.
 ---
 
 # Council
@@ -11,12 +11,12 @@ A council buys independence. Each family has its own biases, and even one model 
 
 **Your job**
 
-Read your job's resource before you write the case file.
+Read the instructions for your job before you write the case file.
 
-- A call that is yours, where you doubt it has one correct answer: [Decide](resources/decide.md).
-- A call the user makes, prepared so the user's decision is simpler: [Prepare](resources/prepare.md).
-- A ruling one side disputes, such as a rejected claim that a mutant is equivalent: [Judge](resources/judge.md).
-- Something no deterministic check can measure, such as how a page looks, to score it or to climb toward a better version: [Score](resources/score.md).
+- **Review.** For a heavy PR, each judge reads the same candidate by `/review` with the same proof. The Review captain rules on the findings by [Verdict](../../roles/officers/ticket-captain/resources/verdict.md).
+- **Merge confidence.** The landing merge review is a Review council on the pinned landing candidate.
+- **Evaluate.** [Score](resources/score.md) what no deterministic check can measure, such as how a page looks, once or in a hill-climb.
+- **Judge.** For a hard call, [Decide](resources/decide.md) if it's yours or [Prepare](resources/prepare.md) it for the user. For a disputed ruling, follow [Judge](resources/judge.md).
 
 **The judges**
 

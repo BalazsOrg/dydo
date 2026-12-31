@@ -41,8 +41,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
   worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
 - **Council** - a mode of operation, the `council` skill: fresh judges from different model families,
-  holding no tickets, each weigh one question alone, debate it and reach a verdict. It decides a call,
-  prepares one for the user, judges a disputed ruling or scores what no check can. The captain who
+  holding no tickets, each weigh one question alone, debate it and reach a verdict. It reviews a heavy PR or the landing,
+  scores what no check can, decides or prepares a call, or judges a disputed ruling. The captain who
   convenes it owns the result and writes it on its own ticket. A Question at stage `council`, Mode
   AFK, is one whose captain convenes it (L16, L23, H23; DYD-1195 ea16ea28; DYD-1649).
 - **Tribunal** - a council on a hard call, by the `council` skill's Decide and Prepare (L18, L23). Its members are two judges from different
@@ -134,12 +134,11 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Merge review** - kept only at the landing, as a Merge-confidence council on the landing
   candidate before the user's walkthrough (R20, L16, N6). A merge into the feature branch has none;
   the combined gates on the merge SHA and hosted CI prove it (R18).
-- **Inquisition** - review at the landing level, held by a ticket captain with its
-  inquisition-captain resource: the landed work cut by feature and staffed with reviewers (N5;
-  DYD-1082 1bc04dce change 5). Its captain conducts and never hunts: it draws the feature map, has
-  each lens run on every slice by its own reviewer, and triages each finding by severity. Its record
-  is written by a captain it dispatches (N12). Rounds repeat from zero until one finds no blocker and no
-  should (N5, DR 059).
+- **Inquisition** - a Review before landing, run by the ticket captain's `resources/inquisition.md`.
+  The root draws the map, conducts the round and rules on findings. Even for a small map,
+  a group captain sends a separate reviewer for each applicable lens on each slice.
+  A writer delivers the record. Rounds repeat from zero until one finds no blocker and no
+  should (N5, N12, DR 059).
 - **Round** - one Inquisition, started from zero with a fresh feature map, never a recheck of an
   earlier round's findings; each round has its own Bugs and nit ticket.
 - **Slice** - one small piece of the feature map: a feature, or a seam where features meet (N5).
@@ -150,21 +149,20 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   decides hypotheses with its own proof tests on a proof branch; **Drive** runs the slice's
   journeys through the project's verification skill. A prose slice gets Read only (N12). "Phase"
   names only a role spine's job phases (K9).
-- **Findings register** - `inquisition-register.md` at the root of the audit branch: one row per
+- **Findings register** - the round's record on the audit branch, one row per
   finding with its severity, proof, sightings and disposition, pushed after every return.
 - **Sighting** - a further place and proof of a finding already in the register; the same bug seen
   twice is one finding with two sightings.
 - **Verification gap** - something a user can do that the project's verification skill cannot;
-  Drive files it as a should, owned by `maintain-verification-skill`.
+  Drive reports it and the root files it as a should for `maintain-verification-skill`.
 - **Patch lane** - a proven, well-defined blocker or should whose fix the inquisition prepares
   mid-round on its Bug's own branch, reviewed once in the Bug's chain. The Bug stays assigned to
-  the inquisition's captain until the patch is attached, then becomes pickable.
-- **Nit ticket** - the one `Feature` per round that holds the round's nits, held by the map holder
-  and linked to its Inquisition; a nit needs no proof, a reviewer rules each one, and the Project's
+  the root captain until the patch is attached or its absence explained, then becomes pickable.
+- **Nit ticket** - one ticket per round, linked to its Inquisition. A nit needs no proof.
+  The root rules on each one, and the Project's
   final walkthrough brings the user the rulings already made.
-- **Group Sub-ticket** - up to about 10 slices of a feature map above about 10, held by a
-  sub-captain; the root captain stitches the groups' results and keeps the seams between groups as
-  slices of its own (N5).
+- **Group Sub-ticket** - a sub-review at Inquisition scope for about ten slices or fewer.
+  The root gives the seams between groups their own sub-review and combines the results (N5).
 - **Wiring** - combining parts that have passed their own checks into one change.
   Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
 - **Merge** - a change is Done only when merged. After a PASS, only the user merges one-way or reserved PRs.
