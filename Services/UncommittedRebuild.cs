@@ -65,15 +65,20 @@ internal sealed class UncommittedRebuild(string entry, UncommittedManifest manif
     // QUIRK(Git): a required filter that cannot run ends the whole checkout.
     private void CheckOut()
     {
-        var checkedOut = Run("checkout-index", "--all", "--quiet");
+        // Keep collision diagnostics even if a required filter fails later in the same checkout.
+        var checkedOut = GitRunner.RunIsolated(path, new Dictionary<string, string>(location) { ["LC_ALL"] = "C" }, "checkout-index", "--all");
         if (checkedOut.Ok)
             return;
         var filters = Run("config", "--name-only", "-z", "--get-regexp", @"^filter\..*\.(smudge|process|required)$");
-        if (filters.Entries.Length == 0)
+        var names = filters.Entries.Select(key => key["filter.".Length..key.LastIndexOf('.')]);
+        var failure = checkedOut.Error.Split('\n')[^1];
+        if (checkedOut.ExitCode != 128 || checkedOut.Error.Contains(" already exists, no checkout", StringComparison.Ordinal)
+            || !failure.StartsWith("fatal: ", StringComparison.Ordinal) || !filters.Ok
+            || !names.Any(name => name.Length > 0 && failure.EndsWith($": smudge filter {name} failed", StringComparison.Ordinal)))
             throw new InvalidDataException($"git could not write the entry's files: {checkedOut.Error}");
         var off = filters.Entries.Distinct().SelectMany(key => new[] { "-c", key + (key.EndsWith(".required", StringComparison.Ordinal) ? "=false" : "=") });
         Git([.. off, "checkout-index", "--all", "--force", "--quiet"]);
-        FilterFailure = checkedOut.Error.Split('\n')[0];
+        FilterFailure = failure;
     }
 
     private void Staged(string start)
