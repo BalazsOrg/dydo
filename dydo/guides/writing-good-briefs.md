@@ -30,8 +30,8 @@ Every implementation ticket carries five fields. They are the contract; the rest
 What the ticket deliberately does **not** carry is the route. Pre-writing it ages badly and buys
 nothing: the implementing agent reads the code you were guessing about. The Ticket Captain writes the
 compact acceptance contract just in time, and the route stays the writer's - the two planning
-resolutions are in the [Linear Ticket Lifecycle](../understand/task-lifecycle.md). The Captain buys a
-`spec` review of the contract before any code only for one risk it records in the contract.
+resolutions are in the [Linear Ticket Lifecycle](../understand/task-lifecycle.md). Contracts get no
+review loop. If the risk warrants it, the captain can give a spec one scout pass for Questions only.
 
 Owned paths do double duty. They are the brief's scope and the isolation that lets tickets run in
 parallel, so two tickets in flight together own disjoint files or say plainly that they are serial. The
@@ -59,15 +59,10 @@ a product decision to finish, the brief is not ready.
 
 ## What comes back
 
-The verdict is a fresh reviewer's **review block**, in the one-line form of the
-[Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence),
-and PASS means no blocker; its should and nit findings are deferred, never dropped.
-
-Every reviewer brief names rubric, `Contract: <KEY> description as of <Linear updatedAt>`,
-Candidate SHA and Base SHA, plus the writer's `IMPLEMENTED` line where a writer produced the
-candidate (not a pre-code spec review). Write the brief so every field of the block can be filled from it. Gates that are not commands cannot
-be rerun; an outcome with no observable form cannot be judged; a candidate with no owned paths has no
-boundary to be judged against.
+The writer returns `ready <KEY>: <head SHA>` and records proof on the ticket. For the reviewer
+brief, use the verdict row in `skills/roles/officers/ticket-captain/resources/brief.md`.
+The fresh reviewer records the [verdict](../reference/linear-workspace-standard.md#communication-and-evidence)
+on the Review ticket. PASS means no blocker.
 
 ## The escape hatch
 
@@ -83,7 +78,7 @@ what it does not settle. An assumption buried inside an outcome reads as settled
 ## What does not belong
 
 - **"As discussed."** The receiving agent was not there. Neither was the reviewer.
-- **A model, a host, or a permission.** Runtime configuration owns those. State the capability,
+- **A runtime setting.** State the capability,
   independence and evidence the work requires, and escalate a runtime limitation instead of freezing a
   workaround into a durable brief.
 - **A copy of durable knowledge.** Link the Decision Record, plan or guide at its exact commit. Nothing

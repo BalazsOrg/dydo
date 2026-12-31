@@ -162,7 +162,10 @@ to either keeps the other in line.
 
 ### Test Parallelism
 
-xUnit assembly-wide parallelism is disabled in `DynaDocs.Tests`. Several code paths under test mutate process-global state - `Console.Out`/`Console.Error` capture, `ProcessUtils.IsProcessRunningOverride`, the working directory - so per-class isolation is not sufficient; running classes in parallel produces flakes that even an honest coverage report cannot see. The cost is roughly 50s of sequential overhead on a ~3:13 baseline, which we accept. If a single class genuinely benefits from internal parallelism, mark it with `[Collection(...)]` and opt that collection back in explicitly - but first verify it touches none of the shared statics above.
+xUnit runs `DynaDocs.Tests` serially because tests share process-wide state, including console
+capture, `ProcessUtils.IsProcessRunningOverride` and the working directory. A collection cannot
+override the assembly setting. For parallel runs, isolate the tests in separate processes with
+independent working directories and output paths.
 
 ```csharp
 // DynaDocs.Tests/AssemblyInfo.cs

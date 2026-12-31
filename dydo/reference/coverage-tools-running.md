@@ -199,23 +199,24 @@ document stands in for a run.
 
 `dytest.profile.json` at the repository root is dydo's own DYTEST profile (`dytest.profile/v1`),
 read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
-holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and a gate block that
-lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
-tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
-`dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
-only the tests of the features `dydo.test` and `dydo.merge` are owned. The rest of the suite still runs through
-`run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
+holds the feature registry, the `dotnet-xunit` route over `DynaDocs.Tests` and the gate's source
+and producer mappings. The `Feature` attribute in `DynaDocs.Tests/DytestTags/` names a test's owner.
+DYTEST runs owned tests and writes evidence under the git-ignored `.dytest/`. Untagged tests
+still run through `run_tests.py`.
 
-The gate checks every test file changed since the base, whatever feature you name. It refuses one
-whose tests lack a level or a job, and it refuses a ticket id in a tag's text.
+Set `PR_TARGET` to the PR's target ref for `--base`. The gate compares HEAD with the merge base.
+The profile maps `Commands/TestCommand.cs` to `dydo.test`. Without changed maintained source, the gate exits 2
+(`evidence-missing`) before checking tags, even if the feature tests pass. Otherwise it checks
+changed test files across features. Each suite test needs exactly one level and at least one job.
+Ticket IDs in tag text are refused.
 
 On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
-any DYTEST install or version change, run `dytest gate setup-producers`:
+any DYTEST install or version change, run `dytest gate setup-producers --language csharp`.
 
 ```bash
 dotnet build DynaDocs.Tests/DynaDocs.Tests.csproj -c Debug
 dydo test --feature dydo.test
-dydo test gate --base <base> --feature dydo.test
+dydo test gate --base "$PR_TARGET" --feature dydo.test
 ```
 
 ---

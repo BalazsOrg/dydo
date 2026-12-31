@@ -23,8 +23,9 @@ dydo pr-ready --opening --body <file>  # check a body whose review is still pend
 whose explanatory doc was not updated. It defaults to local `origin/HEAD`; nothing is
 fetched. Warnings name the doc and paths and do not affect readiness.
 
-It also checks the size of every file the branch adds or changes against that target. One over the limit
-(5,000 tokens by default, counted as bytes ÷ 4) is a problem: split it, or list a file nobody writes by hand
+It also checks the size of every file the branch adds or changes against that target. Set the limit
+with `tokenLimit.tokens` in `dydo.json` (default 5,000 tokens, counted as bytes ÷ 4).
+Split an oversized file, or list a file nobody writes by hand
 in the project's ignore file, its exact path under a `#` line with the reason. That is `token-limit.ignore` at
 the project root, unless `tokenLimit.ignoreFile` in `dydo.json` names another. A skill file
 the project holds as this dydo ships it needs no entry. `dydo token-limit --base <ref>` runs the check alone.
