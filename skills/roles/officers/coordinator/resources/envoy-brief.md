@@ -1,5 +1,8 @@
 # Envoy brief
 
+The coordinator launches each authorised session with the user in its own top-level thread
+by `t3_thread_launch` at the [reserved turn](envoy-turn.md).
+
 ## Slots
 
 - The ticket, and why it needs him.
@@ -56,6 +59,7 @@ Never restate or override its method.
 |---|---|
 | Grilling | `/grilling` and `/domain-modeling` |
 | Walkthrough | `/walkthrough` |
+| Prototype | `/prototype` in its own worktree. Record the question, branch, winning commit and user's verdict on the ticket before reporting back. |
 | Wayfinding | `/wayfinder` |
 | Question at stage `research` | `/ticket-captain` and `/research` |
 | Choice needing preparation | Defer to the convening captain on its own ticket by `/council`. No separate dispatch. |

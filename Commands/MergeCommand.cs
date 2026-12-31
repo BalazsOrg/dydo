@@ -24,7 +24,7 @@ public static class MergeCommand
         var dryRunOption = new Option<bool>("--dry-run") { Description = "Run every read and check; merge nothing" };
 
         var command = new Command("merge",
-            "Merge a reviewed PR into its feature/* branch, or a two-way one into master or main as the default branch, with a merge commit");
+            "Merge a reviewed, unreserved two-way PR into feature/* or the default branch (master or main) with a merge commit");
         command.Arguments.Add(prArgument);
         command.Options.Add(headOption);
         command.Options.Add(baseOption);

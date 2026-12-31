@@ -5,7 +5,7 @@ import { read } from "./chart-words.mjs";
 import { runTlc } from "./tlc.mjs";
 import { states as shownAs, actions, standStill, mismatches, place, conditions } from "./view-map.mjs";
 
-const approvedWords = "d6b43a3ad8be64db6e95eb487e58c6723a30d29ae7c6440591ca54ee47bafdf7";
+const approvedWords = "ee83a08579bef883d9acc427283e258390fed659594eaca44b8c3c1b5752ec65";
 const approvedOr = new Set(["Leaf --> Done", "Waiting --> Done"]);
 
 const folder = fileURLToPath(new URL(".", import.meta.url));

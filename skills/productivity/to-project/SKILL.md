@@ -19,13 +19,11 @@ ticket tree without a Project, he invokes `to-spec` instead.
 2. Write the Project title, short summary and intent description under those four headings. Link
    the records and source FutureFeature when present. Done when the Project carries the intent and
    its provenance, with unresolved points still identified as unresolved.
-3. Create the Project in `Backlog`, with no tickets. The Project's own spec is its `Spec: <Project>` Linear document, which the map holder writes and refines (S14); the rest of this step covers feature specs. When shared behavior or decisions need one
-   current anchor, read `dydo/reference/feature-spec-convention.md` from the repository root. Link the
-   governing spec or one of its linked feature specs; if neither supplies the anchor, prepare a
-   feature spec from settled intent for the map holder's custody. The map holder creates a new
-   spec as a Linear document on the Project and links it from the main spec. Until recipients can
-   reach it, record the anchor as unresolved. An atomic outcome stays in its eventual ticket.
-   Done when any shared anchor is reachable and linked, with unresolved intent explicit.
+3. Create the Project in `Backlog`, with no tickets. Keep shared behavior and decisions in the
+   Project intent for the first governing Wayfinding ticket. Its captain, the map holder, writes the
+   `Spec: <Project>` Linear document and links any needed feature specs from it (S14, see
+   `dydo/reference/feature-spec-convention.md`). An atomic outcome stays in its eventual ticket.
+   Done when the Project records the shared intent and any open questions.
 4. Return the Project link. The user starts with a Wayfinding ticket or breaks the plan into tickets
    with `to-ticket`. Once the first work is planned, he or the chief of staff starts the coordinator.
    Done when the recorded Project can be read without this conversation.

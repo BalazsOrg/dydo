@@ -81,7 +81,7 @@ public static partial class InitCommand
         + "prefix_rule(\n"
         + "    pattern = [[\"dydo\", \"dydo.exe\"], \"merge\"],\n"
         + "    decision = \"allow\",\n"
-        + "    justification = \"dydo merge can land a reviewed PR into feature/* or a reviewed two-way PR into the default branch named master or main\",\n"
+        + "    justification = \"dydo merge is for a reviewed, unreserved two-way PR into feature/* or the default branch named master or main\",\n"
         + "    match = [\"dydo merge 12 --match-head-commit 0123456789abcdef0123456789abcdef01234567 --match-base-commit fedcba9876543210fedcba9876543210fedcba98\", \"dydo.exe merge 12 --match-head-commit 0123456789abcdef0123456789abcdef01234567 --match-base-commit fedcba9876543210fedcba9876543210fedcba98\"],\n"
         + "    not_match = [\"dydo init codex\"],\n"
         + ")\n";

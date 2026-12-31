@@ -182,9 +182,10 @@ The operating model is in the [Work Model](../understand/work-model.md): an idea
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
 captains on its ready tickets (H4, H5), captains own tickets, and the user acts at the gates.
 
-The writer's officer merges a change into the feature branch on a PASS. The same officer merges
-a two-way PR into main AFK once its evidence is complete and the coordinator gives it a turn.
-A one-way PR into main waits for the user to click Merge. A change is Done only after it merges:
+After a PASS on any target, only the user merges one-way or reserved PRs.
+The writer's officer merges the rest. With the evidence complete, the officer waits for the
+coordinator's approval into the feature branch or a turn into the default branch.
+A change is Done only after it merges:
 when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a green
 receipt on the merge tree.
 

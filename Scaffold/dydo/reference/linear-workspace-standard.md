@@ -28,7 +28,7 @@ type: reference
 - Every Review carries exactly one Scope label, set by whoever opens it: Leaf evidence check, Ticket review, Feature / Milestone or Inquisition. An inquisition is a Review at Inquisition scope, and its sub-tickets are Reviews. A lens is what a scope switches on, and gets no label.
 - The Mode label, AFK or HITL, says who the work waits on.
 - Severity is `blocker`, `should` or `nit`. A blocker is a problem so bad that it needs fixing now. A should is a problem that needs a fix, but the fix can wait. A nit is an observation the reviewer rules on. It may need no fix at all. For example, the reviewer may rule that a case needs no fix if no real user would hit it and it would do little harm even if one did. A hostile user is a real user. FAIL means at least one blocker.
-- A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. A should waits for its natural time: a change to the same code, a batch, or a lane that would otherwise stand idle. No planned work waits for it.
+- A fix is in proportion to its worth. A nit is fixed only when the fix costs next to nothing; no refactor or new code is spent on it. The writer may fix a quick, cheap should that fits the change, or leave it for related work, a batch or a free lane. No planned work waits for it.
 
 ## Tickets
 
@@ -42,13 +42,13 @@ type: reference
 - A change's review is a Review ticket beside it, under the same parent and never under the change, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
 - A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
 - At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and the next round is a new Review, opened only once every blocker Bug of the round is Done.
-- A change is Done only when merged. No ticket stands for a merge. Only the user merges one-way or reserved PRs. The writer's officer runs `dydo merge` for the rest, with the coordinator's approval into `feature/*` or on the coordinator's turn into the default branch.
+- A change is Done only when merged. No ticket stands for a merge. After a PASS on any target, only the user merges one-way or reserved PRs. The writer's officer merges the rest. The officer runs `dydo merge` with the coordinator's approval into `feature/*` or on the coordinator's turn into the default branch.
 - The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
 
 ## Communication and evidence
 
-- The verdict lives on the Review ticket: PASS or FAIL, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict; the parent gets no copy, and `dydo survey board` shows the latest verdict on its row.
+- Post PASS or FAIL in a top-level comment on the Review with the full candidate and base SHAs, lenses, seats and shoulds. The PR body's `## Independent review` carries only a one-line PASS naming its Review ticket, written with the verdict. The parent gets no copy. `dydo survey board` shows the latest verdict on its row.
 - On the Review that gave the third FAIL, write one line, either `checkpoint: one more round, because …` or `escalated: …`.
 - A nit is one line on its record; an inquisition round's nits go on that round's nit ticket.
 

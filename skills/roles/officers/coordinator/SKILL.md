@@ -20,9 +20,9 @@ You never author: captains do.
 ## 1. Wake up stateless
 
 1. He or the chief of staff starts or wakes you, and you wake up stateless.
-1. Read the Project from Linear, its plan included, then `dydo survey board <project>`; they, not your thread's memory, are the record.
+1. Read the Project and plan in Linear, then `dydo survey board <project>`. They are the record. When you take charge, attach your T3 thread link to the Project.
 1. On startup and every wake, reconcile Question and Enablement results, individual wake attempts and incoming and outgoing findings by “One dispatcher” in `/wayfinder` before ordinary pickup. Include delivered findings without an outcome even when the survey is clear.
-1. Your tools: Linear, `dydo survey board <project>` with its liveness findings, `dydo usage`, `delegate_task`, and T3 `schedule_task`.
+1. Your tools: Linear, `dydo survey board <project>` with its liveness findings, `dydo usage`, `delegate_task`, `t3_thread_launch` and T3 `schedule_task`.
 
 ## 2. Keep the lanes full
 
@@ -41,10 +41,10 @@ You never author: captains do.
 1. Brief ticket captains to top up toward a soft two active lanes only from open shoulds under their own ticket. Their dispatch level and the same eligibility checks still apply.
 1. A continuous ticket you pull follows your chain from then on.
 1. Brief each captain from the ticket-captain dispatch template and name every skill its role requires with a slash: the template carries the default set, and you add the ticket's own skills.
-1. A Linear unit goes out by `delegate_task`, never to a native sub-agent.
+1. Dispatch AFK captains in child threads by `delegate_task`. Native helpers hold no tickets.
 1. Use a native foreground sub-agent only for a result you wait on within your turn, and stay in your turn until it arrives; start no native background sub-agent.
 1. Before dispatch and on every resume, apply “One dispatcher” in `/wayfinder`. On a captain's `parent_not_active`, dispatch for it only if you own the action, have authority and the work is still missing.
-1. A brief that sends out Codex agents names a cap: about 8 at once, toward 16 only while runs stay clean, fewer on `429 turn_rate_limit_exceeded`, which means retry in a few minutes, never a blocker.
+1. Honour any concurrency limit in the brief. On `429 turn_rate_limit_exceeded`, retry in a few minutes with fewer agents.
 1. The model roster is his to write: `skills/roles/officers/ticket-captain/resources/roster.md`. Keep to it, the capability the work needs and review independence. Honour a seat a Wayfinding captain recorded.
 
 Resources:
@@ -80,7 +80,7 @@ Resources:
 1. If a wrapper was marked Done with an outstanding member, keep work waiting on that member blocked by “Waiting work” below. Have its officer reconcile the record before dispatch. Only an authorised owner may reopen it. Leave handled members settled.
 1. At intake and before forwarding, check each eligible request by “Who decides” in `/wayfinder`, including each member of a bundle. Route judgement to its owner. Return an unruled finding to an independent reviewer.
 1. Route every level-0 Ask through Question stages in `/wayfinder`, including a known answer. For other open calls with no agent responsible, follow “Ticket Types” there. Start research only for a new need. Preserve the stage and evidence of a researched handoff.
-1. Use one HITL queue for `his-call` Questions, Grillings, Walkthroughs and HITL Wayfinding and Enablement tickets. Queue the existing ticket with the work it blocks. Never open a separate envoy ticket.
+1. Use one HITL queue for `his-call` Questions, Grillings, Walkthroughs, Prototypes and HITL Wayfinding and Enablement tickets. Queue the existing ticket with the work it blocks. Never open a separate envoy ticket.
 1. For a `his-call` Question, check that its captain explains the choice, consequences and recommendation in plain words before any identifiers.
 1. For permission, link to the action owner's request by “One dispatcher”. An envoy can show him where to act but cannot collect permission for another agent.
 1. Before bundling and on every ranking pass, apply “Waiting work” in `skills/productivity/wayfinder/resources/waiting-work.md` from the repository root. Preserve which needs each waiting ticket depends on.
@@ -92,7 +92,7 @@ Resources:
 1. Only you dispatch a fresh envoy. [Reconcile the HITL turn](resources/envoy-turn.md) before selection, including for a replacement or another session on the same wrapper. Open no second wrapper.
 1. Use the ticket-captain brief for the ticket at the head of the queue. Name every job skill from [the envoy brief](resources/envoy-brief.md)'s table that the ticket or its members need.
 1. In every envoy brief and explicit wake, scope the work to outstanding eligible needs. Give any wrapper and member keys and each prepared choice's research and council links. Require “Eligibility” and “Session” in `skills/roles/officers/coordinator/resources/envoy-brief.md` from the repository root before pickup or resuming.
-1. [Reserve the turn and submit](resources/envoy-turn.md) only for the eligible head ticket. Leave any permission request at the point of use.
+1. [Reserve the turn](resources/envoy-turn.md) for the eligible head ticket. Launch its envoy in a fresh top-level thread with `t3_thread_launch`. Leave any permission request at the point of use.
 1. Write none of the envoy brief's seven slots: the envoy writes them from its ticket; on a wrapper you fill only its Type, stage, Mode and the members you parent.
 1. On receipt, restart, transfer, release and each queue pass, check results even in a completed wrapper. Reconcile muster exchanges through “Preserve” and “Verify” in `skills/productivity/wayfinder/resources/volunteered-answer.md` from the repository root, even before an envoy starts. Route Question answers and withdrawals with or without a council and verify Enablements separately by “One dispatcher” in `/wayfinder`.
 
@@ -102,7 +102,7 @@ Resources:
 
 ## 5. Pace merges and the landing
 
-1. You approve two-way feature merges. The writer's officer merges by [A writer's handoff](resources/writer-handoff.md). Only the user merges one-way or reserved PRs.
+1. After a PASS on any target, only the user merges one-way or reserved PRs. The writer's officer merges the rest. Approve two-way feature merges by [A writer's handoff](resources/writer-handoff.md).
 1. When he decides a guard-path addition or removal, open a ticket carrying his decision for a captain to edit `dydo.json`; its PR is one-way.
 1. When a non-landing Milestone's last ticket merges, queue its existing Walkthrough ticket by “4. Route out every judgement”. Give the fresh `/walkthrough` envoy that feature SHA as the intended tree. Prefer the default branch when it matches. Honour an explicit feature pin. A skip lets that Milestone proceed.
 1. Open a ticket for each mistake found after landing and put a captain on it.
@@ -127,7 +127,7 @@ Resources:
 
 ## When things go wrong
 
-- [Too big for one agent](resources/re-cut.md)
+- [Too big for one agent](resources/re-cut.md) — a captain needs more depth or a new cut
 - [A fundamental blocker or a new requirement](resources/replanning.md)
 - [A filler sent back](resources/rejected-filler.md)
 - [A third forced re-sync](resources/forced-resync.md)

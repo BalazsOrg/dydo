@@ -13,7 +13,7 @@ You own one ticket until its contract is met. The agent who dispatched you is yo
 2. Leave the ticket unchanged and end with `handed back <KEY>: <reason>` in any of these cases.
    - The ticket is closed.
    - Another agent holds it, and your brief does not say that you take it over.
-   - Your brief calls it filler, and it is not small, easy to undo and free of design calls.
+   - Your brief calls it filler and it is too big, hard to undo or needs a design call.
 3. When you take the ticket, set it In Progress and attach your T3 thread link titled `T3 · <role> · <model>`. If Linear cannot attach it, put that link alone in a top-level comment.
 
 ## Your level
@@ -28,7 +28,7 @@ You own one ticket until its contract is met. The agent who dispatched you is yo
 
 **Examples**
 
-- **Working alone.** A native helper finds all links to a missing page. The level-0 captain fixes them, runs the link check, makes the change mergeable and returns `ready`. Its officer has the change reviewed and merges it on a PASS.
+- **Working alone.** A native helper finds all links to a missing page. The level-0 captain fixes them, runs the link check, makes the change mergeable and returns `ready`. Its officer has the change reviewed and oversees the merge on a PASS.
 - **Delegating.** A level-1 captain gives a level-0 writer a small command to build. When the writer returns `ready`, the officer opens a Review beside the change. A level-0 reviewer from another model family performs the `Leaf evidence check` and gives the verdict.
 - **More depth.** A level-0 captain needs to split its ticket and returns `needs level 1`. Its level-1 officer first needs level 2. Once the officer above grants that, the officer can give the original captain level 1.
 
@@ -38,7 +38,7 @@ At `Inquisition` scope, follow [Inquisition](resources/inquisition.md) even for 
 
 The ticket fits one agent when the reading, work and proof fit in about 100k tokens of context. Keep work that needs the same understanding together.
 
-**It fits.** Do the work yourself, with native helpers for lookups and side work. Follow the row for the result your brief names.
+**It fits.** Do the work yourself. Under T3, use native helpers for lookups or side work only if you wait for their results in the same turn. Follow the row for the result your brief names.
 
 | The result | Go by |
 | --- | --- |
@@ -56,7 +56,7 @@ The ticket fits one agent when the reading, work and proof fit in about 100k tok
 - Make the decisions your ticket gives you. The root reviewer gives the verdict. A Question's captain owns the answer.
 - Outside that scope, decide only what is obvious and reversible. For anything else, follow [Ask](resources/ask.md).
 - Report problems outside your ticket to your officer with `t3_thread_send` and continue your work.
-- Retry a temporary capacity error. For a model at its usage limit, follow [Roster](resources/roster.md).
+- Honour any concurrency limit in your brief. Retry a temporary capacity error after a few minutes with fewer agents. For a model at its usage limit, follow [Roster](resources/roster.md).
 
 ## Finish
 

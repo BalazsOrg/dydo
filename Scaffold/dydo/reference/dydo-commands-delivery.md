@@ -9,9 +9,9 @@ type: reference
 
 ### dydo merge
 
-Merge a reviewed PR into its `feature/*` branch with a merge commit. No option overrides a refusal. Into
-the default branch the command merges only a two-way PR that also meets the rules in
-[Merging into the Default Branch](./dydo-merge-into-master.md); a one-way one lands by the user's click.
+After a PASS on any target, only the user merges one-way or reserved PRs.
+The writer's officer merges the rest. Use `dydo merge` for a merge commit into `feature/*` or
+[the default branch](./dydo-merge-into-master.md). No option overrides a refusal.
 
 ```bash
 dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   # every read and check; merges nothing

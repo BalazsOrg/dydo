@@ -11,7 +11,7 @@ Open with these three sentences.
 Include the following in every brief.
 
 - `/ticket-captain`, and every other skill the work needs, each with a slash.
-- Its level, by "Your level" in the `ticket-captain` skill.
+- Its level by “Your level” in `/ticket-captain`. Flag filler so the captain checks it before pickup.
 - The result you need, including the skill to use for a session with the user.
 - How the ticket fits your ticket and the spec.
 - The truth documents the project keeps beside the spec, or that there are none.
@@ -30,4 +30,5 @@ Set review levels by [Verdict](verdict.md). No reviewer may have written or fixe
 
 - Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow `skills/roles/officers/coordinator/resources/recover-a-ticket.md` from the repository root.
 - Before asking permission, dispatching or resuming, follow “One dispatcher” in `/wayfinder`. Include its recipient instructions in every brief and wake, including a level raise. Only the authorised dispatcher sends work that is still needed.
-- Pick the model by [Roster](roster.md). Send a new captain's brief with `delegate_task`. Give each writer its own worktree (`isolation: "worktree"`).
+- Pick the model by [Roster](roster.md). Send a new AFK captain's brief by `delegate_task` in a child thread. Give each writer its own worktree (`isolation: "worktree"`).
+- For a session with the user, follow “HITL queue” in `/wayfinder`. Only the coordinator launches the envoy, in a fresh top-level thread by `t3_thread_launch`.

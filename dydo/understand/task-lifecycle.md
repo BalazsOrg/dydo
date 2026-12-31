@@ -119,9 +119,9 @@ and the landing's Walkthrough, which he accepts before the landing merges (N6).
 A Milestone's findings become tickets in the Project as they arrive; a landing he does not accept
 turns its findings into tickets in the same Project, and another landing follows (N6).
 
-Only the user merges one-way or reserved PRs on any branch (R27).
-For other two-way PRs the writer's officer merges once the evidence is complete, with the
-coordinator's approval into the feature branch or on the coordinator's turn into the default branch (R26, R29).
+After a PASS on any target, only the user merges one-way or reserved PRs.
+The writer's officer merges the rest. Once the evidence is complete, the officer waits for the
+coordinator's approval into the feature branch or a turn into the default branch (R26, R27, R29).
 
 The [workspace standard](../reference/linear-workspace-standard.md) owns the Type/Mode and priority rules.
 

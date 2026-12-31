@@ -30,14 +30,14 @@ Follow active work and completed results. Stop on uncertainty. Resume at the fir
    Set one Scope label. Record the judged ticket, round, Scope, level, target, head and base in the assignment.
    Dispatch a fresh independent reviewer. Choose its model family by “Reviews” in
    `skills/roles/officers/ticket-captain/resources/roster.md` from the repository root.
-4. The root reviewer records the verdict on the Review and files blockers and shoulds as Bugs
+4. The root reviewer posts the verdict in a top-level comment on the Review and files blockers and shoulds as Bugs
    under the change, each labelled with its severity. Only blockers hold up an ordinary change.
    On PASS the root reviewer replaces the pending or superseded line under `## Independent review`
    at verdict time with PASS, rubric, full head and base SHAs and a link naming the Review key.
 
 **Review a repair.** After blocker fixes or a revert, commission a fresh Review at the previous Scope and level.
 Have the reviewer apply all its lenses to the repair diff and its effects and check each defect elsewhere.
-Feature / Milestone and Inquisition still cover the whole head. Every verdict names the full head.
+Feature / Milestone and Inquisition still cover the whole head. Every verdict names the full candidate and base SHAs.
 
 ## Resolve the current Review
 
@@ -86,10 +86,15 @@ Wait for every blocker Bug to be Done and proof on the repaired head. Follow “
 2. Repeat “Resolve the current Review”. Require PASS on the PR head, or on an earlier commit that only clean syncs follow. Stop on a later pending round or FAIL.
    Then follow “Settle every finding”. Stop while any ruling is missing.
    Match the sole `## Independent review` PASS and Review link to that verdict, including rubric, head and base.
-3. Read the target branch ref. Require its tip to contain the assigned base named in the verdict.
-   Run all required gates on the exact combined tree for the PR head and that tip, including any restoration.
-   Require green combined gates and PR CI. Recheck verdict, head, target and tip immediately before landing.
-   Stop on mismatch. If only the tip moved, repeat from step 1 and rerun combined gates with the same PR head.
+3. Read the target branch ref. Require its tip to contain the reviewed base.
+   - Into `feature/*`, combine the head with the tip in scratch. Keep the PR head fixed.
+   - Into the default branch, if the head lacks the tip, [hold the third forced re-sync](forced-resync.md).
+     Otherwise have the writer merge the tip into the PR branch and push before checks. On conflict follow step 4.
+     A clean sync keeps an ordinary PASS. On a changed Project landing, stop for fresh review, Walkthrough and acceptance.
+   - As the writer's officer, run “Final check” in `/pr` on the hosted body. Mark a draft ready only on success.
+     Require green PR CI and all gates green on the exact combined tree, including any restoration.
+     Recheck verdict, head, target and tip immediately before landing. Stop on mismatch.
+     If only the tip moved, restart at step 1.
 4. On conflict or a failed gate, stop and return to the writer. The repair, even of a should, needs proof and fresh review.
    Use a `Leaf evidence check` for a small conflict resolution or a `Ticket review` to judge changes together.
 5. Pin the full PR head and checked target tip SHAs. After a revert use only the restoration route in step 1.
@@ -112,4 +117,5 @@ Rerun the failed check once on the same merge SHA under the same conditions.
 - If the merge caused a reproducible failure, file a CI finding. For a two-way change, revert immediately
   and write `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan.
   Only then return the change for writer repair, proof and fresh review.
+  For a repeat mistake, have the writer add a lasting lint, test or rule unless one already prevents it.
   After a revert, follow “Review a repair”, then restart “Land and close” at step 1.

@@ -84,8 +84,8 @@ the PR grows, and the same candidate keeps failing.
 listed at the final walkthrough. Fixes are deferred, never dropped. There is no verdict between PASS
 and FAIL.
 
-If round 3 ends in FAIL, the officer running the rounds writes one line on that round's Review
-ticket before round 4 can begin. By default, the officer orders one more round and writes
+On the Review that gave the third FAIL, whatever its round number, the officer records one line
+before the next round. By default, the officer orders one more round and writes
 `checkpoint: one more round, because …`. The officer escalates and writes `escalated: …` instead
 only when a blocker is fundamental, is a new requirement or requires the user's involvement.
 
@@ -127,8 +127,9 @@ Review ticket; the PR body's `## Independent review` carries only the one-line P
 ticket ([Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence)).
 A merge into the feature branch has no review of its own: the combined gates on the merge SHA and
 hosted CI prove it, and a conflict's resolution gets a new Review. The landing's review proves the
-plan's acceptance criteria. An atomic ticket's merge into main rests on its ticket review PASS and
-green CI: its officer merges a two-way one AFK, and a one-way one waits for the user's click.
+plan's acceptance criteria. An atomic ticket's merge into the default branch rests on its ticket
+review PASS and green CI. After a PASS on any target, only the user merges one-way or reserved PRs.
+The writer's officer merges the rest.
 
 ## 9. A spawned agent without its methodology
 

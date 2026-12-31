@@ -108,10 +108,8 @@ Only a live exchange resolves HITL work. Never answer for the user.
 - **Research**: When authoritative sources can settle a fact, the Wayfinding captain sends a fresh
   `/ticket-captain` by “One dispatcher” to answer it by `/research`.
   At level 0 pass the need to your officer by Ask instead.
-- **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
-  artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
-  the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
-  question.
+- **Prototype** (HITL): When the question is how it should look or behave, the envoy uses
+  `/prototype` to build throwaway UI or logic for the user to try. Link it from the ticket.
 - **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
 - **Question**: one call. Use the stage label `research` (AFK) or `his-call` (HITL).
   If the label is missing, name the stage in the description. Follow [Question stages](resources/questions.md)
@@ -121,16 +119,16 @@ Only a live exchange resolves HITL work. Never answer for the user.
 
 Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
 `/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
-Prototype also has a captain. Record completed Enablement work on its ticket with the facts
+Record completed Enablement work on its ticket with the facts
 later tickets need, such as credentials location, new URLs and row counts.
 
 Above level 0, dispatch AFK captains by “One dispatcher” within your authority.
 
 **HITL queue.** Check [council readiness](resources/council-readiness.md) for `his-call`.
-Pass eligible `his-call` Questions, Grillings, Walkthroughs and HITL Wayfinding and
+Pass eligible `his-call` Questions, Grillings, Walkthroughs, Prototypes and HITL Wayfinding and
 Enablement tickets to the Project coordinator's queue by existing key. Only the coordinator
-reserves its one turn and dispatches a fresh envoy by “4. Route out every judgement”
-in `/coordinator`, including `/co-thinker` for `his-call`.
+reserves its one turn and launches a fresh envoy in a top-level thread by `t3_thread_launch`.
+Follow “4. Route out every judgement” in `/coordinator`, including `/co-thinker` for `his-call`.
 
 ## Fog of war
 

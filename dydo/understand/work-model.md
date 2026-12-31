@@ -99,9 +99,9 @@ to a ticket. They are not extra levels in the work graph.
 1. **Ticket review** - a fresh reviewer with the rubric the candidate targets, code or docs, before
    merge. A plan, spec or contract gets no review loop; a spec gets at most one scout pass, which
    returns Questions, never PASS or FAIL (R4).
-2. **Merges** - no ticket stands for a merge. After a PASS, only the user merges one-way or reserved PRs.
-   The writer's officer merges the rest with the coordinator's approval into the feature branch
-   or on the coordinator's turn into the default branch (R26, R27). The change is Done once hosted CI is green
+2. **Merges** - no ticket stands for a merge. After a PASS on any target, only the user merges one-way or reserved PRs.
+   The writer's officer merges the rest. The coordinator approves two-way feature merges and gives
+   each merge into the default branch its turn (R26, R27). The change is Done once hosted CI is green
    on the merge SHA and, for source DYTEST covers, DYTEST has a green receipt on the merge tree (R18).
 3. **Inquisition** - the coordinator opens a Review under the landing. The root captain draws
    a fresh map of small slices, including seams. Even for a single group, a group captain

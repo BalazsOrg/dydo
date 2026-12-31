@@ -119,9 +119,10 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   findings. There is no unlabelled note: every finding carries a severity and is answered.
 - **Severity** - the label on every review finding (DR 058); a ticket born from a finding carries
   it as a Linear label in the `Severity` group. A `blocker`: a problem so bad that it needs fixing
-  now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged. A `should`: a problem that needs a fix, but
-  the fix waits for its natural time, as the code evolves or batched with other shoulds a refactor
-  naturally picks up, never jumped on at once; the captain files it as its own ticket, and a Project lands only once each is
+  now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged.
+  A `should` needs a fix that can wait. The root reviewer files it as a Bug under the same ticket.
+  The writer may fix it now if it is quick, cheap and fits the change. That needs proof and fresh
+  review. The parent can merge with open shoulds. A Project lands only once each is
   `Done` or closed with a reason. A `nit`: an observation that gets a ruling, and may need no fix at
   all; a case no real user would hit, and that would do little harm if one did, is a nit, and a
   hostile user is a real user. A nit is fixed only when the fix costs next to nothing, never with a
@@ -165,8 +166,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   The root gives the seams between groups their own sub-review and combines the results (N5).
 - **Wiring** - combining parts that have passed their own checks into one change.
   Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
-- **Merge** - a change is Done only when merged. After a PASS, only the user merges one-way or reserved PRs.
-  The writer's officer merges the rest by `dydo merge` ([Working-Tree Standard](../guides/working-tree-standard.md#branches)). A merge holds
+- **Merge** - a change is Done only when merged. After a PASS on any target, only the user merges one-way or reserved PRs.
+  The writer's officer merges the rest. A merge holds
   when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a
   green receipt on the merge tree.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
