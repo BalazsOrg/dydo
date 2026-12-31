@@ -53,7 +53,8 @@ public static class CheckCommand
             foreach (var problem in evidenceProblems)
                 ConsoleOutput.WriteError(problem);
 
-            var docsOutcome = ValidateDocs(path, projectRoot, baseRef, configService);
+            var directory = File.Exists(root) ? Path.GetDirectoryName(Path.GetFullPath(root))! : root ?? projectRoot;
+            var docsOutcome = ValidateDocs(path, projectRoot, directory, baseRef, configService);
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
@@ -82,7 +83,7 @@ public static class CheckCommand
 
     private record DocsOutcome(bool IsToolError, bool HasErrors, bool HasWarnings);
 
-    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
+    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string directory, string? baseRef, IConfigService config)
     {
         if (DocsFolder.Problem(projectRoot, "no document was checked") is { } problem)
         {
@@ -122,7 +123,7 @@ public static class CheckCommand
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
-        var result = CheckDocValidator.Validate(basePath, config, reportScope, baseRef);
+        var result = CheckDocValidator.Validate(basePath, config, directory, reportScope, baseRef);
         ConsoleOutput.WriteViolations(result);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }

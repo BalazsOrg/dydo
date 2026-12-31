@@ -219,6 +219,7 @@ says why dydo cannot be sure. In the index, dydo reads `## ` groups that hold no
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
 and paths and do not change the exit code.
+If a linked worktree inherits its docs from the parent, the comparison uses the linked worktree's branch.
 
 Exit `0` means no errors, `1` validation errors and `2` a tool error, such as a `<path>` outside
 the docs tree or a `--root` in no dydo project.

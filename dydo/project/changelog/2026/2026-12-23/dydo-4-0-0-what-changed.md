@@ -79,6 +79,8 @@ What is different once you run 4.0.0. The steps to get there are in the
   A page it can't parse no longer stops it. It names that page and checks the others.
   With neither a project nor an indexed docs folder, it exits `2`. It now follows reference-style links,
   as does `dydo graph`, and includes code and emphasized words in heading anchors.
+  When a linked worktree inherits its docs, `check --base` and `pr-ready` warn about changes
+  on the linked branch.
 - **`dydo fix`, `index` and `graph`** stay in the folder that `dydo.json` names, from any folder of the project. When it was
   missing they turned to a `docs/` folder nobody had named, and `fix` renamed files there.
   - `fix` leaves alone what your settings exclude, linked folders, and a Git repository inside your project. Before it
