@@ -34,9 +34,16 @@ ticket; return missing support rather than inventing flags or claiming later mac
 
 ## Platform skips and the merge gate
 
-The `dydo` family runs on Linux. The `dydo.runtime` tests need both the current .NET 10
-runtime and a version below 10.0.16. On a case-sensitive Linux host without PowerShell the
-other three families skip. Hosted `dotnet-tests` uses the native runner.
+The portable `dydo` family includes 19 `dydo.runtime` cases that test the warning and
+network refusal on older .NET. Without a .NET 10 runtime below 10.0.16 they skip, so
+no covered change can pass the merge gate. Keep the current patched runtime as the default.
+In a private test SDK installation, use Microsoft's `dotnet-install.sh` with
+`--runtime dotnet --version 10.0.14 --install-dir "$DOTNET_ROOT" --no-path --skip-non-versioned-files`
+to add the old version beside it. Point `DOTNET_ROOT` at that installation first and
+check that `"$DOTNET_ROOT/dotnet" --list-runtimes` lists both under `Microsoft.NETCore.App`.
+
+On a case-sensitive Linux host without PowerShell the other three families skip.
+Hosted `dotnet-tests` uses the native runner.
 
 | Family | Cases | Where to run |
 |---|---:|---|
