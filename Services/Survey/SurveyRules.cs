@@ -11,7 +11,8 @@ internal static class SurveyRules
     public static List<string> Find(LinearProjectRead read)
     {
         var blockers = read.Blockers;
-        var unblocked = read.Open.Concat(read.Outside)
+        var unblocked = read.Open.UnionBy(read.Outside, issue => issue.Id)
+            .Where(issue => issue.IsOpen())
             .Where(Scheduled)
             .Where(issue => issue.Assignee is null && blockers[issue.Id].Any() && blockers[issue.Id].All(IsClosed))
             .ToList();

@@ -52,6 +52,16 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-5448, the board counted an active Review as ordinary work after the In Review status retired")]
+    public void AStartedReview_CountsAsInReview()
+    {
+        _board.Add(1).Add(2).Under(1, 2).Review(3, "Review the work", "started").Under(2, 3)
+            .Review(4, "Review later", "unstarted").Under(1, 4).Review(5, "Previous review").Under(1, 5);
+
+        Assert.EndsWith(" | inside: 4 (1 closed, 2 in review, 1 not started)", Row(1));
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-5179, questions and malformed PR numbers ended genuine requests or invented new ones")]
     public void OnlyClickRecordsForOneWholePullRequest_ChangeTheWaitingList()
     {

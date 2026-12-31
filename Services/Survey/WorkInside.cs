@@ -47,6 +47,6 @@ internal sealed class WorkInside
     {
         if (issue.State.Type != "started")
             return NotStarted;
-        return issue.State.Name.Contains("review", StringComparison.OrdinalIgnoreCase) ? InReview : InProgress;
+        return issue.HasLabel("Review") || issue.State.Name.Contains("review", StringComparison.OrdinalIgnoreCase) ? InReview : InProgress;
     }
 }

@@ -10,6 +10,20 @@ const project = '?team=team-1&project=project-1';
 const elsewhere = { id: 'project-2', name: 'Two' };
 const refresh = () => fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
+it('trap: DYD-5448 | the bar counts a started Review as review without changing the displayed Linear state', async () => {
+  const labels = [{ name: 'Review', color: '#808080' }];
+  served.graph = () => json(makeGraph([
+    makeIssue('X'), makeIssue('P'), makeIssue('R', { type: 'started', parentId: 'P', labels }),
+    makeIssue('W', { parentId: 'P', labels }), makeIssue('C', { type: 'completed', parentId: 'P', labels }),
+  ]));
+  open(project);
+  await mapShown();
+
+  expect(screen.getByRole('img', { name: '3 inside: 1 closed, 1 in review, 1 not started' })).toBeTruthy();
+  expect(screen.getByText('2 in review, 2 not started')).toBeTruthy();
+  expect(card('T-P')?.textContent).toContain('In Progress');
+});
+
 it('trap: DYD-4462 | a child in another Project moves its parent and appears on the parent’s map', async () => {
   const child = makeIssue('E', { type: 'started', parentId: 'P', project: elsewhere });
   served.graph = () => json(makeGraph([makeIssue('P'), makeIssue('X')], [], [child]));
