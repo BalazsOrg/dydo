@@ -97,12 +97,11 @@ changes as outstanding. Limit "current" to files you proved current against that
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
    else skip it.
 
-   **Collision.** For each file in the merge set present at new, find the first tag that shipped
-   it, even if the project skipped that release. A collision exists if project history shows the
-   project's own tailored skill or doc already occupied that path and is still there with
-   neither a proven base nor a record of how the user chose to handle the two versions at
-   that path and how the update applied that choice.
-   Include collisions still unresolved from earlier updates.
+   **Collision.** Check actual destinations before writing, including untracked and ignored
+   paths. For each file at new, find the first tag shipping it, even a skipped release.
+   A project file already there before that tag, or with no history, collides unless a
+   proven base or a record establishes the user's choice and how it was applied. Include
+   unresolved collisions from earlier updates. List them before merging.
    Keep the project's file. A collision on `SKILL.md` holds the whole folder, including new
    resources. A collision on one resource in an adopted skill holds just that file. Carry a
    folder decision into later updates. Keep means skip every path in it until the user changes
@@ -234,7 +233,9 @@ changes as outstanding. Limit "current" to files you proved current against that
    - in each checkout step 7 activated, `git status --short` lists only the update's changes;
      each untracked leftover of a path upstream removed is listed for the user to delete.
 
-   With every proof holding, run `dydo adopt <new>` to record the new version in `dydo.json`.
+   With every proof holding, run `dydo adopt <new>`. Then stage the version change without
+   staging unrelated edits. Verify `git show :dydo.json` has `dydoVersion` new without its `v`.
+   If the user must stage it, report the block and wait for that proof before handoff.
 9. **Report** to the user: old, new and CLI versions; files taken from upstream; files merged with
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
    protected and off-limits files for them to handle; renamed skills moved and references renamed;

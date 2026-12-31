@@ -191,13 +191,29 @@ run the following from the project root in Bash (Git Bash on Windows). Use a new
 the project for `<clone>` and the release matching `dydo version` for `<tag>`. For updates, use
 `update-dydo` to keep your edits.
 
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
+choose what to keep, take or merge.
+
 ```bash
-git clone https://github.com/BalazsOrg/dydo "<clone>"
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
   ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
-  ":(exclude)skills/engineering/statechart"
-tar -xf "<clone>/dydo-skills.tar"
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
 Keep the MIT notices with the adapted skills. The archive leaves out `dydo-principles` and
