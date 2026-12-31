@@ -5,7 +5,12 @@ using DynaDocs.Models;
 
 public class IndexGenerator : IIndexGenerator
 {
-    public string Generate(List<DocFile> docs, string basePath)
+    public string Generate(List<DocFile> docs, string basePath) => Render(docs, null);
+
+    internal static bool IsLegacyIndex(string text) =>
+        text.ReplaceLineEndings() == Render([], text);
+
+    private static string Render(List<DocFile> docs, string? legacy)
     {
         var sb = new StringBuilder();
 
@@ -20,9 +25,14 @@ public class IndexGenerator : IIndexGenerator
         sb.AppendLine();
         sb.AppendLine("## How to Navigate");
         sb.AppendLine();
-        sb.AppendLine("1. Start with [About This Project](./understand/about.md) if you're new");
-        sb.AppendLine("2. Browse by purpose below");
-        sb.AppendLine("3. Use the [Glossary](./glossary.md) for term definitions");
+        var step = 1;
+        if (legacy != null || docs.Any(d => d.RelativePath == "understand/about.md"))
+            sb.AppendLine($"{step++}. Start with [About This Project](./understand/about.md) if you're new");
+        sb.AppendLine($"{step++}. Browse by purpose below");
+        if (legacy != null)
+            sb.AppendLine("3. Use the [Glossary](./glossary.md) for term definitions");
+        else if (docs.Any(d => d.RelativePath == "glossary.md"))
+            sb.AppendLine($"{step}. For term definitions, start at the root [Glossary](./glossary.md), then read only the area glossaries it lists that your work touches, by the `domain-modeling` skill's \"Which glossaries to read\"");
         sb.AppendLine();
         sb.AppendLine("## Documentation Sections");
         sb.AppendLine();
@@ -38,8 +48,8 @@ public class IndexGenerator : IIndexGenerator
         foreach (var (folder, heading, linkText, description) in topLevelHubs)
         {
             var sectionPath = $"./{folder}/_{folder}.md";
-            var sectionExists = docs.Any(d => d.RelativePath.Equals($"{folder}/_{folder}.md", StringComparison.OrdinalIgnoreCase));
-            var folderExists = docs.Any(d => d.RelativePath.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
+            var sectionExists = legacy?.Contains(sectionPath, StringComparison.Ordinal) ?? docs.Any(d => d.RelativePath == $"{folder}/_{folder}.md");
+            var folderExists = legacy?.Contains(description, StringComparison.Ordinal) ?? docs.Any(d => d.RelativePath.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase));
 
             sb.AppendLine($"### {heading}");
             if (sectionExists)

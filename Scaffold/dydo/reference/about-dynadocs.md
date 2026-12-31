@@ -19,7 +19,7 @@ work-management tools now do better.
 
 ## The Project That Remembers
 
-Decisions, architecture, guides, reviewed Project plans, audits, assimilation briefs, and changelog live
+Decisions, architecture, guides, audits, assimilation briefs, and changelog live
 as Markdown in Git. They are human-readable, reviewable, linkable at an exact commit, and written for AI
 consumption as much as for people.
 
@@ -38,15 +38,16 @@ The user should spend attention on intent and value choices. Agents implement, t
 review, coordinate, and audit from independently reviewable contracts.
 
 - Officers hold one thing and never switch: the ticket-captain, the default officer, holds a ticket,
-  and the chief-of-staff the board; an admiral holds a Project only when the user invokes one. They
-  keep Linear current.
-- A Project's map holder, the user or an admiral the user invoked, charts it with `wayfinder`.
-- Crew are spawned for one bounded job, hold nothing, and return their result: code-writer,
-  docs-writer, reviewer, inquisitor, research, scout.
+  the coordinator a Project and the chief-of-staff the board (H1, H4). They keep Linear current.
+- The coordinator decides mechanically only; every judgement goes to a fresh agent's ticket (H5).
+- A Project's map holder is the captain on its governing Wayfinding ticket, which charts it
+  with `wayfinder` (DYD-1621 f3449013, DYD-1663).
+- Every agent dispatched onto a ticket is its ticket captain, doing the work by its Change,
+  Verdict, Findings or Answer resource and the `implement`, `review` or `research` skill; lookups go to native helpers, which hold no ticket.
 - Every other skill, `co-thinker` among them, is a plain skill any session loads when the work needs
   it.
 - A fresh agent independently reviews each implementation ticket before the user harmonizes it.
-- The [Working-Tree Contract](../guides/working-tree-contract.md) governs Project integration,
+- The [Working-Tree Standard](../guides/working-tree-standard.md) governs Project integration,
   an Inquisition's audit, proof and record branches, and landing.
 
 Branches, worktrees, sessions, subagents, commits, PRs, and reviewer attempts are execution evidence
@@ -62,29 +63,111 @@ validation, auto-fixing, indexes, and graph tooling. This is the context that co
 ### 2. One skill, native on each host
 
 A skill is one plain `skills/<category>/<name>/` folder in the cross-vendor format, sorted by kind:
-the roles under `roles/officers/` and `roles/crew/`, every other skill under `engineering/` or
+the roles under `roles/officers/`, every other skill under `engineering/` or
 `productivity/`. `node setup-skills.mjs` walks the tree by rule (a folder holding `SKILL.md` is a
 skill, any other folder a category) and
 exposes it flat (no category level) through Claude Code and Codex discovery roots. OpenCode may read
 those roots too; that is untested, and dydo has no OpenCode init mode. There is no compile step or
 generated agent definition. The host runtime owns agent identity and orchestration.
 
-Skills do not ship with the package or `dydo init`. Copy `skills/`, `setup-skills.mjs` and
-`THIRD-PARTY-NOTICES.md` (the MIT notices of the adapted skills travel with them) from the dydo
-repository into the project root, leaving out each skill's test tree: any `test` or `tests` folder
-inside a `skills/<category>/<name>/` folder, which dydo keeps and runs in its repository. With the
-repository cloned outside the project, run from the project root, `<tag>` being the release to
-install:
+`dydo init` leaves skill installation to you. Copy the ordinary skills from the repository.
+Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
+the ordinary skills directly.
+
+On Windows, use Git Bash for this recipe. PowerShell's `pwd` doesn't support `-P`.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
+
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
 
 ```bash
-git clone https://github.com/bodnarbalazs/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs THIRD-PARTY-NOTICES.md ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**"
-tar -xf <clone>/dydo-skills.tar
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
-A skill only the project has keeps its own tests. Commit the files and run
-`node setup-skills.mjs`. The script always
-creates both `.claude/skills/` and `.agents/skills/`, and `dydo init` and every
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
+
+If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
+receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
+every skill it finds but cannot create the receipt. The installer refuses to overwrite a
+copy without one.
+
+Run only the setup instructions for your platform from the project root.
+
+**macOS.** Skip `dydo statechart install-skill`. It can write the receipt before it fails
+to link the skill. If a failed attempt created `skills/engineering/statechart/`, move that
+whole folder outside `skills/` and keep it, even if it has a receipt. Leave an existing
+project installation intact. Setup can link it, but `dydo statechart` cannot check models
+on macOS.
+
+After moving a copied or stranded `statechart`, check `skills/engineering/` before running
+setup. If it still contains other skills, even in nested categories, leave it in place.
+Otherwise, move the entire `engineering/` folder, including its README and any local files,
+to a separate unused location outside `skills/`. Setup stops at a category with no
+subdirectories, even if it contains files.
+
+```bash
+node setup-skills.mjs
+```
+
+**Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
+and writes the receipt. When you use the skill to check a model, dydo verifies the receipt
+and the installed files.
+
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+**Windows x64 (Git Bash).** `pwd -P` gives the physical path. For example, `cygpath -am`
+converts `/c/Work/My Project` to the drive-qualified path `C:/Work/My Project`. The quotes
+keep the whole path together as one argument to `--root`.
+
+```bash
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**Linux x64 and Linux Arm64.**
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+**After setup succeeds**, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`.
+If `statechart` is installed, include its receipt and keep its files unchanged. Editing them
+breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. `dydo init` and every
 `dydo init <integration> --join` add both to `.gitignore` in every mode.
 
 ### 3. Enforced project rules
@@ -103,33 +186,65 @@ management, including FutureFeatures.
 ## How Work Runs
 
 1. **Shape intent** - record durable decisions and create the appropriately sized Linear ticket or Project.
-2. **Review the contract** - an atomic ticket may be its own contract; coordinated or architecture-sensitive
-   work links to one reviewed repository Project plan.
+2. **Write the contract** - an atomic ticket may be its own contract; shared multi-ticket behavior
+   has one current feature-spec anchor linked from its tickets.
 3. **Execute tickets** - native agents work in isolated branches/worktrees and attach governing commits,
    tests, reviews, and delivery evidence to the ticket.
-4. **Inquisition, when confirmed** - this optional, user-confirmed audit maps the landed work into
-   small areas, reads each, breaks and drives each where its behaviour changed, files Bugs and
-   delivers its own record to the feature. Rounds repeat from zero until one finds no blocker and no
-   should, then the Project lands.
-5. **Land and inspect** - the landing Merge obtains acceptance review, the user lands the feature,
-   then its last Milestone's Walkthrough inspects it; each earlier Milestone had its own. An empty
-   landing Walkthrough closes the Project; findings reopen the lap in the same Project.
+4. **Run the inquisition** - only the first round's root Review needs user confirmation.
+   The user moves it from `Backlog` to `Todo`. Each round starts from zero with a fresh feature
+   map. Reviewers read each slice, then test and drive changed behaviour. The root reviewer
+   files Bugs. Landing requires a round that finds no blocker and no should.
+5. **Inspect and land** - the landing candidate, the feature branch with the default branch merged in, gets its
+   merge review, then the user walks it in the last Milestone's Walkthrough; each earlier Milestone
+   had its own. The landing waits for the user's acceptance. After a PASS on any target,
+   only the user merges one-way or reserved PRs. The writer's officer merges the rest.
+   An empty landing Walkthrough closes the Project once it lands. Findings reopen the lap in the same Project.
 
 No dydo command writes, polls, provisions, or mirrors Linear. Two commands read it, on demand and
 with the user's `LINEAR_API_KEY`: `dydo map`, a view of one Project that keeps one disposable saved
-map per opened Project for comparison on revisit, and `dydo survey`, a plain-text digest of one
-Project's lanes that keeps nothing. Agents use
+map per opened Project for comparison on revisit, and `dydo survey`, a plain-text view of one
+Project's open work that keeps nothing. Agents use
 Linear's official MCP, UI, API, and integrations for live work.
 
 ## Installation
 
-```bash
-# npm (recommended)
-npm install -g dydo
+**Updating?** Start the new version in an empty folder before replacing your working copy.
+Follow [Update the CLI](https://github.com/BalazsOrg/dydo/blob/master/skills/productivity/update-dydo/resources/cli.md).
 
-# .NET global tool
+For a fresh install from NuGet, you need .NET SDK 10 or later.
+
+| Machine | Program | Also needs |
+|---|---|---|
+| macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
+| Windows, Alpine Linux, and every other | runs on your .NET | .NET 10 to start, 10.0.16 or a later 10.x for network commands |
+
+Where dydo runs on your .NET, check `dotnet --list-runtimes` first. Look for Microsoft.NETCore.App
+10.0.16 or a later 10.x. SDK 10.0.405 and 10.0.116 are the first to bring it. Without a .NET 10
+runtime on those machines, installation can succeed but dydo will not start and the guard is off.
+An older .NET 10 has a hole in its certificate checks. The guard works, but dydo warns and
+`dydo map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run.
+
+```bash
 dotnet tool install -g dydo
+dydo version
 ```
+
+Check that the new version prints. Retry an interrupted update at once, as it can leave you without `dydo`.
+
+The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's
+`dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
+platform that it names, such as `dydo.linux-x64` or `dydo.any`.
+
+A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
+dydo when one says so. Where dydo runs on your .NET, update .NET.
+
+Without the SDK, use a self-contained archive from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest) on Windows x64, or on macOS
+or Linux with glibc 2.27 or later on x64 or arm64. Put `dydo` on your `PATH`.
+There is no Alpine archive. On Alpine, use the .NET SDK and runtime above to install the tool.
+
+npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
+is in place, and open a new shell.
 
 ## Quick Start
 
@@ -140,7 +255,7 @@ dydo fix              # repair supported documentation issues
 ```
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
-`dydo/guides/coding-standards.md` and `dydo.json` to the project. Use `--join` when wiring another
+`dydo.json` to the project. Use `--join` when wiring another
 runtime or machine into an existing project. Install the skills as described above before the first
 agent session: the `AGENTS.md` entry point sends a thinking session to `co-thinker`.
 
@@ -159,8 +274,8 @@ project/
 |-- dydo.json                    # Integrations, scan exclusions, nudges, testing
 |-- AGENTS.md                    # Entry point for Claude Code and Codex
 |-- setup-skills.mjs             # Copied from the dydo repository; creates the host projections
-|-- skills/                      # Copied from the dydo repository; roles/officers/, roles/crew/, engineering/, productivity/
-|-- THIRD-PARTY-NOTICES.md       # Copied from the dydo repository; MIT notices of the adapted skills
+|-- skills/                      # Copied from the dydo repository; roles/officers/, engineering/, productivity/
+|-- third-party-notices/          # Copied from the dydo repository; MIT notices of the adapted skills
 |-- .claude/skills/              # Per-skill Claude projections; ignored by init in every mode
 |-- .agents/skills/              # Per-skill Codex projections; ignored by init in every mode
 `-- dydo/

@@ -1,8 +1,7 @@
 import { MarkerType, type Edge, type Node, type XYPosition } from '@xyflow/react';
-import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api';
-import { COMPONENT_PREFIX, type MapEdge, type MapModel, type MapNode, type MapNodeKind } from '../graph/mapModel';
+import type { MapEdge, MapModel, MapNode, MapNodeKind } from '../graph/mapModel';
+import type { Box } from './arrange';
 
-// Each theme sets these in styles.css, so the edges, their arrowheads and the legend follow it.
 export const EDGE_COLORS = { blocks: 'var(--edge-blocks)', muted: 'var(--edge-muted)', related: 'var(--edge-related)' } as const;
 
 export type MapFlowNode = Node<{ node: MapNode }, MapNodeKind>;
@@ -11,23 +10,27 @@ export type MapFlowEdge = Edge<{ edge: MapEdge; points: XYPosition[] | null }, '
 export interface MapFlow {
   nodes: MapFlowNode[];
   edges: MapFlowEdge[];
+  days: Day[];
 }
 
-/** Places the model's nodes where ELK put them; ELK's routes become edge bend points. */
-export function toFlow(model: MapModel, laidOut: ElkNode): MapFlow {
-  const shapes = new Map<string, ElkNode>();
-  const routes = new Map<string, XYPosition[]>();
-  collect(laidOut, shapes, routes);
+export interface Day extends XYPosition {
+  key: string;
+  opened: string;
+}
 
+export interface Dated extends XYPosition {
+  ticket: string;
+  plate: string | null;
+}
+
+export function toFlow(model: MapModel, boxes: ReadonlyMap<string, Box>, routes: ReadonlyMap<string, XYPosition[]>, dated: Dated[]): MapFlow {
   const nodes = model.nodes.map((node): MapFlowNode => {
-    const shape = shapes.get(node.id);
-    const size = { width: shape?.width ?? 0, height: shape?.height ?? 0 };
+    const { x, y, ...size } = boxes.get(node.id) ?? { x: 0, y: 0, width: 0, height: 0 };
     return {
       id: node.id,
       type: node.kind,
-      position: { x: shape?.x ?? 0, y: shape?.y ?? 0 },
+      position: { x, y },
       ...size,
-      // ELK already sized every node, so React Flow need not wait for a measurement to fit the view.
       measured: size,
       data: { node },
       draggable: false,
@@ -49,22 +52,11 @@ export function toFlow(model: MapModel, laidOut: ElkNode): MapFlow {
       zIndex: 1,
     }),
   );
-  return { nodes, edges };
-}
-
-function collect(node: ElkNode, shapes: Map<string, ElkNode>, routes: Map<string, XYPosition[]>, offset: XYPosition = { x: 0, y: 0 }): void {
-  node.edges?.forEach((edge: ElkExtendedEdge) => {
-    const points = (edge.sections ?? []).flatMap((section) => [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]);
-    if (points.length > 0) routes.set(edge.id, points);
+  const openedOn = new Map(model.nodes.map(({ id, issue }) => [id, issue.createdAt]));
+  const days = dated.flatMap(({ ticket, plate, x, y }): Day[] => {
+    const around = boxes.get(plate ?? '') ?? { x: 0, y: 0 };
+    const opened = openedOn.get(ticket) ?? '';
+    return Number.isNaN(Date.parse(opened)) ? [] : [{ key: ticket, opened, x: x + around.x, y: y + around.y }];
   });
-  node.children?.forEach((child) => {
-    const x = child.x ?? 0;
-    const y = child.y ?? 0;
-    // Component wrappers are not drawn; their top-level nodes move by the wrapper's offset.
-    if (child.id.startsWith(COMPONENT_PREFIX)) collect(child, shapes, routes, { x, y });
-    else {
-      shapes.set(child.id, { ...child, x: x + offset.x, y: y + offset.y });
-      collect(child, shapes, routes);
-    }
-  });
+  return { nodes, edges, days };
 }

@@ -106,8 +106,8 @@ const scenarios: Record<string, { steps: string[]; skip?: string | boolean; run:
       assert.equal(passed.chart, "");
     },
   },
-  "Both hosts require user invocation": {
-    steps: ["Given the canonical statechart skill", "When setup projects the skill into both discovery roots", "Then both projections resolve to the canonical skill", "And Claude and Codex disable implicit invocation"],
+  "Both hosts allow model invocation": {
+    steps: ["Given the canonical statechart skill", "When setup projects the skill into both discovery roots", "Then both projections resolve to the canonical skill", "And Claude and Codex allow implicit invocation"],
     run() {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-projection-"));
       try {
@@ -121,8 +121,10 @@ const scenarios: Record<string, { steps: string[]; skip?: string | boolean; run:
         for (const host of [".claude", ".agents"]) {
           const projection = path.join(dir, host, "skills/statechart");
           assert.equal(fs.realpathSync(projection), fs.realpathSync(canonical));
-          assert.match(read(path.join(projection, "SKILL.md")), /^disable-model-invocation: true$/m);
-          assert.match(read(path.join(projection, "agents/openai.yaml")), /^  allow_implicit_invocation: false$/m);
+          const frontmatter = read(path.join(projection, "SKILL.md")).match(/^---\n([\s\S]*?)\n---\n/)![1];
+          assert.match(frontmatter, /^description: "\S.*"$/m);
+          assert.doesNotMatch(frontmatter, /^disable-model-invocation:/m);
+          assert.match(read(path.join(projection, "agents/openai.yaml")), /^  allow_implicit_invocation: true$/m);
         }
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });

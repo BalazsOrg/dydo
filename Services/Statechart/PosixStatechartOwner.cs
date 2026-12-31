@@ -1,6 +1,5 @@
 namespace DynaDocs.Services.Statechart;
 
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 
 internal sealed class PosixStatechartOwner
@@ -51,8 +50,7 @@ internal sealed class PosixStatechartOwner
     {
         await _channel.SendAsync("ready:1:" + _nonce + ":" + _anchor.Group);
         if (await NextAsync() != "reserve:" + _nonce) return 2;
-        _stage = StatechartScratch.Reserve(_arguments[2], _arguments[3]);
-        _temp = StatechartScratch.Reserve(_arguments[4], _arguments[3]);
+        (_stage, _temp) = StatechartScratch.ReservePair(_arguments[2], _arguments[4], _arguments[3]);
         await _channel.SendAsync("created:" + StatechartCleanup.Encode(_stage.Path) + ":" + StatechartCleanup.Encode(_temp.Path));
         if (await NextAsync() != "register:" + _nonce) return 2;
         _stage.Register();
@@ -80,8 +78,7 @@ internal sealed class PosixStatechartOwner
         if (path != "-")
         {
             _requestPath = StatechartCleanup.Decode(path);
-            _requests = new StatechartRequests(StatechartHome.Current(), new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
-            // Capture input/output validation before publication makes the destination nonempty.
+            _requests = new StatechartRequests(StatechartHome.Current(), new StatechartAssets(), StatechartRuntime.Identifier);
             _request = _requests.Load(_requestPath);
             _requestDigest = RequestDigest(_requestPath);
         }

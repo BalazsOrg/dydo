@@ -1,10 +1,16 @@
 namespace DynaDocs.Services;
 
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
+using Microsoft.Win32.SafeHandles;
 
 public static class ShellCompletionInstaller
 {
     private const string Marker = "# dydo shell completions";
+    private const int LockExclusive = 2;
+    private const int LockNonBlocking = 4;
+    private static readonly TimeSpan LockWait = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
     /// Returns a status message on success, or null if skipped/failed.
@@ -21,7 +27,6 @@ public static class ShellCompletionInstaller
         }
         catch
         {
-            // Best-effort: never fail init
             return null;
         }
     }
@@ -40,52 +45,123 @@ public static class ShellCompletionInstaller
             return null;
 
         var block = $"\n{Marker}\n{sourcingLine}\n";
-        if (shell == "powershell")
-        {
-            if (!InstallPowerShellProfile(profilePath, block))
-                return null;
-        }
-        else
-        {
-            if (File.Exists(profilePath) && File.ReadAllText(profilePath).Contains(Marker))
-                return null;
+        using var profile = OpenOrCreate(profilePath, block);
+        var installed = profile == null || Extend(profile, shell, block);
 
-            EnsureProfileDirectory(profilePath);
-            File.AppendAllText(profilePath, block);
-        }
-
-        return $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})";
+        return installed ? $"Shell completions installed ({shell} → {Path.GetFileName(profilePath)})" : null;
     }
 
-    private static bool InstallPowerShellProfile(string profilePath, string block)
+    private static bool Extend(FileStream profile, string shell, string block)
     {
-        var bytes = File.Exists(profilePath) ? File.ReadAllBytes(profilePath) : [];
+        var bytes = new byte[profile.Length];
+        profile.ReadExactly(bytes);
+        var encoding = EncodingOf(bytes);
+        return shell == "powershell" && RepairLegacyLines(profile, bytes, encoding)
+            || AppendBlock(profile, bytes, block, encoding);
+    }
+
+    private static FileStream? OpenOrCreate(string profilePath, string block)
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                if (File.Exists(profilePath))
+                    return OpenLocked(profilePath);
+                CreateWith(profilePath, block);
+                return null;
+            }
+            catch (IOException) when (waited.Elapsed < LockWait)
+            {
+                Thread.Sleep(10);
+            }
+        }
+    }
+
+    // QUIRK(.NET): off Windows File.Move looks first and then renames, so a profile saved in between would be lost.
+    private static void CreateWith(string profilePath, string block)
+    {
+        EnsureProfileDirectory(profilePath);
+        var temporary = $"{profilePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporary, block);
+            if (OperatingSystem.IsWindows())
+                File.Move(temporary, profilePath);
+            else
+                Require(Link(temporary, profilePath));
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    // QUIRK(.NET): in a native build on Linux a named mutex reaches no other process, so the profile is its own lock.
+    private static FileStream OpenLocked(string profilePath)
+    {
+        var profile = new FileStream(profilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+                Require(Flock(profile.SafeFileHandle, LockExclusive | LockNonBlocking));
+            return profile;
+        }
+        catch
+        {
+            profile.Dispose();
+            throw;
+        }
+    }
+
+    private static void Require(int result)
+    {
+        if (result != 0)
+            throw new IOException(Marshal.GetLastPInvokeErrorMessage());
+    }
+
+    [DllImport("libc", EntryPoint = "flock", SetLastError = true)]
+    private static extern int Flock(SafeFileHandle file, int operation);
+
+    [DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int Link(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string existing, [MarshalAs(UnmanagedType.LPUTF8Str)] string name);
+
+    private static Encoding EncodingOf(byte[] bytes)
+    {
         using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         reader.Peek();
-        var encoding = reader.CurrentEncoding;
-        var offsets = LegacyInsertionOffsets(bytes, encoding);
-        if (offsets.Count > 0)
-        {
-            // Splice bytes instead of rewriting text: unrelated profile bytes may not decode cleanly.
-            using var migrated = new MemoryStream();
-            var start = 0;
-            foreach (var offset in offsets.Order())
-            {
-                migrated.Write(bytes.AsSpan(start, offset - start));
-                migrated.Write(encoding.GetBytes(" | Out-String"));
-                start = offset;
-            }
-            migrated.Write(bytes.AsSpan(start));
-            File.WriteAllBytes(profilePath, migrated.ToArray());
-            return true;
-        }
+        return reader.CurrentEncoding;
+    }
 
+    private static bool AppendBlock(FileStream profile, byte[] bytes, string block, Encoding encoding)
+    {
         if (bytes.AsSpan().IndexOf(encoding.GetBytes(Marker)) >= 0)
             return false;
 
-        EnsureProfileDirectory(profilePath);
-        using var profile = new FileStream(profilePath, FileMode.Append, FileAccess.Write);
+        profile.Seek(0, SeekOrigin.End);
         profile.Write(encoding.GetBytes(block));
+        return true;
+    }
+
+    private static bool RepairLegacyLines(FileStream profile, byte[] bytes, Encoding encoding)
+    {
+        var offsets = LegacyInsertionOffsets(bytes, encoding);
+        if (offsets.Count == 0)
+            return false;
+
+        using var migrated = new MemoryStream();
+        var start = 0;
+        foreach (var offset in offsets.Order())
+        {
+            migrated.Write(bytes.AsSpan(start, offset - start));
+            migrated.Write(encoding.GetBytes(" | Out-String"));
+            start = offset;
+        }
+        migrated.Write(bytes.AsSpan(start));
+        profile.Position = 0;
+        profile.Write(migrated.ToArray());
         return true;
     }
 
@@ -124,39 +200,35 @@ public static class ShellCompletionInstaller
             Directory.CreateDirectory(dir);
     }
 
-    public static (string? Shell, string? ProfilePath) DetectShell()
+    public static (string? Shell, string? ProfilePath) DetectShell() => SelectProfile(
+        Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows(), Environment.GetFolderPath, File.Exists);
+
+    // QUIRK(bash): a login shell reads only the first it finds of its three profiles, so one put before the user's own would hide it.
+    private static readonly string[] BashProfiles = [".bashrc", ".bash_profile", ".bash_login"];
+
+    internal static (string? Shell, string? ProfilePath) SelectProfile(
+        string? shell, bool windows, Func<Environment.SpecialFolder, string> folder, Func<string, bool> exists)
     {
-        // Check $SHELL env var on all platforms first (handles Git Bash on Windows)
-        var shellEnv = Environment.GetEnvironmentVariable("SHELL");
+        if (Names(shell, "zsh"))
+            return Under(Environment.SpecialFolder.UserProfile, "zsh", home => Path.Combine(home, ".zshrc"));
 
-        if (!string.IsNullOrEmpty(shellEnv))
-        {
-            if (shellEnv.EndsWith("/zsh") || shellEnv.EndsWith("\\zsh"))
-            {
-                var zshrc = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                    ".zshrc");
-                return ("zsh", zshrc);
-            }
+        if (Names(shell, "bash"))
+            return Under(Environment.SpecialFolder.UserProfile, "bash", home =>
+                BashProfiles.Select(name => Path.Combine(home, name)).FirstOrDefault(exists) ?? Path.Combine(home, ".bashrc"));
 
-            if (shellEnv.EndsWith("/bash") || shellEnv.EndsWith("\\bash"))
-            {
-                var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-                var bashrc = Path.Combine(home, ".bashrc");
-                var bashProfile = Path.Combine(home, ".bash_profile");
-
-                var profile = File.Exists(bashrc) ? bashrc : bashProfile;
-                return ("bash", profile);
-            }
-        }
-
-        if (string.IsNullOrEmpty(shellEnv) && OperatingSystem.IsWindows())
-        {
-            var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            var profilePath = Path.Combine(docs, "PowerShell", "Microsoft.PowerShell_profile.ps1");
-            return ("powershell", profilePath);
-        }
+        if (string.IsNullOrEmpty(shell) && windows)
+            return Under(Environment.SpecialFolder.MyDocuments, "powershell",
+                documents => Path.Combine(documents, "PowerShell", "Microsoft.PowerShell_profile.ps1"));
 
         return (null, null);
+
+        (string?, string?) Under(Environment.SpecialFolder root, string name, Func<string, string> profile)
+        {
+            var directory = folder(root);
+            return Path.IsPathFullyQualified(directory) ? (name, profile(directory)) : (null, null);
+        }
     }
+
+    private static bool Names(string? shell, string name) =>
+        shell != null && (shell.EndsWith("/" + name) || shell.EndsWith("\\" + name));
 }

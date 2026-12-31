@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Integration;
 
 using DynaDocs.Services;
 
-/// <summary>
-/// Makes <c>tree</c> a git repository whose files are committed on <c>feature</c> and pushed with
-/// <c>-u</c> to a bare origin at <c>origin</c>: the clean, pushed state a PR is opened from.
-/// </summary>
 internal static class PushedRepository
 {
     public static void Create(string tree, string origin)
@@ -21,6 +17,12 @@ internal static class PushedRepository
         Commit(tree, "seed");
         Git(tree, "remote", "add", "origin", origin);
         Git(tree, "push", "-u", "origin", "feature");
+    }
+
+    public static void AddTarget(string tree)
+    {
+        Git(tree, "update-ref", "refs/remotes/origin/target", "HEAD");
+        Git(tree, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/target");
     }
 
     public static void Commit(string tree, string message)

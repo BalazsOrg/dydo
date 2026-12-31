@@ -6,13 +6,10 @@ using System.Text.Json;
 using DynaDocs.Serialization;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>Disposable, account-scoped snapshots. Cache failures are misses; only complete files are committed.</summary>
 internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root = null)
 {
-    private const int Version = 1;
-    private readonly string directory = Path.Combine(
-        root ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "dydo", "map"),
-        Hash(JsonSerializer.Serialize(new[] { endpoint.AbsoluteUri, apiKey }, MapJsonContext.Default.StringArray)));
+    private const int Version = 5;
+    private readonly string directory = CacheDirectory(endpoint, apiKey, root);
 
     public async Task<MapSnapshot?> ReadAsync(string projectId, CancellationToken ct)
     {
@@ -50,6 +47,12 @@ internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root
         }
     }
 
+    // QUIRK(.NET): without DoNotVerify a missing folder comes back empty, and the maps would land in the working directory.
+    private static string CacheDirectory(Uri endpoint, string apiKey, string? root) => Path.Combine(
+        root ?? Path.Combine(Environment.GetFolderPath(
+            Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "dydo", "map"),
+        Hash(JsonSerializer.Serialize(new[] { endpoint.AbsoluteUri, apiKey }, MapJsonContext.Default.StringArray)));
+
     private string FileName(string projectId) => Path.Combine(directory, Hash(Canonical(projectId)) + ".json");
     private static string Canonical(string id) => Guid.TryParse(id, out var guid) ? guid.ToString("D") : id;
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
@@ -75,7 +78,9 @@ internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root
 
     private static bool ValidIssue(MapIssue? issue) =>
         issue is { Id: not null, Identifier: not null, Title: not null, Url: not null,
-            State: { Name: not null, Type: not null, Color: not null }, Team: { Id: not null, Key: not null }, Labels: not null }
+            State: { Name: not null, Type: not null, Color: not null }, Team: { Id: not null, Key: not null }, Labels: not null, CreatedAt: not null }
         && (issue.Project is null or { Id: not null, Name: not null })
-        && issue.Labels.All(label => label is { Name: not null, Color: not null });
+        && issue.Labels.All(label => label is { Name: not null, Color: not null })
+        && (issue.ClosedBlockers?.All(part => part is { Identifier: not null, Title: not null }) ?? true)
+        && (issue.Now?.All(part => part is { Identifier: not null, Title: not null }) ?? true);
 }

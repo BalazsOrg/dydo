@@ -1,4 +1,4 @@
-import { act, render, type RenderResult } from '@testing-library/react';
+import { act, render, screen, type RenderResult } from '@testing-library/react';
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { StrictMode, useEffect } from 'react';
@@ -14,13 +14,17 @@ import { MapCanvas } from './MapCanvas';
 
 const fitView = vi.fn((options?: object) => Promise.resolve(options !== undefined));
 
-vi.mock('@xyflow/react', async (original) => ({ ...(await original<typeof import('@xyflow/react')>()), useReactFlow: () => ({ fitView }) }));
+vi.mock('@xyflow/react', async (original) => ({ ...(await original<typeof import('@xyflow/react')>()), useReactFlow: () => ({ fitView, getNodesBounds, setViewport }) }));
+
+const getNodesBounds = vi.fn(() => ({ x: 0, y: 0, width: 578, height: 96 }));
+const setViewport = vi.fn(() => Promise.resolve(true));
+const WHOLE = { padding: { top: '48px', bottom: '24px', x: '24px' }, maxZoom: 1 };
 
 const graph = makeGraph([makeIssue('A'), makeIssue('B')]);
 let flow: MapFlow;
 
 beforeAll(async () => {
-  flow = await layoutMap(new ELK(), buildMapModel(graph, { collapsed: new Set(), showRelated: false }));
+  flow = await layoutMap(new ELK(), buildMapModel(graph, { at: null, expanded: new Set(), showRelated: false }));
 });
 
 beforeEach(() => {
@@ -29,7 +33,15 @@ beforeEach(() => {
 
 let store: ReturnType<typeof useStoreApi> | null = null;
 
-/** Shares the canvas's provider, so the test can read the settings React Flow was given. */
+function canvas(focus: string | null, fitKey: number, shown: MapFlow = flow, cascade: Cascade | null = null, centreKey = 0) {
+  return (
+    <ReactFlowProvider>
+      <MapCanvas flow={shown} focus={focus} fitKey={String(fitKey)} centreKey={centreKey} cascade={cascade} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onOpenPlate={vi.fn()} onTogglePlate={vi.fn()} />
+      <StoreProbe />
+    </ReactFlowProvider>
+  );
+}
+
 function StoreProbe() {
   const api = useStoreApi();
   useEffect(() => {
@@ -38,30 +50,35 @@ function StoreProbe() {
   return null;
 }
 
-function canvas(focus: string | null, fitKey: number, shown: MapFlow = flow, cascade: Cascade | null = null, centreKey = 0) {
-  return (
-    <ReactFlowProvider>
-      <MapCanvas flow={shown} focus={focus} fitKey={fitKey} centreKey={centreKey} cascade={cascade} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onTogglePlate={vi.fn()} />
-      <StoreProbe />
-    </ReactFlowProvider>
-  );
-}
-
-/** The same map laid out again, as a Show related toggle or a plate toggle produces. */
-const relaidOut = () => ({ nodes: flow.nodes.map((node) => ({ ...node })), edges: [...flow.edges] });
+const relaidOut = () => ({ nodes: flow.nodes.map((node) => ({ ...node })), edges: [...flow.edges], days: flow.days });
 
 describe('MapCanvas viewport', () => {
   it('fits the whole map when nothing is focused', () => {
     render(canvas(null, 0));
-    expect(fitView.mock.calls).toEqual([[{ padding: 0.04 }]]);
+    expect(fitView.mock.calls).toEqual([[WHOLE]]);
   });
 
   it('fits the whole map when the focus names no node on it', () => {
     render(canvas('gone', 0));
-    expect(fitView.mock.calls).toEqual([[{ padding: 0.04 }]]);
+    expect(fitView.mock.calls).toEqual([[WHOLE]]);
   });
 
-  it('opens on the focused node', () => {
+  it('fits the whole of a map that can be read whole, whatever is focused', () => {
+    render(canvas('A', 0));
+    expect(fitView.mock.calls).toEqual([[WHOLE]]);
+  });
+
+  it('contract: DYD-5204, points 2 and 7 (time runs to the right, and recent work counts most) | shows the newest end of a map too big to read whole, unless a card is focused', () => {
+    const big = { x: 0, y: 0, width: 20000, height: 1400 };
+    getNodesBounds.mockReturnValueOnce(big).mockReturnValueOnce({ ...big, x: 19000, y: 200, width: 1000 });
+    const { unmount } = render(canvas(null, 0));
+    expect(fitView).not.toHaveBeenCalled();
+    const { x, y, zoom } = (setViewport.mock.calls.at(-1) as unknown as [{ x: number; y: number; zoom: number }])[0];
+    expect(zoom).toBeGreaterThanOrEqual(0.5);
+    expect([Math.round(x + 20000 * zoom), Math.round(y + 200 * zoom)]).toEqual([476, 48]);
+    unmount();
+
+    getNodesBounds.mockReturnValueOnce(big);
     render(canvas('A', 0));
     expect(fitView.mock.calls).toEqual([[{ nodes: [{ id: 'A' }], maxZoom: 1, duration: 0 }]]);
   });
@@ -88,17 +105,17 @@ describe('MapCanvas viewport', () => {
   });
 
   it('fits the first populated layout after an empty canvas with the same fit key', () => {
-    const view = render(canvas(null, 0, { nodes: [], edges: [] }));
+    const view = render(canvas(null, 0, { nodes: [], edges: [], days: [] }));
     fitView.mockClear();
     view.rerender(canvas(null, 0));
-    expect(fitView.mock.calls).toEqual([[{ padding: 0.04 }]]);
+    expect(fitView.mock.calls).toEqual([[WHOLE]]);
   });
 
   it('fits the map again when asked to', () => {
     const view = render(canvas('A', 0));
     fitView.mockClear();
     view.rerender(canvas(null, 1, relaidOut()));
-    expect(fitView.mock.calls).toEqual([[{ padding: 0.04 }]]);
+    expect(fitView.mock.calls).toEqual([[WHOLE]]);
   });
 });
 
@@ -126,6 +143,7 @@ describe('MapCanvas chrome', () => {
       ['var(--grid-minor)', '24', true],
       ['var(--grid-major)', '120', true],
     ]);
+    expect(screen.getByRole('img', { name: 'Mini map' })).toBeTruthy();
     expect([...document.querySelectorAll('.react-flow__controls button')].map((button) => button.getAttribute('aria-label'))).toEqual(['Zoom In', 'Zoom Out', 'Fit View']);
     expect(document.querySelector('[aria-label="Legend"]')?.parentElement?.className).toBe('react-flow__panel bottom left');
   });
@@ -134,7 +152,6 @@ describe('MapCanvas chrome', () => {
     render(canvas(null, 0));
     const nodes = [...document.querySelectorAll<SVGRectElement>('.react-flow__minimap-node')];
     expect(nodes).toHaveLength(2);
-    // makeIssue's #e2e2e2 is too light to read, so the minimap uses its slate mix.
     expect(nodes.map((node) => [node.style.fill, node.style.strokeWidth])).toEqual([
       ['rgb(157, 166, 178)', '0'],
       ['rgb(157, 166, 178)', '0'],
@@ -146,7 +163,6 @@ describe('MapCanvas chrome', () => {
     expect(document.querySelector('.react-flow')?.classList.contains('dark')).toBe(true);
     const fills = [...document.querySelectorAll<SVGRectElement>('.react-flow__minimap-node')].map((node) => node.style.fill);
     const probe = document.createElement('div');
-    // Pale statuses would glare as near-white blocks at full strength; the dark plate outline mutes them.
     probe.style.color = statusPalette('#e2e2e2', 'dark').frame;
     expect(fills).toEqual([probe.style.color, probe.style.color]);
   });
@@ -182,10 +198,9 @@ describe('MapCanvas refresh cascade', () => {
   });
 
   it('marks a gained or lost link with its part and turn', async () => {
-    const linked = await layoutMap(new ELK(), buildMapModel(makeGraph([makeIssue('A'), makeIssue('B'), makeIssue('C')], [blocks('A', 'B'), blocks('B', 'C')]), { collapsed: new Set(), showRelated: false }));
+    const linked = await layoutMap(new ELK(), buildMapModel(makeGraph([makeIssue('A'), makeIssue('B'), makeIssue('C')], [blocks('A', 'B'), blocks('B', 'C')]), { at: null, expanded: new Set(), showRelated: false }));
     const cascade: Cascade = { nodes: new Map(), edges: new Map([['blocks:A->B', { kind: 'added', delay: 150 }], ['blocks:B->C', { kind: 'removed' }]]), glide: false };
     render(canvas(null, 0, linked, cascade));
-    // jsdom measures no handles, so React Flow draws no edges here; its store holds what it was given.
     const edges = store!.getState().edges.map((edge) => [edge.id, edge.className, edge.style]);
     expect(edges).toEqual([
       ['blocks:A->B', 'refresh-added', { '--refresh-delay': '150ms' }],
@@ -203,7 +218,7 @@ describe('saved canvas readiness', () => {
     let finish!: (value: boolean) => void;
     fitView.mockImplementation(() => new Promise<boolean>((done) => { finish = done; }));
     const ready = vi.fn();
-    render(<StrictMode><ReactFlowProvider><MapCanvas flow={flow} focus={null} fitKey={0} centreKey={0} cascade={null} onReady={ready} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onTogglePlate={vi.fn()} /></ReactFlowProvider></StrictMode>);
+    render(<StrictMode><ReactFlowProvider><MapCanvas flow={flow} focus={null} fitKey="0" centreKey={0} cascade={null} onReady={ready} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onOpenPlate={vi.fn()} onTogglePlate={vi.fn()} /></ReactFlowProvider></StrictMode>);
     await act(() => vi.advanceTimersByTimeAsync(10000));
     expect(ready).not.toHaveBeenCalled();
     await act(async () => { finish(true); await Promise.resolve(); });
@@ -217,7 +232,7 @@ describe('saved canvas readiness', () => {
     let finish!: (value: boolean) => void;
     fitView.mockImplementation(() => new Promise<boolean>((done) => { finish = done; }));
     const ready = vi.fn();
-    const view = render(<ReactFlowProvider><MapCanvas flow={flow} focus={null} fitKey={0} centreKey={0} cascade={null} onReady={ready} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onTogglePlate={vi.fn()} /></ReactFlowProvider>);
+    const view = render(<ReactFlowProvider><MapCanvas flow={flow} focus={null} fitKey="0" centreKey={0} cascade={null} onReady={ready} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onOpenPlate={vi.fn()} onTogglePlate={vi.fn()} /></ReactFlowProvider>);
     view.unmount(); finish(true);
     await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(ready).not.toHaveBeenCalled();
@@ -227,7 +242,7 @@ describe('saved canvas readiness', () => {
     vi.useFakeTimers();
     const ready = vi.fn();
     fitView.mockImplementation(() => new Promise<boolean>(() => undefined));
-    render(<StrictMode><ReactFlowProvider><MapCanvas flow={{ nodes: [], edges: [] }} focus={null} fitKey={0} centreKey={0} cascade={null} onReady={ready} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onTogglePlate={vi.fn()} /></ReactFlowProvider></StrictMode>);
+    render(<StrictMode><ReactFlowProvider><MapCanvas flow={{ nodes: [], edges: [], days: [] }} focus={null} fitKey="0" centreKey={0} cascade={null} onReady={ready} onDrawn={vi.fn()} onFocus={vi.fn()} onOpenExternal={vi.fn()} onOpenPlate={vi.fn()} onTogglePlate={vi.fn()} /></ReactFlowProvider></StrictMode>);
     expect(ready).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(16));
     expect(ready).not.toHaveBeenCalled();

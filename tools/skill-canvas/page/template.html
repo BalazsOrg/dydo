@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Canvas</title>
+<style>/*@STYLE@*/</style>
+</head>
+<body>
+<header>
+  <h1>Skill canvas</h1>
+  <div id="tabs"></div>
+  <span class="sp"></span>
+  <button class="btn" id="fit" title="Fit the library to the window (f)">Fit</button>
+  <button class="btn" id="expandAll">Expand all</button>
+  <button class="btn" id="arrows" title="Show every arrow, or only those of the clicked box">All arrows</button>
+  <button class="btn" id="theme" title="Toggle theme" aria-label="Toggle theme">◐</button>
+</header>
+<nav id="toggles" aria-label="Panels">
+  <button class="tgl" id="tLegend" aria-pressed="true" title="Show or hide the legend">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h2M3 8h2M3 12h2M7 4h6M7 8h6M7 12h6"/></svg>Legend</button>
+  <button class="tgl" id="tStats" aria-pressed="false" title="Show or hide the statistics panel">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8M8 13V3M13 13V6"/></svg>Stats</button>
+  <button class="tgl" id="tRank" aria-pressed="false" title="Size boxes by PageRank">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="9" width="4" height="4" rx="1"/><rect x="8" y="3" width="6" height="10" rx="1.5"/></svg>PageRank size</button>
+</nav>
+<div id="vp"><div id="world"><svg id="edges"><defs>
+  <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--edge)"/></marker>
+  <marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--hi-out)"/></marker>
+  <marker id="ahi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--hi-in)"/></marker>
+</defs><g id="eg"></g></svg></div></div>
+<aside id="stats" aria-label="Statistics"></aside>
+<div id="legend">
+  <div id="lg-root"><span class="sw" style="background:var(--root);border:3px double var(--root-edge)"></span>root context file (AGENTS.md / CLAUDE.md at the repo root): the layout root, always an entry</div>
+  <div><span class="sw" style="background:var(--box)"></span>SKILL.md</div>
+  <div><span class="sw" style="background:var(--res);border-style:dashed"></span>resource / playbook / reference file</div>
+  <div><span class="sw" style="background:var(--agent)"></span>agent definition</div>
+  <div><span class="sw" style="background:var(--box);box-shadow:inset 5px 0 0 var(--dmi)"></span>user-invoke only (disable-model-invocation)</div>
+  <div><span class="sw" style="border:2.5px solid var(--entry)"></span>entry (no incoming arrows)</div>
+  <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" stroke-width="1.6"/></svg>layout arrow (box hangs under the root context file, else its biggest referrer)</div>
+  <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" opacity=".35"/></svg>other reference (click a box to light up)</div>
+  <div><svg width="22" height="8"><path d="M0 4H22" stroke="var(--edge)" stroke-dasharray="5 4"/></svg>back-edge (closes a cycle)</div>
+  <div class="lg-note">Click a box's header to expand it; only expanded prose is selectable. With PageRank size on, a box grows with the attention flowing into it.</div>
+  <div id="meta"></div>
+</div>
+<aside id="side">
+  <div class="sh">
+    <button class="btn close" id="sclose" aria-label="Close">✕</button>
+    <h2 id="stitle"></h2>
+    <div class="path" id="spath"></div>
+    <div class="refs" id="srefs"></div>
+  </div>
+  <pre id="stext"></pre>
+</aside>
+<script id="data" type="application/json">/*@DATA@*/</script>
+<script>
+/*@SCRIPT@*/
+</script>
+</body>
+</html>

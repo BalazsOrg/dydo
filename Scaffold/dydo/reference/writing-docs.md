@@ -5,7 +5,9 @@ type: reference
 
 # Writing Documentation
 
-Reference for documentation conventions, structure, and validation rules.
+Create a descriptive doc about how code works only when the user asks and the behaviour rarely
+changes, is costly to get wrong and would be expensive to reconstruct from code.
+This rule excludes updates to existing docs and prescriptive guides, standards and processes.
 
 ---
 
@@ -25,7 +27,7 @@ type: guide
 | Field | Values | Description |
 |-------|--------|-------------|
 | `area` | `understand`, `guides`, `reference`, `general`, `frontend`, `backend`, `microservices`, `platform`, `project` | Which section this doc belongs to |
-| `type` | `context`, `concept`, `guide`, `reference`, `hub`, `decision`, `pitfall`, `changelog` | What kind of document this is |
+| `type` | [Built-in types and project additions](#document-types) | What kind of document this is |
 
 ### Additional Fields
 
@@ -33,6 +35,12 @@ type: guide
 |-------|---------------|--------|
 | `status` | type: decision | `proposed`, `accepted`, `deprecated`, `superseded` |
 | `date` | type: decision or changelog | `YYYY-MM-DD` format |
+| `applies` | Every new decision | [Principles, axioms or `new-ground`](../project/decisions/_decisions.md#file-format) |
+| `weighed` | When a decision resolves a tension | [One entry per resolved tension](../project/decisions/_decisions.md#file-format) |
+| `explains` | New descriptive docs | A repository-relative glob or list of globs, e.g. `explains: Services/Auth/**` |
+
+Each glob must match a file. When you change matching code, update the doc in the same change
+or state that it still holds. `dydo check --base <ref>` warns if the doc is unchanged.
 
 ### Role Context Reads
 
@@ -54,6 +62,12 @@ folder-relative links. Frontmatter does not enforce reads.
 | `pitfall` | Known gotcha | Problem → Symptom → Solution |
 | `changelog` | Change log entry | What changed → Why → Impact |
 | `folder-meta` | Describe a folder's purpose | Title → Folder description |
+| `inquisition` | Record an audit round | Scope → Findings → Dispositions |
+
+To extend these built-in types, put a JSON array of strings in `_system/types.json` under the
+configured docs root. With `["runbook"]`, `dydo check` accepts `runbook` and `guide` but rejects
+`Runbook`. Names are case-sensitive even when checking one file. Malformed JSON triggers a
+warning and leaves only the built-in types.
 
 ---
 
@@ -105,6 +119,12 @@ This enables navigation through the documentation.
 
 ---
 
+## One Home per Claim
+
+Every claim has one home; everything else points to it. A summary or a built copy names its source, and a change is made at the source.
+
+---
+
 ## Links
 
 - **Always use relative paths:** `../folder/file.md`
@@ -126,7 +146,7 @@ dydo fix                # Auto-fix what's possible
 
 | Rule | What It Checks |
 |------|----------------|
-| Frontmatter | Required fields present, values valid |
+| Frontmatter | Checks fields and values but skips missing `applies` and `weighed` citations |
 | Naming | Files and folders are kebab-case |
 | Title | H1 title exists |
 | Links | Relative paths, no broken links |

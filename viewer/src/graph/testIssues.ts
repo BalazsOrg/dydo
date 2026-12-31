@@ -10,7 +10,6 @@ const STATE_NAMES: Record<StateType, string> = {
   duplicate: 'Duplicate',
 };
 
-/** Builds a contract Issue for tests; `id` doubles as identifier suffix. */
 export function makeIssue(id: string, overrides: Partial<Issue> & { type?: StateType } = {}): Issue {
   const { type = 'unstarted', ...rest } = overrides;
   return {
@@ -24,6 +23,12 @@ export function makeIssue(id: string, overrides: Partial<Issue> & { type?: State
     team: { id: 'team-1', key: 'T' },
     project: { id: 'project-1', name: 'Project One' },
     labels: [],
+    createdAt: '2026-12-01T09:00:00.000Z',
+    dueDate: null,
+    now: null,
+    closedInside: 0,
+    closedBlockers: null,
+    closedAt: ['completed', 'canceled', 'duplicate'].includes(type) ? '2026-12-21T09:00:00.000Z' : null,
     ...rest,
   };
 }

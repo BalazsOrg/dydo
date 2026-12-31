@@ -2,23 +2,24 @@ namespace DynaDocs.Commands;
 
 using System.CommandLine;
 using System.Text.Json;
-using System.Runtime.InteropServices;
 using DynaDocs.Services.Statechart;
 
 public static class StatechartCommand
 {
+    internal const string DoctorHelp = "(Windows only) Inspect installed statechart assets and local prerequisites offline";
+
     public static Command Create()
     {
-        var command = new Command("statechart", "Check a TLA+ model with managed prerequisites and native process ownership");
+        var command = new ForwardedCommand("statechart", "Check a TLA+ model with managed prerequisites and native process ownership", programTakesHelp: false);
         command.Arguments.Add(new Argument<string?>("spec") { Arity = ArgumentArity.ZeroOrOne });
         foreach (var option in new[] { "--config", "--view", "--out", "--skill" }) command.Options.Add(new Option<string?>(option));
-        var resume = new Command("resume", "Install missing locked prerequisites and continue a saved request through normal host authorization");
+        var resume = new ForwardedCommand("resume", "Install missing locked prerequisites and continue a saved request through normal host authorization", programTakesHelp: false);
         resume.Options.Add(new Option<string>("--request") { Required = true });
         command.Subcommands.Add(resume);
-        var install = new Command("install-skill", "Install this release's statechart skill and both project projections");
+        var install = new ForwardedCommand("install-skill", "Install this release's statechart skill and both project projections", programTakesHelp: false);
         install.Options.Add(new Option<string>("--root") { Required = true });
         command.Subcommands.Add(install);
-        var doctor = new Command("doctor", "Inspect installed statechart assets and local prerequisite candidates offline");
+        var doctor = new Command("doctor", DoctorHelp);
         doctor.SetAction(async _ => await DoctorAsync(Console.Out));
         command.Subcommands.Add(doctor);
         return command;
@@ -37,10 +38,10 @@ public static class StatechartCommand
                 var parsed = install.Parse(arguments[1..]);
                 if (parsed.Errors.Count != 0) throw new IOException(string.Join(" ", parsed.Errors.Select(error => error.Message)));
                 await StatechartSkill.InstallAsync(parsed.GetValue(root)!, StatechartHome.Current(), new StatechartAssets(),
-                    RuntimeInformation.RuntimeIdentifier, Console.Out, token);
+                    StatechartRuntime.Identifier, Console.Out, token);
                 return 0;
             }
-            var flow = new StatechartFlow(StatechartHome.Current(), new StatechartAssets(), RuntimeInformation.RuntimeIdentifier);
+            var flow = new StatechartFlow(StatechartHome.Current(), new StatechartAssets(), StatechartRuntime.Identifier);
             if (arguments.Length > 0 && arguments[0] == "resume")
             {
                 var request = new Option<string>("--request") { Required = true };
@@ -77,7 +78,6 @@ public static class StatechartCommand
         }
     }
 
-    // Probes local candidates under a Job Object lifetime, so the diagnosis itself runs only on Windows.
     private static async Task DiagnoseAsync(TextWriter output)
     {
         var assets = new StatechartAssets();
@@ -104,7 +104,6 @@ public static class StatechartCommand
     private static async Task<string> VersionAsync(string? runtime, string flag, StatechartLifetime lifetime) => runtime is null
         ? "missing" : await StatechartProbe.CaptureAsync(runtime, [flag], lifetime, Environment.CurrentDirectory, CancellationToken.None);
 
-    // The offline diagnosis never claims chart readiness: only a managed renderer receipt can.
     internal static string Report(StatechartAssets assets, string payload, string? node, string nodeVersion,
         string? java, string javaVersion, string? tlc)
     {

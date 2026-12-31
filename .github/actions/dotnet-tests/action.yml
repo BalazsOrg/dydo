@@ -1,0 +1,112 @@
+name: dotnet-tests
+description: Discover and run the platform .NET selection
+inputs:
+  python:
+    description: Path to the pinned Python interpreter
+    required: true
+  platform:
+    description: Matrix platform (linux or windows)
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version-file: DynaDocs.Tests/coverage/.python-version
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: 11
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '26.13.0'
+        cache: pnpm
+        cache-dependency-path: DynaDocs.Tests/coverage/pnpm-lock.yaml
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      env:
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+      with:
+        dotnet-version: '10.0.303'
+
+    - name: Provision patched .NET runtime
+      shell: pwsh
+      run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+    - name: Prepare pinned Python assurance environment
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: python -m venv .static-gates/python
+
+    - name: Install locked Python dependencies
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: ${{ inputs.python }} -m pip install -r DynaDocs.Tests/coverage/requirements.lock
+
+    - name: Install locked assurance dependencies
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
+
+    - name: Restore locked .NET packages
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: |
+        dotnet restore --locked-mode
+        dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode
+
+    - name: Preflight candidate, selection pins and nonzero test discovery
+      id: preflight
+      shell: bash
+      env:
+        PYTHONDONTWRITEBYTECODE: '1'
+        PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        MERGE_REF_SHA: ${{ github.sha }}
+        DOTNET_PLATFORM: ${{ inputs.platform }}
+      run: |
+        mkdir -p DynaDocs.Tests/coverage/results
+        "${{ inputs.python }}" - <<'PY'
+        import json, os, platform, subprocess, sys
+        from pathlib import Path
+        tools = Path('DynaDocs.Tests/coverage')
+        sys.path.insert(0, str(tools.resolve()))
+        from dotnet_platform import discover_windows_tests, load_selection, native_platform, windows_filter
+        from gate_versions import python_versions
+        candidate = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+        assert not subprocess.check_output(['git', 'status', '--porcelain']), 'Dirty candidate'
+        assert candidate == os.environ['MERGE_REF_SHA'], candidate
+        versions = python_versions(tools)
+        assert platform.python_version() == versions['declared_runtime']
+        assert subprocess.check_output(['dotnet', '--version'], text=True).strip() == '10.0.303'
+        native = native_platform()
+        assert native == os.environ['DOTNET_PLATFORM'], native
+        selection = load_selection(Path('.'), native)
+        tests = discover_windows_tests(Path('.'), selection) if native == 'windows' else 'full suite'
+        assert tests, 'No Windows test selected'
+        if native == 'windows':
+            with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                output.write(f'filter={windows_filter(selection)}\n')
+        receipt = {'candidate': candidate, 'pr_head_sha': os.environ['PR_HEAD_SHA'],
+                   'merge_ref_sha': os.environ['MERGE_REF_SHA'], 'python': versions, 'platform': native,
+                   'native': sorted(selection['native']), 'tests': tests}
+        (tools / 'results/preflight.json').write_text(json.dumps(receipt, indent=2), encoding='utf-8')
+        print(json.dumps(receipt, indent=2))
+        PY
+
+    - name: Full .NET suite
+      if: inputs.platform == 'linux'
+      env:
+        PYTHONDONTWRITEBYTECODE: '1'
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: ${{ inputs.python }} DynaDocs.Tests/coverage/code_check.py test --stack dotnet
+
+    - name: Selected Windows .NET tests
+      if: inputs.platform == 'windows'
+      shell: bash
+      env:
+        PYTHONDONTWRITEBYTECODE: '1'
+        WINDOWS_FILTER: ${{ steps.preflight.outputs.filter }}
+      run: >-
+        "${{ inputs.python }}" DynaDocs.Tests/coverage/code_check.py test --stack dotnet --
+        --filter "$WINDOWS_FILTER" --logger 'trx;LogFileName=dotnet-tests-windows.trx'
+        --results-directory '${{ github.workspace }}/TestResults/dotnet-tests-windows'

@@ -9,64 +9,60 @@ The self-containment bar for work handed to an agent. A brief is good when a fre
 and an independent reviewer can decide PASS or FAIL from the same text, without reconstructing the
 conversation that produced it.
 
-Two things get briefed: a **Linear ticket**, picked up and owned end to end, and a **crew prompt**, one
-bounded job that returns to whoever spawned it. Everything else - a Project plan, a Decision Record, a
-guide - is context the brief links, never a substitute for it.
+Two things get briefed: a **Linear ticket**, picked up and owned end to end, and a **native helper prompt**,
+one bounded job that returns to the captain that started it.
 
 ---
 
 ## The implementation ticket
 
-Every implementation ticket carries five fields. They are the contract; the rest of the body is context.
+Every implementation ticket carries these five fields. If a Project or feature spec governs the work,
+the contract also includes a frozen quote from each applicable section and a link to that section.
 
 | Field | What it settles |
 |---|---|
 | **Outcome** | what becomes true, in observable terms - the result, not the route |
 | **Owned paths** | the exact files this ticket may change; everything else belongs to another ticket |
 | **Blockers** | what must land first, wired as Linear blocking relations rather than described in prose |
-| **Exact gates** | the commands that decide done, verbatim with their pass conditions, in two lists - what one hop proves, and what the final gates, each merge and the landing prove |
+| **Exact gates** | the commands that decide done, verbatim with their pass conditions, in two lists - what each commit handed to review proves, and what the final gates, each merge and the landing prove |
 | **Base branch** | the branch this one is cut from |
 
 What the ticket deliberately does **not** carry is the route. Pre-writing it ages badly and buys
 nothing: the implementing agent reads the code you were guessing about. The Ticket Captain writes the
 compact acceptance contract just in time, and the route stays the writer's - the two planning
-resolutions are in the [Linear Ticket Lifecycle](../understand/task-lifecycle.md). The Captain buys a
-`spec` review of the contract before any code only for one risk it records in the contract.
+resolutions are in the [Linear Ticket Lifecycle](../understand/task-lifecycle.md). Contracts get no
+review loop. If the risk warrants it, the captain can give a spec one scout pass for Questions only.
 
 Owned paths do double duty. They are the brief's scope and the isolation that lets tickets run in
 parallel, so two tickets in flight together own disjoint files or say plainly that they are serial. The
-[working-tree contract](./working-tree-contract.md) turns those two fields - owned paths and base
+[working-tree standard](./working-tree-standard.md) turns those two fields - owned paths and base
 branch - into a branch, a worktree and a claim.
 
-## The crew brief
+## The native helper brief
 
-A spawned crew member has no memory of the conversation that made it and returns unanswered choices to its invoker.
+A native helper is a native sub-agent: it has no memory of the conversation that made it and returns
+unanswered choices to the captain that started it.
 Give it five things:
 
 1. **One deliverable**, named by path.
 2. **What to read first**, in order: the governing Decision Record, the section of the plan that binds
    this deliverable, the file as it stands, and the code or configuration its claims must match.
 3. **The boundary** - what it owns, what it must leave alone, and what it must not run; in a tree
-   several crew members share, name the files that are not its own. State the positive target beside each
+   several helpers share, name the files that are not its own. State the positive target beside each
    prohibition.
-4. **The return shape** the receiver parses. For a writer: the hop SHA, changed paths, contract-to-proof trace,
+4. **The return shape** the receiver parses. For a helper that edits: changed paths (the captain commits them), contract-to-proof trace,
    gates and output, and any prepared hand-raise. After FAIL, include its review block in Must-Reads.
-5. **The constraints that decide the verdict** - budget, vocabulary, and the gates this hop owes.
+5. **The constraints that decide the verdict** - budget, vocabulary, and the gates this candidate owes.
 
-The same bar applies as to a ticket. If the crew member has to infer which of two files you meant, or invent
+The same bar applies as to a ticket. If the helper has to infer which of two files you meant, or invent
 a product decision to finish, the brief is not ready.
 
 ## What comes back
 
-The verdict is a fresh reviewer's **review block**, in the one-line form of the
-[Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence),
-and PASS means no blocker; its should and nit findings are deferred, never dropped.
-
-Every reviewer brief names rubric, `Contract: <KEY> description as of <Linear updatedAt>`,
-Candidate SHA and Base SHA, plus the writer's `IMPLEMENTED` line where a writer produced the
-candidate (not a pre-code spec or Project-plan review). Write the brief so every field of the block can be filled from it. Gates that are not commands cannot
-be rerun; an outcome with no observable form cannot be judged; a candidate with no owned paths has no
-boundary to be judged against.
+The writer returns `ready <KEY>: <head SHA>` and records proof on the ticket. For the reviewer
+brief, use the verdict row in `skills/roles/officers/ticket-captain/resources/brief.md`.
+The fresh reviewer posts the [review block](../reference/dydo-glossary.md#execution-and-proof)
+on the Review ticket. PASS means no blocker.
 
 ## The escape hatch
 
@@ -82,7 +78,7 @@ what it does not settle. An assumption buried inside an outcome reads as settled
 ## What does not belong
 
 - **"As discussed."** The receiving agent was not there. Neither was the reviewer.
-- **A model, a host, or a permission.** Runtime configuration owns those. State the capability,
+- **A runtime setting.** State the capability,
   independence and evidence the work requires, and escalate a runtime limitation instead of freezing a
   workaround into a durable brief.
 - **A copy of durable knowledge.** Link the Decision Record, plan or guide at its exact commit. Nothing
@@ -96,7 +92,7 @@ reviewer decide PASS or FAIL from the same text? If either answer is no, the bri
 
 ## Related
 
-- [Working-Tree Contract](./working-tree-contract.md) - base branch, owned paths, and the claim
+- [Working-Tree Standard](./working-tree-standard.md) - base branch, owned paths, and the claim
 - [Orchestration Pitfalls](./orchestration-pitfalls.md) - how briefs fail once several are in flight
 - [Linear Ticket Lifecycle](../understand/task-lifecycle.md) - where a ticket's state lives
 - [Work Model](../understand/work-model.md) - what Linear owns and what Git owns

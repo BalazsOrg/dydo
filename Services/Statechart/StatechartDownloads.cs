@@ -21,7 +21,7 @@ internal static class StatechartDownloads
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(120));
         using var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(15) };
-        using var client = new HttpClient(handler);
+        using var client = NetworkGate.Client(handler);
         using var response = await client.GetAsync(item.Url, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > item.Limit) throw new IOException("Locked " + item.Name + " exceeds its compressed bound.");

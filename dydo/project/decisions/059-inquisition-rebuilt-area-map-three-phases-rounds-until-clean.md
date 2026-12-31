@@ -7,6 +7,11 @@ date: 2026-10-28
 
 # 059 - Inquisition Rebuilt: Area Map, Three Phases, Rounds Until Clean
 
+> The [amendment of 2026-12-13](#amendment-2026-12-13---inquisition-scope-and-root-triage)
+> records Inquisition as a Review scope and assigns triage to the root Review captain.
+
+> **Amended 2026-11-18:** [the accepted staffing amendment below](#amendment-2026-11-18---inquisition-staffing) replaces doctrine 3's commission question and the same requirement in ruling 9 and Consequences.
+
 An inquisition maps the landed work into small areas, runs Read, Break and Drive on every area,
 triages each finding by severity, and repeats from zero until a round finds no blocker and no
 should. Ruled by Balazs on 2026-10-28 in the admiral's grilling and the HITL design rounds on
@@ -140,6 +145,89 @@ one map, so moving an issue between them is invisible to the refresh diff. Read 
 testable and drivable; Break proves it with a red test; Drive sees it again on the refreshed map.
 It is one finding with two sightings, not two Bugs.
 
+## Amendment 2026-11-18 - inquisition staffing
+
+**Status: accepted.** Approved by Balazs in
+[DYD-1195 Q14 DECIDED, envoy 2](https://linear.app/bodnar-balazs/issue/DYD-1195#comment-9b97658f-87b3-451f-9943-1892198ded4b).
+His answer to Q14, verbatim excerpt: "14. b."
+Option (b) was that the admiral picks from the model roster and `dydo usage` and tells him in its
+next envoy bundle.
+
+For doctrine 3, the admiral staffs the inquisition from the model roster and `dydo usage`, choosing
+the providers, models per phase and swarm width, then tells Balazs in its next envoy bundle.
+This replaces asking him to pick the staffing at commission, including that repeated requirement
+in ruling 9 and Consequences. The concurrency caps and the rest of the inquisition method stand.
+
+## Amendment 2026-12-13 - Inquisition scope and root triage
+
+The DYD-1621 decisions of 2026-12-02 on Review tickets and findings take precedence
+over conflicting passages in this record, including the final sentence of Supersedes
+and the reference to an Inquisition Type under Related.
+
+**What the ticket is.** In the [decision on Review as a Type](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-03008808-fbd5-488e-9105-706d9fcc6c35),
+Balázs said "And it naturally gives that the sub tickets of the inquisition are reviews. Because the inquisition ticket is itself a review ticket."
+On [the Scope label](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-0e893516-9684-4643-a7d3-f41326603e66)
+he said "And you're right, the lens is only what's getting switched on/off by scope."
+
+The decisions retire the separate Inquisition Type. The ticket that holds the map in
+ruling 1 has Type `Review` and exactly one Scope, `Inquisition`. Its sub-reviews,
+including the group reviews in ruling 6, are Reviews at the same scope. A seat covering
+one lens names it in the title. The lens gets no label.
+
+**Who opens the Review.** Under [spec rules N5 and H5](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349)
+the coordinator opens the root Inquisition Review. The first root Review starts in
+`Backlog` and moves to `Todo` on human confirmation. As [the check against N12](https://linear.app/bodnar-balazs/issue/DYD-2744#comment-2fa635e5-a2c3-45be-a66b-4112d294b4b5)
+confirms, [DR 047 §9's initial confirmation](./047-supersymmetry-hop-statuses-merge-issues-and-the-release-protocol.md#9-the-inquisition-is-an-issue)
+applies only to that first root Review. Sub-reviews and later rounds need no further
+confirmation.
+
+**Who staffs it.** In [the staffing decision, Q6](https://linear.app/bodnar-balazs/issue/DYD-1195#comment-6deea8c0-9b73-4bc6-817b-d4bb66007b15),
+Balázs answered "6. a. The root inquisition captain does based on the roster and the available quotas."
+
+Q6 supersedes Q14's assignment to the admiral in the
+[November 18 amendment](#amendment-2026-11-18---inquisition-staffing). Under Q6 the
+root Inquisition captain picks the provider, models and swarm width from the model
+roster and available quotas (`dydo usage`). The coordinator adds the staffing choice
+to its HITL queue. The next envoy passes it to Balázs as an FYI.
+
+**Who returns findings.** In the [decision on sub-reviews](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-5b1601a4-c2fa-40b2-a3fa-830dfcedf21f),
+Balázs assented with "(a) looks good." On splitting he said "This is the kind of thing that we should leave to the captain to decide."
+
+That decision lets a Review captain keep the review whole or split it by slice or
+by lens. A sub-review captain who splits again pools the children's findings and
+passes them up. At every depth a sub-review returns findings only.
+
+**Who runs the lenses.** At Inquisition scope that choice of split still has to cover
+every applicable lens with a separate agent. Balázs chose "5. b." in the
+[decision on grouping slices](https://linear.app/bodnar-balazs/issue/DYD-1082#comment-99774812-4955-45cc-b943-bf561d69ea25).
+On [who performs the review](https://linear.app/bodnar-balazs/issue/DYD-1082#comment-8239d5b6-c706-45a6-9b92-998b71abc039)
+he said "It's done by the sub agents of an inquisition captain overseeing that feature group. So this may be a 3 level hierarchy just for the inquisition."
+
+[Spec rules N5 and N12](https://linear.app/bodnar-balazs/document/spec-dydo-400-08326afbb349)
+supersede ruling 5's two-level limit. The root captain conducts the round. It never
+hunts or dispatches reviewers directly. It draws the feature map and, above about ten
+slices, cuts it into group sub-tickets, each with a sub-captain. The root combines
+the groups' results and owns the seams between groups as slices of its own.
+
+N5 gives the same default for a whole, ungrouped map and for the root's own seams.
+The root opens a sub-ticket for those slices with its own captain. That captain,
+like each group captain, dispatches a separate agent for each applicable lens on
+each slice. Within a slice the order is Read → Break → Drive. A prose-only slice
+gets Read alone.
+
+**Who rules.** For doctrine 4 and ruling 6, the root Review captain alone gives the
+verdict, rules on nits and files Bugs. This replaces the filing-only outcome in
+Supersedes. The root captain combines sightings of the same finding across groups.
+Blockers and shoulds follow [DR 058's review rules](./058-review-severities-blocker-should-nit.md#amendment-2026-12-13---review-rounds-and-findings).
+The round keeps its single nit ticket.
+
+Doctrine 5 and ruling 9 on clean rounds stand. A should alone allows a PASS but leaves the
+round short of clean. The next round waits for the blocker and should fixes, then
+starts from zero with a fresh map. Landing requires a round with neither.
+[DR 058](./058-review-severities-blocker-should-nit.md#amendment-2026-12-13---review-rounds-and-findings)
+records the 22 December decision on which open shoulds hold the 4.0.0 landing. That decision
+does not mention clean rounds.
+
 ## Consequences
 
 - An inquisition costs far more agents than before, by design; the user sets the price at
@@ -173,5 +261,5 @@ than a PASS or FAIL; all three DRs stay `accepted` otherwise.
 ## Related
 
 - [058 - Review Severities](./058-review-severities-blocker-should-nit.md) - The blocker, should and nit names
-- [Working-Tree Contract](../../guides/working-tree-contract.md) - Audit and proof branches, retention
+- [Working-Tree Contract](../../guides/working-tree-standard.md) - Audit and proof branches, retention
 - [Linear Workspace Standard](../../reference/linear-workspace-standard.md) - The Inquisition Type

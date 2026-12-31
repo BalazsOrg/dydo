@@ -13,18 +13,23 @@ public class NamingRule : RuleBase
     {
         if (!PathUtils.IsKebabCase(doc.FileName))
         {
-            var suggested = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(doc.FileName)) + ".md";
-            yield return CreateError(doc, $"Filename should be kebab-case: {suggested}", suggestedFix: suggested);
+            var suggested = PathUtils.SuggestFileName(doc.FileName);
+            var message = "Filename should be kebab-case";
+            if (suggested != null) message += $": {suggested}";
+            yield return CreateError(doc, message, suggestedFix: suggested);
         }
 
-        var pathParts = doc.RelativePath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        var pathParts = doc.RelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         foreach (var part in pathParts.SkipLast(1))
         {
-            if (!PathUtils.IsKebabCase(part))
-            {
-                var suggested = PathUtils.ToKebabCase(part);
-                yield return CreateError(doc, $"Folder name should be kebab-case: {part} -> {suggested}");
-            }
+            if (PathUtils.IsKebabCaseSegment(part)) continue;
+
+            var message = $"Folder name should be kebab-case: {part}";
+            var suggested = PathUtils.ToKebabCase(part.Replace('\\', '-'));
+            if (PathUtils.IsKebabCaseSegment(suggested))
+                message += $" -> {suggested}";
+
+            yield return CreateError(doc, message);
         }
     }
 }

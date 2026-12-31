@@ -4,7 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { killGroup, messageOf } from "./run.ts";
+import { killGroup } from "./kill.ts";
+import { closing } from "./passes/scope.ts";
+import { messageOf } from "./run.ts";
 import { guardWorker } from "./windows.ts";
 
 const USAGE = `Usage: statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR]
@@ -143,7 +145,6 @@ function startJanitor(worker: number, stage: string, tmp: string) {
 }
 
 async function superviseOnPosix(worker: ChildProcess, exited: Promise<number>, run: Run) {
-  // Retain a worker spawn error even when janitor setup fails before the first await.
   const settled = exited.then(() => undefined, (error: unknown) => error);
   try {
     if (worker.pid === undefined) {
@@ -192,8 +193,9 @@ async function cleanupOnWindows(run: Run) {
 }
 
 function showReport(dest: string, out: string) {
-  process.stdout.write(fs.readFileSync(path.join(dest, "report.md")));
-  console.log(`\nWrote ${out}`);
+  const report = fs.readFileSync(path.join(dest, "report.md"), "utf8");
+  process.stdout.write(report);
+  console.log(closing(report, out));
 }
 
 type Host = {
@@ -206,8 +208,6 @@ type Host = {
   cleaned(dest: string, out: string): void;
 };
 
-// POSIX holds the worker's process group behind a janitor and shows the report once cleanup has
-// drained it. Windows holds it in a Job Object, and shows the report as soon as it is published.
 const posix: Host = {
   workerStdin: "ignore",
   temp: (tmp: string) => ({ TMPDIR: tmp }),
@@ -222,8 +222,7 @@ const windows: Host = {
   temp: (tmp: string) => ({ TMPDIR: tmp, TEMP: tmp, TMP: tmp }),
   supervise: superviseOnWindows,
   cleanup: cleanupOnWindows,
-  // Windows cannot replace even an empty directory with rename. rmdir is
-  // deliberately non-recursive: a file arriving during the run is kept.
+  // QUIRK(Windows): a rename replaces no folder, not even an empty one, and rmdir without recursion keeps a file that arrived.
   replaceEmpty: (dest: string) => { if (fs.existsSync(dest)) fs.rmdirSync(dest); },
   published: showReport,
   cleaned: () => {},

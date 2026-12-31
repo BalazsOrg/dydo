@@ -9,6 +9,16 @@ participants: [balazs, Claude (Fable)]
 
 # 048 - One-Level Static Gates: Certainly Wrong, No Escape Hatch
 
+> **Amended 2026-11-18:** [the accepted amendment below](#amendment-2026-11-18---one-per-file-exception) makes DR 069 path (b) the only per-file exception to §1. The earlier text records the original rule.
+
+> **Partially superseded by [067 - What Tests Are For](./067-what-tests-are-for.md)** for §3's Tests row clause *every non-trivial module has a test file*: a job-tag lint replaces it. The rest remains in force.
+
+> **Partially superseded by [068 - The Gate Set: Mutation Over Coverage, Changed Files Only](./068-gate-set-mutation-over-coverage-changed-files-only.md)** for §3's gate set (the Coverage floor, HCRAP and Tests rows and the HCRAP note) and §4's per-project mutation thresholds; it amends §2, whose set the gates now check on changed files only, and the three amendments' coverage thresholds are no longer gates. §3's other rows stand. [DR 068's accepted 2026-11-18 amendment](./068-gate-set-mutation-over-coverage-changed-files-only.md#amendment-2026-11-18---the-runner-and-selected-tests) renames §2's runner to `code_check.py`, behind `dydo code-check`, and retains "all selected tests pass" as a gate. The rest remains in force.
+
+> **Amended by [069 - File Token Limit](./069-file-token-limit.md)** for §3's "Not gated" note and the Consequences' rejection of file length as a gate: file size, in tokens, is now gated. Method length is untouched.
+
+> **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) makes coverage a metric, not a gate. §1's and §2's coverage wording and the 2026-11-04 and 2026-11-05 amendments' measurement rules now place a report, never a gate. The earlier text records what was decided then.
+
 Replaces the three-tier coverage system (T1/T2/T3 with CRAP thresholds 30/15/5) with one set of
 static gates applied to every module of every stack, admitted by a single rule: a gate exists only
 where a violation is certainly wrong, at a threshold where no exception would be accepted, with no
@@ -136,26 +146,10 @@ diagnostics, cognitive complexity, parameter counts, clone detection and knip ac
 Issue that recorded this amendment fixed two real `no-nested-ternary` findings in
 `run-host-canaries.mjs` because that row runs.
 
-The exemption is conditional, and both conditions are machine-checked per driver by
-`_coverage_exemption` in `DynaDocs.Tests/coverage/gate_inventory.py`, which sits beside
-`_structural_exclusion` under the same contract - return reproducible exclusion evidence, or a gap
-that denies exclusion:
-
-1. the driver's pure logic is extracted into tested modules, required per driver rather than as a
-   flat list: `run-host-canaries.mjs` requires `path-containment.mjs` and
-   `run-host-canaries-args.mjs`, `openai-sse-provider.mjs` requires `openai-sse-provider-args.mjs`,
-   all under `DynaDocs.Tests/HostCanaries/`;
-2. the driver itself stays associated in `DynaDocs.Tests/coverage/test-associations.json`.
-
-"Tested" is proved by a row in that manifest, which the association gate in turn proves names a
-discovered native test file - not by a coverage number on the extraction. When both conditions hold,
-the inventory `source` row carries `coverageExemption` with the reason
-`external-host-driver-as-embedded-source` and its origin, and `_target_paths` in
-`DynaDocs.Tests/coverage/gate_adapter.py` filters that row out of the coverage targets;
-`collect_node_coverage` now selects its targets through the inventory, as `collect_python_coverage`
-already did. A failed condition emits the typed gap `host-driver-logic-untested` or
-`host-driver-unassociated` and denies the exemption, so the file is measured again rather than
-silently exempt.
+The historical exemption required the driver's pure logic to be extracted into tested modules
+and the driver itself to name a discovered native test file. The 4.0.0 purge deleted both drivers.
+[DYD-1192](https://linear.app/bodnar-balazs/issue/DYD-1192) retires their conditional exemption
+machinery; [DR 067 T5](./067-what-tests-are-for.md) owns the replacement job-tag rule.
 
 This is a correction, not a waiver. Nothing in the measured source changes, the two paths are exact,
 and adding a third file is another §5 triage to record, not a routine edit. Reach for it to shelter
@@ -254,6 +248,61 @@ the merge result, and receipts keep the PR head SHA. The 2026-11-05 text placed 
 head. [DYD-717](https://linear.app/bodnar-balazs/issue/DYD-717) implements the change: every
 `ci.yml` job checks out `github.sha`, and the preflight receipts record `pr_head_sha` and
 `merge_ref_sha`.*
+
+## Amendment 2026-11-18 - one per-file exception
+
+**Status: accepted.** Approved by Balazs in
+[DYD-1195 DECIDED, envoy 1](https://linear.app/bodnar-balazs/issue/DYD-1195#comment-fd543916-0ef1-4ce0-9f61-4ff8a5454b29).
+Asked whether to amend §1 with DR 069 path (b) as the one exception requiring his blessing,
+he answered, verbatim: "option 1".
+
+§1's ban on per-file suppression stands except for
+[DR 069](./069-file-token-limit.md) path (b), for the file-token gate only. An oversized authored
+file goes through its own ticket, a council check and Balazs's blessing. This is the only per-file
+exception; a PR cannot grant it to itself. The old coverage exemptions no longer exempt a gate,
+because DR 068 removed the coverage thresholds as gates.
+
+## Amendment 2026-12-09 - coverage is a metric
+
+Balazs's ruling, relayed by the HRSI envoy on 2026-12-09 for
+[DYD-2355](https://linear.app/bodnar-balazs/issue/DYD-2355):
+
+> Coverage is a metric, not a gate. A gate decides pass or fail, and coverage no longer does that,
+> so calling it a "coverage gate" is now misleading. His words: "In 4.0.0 we won't have that."
+> Files a coverage tool can't measure (CSS, HTML, icons, JSON data) are not a problem either: being
+> invisible to the tool is fine, and they don't count as failures.
+
+[DR 068](./068-gate-set-mutation-over-coverage-changed-files-only.md) had already removed the
+coverage thresholds as gates. This amendment removes the pass/fail meaning coverage kept here:
+
+- §1's coverage wording, the category its 2026-09-17 note widens "for the coverage thresholds
+  alone", and §2's "one coverage-scoped exception" describe a report. Neither exempts nor admits a
+  gate.
+- The 2026-11-04 amendment's "Both gates must pass on the same clean PR candidate", its union that
+  "explicitly fails unless both jobs pass" and its unchanged policy applied to each platform's
+  portion, and the 2026-11-05 amendment's union that "requires both reports", rejects "a failed,
+  incomplete or dirty gate", fails matching omissions and holds that "Neither report alone
+  establishes .NET coverage success", no longer decide pass or fail. Their measurement rules, the
+  platform ownership, the source and selection pins, the same-commit check and the rebuilt
+  partition, now place a report, never a gate. No coverage threshold applies to either portion.
+
+The coordinator decided the following on
+[DYD-2358](https://linear.app/bodnar-balazs/issue/DYD-2358) on 2026-12-09. Balazs may overrule any
+of them:
+
+1. The facade verb is `report coverage`. `gate coverage` stays a deprecated alias through 4.0.0.
+   `gate static` and `gate mutation` are unchanged.
+2. A coverage run exits 1 only when its own tests fail and exits 2 only when no report is
+   produced. Unreached lines, unmeasurable files, inventory gaps and modules without points are
+   notes, exit 0. The cognitive and parameter checks it repeated are dropped from it; `gate static`
+   keeps them.
+3. The manual Coverage workflow's union jobs keep the same-commit check and combine both platforms.
+   A missing, partial or gapped report is a note. Only failed tests turn a job red.
+4. The adopter note goes in a ticket-level changelog entry, and the release captain carries it into
+   4.0.0's Upgrade steps.
+
+§3's other rows stand, and the selected tests' pass requirement stands under DR 068's accepted
+2026-11-18 amendment: a coverage run that fails is a test failure, not a coverage verdict.
 
 ## Consequences
 

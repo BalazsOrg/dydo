@@ -2,7 +2,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { MapNode } from '../graph/mapModel';
+import { NO_SIGNALS, type MapNode } from '../graph/mapModel';
 import { makeIssue } from '../graph/testIssues';
 import { ThemeContext } from '../theme/useTheme';
 import type { Theme } from '../theme/theme';
@@ -13,6 +13,7 @@ import { nodeTypes } from './nodes';
 import { CascadeContext } from './RefreshLayers';
 
 const inReview = { name: 'In Review', type: 'started', color: '#26b5ce' } as const;
+const previous = (kind: MapNode['kind']) => node(kind, { issue: makeIssue('a', { title: 'Old title' }) });
 const node = (kind: MapNode['kind'], overrides: Partial<MapNode> = {}): MapNode => ({
   id: 'a',
   kind,
@@ -20,11 +21,15 @@ const node = (kind: MapNode['kind'], overrides: Partial<MapNode> = {}): MapNode 
   parentId: null,
   pickable: false,
   closed: false,
-  collapsed: false,
-  descendants: kind === 'plate' ? 2 : 0,
+  inside: kind === 'plate' ? { closed: 0, review: 0, running: 0, waiting: 2, total: 2, state: inReview } : null,
+  expanded: kind === 'plate' ? true : null,
+  place: null,
+  linearState: null,
+  signals: NO_SIGNALS,
   ...overrides,
 });
-const previous = (kind: MapNode['kind']) => node(kind, { issue: makeIssue('a', { title: 'Old title' }) });
+
+const draw = (shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') => render(tree(shown, mark, theme));
 
 function tree(shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') {
   const Component = nodeTypes[shown.kind] as ComponentType<{ id: string; data: { node: MapNode }; selected: boolean }>;
@@ -33,7 +38,7 @@ function tree(shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') {
     <ThemeContext.Provider value={theme}>
       <CascadeContext.Provider value={cascade}>
         <ReactFlowProvider>
-          <MapActionsContext.Provider value={{ togglePlate: vi.fn() }}>
+          <MapActionsContext.Provider value={{ openPlate: vi.fn(), togglePlate: vi.fn() }}>
             <Component id={shown.id} data={{ node: shown }} selected={false} />
           </MapActionsContext.Provider>
         </ReactFlowProvider>
@@ -41,8 +46,6 @@ function tree(shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') {
     </ThemeContext.Provider>
   );
 }
-
-const draw = (shown: MapNode, mark: NodeMark | null, theme: Theme = 'light') => render(tree(shown, mark, theme));
 
 const ghost = () => document.querySelector<HTMLElement>('.refresh-ghost');
 const ring = () => document.querySelector<HTMLElement>('.refresh-ring');
@@ -56,12 +59,11 @@ describe('RefreshLayers', () => {
     expect(ring()?.className).toBe('refresh-ring refresh-card');
   });
 
-  it('lays a changed plate\'s whole old look over it, pill included, and rings its header', () => {
+  it('lays a changed plate\'s whole old look over it, out of reach of the keyboard, and rings its header', () => {
     draw(node('plate'), { kind: 'changed', delay: 0, previous: previous('plate') });
     const old = ghost()?.querySelector('.plate');
     expect(old?.querySelector('.plate-header .title')?.textContent).toBe('Old title');
-    expect(old?.querySelector('.plate-toggle')?.textContent).toBe('▾ 2 sub-tickets');
-    expect(old?.querySelector('button')).toBeNull();
+    expect(ghost()?.hasAttribute('inert')).toBe(true);
     expect(ring()?.className).toBe('refresh-ring refresh-header');
   });
 
@@ -77,7 +79,6 @@ describe('RefreshLayers', () => {
   });
 
   it('drops the old look once it has faded, and only then', () => {
-    // jsdom has no AnimationEvent, so React listens for the prefixed name its style object offers.
     const animationEnd = (element: Element) => fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }));
     draw(node('issue'), { kind: 'changed', delay: 0, previous: previous('issue') });
     animationEnd(ghost()!.querySelector('.issue-card')!);

@@ -7,6 +7,10 @@ date: 2026-10-29
 
 # 061 - Agents Merge Only into Feature Branches, Only through dydo merge
 
+> **Amended by [065 - Review Placement and the Merge-Review Cut](./065-review-placement-and-the-merge-review-cut.md)**: the captain runs `dydo merge` with no merge review after it (§6); a PASS on an ancestor stands after clean syncs (§4); `dydo merge` checks the combined tree and DYTEST's receipt and refuses a hand-shaped merge; and a two-way landing PR merges AFK after the user's walkthrough acceptance (§1). The rest remains in force.
+
+> **§1 amended by [071 - Hierarchy, Envoys and Captain Autonomy](./071-hierarchy-envoys-and-captain-autonomy.md)** for which merges into the default branch need the user: a two-way PR into master (an atomic ticket's PR or a Project's landing PR) merges AFK on complete evidence, merged by its captain; only one-way PRs and release tags need the user's click. [DYD-1207](https://linear.app/bodnar-balazs/issue/DYD-1207) lifts §2's default-branch refusal for that one route of `dydo merge`, under [its own rules](../../reference/dydo-merge-into-master.md). §7's guard blocks never stopped `dydo merge`, and stand for every other route. The rest remains in force.
+
 An agent merges a reviewed PR into a `feature/*` branch through `dydo merge`, whose refusals are code
 with no override flag. A merge into the default branch stays the user's click. Designed in
 [DYD-417](https://linear.app/bodnar-balazs/issue/DYD-417), ruled on by Balazs on 2026-10-29 and
@@ -83,7 +87,7 @@ server-side. Balazs ruled it unnecessary.
    `master`, `main` or the branch the local `origin/HEAD` names; and default-branch changes
    (`gh repo edit --default-branch`, a `gh api` PATCH of the repository with `default_branch`). Each
    refusal names `dydo merge`. The exact reading and its residuals are in
-   [Guard System](../../understand/guard-system.md#also-enforced).
+   [Guard System](./../../understand/guard-system-enforcement.md#also-enforced).
 8. **Claude/Codex parity is a requirement; its gate, delivered in
    [DYD-426](https://linear.app/bodnar-balazs/issue/DYD-426), passed in the dydo repository.** Both
    hosts must get the same privileges and the same allow or block outcome for the same command.
@@ -94,7 +98,8 @@ server-side. Balazs ruled it unnecessary.
    PowerShell; Balazs moved it to Linux, both hosts in bash
    ([DYD-572](https://linear.app/bodnar-balazs/issue/DYD-572)), and Windows PowerShell stays covered
    by the DYD-425 guard tests and the Windows CI job. Run r1 on 2026-11-05 matched on every row: the
-   harness and the verbatim rows are in `DynaDocs.Tests/HostCanaries/merge-parity/`. Neither the
+   harness and the verbatim rows were in `DynaDocs.Tests/HostCanaries/merge-parity/`, which commit
+   `6225915e4` deleted; its parent commit holds them. Neither the
    allow-rule delivery nor the shipped blocks of decision 7 establish this parity on their own.
    Merging on one host only is not an outcome.
 
@@ -148,9 +153,52 @@ and the POST-path window joins the accepted residuals. The pin keeps decision 2'
 it can only refuse; the target stays the PR's base, and the command's own output, not PR metadata,
 records the tip it merged onto.
 
+## Amendment 2026-12-13 - who merges a change
+
+[DR 065](./065-review-placement-and-the-merge-review-cut.md) already replaced
+§6's assignment of the merge to a crew writer and removed the review after a
+feature merge. The two DYD-1621 rulings of 2026-12-02 change who takes the
+handoff and how this record describes a conflict.
+
+On [who merges](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-a2a1f47d-7d53-4395-93f5-34d2d1dfec56),
+Balázs said "let's keep yesterdays ruling". The recorded application supersedes
+the assignment to "the captain" in the §6 amendment and "its captain" in the §1
+amendment where a writer hands back a change for its own Review and merge.
+The writer makes the change mergeable and hands it back. Its ticket stays
+`In Progress`, since `In Review` was dropped on 26 December 2026 ([DYD-2862](https://linear.app/bodnar-balazs/issue/DYD-2862)).
+The writer's
+officer opens the Review beside the work ticket and, on a PASS, performs the
+merge where this record permits it. Merge is the officer's resource.
+
+On 14 December 2026 Balázs limited the officer to two-way PRs. On
+[who merges which PR](https://linear.app/bodnar-balazs/issue/DYD-1619#comment-eeb5a879-29df-43a8-b4dd-ac9c529d53bb)
+the words were "And of course one door prs require me." The
+[approval of the wording](https://linear.app/bodnar-balazs/issue/DYD-1619#comment-93b66df5-d69f-446f-8397-1f1515b723ae)
+was "Blessed". Only the user merges a one-way PR. The approved Merge resource applies this
+to `feature/*` branches too. The officer merges only an authorised two-way PR. After either
+merge the officer verifies the result and closes the change with its included parts.
+
+On [Merge as a ticket Type](https://linear.app/bodnar-balazs/issue/DYD-1621#comment-03f160eb-f5f2-4f4d-942d-9c011c0219b2),
+Balázs said "Drop it then." The recorded decision retires the Merge Type and
+label. The "Merge Sub-ticket" in §6 is historical. A change can reach Done
+only once it has merged.
+
+This supersedes the assignment to a "Merge code-writer" in Consequences. If
+the merge no longer goes cleanly, the officer returns the change to its writer.
+The change's own captain resolves the conflict on the ticket branch. A conflict
+too large for that captain goes to a sub-ticket of the change with the same
+Type as the change. The new head gets a fresh Review scoped to the resolved
+hunks before the officer merges.
+
+The target and head pins, evidence requirements, user decisions and walkthrough
+acceptance still stand. This amendment grants no permissions. The §7 blocks
+remain in force, and so does the §2 refusal, except on the one default-branch
+route [DYD-1207](https://linear.app/bodnar-balazs/issue/DYD-1207) built, under
+[its own rules](../../reference/dydo-merge-into-master.md).
+
 ## Related
 
-- [CLI Commands](../../reference/dydo-commands.md#dydo-merge) - The command's exact contract
+- [CLI Commands](./../../reference/dydo-commands-delivery.md#dydo-merge) - The command's exact contract
 - [Configuration](../../reference/configuration.md#hook-configuration) - The allow rules init writes
-- [Working-Tree Contract](../../guides/working-tree-contract.md) - Who integrates a Project ticket
+- [Working-Tree Contract](../../guides/working-tree-standard.md) - Who integrates a Project ticket
 - [DR 056 - Claude Guard in Committed Settings](./056-claude-guard-in-committed-settings.md)

@@ -1,19 +1,9 @@
 namespace DynaDocs.Services;
 
-/// <summary>
-/// Says whether a running process is using a worktree. Windows: the folder is renamed to a sibling and
-/// straight back; Windows refuses that rename while any process has its working directory or an open
-/// file inside. Linux: every readable <c>/proc/&lt;pid&gt;/cwd</c> is compared with the folder, so a
-/// process with its working directory inside counts and one only holding a file open does not.
-/// Elsewhere (macOS) nothing is detected, and help and the reference say so. A dry run never probes,
-/// since the Windows probe moves the folder.
-/// </summary>
 internal static class WorktreeProcessProbe
 {
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static readonly StringComparison PathComparison = PlatformPathComparison();
 
-    /// <summary>Why the worktree looks busy, or null when no process was found.</summary>
     public static string? FindUse(string worktree)
     {
         if (OperatingSystem.IsWindows())
@@ -26,11 +16,6 @@ internal static class WorktreeProcessProbe
     internal static string? RenameProbe(string worktree) =>
         RenameProbe(worktree, Directory.Move, TimeSpan.FromMilliseconds(100));
 
-    /// <summary>
-    /// The rename probe with its mover and retry pause exposed. The move back is retried, since an indexer
-    /// or virus scanner can grab the folder for a moment; if it still fails, <see cref="ProbeStrandedException"/>
-    /// names where the folder is now.
-    /// </summary>
     internal static string? RenameProbe(string worktree, Action<string, string> move, TimeSpan retryPause)
     {
         var probe = worktree.TrimEnd('\\', '/') + ".dydo-clean-probe-" + Guid.NewGuid().ToString("N")[..8];
@@ -77,7 +62,9 @@ internal static class WorktreeProcessProbe
         return null;
     }
 
-    // Another user's process hides its cwd link; that process is simply not seen.
+    private static StringComparison PlatformPathComparison() =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     private static string? ReadLink(string link)
     {
         try

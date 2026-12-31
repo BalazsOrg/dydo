@@ -4,23 +4,12 @@ using System.Text;
 using System.Text.Json;
 using DynaDocs.Utils;
 
-/// <summary>
-/// The PreToolUse refusal contract (LC-1021). Codex runs a command hook through the session
-/// shell, <c>powershell|pwsh -NoProfile -Command "dydo guard"</c>, and both PowerShells turn a
-/// native exit 2 into exit 1 there; Codex treats exit 1 as a failed hook and runs the tool. So a
-/// hook-mode refusal exits 0 and decides through stdout instead: exactly one deny-decision
-/// object, which Codex and Claude Code both honour as a block.
-/// </summary>
+// QUIRK(Codex on PowerShell): exit 2 arrives as 1, and Codex then runs the tool, so a refusal exits 0 and decides on stdout.
 public static partial class GuardCommand
 {
-    // `dydo guard` is wired to PreToolUse only; a payload naming no event is still that hook.
     private static bool IsPreToolUseHook(GuardContext ctx) =>
         !ctx.HasCliArgs && (ctx.HookEventName == null || ctx.HookEventName == "PreToolUse");
 
-    /// <summary>
-    /// Turns a verdict into the guard's answer: a PreToolUse block becomes a deny decision on
-    /// stdout; anywhere else it keeps exit 2.
-    /// </summary>
     private static int Conclude(GuardContext ctx, int verdict, string reason) =>
         (verdict, IsPreToolUseHook(ctx)) switch
         {
@@ -28,11 +17,6 @@ public static partial class GuardCommand
             _ => verdict
         };
 
-    /// <summary>
-    /// Writes the <paramref name="decision"/> carrying <paramref name="reason"/> to stdout and returns
-    /// exit 0. The default encoder escapes every non-ASCII character, so PowerShell 5.1 re-encoding
-    /// the passed-through stdout cannot corrupt the object.
-    /// </summary>
     private static int DecidePreToolUse(string decision, string reason)
     {
         using var buffer = new MemoryStream();

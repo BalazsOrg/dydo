@@ -5,8 +5,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-// Each native call reads its Win32 error in the call's own statement. Anything that runs between two
-// statements, a coverage visit included, may make P/Invoke calls of its own and replace that error.
+// QUIRK(.NET): code that runs between a native call and the read of its error can replace that error.
 internal sealed class WindowsStatechartJob : IDisposable
 {
     private readonly SafeFileHandle _job;

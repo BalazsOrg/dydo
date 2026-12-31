@@ -9,8 +9,9 @@ internal static class StatechartCleanup
         var nonce = arguments[0];
         await Say(output, "ready:1:" + nonce);
         if (await Read(input) != "reserve:" + nonce) return 2;
-        using var stage = StatechartScratch.Reserve(arguments[1], arguments[2]);
-        using var temp = StatechartScratch.Reserve(arguments[3], arguments[2]);
+        var reserved = StatechartScratch.ReservePair(arguments[1], arguments[3], arguments[2]);
+        using var stage = reserved.Stage;
+        using var temp = reserved.Temp;
         await Say(output, "created:" + Encode(stage.Path) + ":" + Encode(temp.Path));
         if (await Read(input) != "register:" + nonce)
         {
@@ -25,7 +26,6 @@ internal static class StatechartCleanup
             Retain(stage, temp, "owner loss or invalid drain provenance; drain uncertain");
             return 2;
         }
-        // Only the native owner writes this channel, after sealing and querying its sole job handle.
         if (!stage.CleanupAfterDrain() || !temp.CleanupAfterDrain()) return 2;
         await Say(output, "cleaned:" + nonce);
         return 0;
@@ -44,7 +44,6 @@ internal static class StatechartCleanup
         return null;
     }
 
-    // The helper's created:<stage>:<temp> frame names the scratch it reserved; anything else, EOF included, is the given error.
     public static (string Stage, string Temp) Created(string? frame, string error) =>
         frame?.Split(':') is ["created", var stage, var temp] ? (Decode(stage), Decode(temp)) : throw new InvalidDataException(error);
 

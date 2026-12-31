@@ -2,11 +2,9 @@ namespace DynaDocs.Tests.Workflow;
 
 using System.ComponentModel;
 using System.Diagnostics;
+using Dytest.TestTags;
 
-// DYD-622: node exits 0 when a test skips, so the hosted Windows statechart leg trusts this guard to
-// read the TAP summary. These tests run the committed guard under pwsh against reports shaped like
-// node's own. pwsh is found on PATH. Without it they skip locally and fail on a GitHub Actions runner,
-// where every dotnet test leg already runs its own pwsh steps.
+[Trait("Job", "trap: DYD-622 (node exits 0 on skipped tests)")]
 public sealed class NodeTestGuardTests : IDisposable
 {
     private const int MinimumTests = 6;
@@ -16,6 +14,7 @@ public sealed class NodeTestGuardTests : IDisposable
     public void Dispose() => TestDirectory.Delete(_directory);
 
     [SkippableFact]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     public void Guard_AcceptsAReportInWhichEveryTestRanAndPassed()
     {
         var (exitCode, output) = RunGuard(Report(tests: 6, pass: 6));
@@ -25,6 +24,7 @@ public sealed class NodeTestGuardTests : IDisposable
     }
 
     [SkippableFact]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     public void Guard_RejectsAMissingReport()
     {
         var (exitCode, output) = RunGuard(Path.Combine(_directory, "absent.tap"));
@@ -34,6 +34,7 @@ public sealed class NodeTestGuardTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     [InlineData("TAP version 13\nok 1 - case 1\n1..1\n", "tests, pass, fail, cancelled, skipped, todo")]
     [InlineData("TAP version 13\n1..6\n# tests 6\n# pass 6\n# fail 0\n# cancelled 0\n# skipped 0\n", "todo")]
     public void Guard_RejectsAReportWithoutEverySummaryCounter(string report, string missing)
@@ -45,6 +46,7 @@ public sealed class NodeTestGuardTests : IDisposable
     }
 
     [SkippableTheory]
+    [Feature("dydo.pwsh"), EndToEndTest, Trap("node exits 0 on skipped tests")]
     [InlineData(0, 0, 0, 0, 0, 0, "Fewer than 6 tests ran")]
     [InlineData(2, 2, 0, 0, 0, 0, "Fewer than 6 tests ran")]
     [InlineData(6, 5, 0, 0, 1, 0, "A test skipped instead of running")]
@@ -60,7 +62,6 @@ public sealed class NodeTestGuardTests : IDisposable
         Assert.Contains($"{reason}: tests={tests} pass={pass} fail={fail} cancelled={cancelled} skipped={skipped} todo={todo}", output);
     }
 
-    // node's TAP reporter ends each file with these counters after its test points.
     private string Report(int tests, int pass, int fail = 0, int cancelled = 0, int skipped = 0, int todo = 0)
     {
         var points = Enumerable.Range(1, tests).Select(index => $"# Subtest: case {index}\nok {index} - case {index}\n");
@@ -77,8 +78,7 @@ public sealed class NodeTestGuardTests : IDisposable
 
     private static (int ExitCode, string Output) RunGuard(string tap)
     {
-        var guard = ReleaseWorkflowTests.RepositoryFile(".github", "workflows", "assert-node-tests-ran.ps1");
-        // pwsh's own error view wraps a thrown message at the console width, so print the message whole.
+        var guard = RepositoryFiles.Locate(".github", "workflows", "assert-node-tests-ran.ps1");
         var command = $"try {{ & {Quoted(guard)} -Tap {Quoted(tap)} -MinimumTests {MinimumTests} }} " +
             "catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }";
         var start = new ProcessStartInfo("pwsh", ["-NoProfile", "-NonInteractive", "-Command", command])

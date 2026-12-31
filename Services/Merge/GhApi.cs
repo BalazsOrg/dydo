@@ -6,12 +6,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using DynaDocs.Utils;
 
-/// <summary>
-/// GitHub's REST API through the gh CLI on one host. gh runs without a shell, with an explicit
-/// <c>--hostname</c> and without <c>GH_REPO</c> or <c>GH_HOST</c>, so it reads and writes only the
-/// path the caller names. A body goes on standard input, never on the command line.
-/// </summary>
 internal sealed partial class GhApi(string host, string executable = "gh") : IGitHubApi
 {
     private static readonly UTF8Encoding Utf8 = new(false);
@@ -20,12 +16,12 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
     {
         try
         {
-            using var process = Process.Start(StartInfo(executable, host, method, path, body != null))!;
+            using var process = Process.Start(StartInfo(InstalledProgram.Require(executable), host, method, path, body != null))!;
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEndAsync();
             WriteInput(process, body);
             process.WaitForExit();
-            return Parse(output.Result, error.Result.Trim());
+            return Parse(output.Result, error.Result.Trim(), process.ExitCode, path == "graphql");
         }
         catch (Win32Exception ex)
         {
@@ -58,18 +54,26 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         return start;
     }
 
-    /// <summary>
-    /// gh's <c>--include</c> output: the status line and headers, a blank line, then the body. Output
-    /// without a status line means gh never had an answer from GitHub.
-    /// </summary>
-    internal static GitHubReply Parse(string output, string error)
+    internal static GitHubReply Parse(string output, string error, int exitCode, bool graphQl)
     {
         var status = StatusLineRegex().Match(output);
         if (!status.Success)
             return new GitHubReply(0, null, error.Length > 0 ? error : "gh printed no HTTP answer");
 
         var body = HeaderEndRegex().Split(output, 2) is [_, var rest] ? rest.Trim() : "";
-        return new GitHubReply(int.Parse(status.Groups["code"].Value), Json(body), error);
+        var code = int.Parse(status.Groups["code"].Value);
+        var json = Json(body);
+        return code is >= 200 and < 300 && Broken(code, json, exitCode, error, graphQl) is { } why
+            ? new GitHubReply(0, null, $"GitHub answered HTTP {code}, but {why}")
+            : new GitHubReply(code, json, error);
+    }
+
+    // QUIRK(gh): it also exits 1 for GraphQL errors, which come in a whole answer.
+    private static string? Broken(int code, JsonNode? json, int exitCode, string error, bool graphQl)
+    {
+        if (exitCode != 0 && !(graphQl && exitCode == 1 && GitHubJson.Items(json, "errors").Any()))
+            return $"gh ended with an error: {(error.Length > 0 ? error : $"exit {exitCode}")}";
+        return json == null && code != 204 ? "its body is not whole JSON" : null;
     }
 
     private static JsonNode? Json(string body)
@@ -86,7 +90,6 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         }
     }
 
-    // A gh that fails before it reads its input (no login, say) closes the pipe; its output says why.
     private static void WriteInput(Process process, JsonObject? body)
     {
         try
@@ -97,7 +100,6 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         }
         catch (IOException)
         {
-            // The error is read from the process's own output.
         }
     }
 

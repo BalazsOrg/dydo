@@ -2,18 +2,184 @@ namespace DynaDocs.Tests.Workflow;
 
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Reflection.Metadata;
-using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
 using System.Xml.Linq;
+using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
 
 public sealed class ViewerPackTests : IDisposable
 {
-    private readonly string _directory = Directory.CreateTempSubdirectory("dydo-viewer-pack-").FullName;
+    private const string InstallViewer = "pnpm -C viewer install --frozen-lockfile";
+    private const string BuildViewer = "pnpm -C viewer run build";
+    private const string RebuildWithoutNoBuild = "without --no-build";
+    private const string IndexHtml = "<!doctype html><title>fixture viewer</title><script src=\"/assets/app.js\"></script>";
+    private const string AppJs = "console.log('fixture viewer bundle');";
+    private static readonly Lazy<string> Dotnet = new(LocateDotnet);
+    private static readonly Lazy<string> SdkVersion = new(() => Version(RepositoryFiles.Locate("DynaDocs.csproj")));
+    private static readonly Lazy<string> PackageFolder = new(RestoredPackageFolder);
+    private readonly string _root = FixtureRoot.CreateFolder(QuoteFreeParent(), "dydo-viewer-pack-");
+    private readonly string _project;
 
     public ViewerPackTests()
     {
-        // Keep the real packaging configuration and viewer items, with a tiny dependency-free app.
-        var source = ReleaseWorkflowTests.RepositoryFile("DynaDocs.csproj");
+        try
+        {
+            _project = Directory.CreateDirectory(Path.Combine(_root, "project")).FullName;
+            WriteProject();
+            Succeeds("restore");
+        }
+        catch
+        {
+            TestDirectory.Delete(_root);
+            throw;
+        }
+    }
+
+    public void Dispose() => TestDirectory.Delete(_root);
+
+    [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("3.6.0 changelog, packing the tool from source without a built viewer fails with the viewer build instructions and writes no package")]
+    [Trait("Job", "contract: 3.6.0 changelog (DYD-687), packing the tool from source without a built viewer fails with the viewer build instructions and writes no package")]
+    [InlineData("no viewer/dist")]
+    [InlineData("an empty viewer/dist")]
+    [InlineData("a viewer/dist without index.html")]
+    public void Pack_WithoutABuiltViewer_FailsWithTheBuildInstructions(string dist)
+    {
+        if (dist != "no viewer/dist")
+            Directory.CreateDirectory(Path.Combine(_project, "viewer", "dist"));
+        if (dist == "a viewer/dist without index.html")
+            Write(Path.Combine("viewer", "dist", "assets", "app.js"), AppJs);
+
+        var (exitCode, output) = Run("pack", "--no-restore");
+
+        AssertRefused(exitCode, output);
+    }
+
+    [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("pack --no-build shipped an assembly built before the viewer existed")]
+    [Trait("Job", "trap: DYD-687, pack --no-build shipped an assembly built before the viewer existed")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PackNoBuild_OfAnAssemblyBuiltBeforeTheViewer_FailsWithTheBuildInstructions(bool publishable)
+    {
+        Succeeds("build", "--no-restore");
+        WriteViewer();
+
+        var (exitCode, output) = Run("pack", "--no-restore", "--no-build", $"-p:IsPublishable={publishable}");
+
+        AssertRefused(exitCode, output);
+        Assert.Contains(RebuildWithoutNoBuild, output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("3.6.0 changelog Install from source, packing fails with the viewer build instructions if viewer/dist/index.html is absent, even when the assembly it would reuse embeds a viewer")]
+    [Trait("Job", "contract: 3.6.0 changelog Install from source, packing fails with the viewer build instructions if viewer/dist/index.html is absent, even when the assembly it would reuse embeds a viewer")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PackNoBuild_AfterTheViewerWasRemoved_FailsWithTheBuildInstructions(bool publishable)
+    {
+        WriteViewer();
+        Succeeds("build", "--no-restore");
+        Directory.Delete(Path.Combine(_project, "viewer"), recursive: true);
+
+        var (exitCode, output) = Run("pack", "--no-restore", "--no-build", $"-p:IsPublishable={publishable}");
+
+        AssertRefused(exitCode, output);
+    }
+
+    [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("pack --no-build shipped a viewerless publish output beside a build output that had the viewer")]
+    [Trait("Job", "trap: DYD-687, pack --no-build shipped a viewerless publish output beside a build output that had the viewer")]
+    public void PackNoBuild_OfAViewerlessPublishOutput_FailsWithTheBuildInstructions()
+    {
+        Succeeds("build", "--no-restore");
+        var output = Path.Combine(_project, "bin", "Release", "net10.0");
+        var publish = Directory.CreateDirectory(Path.Combine(output, "publish")).FullName;
+        File.Copy(Path.Combine(output, "dydo.dll"), Path.Combine(publish, "dydo.dll"));
+        WriteViewer();
+        Succeeds("build", "--no-restore");
+
+        var (exitCode, message) = Run("pack", "--no-restore", "--no-build", "-p:IsPublishable=false");
+
+        AssertRefused(exitCode, message);
+        Assert.Contains(RebuildWithoutNoBuild, message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [Feature("dydo.assurance"), EndToEndTest, Contract("3.6.0 changelog and dydo-commands-linear (dydo map), a viewer built before packing is embedded in the packed tool, with and without --no-build")]
+    [Trait("Job", "contract: 3.6.0 changelog (DYD-687) and dydo-commands-linear (dydo map), a viewer built before packing is embedded in the packed tool, with and without --no-build")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Pack_WithABuiltViewer_EmbedsEveryBundleFileInTheTool(bool noBuild)
+    {
+        WriteViewer();
+        if (noBuild)
+            Succeeds("build", "--no-restore");
+
+        Succeeds(noBuild ? ["pack", "--no-restore", "--no-build"] : ["pack", "--no-restore"]);
+
+        var package = Assert.Single(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
+        var served = Served(package, "/", "/assets/app.js");
+        Assert.Equal(IndexHtml, served["/"]);
+        Assert.Equal(AppJs, served["/assets/app.js"]);
+    }
+
+    [Fact]
+    [Feature("dydo.assurance"), EndToEndTest, Trap("the release builds for a processor and then packs for it; the pack loaded the assembly of that build, which stopped the Intel Mac and Linux arm64 jobs")]
+    [Trait("Job", "trap: DYD-4948, the release builds for a processor and then packs for it; the pack loaded the assembly of that build, which stopped the Intel Mac and Linux arm64 jobs")]
+    public void Pack_AfterABuildForAnotherProcessor_MakesThatPackage()
+    {
+        WriteViewer();
+        var platform = RuntimeInformation.OSArchitecture == Architecture.X64 ? "linux-musl-arm64" : "linux-musl-x64";
+        Succeeds("build", "-r", platform, "-p:SelfContained=false", "-p:UseAppHost=false");
+
+        Succeeds("pack", "-r", platform, "-p:PlatformPackages=true");
+
+        var package = Assert.Single(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
+        Assert.StartsWith($"dydo.{platform}.", Path.GetFileName(package), StringComparison.Ordinal);
+    }
+
+    private void AssertRefused(int exitCode, string output)
+    {
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains(InstallViewer, output, StringComparison.Ordinal);
+        Assert.Contains(BuildViewer, output, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFiles(_project, "*.nupkg", SearchOption.AllDirectories));
+    }
+
+    private static Dictionary<string, string?> Served(string package, params string[] requests)
+    {
+        using var archive = ZipFile.OpenRead(package);
+        var tool = Assert.Single(archive.Entries, entry => entry.FullName.StartsWith("tools/", StringComparison.Ordinal)
+            && entry.Name == "dydo.dll");
+        using var bytes = new MemoryStream();
+        using (var stream = tool.Open())
+            stream.CopyTo(bytes);
+        bytes.Position = 0;
+        var context = new AssemblyLoadContext("viewer-pack", isCollectible: true);
+        try
+        {
+            var assembly = context.LoadFromStream(bytes);
+            var bundle = new DynaDocs.Services.Map.ViewerBundle(name =>
+            {
+                using var stream = assembly.GetManifestResourceStream("viewer/dist/" + name);
+                using var copy = new MemoryStream();
+                stream?.CopyTo(copy);
+                return stream == null ? null : copy.ToArray();
+            });
+            return requests.ToDictionary(request => request, request => bundle.Find(request) is { } file
+                && bundle.IsBuilt ? System.Text.Encoding.UTF8.GetString(file.Body) : null);
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    private void WriteProject()
+    {
+        var source = RepositoryFiles.Locate("DynaDocs.csproj");
         var project = XDocument.Load(source);
         project.Root!.Elements("ItemGroup")
             .Where(group => !group.Elements("EmbeddedResource").Any(item =>
@@ -26,90 +192,27 @@ public sealed class ViewerPackTests : IDisposable
         project.Root.Elements("Target").Where(target => (string?)target.Attribute("Name") == "ValidateStatechartPayload").Remove();
         project.Descendants("PackageReadmeFile").Remove();
         project.Descendants("PublishAot").Single().Value = "false";
-        project.Save(Path.Combine(_directory, "DynaDocs.csproj"));
-        File.WriteAllText(Path.Combine(_directory, "Program.cs"), "System.Console.WriteLine(\"pack fixture\");");
-        Succeeds("restore", "--source", _directory, "-p:NuGetAudit=false");
-    }
-
-    public void Dispose() => TestDirectory.Delete(_directory);
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Pack_WithoutViewer_FailsWithBuildInstructions(bool emptyDist)
-    {
-        if (emptyDist)
-            Directory.CreateDirectory(Path.Combine(_directory, "viewer", "dist"));
-
-        Succeeds("build", "--no-restore");
-        var (exitCode, output) = Run("pack", "--no-restore");
-
-        Assert.NotEqual(0, exitCode);
-        Assert.Contains("pnpm -C viewer install --frozen-lockfile", output);
-        Assert.Contains("pnpm -C viewer run build", output);
-        Assert.Empty(Directory.GetFiles(_directory, "*.nupkg", SearchOption.AllDirectories));
-    }
-
-    [Fact]
-    public void Pack_NoBuild_RejectsAViewerlessAssemblyEvenWhenDistNowExists()
-    {
-        Succeeds("build", "--no-restore");
-        WriteViewer();
-
-        var (exitCode, output) = Run("pack", "--no-restore", "--no-build");
-
-        Assert.NotEqual(0, exitCode);
-        Assert.Contains("rebuild", output, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("without --no-build", output);
-        Assert.Empty(Directory.GetFiles(_directory, "*.nupkg", SearchOption.AllDirectories));
-    }
-
-    [Fact]
-    public void Pack_NoBuild_RejectsAViewerlessPublishOutputEvenWhenBuildOutputHasTheViewer()
-    {
-        Succeeds("build", "--no-restore");
-        var output = Path.Combine(_directory, "bin", "Release", "net10.0");
-        var publish = Directory.CreateDirectory(Path.Combine(output, "publish")).FullName;
-        File.Copy(Path.Combine(output, "dydo.dll"), Path.Combine(publish, "dydo.dll"));
-        WriteViewer();
-        Succeeds("build", "--no-restore");
-
-        var (exitCode, message) = Run("pack", "--no-restore", "--no-build", "-p:IsPublishable=false");
-
-        Assert.NotEqual(0, exitCode);
-        Assert.Contains("DYDO002", message);
-        Assert.Empty(Directory.GetFiles(_directory, "*.nupkg", SearchOption.AllDirectories));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Pack_WithViewer_EmbedsTheBundleInTheTool(bool noBuild)
-    {
-        WriteViewer();
-        if (noBuild)
-            Succeeds("build", "--no-restore");
-
-        var arguments = noBuild ? new[] { "pack", "--no-restore", "--no-build" } : ["pack", "--no-restore"];
-        Succeeds(arguments);
-
-        using var package = ZipFile.OpenRead(Assert.Single(Directory.GetFiles(_directory, "*.nupkg", SearchOption.AllDirectories)));
-        using var assembly = new MemoryStream();
-        package.GetEntry("tools/net10.0/any/dydo.dll")!.Open().CopyTo(assembly);
-        assembly.Position = 0;
-        using var reader = new PEReader(assembly);
-        var metadata = reader.GetMetadataReader();
-        var resources = metadata.ManifestResources.Select(handle => metadata.GetString(metadata.GetManifestResource(handle).Name));
-        Assert.Contains("viewer/dist/index.html", resources);
-        Assert.Contains("viewer/dist/assets/app.js", resources);
+        project.Save(Path.Combine(_project, "DynaDocs.csproj"));
+        Write("Program.cs", "System.Console.WriteLine(\"pack fixture\");");
+        Write("Directory.Build.rsp", string.Empty);
+        Write("Directory.Build.props", "<Project />");
+        Write("Directory.Build.targets", "<Project />");
+        Write("Directory.Packages.props", "<Project />");
+        Write("NuGet.Config", "<configuration><packageSources><clear /></packageSources></configuration>");
+        Write("global.json", "{\"sdk\":{\"version\":\"" + SdkVersion.Value + "\",\"rollForward\":\"disable\"}}");
     }
 
     private void WriteViewer()
     {
-        var dist = Path.Combine(_directory, "viewer", "dist");
-        Directory.CreateDirectory(Path.Combine(dist, "assets"));
-        File.WriteAllText(Path.Combine(dist, "index.html"), "<script src=\"/assets/app.js\"></script>");
-        File.WriteAllText(Path.Combine(dist, "assets", "app.js"), "console.log('viewer');");
+        Write(Path.Combine("viewer", "dist", "index.html"), IndexHtml);
+        Write(Path.Combine("viewer", "dist", "assets", "app.js"), AppJs);
+    }
+
+    private void Write(string relative, string text)
+    {
+        var path = Path.Combine(_project, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
     }
 
     private void Succeeds(params string[] arguments)
@@ -120,22 +223,75 @@ public sealed class ViewerPackTests : IDisposable
 
     private (int ExitCode, string Output) Run(params string[] arguments)
     {
-        var start = new ProcessStartInfo("dotnet")
+        var home = Directory.CreateDirectory(Path.Combine(_root, "home")).FullName;
+        var start = Start(_project, [.. arguments, "-p:Configuration=Release", "-noAutoResponse"]);
+        start.Environment["HOME"] = home;
+        start.Environment["DOTNET_CLI_HOME"] = home;
+        start.Environment["NUGET_PACKAGES"] = PackageFolder.Value;
+        start.Environment["TMPDIR"] = Directory.CreateDirectory(Path.Combine(_root, "tmp")).FullName;
+        return Finish(start);
+    }
+
+    private static readonly string[] WindowsFolders =
+        ["SystemRoot", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"];
+
+    private static ProcessStartInfo Start(string directory, IEnumerable<string> arguments)
+    {
+        var start = new ProcessStartInfo(Dotnet.Value)
         {
-            WorkingDirectory = _directory,
+            WorkingDirectory = directory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
-        start.ArgumentList.Add("-p:Configuration=Release");
+        start.Environment.Clear();
+        foreach (var name in WindowsFolders)
+            if (Environment.GetEnvironmentVariable(name) is { } folder)
+                start.Environment[name] = folder;
+        start.Environment["PATH"] = Path.GetDirectoryName(Dotnet.Value)!;
+        start.Environment["DOTNET_NOLOGO"] = "1";
+        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        start.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1";
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         start.Environment["DOTNET_CLI_USE_MSBUILD_SERVER"] = "0";
         start.Environment["UseSharedCompilation"] = "false";
+        return start;
+    }
+
+    private static (int ExitCode, string Output) Finish(ProcessStartInfo start)
+    {
         using var process = Process.Start(start)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         process.WaitForExit();
         return (process.ExitCode, stdout.Result + stderr.Result);
+    }
+
+    private static string Version(string project)
+    {
+        var (exitCode, output) = Finish(Start(Path.GetDirectoryName(project)!, ["--version"]));
+        Assert.True(exitCode == 0, output);
+        return output.Trim();
+    }
+
+    private static string QuoteFreeParent() => FixtureRoot.Path.Contains('"', StringComparison.Ordinal)
+        && !OperatingSystem.IsWindows()
+        ? throw new InvalidOperationException(
+            $"the temp folder `{FixtureRoot.Path}` holds a double quote, which the C# compiler cannot build under; run the tests with a TMPDIR without one")
+        : FixtureRoot.Path;
+
+    private static string RestoredPackageFolder()
+    {
+        var assets = RepositoryFiles.Locate("DynaDocs.Tests", "obj", "project.assets.json");
+        using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(assets));
+        return document.RootElement.GetProperty("packageFolders").EnumerateObject().First().Name;
+    }
+
+    private static string LocateDotnet()
+    {
+        var name = OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet";
+        var muxer = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", name));
+        return File.Exists(muxer) ? muxer : throw new InvalidOperationException($"No {name} at {muxer}.");
     }
 }

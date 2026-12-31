@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mapUrl, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-// A plain dark card's shadow: no status glow.
 const DARK_CARD_SHADOW = 'rgba(0, 0, 0, 0.3) 0px 1px 2px 0px';
 
 const theme = (page: Page) => page.locator('html').getAttribute('data-theme');
@@ -17,7 +16,6 @@ async function openScenario(page: Page) {
 
 test('an OS dark scheme paints the page dark before the app runs', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  // Without the bundle only index.html's pre-paint script can theme the page: what the first frame shows.
   await page.route('**/assets/*.js', (route) => route.abort());
   await page.goto('/');
   expect(await theme(page)).toBe('dark');
@@ -51,13 +49,15 @@ test('the toolbar theme control overrides the OS, persists across reload and ret
   await expect(page.getByRole('button', { name: 'System theme' })).toHaveAttribute('aria-pressed', 'true');
 });
 
+const OPEN_BLOCK = '.edge-blocks[style*="--edge-blocks"]';
+
 test('light keeps today\'s colours; dark themes the canvas, cards and edges and glows only started issues', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await openScenario(page);
   const light = {
     toolbar: await colorOf(page, '.toolbar', 'background-color'),
     canvas: await colorOf(page, 'html', 'background-color'),
-    edge: await colorOf(page, '.edge-blocks', 'stroke'),
+    edge: await colorOf(page, OPEN_BLOCK, 'stroke'),
     glow: await colorOf(page, '.plate.started > .plate-header', 'box-shadow'),
     edges: [await colorOf(page, 'html', '--edge-muted'), await colorOf(page, 'html', '--edge-related')],
   };
@@ -66,10 +66,9 @@ test('light keeps today\'s colours; dark themes the canvas, cards and edges and 
   await choose(page, 'Dark');
   expect(await colorOf(page, 'html', 'background-color')).toBe('rgb(15, 16, 17)');
   expect(await colorOf(page, '.toolbar', 'background-color')).not.toBe(light.toolbar);
-  expect(await colorOf(page, '.edge-blocks', 'stroke')).not.toBe(light.edge);
+  expect(await colorOf(page, OPEN_BLOCK, 'stroke')).not.toBe(light.edge);
   expect(await colorOf(page, '.react-flow__controls-button', 'background-color')).not.toBe('rgb(255, 255, 255)');
   expect(await colorOf(page, '.react-flow__minimap', 'background-color')).not.toBe('rgb(255, 255, 255)');
-  // DYD-265 is Implementing (#f2994a): a hairline and a soft halo in its colour.
   expect(await colorOf(page, '.plate[data-identifier="DYD-265"] > .plate-header', 'box-shadow')).toBe(
     'color(srgb 0.94902 0.6 0.290196 / 0.38) 0px 0px 0px 1px, color(srgb 0.94902 0.6 0.290196 / 0.55) 0px 0px 18px -3px',
   );

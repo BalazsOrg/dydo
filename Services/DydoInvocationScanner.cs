@@ -3,29 +3,9 @@ namespace DynaDocs.Services;
 using System.Text;
 using System.Text.RegularExpressions;
 
-/// <summary>The shell that runs a command line. Unknown reads it both ways, failing closed.</summary>
-internal enum ShellDialect
-{
-    Unknown,
-    Posix,
-    PowerShell,
-}
-
-/// <summary>
-/// The dydo invocations a shell command line runs, each as the words after the dydo executable.
-/// The line is read as its shell reads it: bash (backslash escapes, backtick substitution) or
-/// PowerShell (backtick escapes, literal backslashes). When the shell is unknown, and for cmd, whose
-/// quoting neither reading matches, it is read both ways and every invocation either finds counts. Only a word at command position is a program: past environment
-/// assignments, shell keywords and transparent wrappers (env, sudo, nohup, xargs, ...; see <see cref="CommandPosition"/>). Words inside
-/// quotes, here-strings and heredocs are arguments, never commands, except where a shell runs them:
-/// <c>$(...)</c> and backtick substitutions, and the command string of cmd /c, pwsh -Command,
-/// bash -c, env -S, eval or Invoke-Expression, which is read again with that shell's rules. Start-Process runs its FilePath with
-/// its ArgumentList. <see cref="Scan.Uncertain"/> is set when a reading cannot finish (an unbalanced
-/// quote, nesting past the limit) or a shell reads commands from a pipe.
-/// </summary>
 internal sealed partial class DydoInvocationScanner
 {
-    internal sealed record Scan(IReadOnlyList<IReadOnlyList<string>> Invocations, bool Uncertain);
+    internal sealed record Scan(IReadOnlyList<IReadOnlyList<string>> Invocations, bool Uncertain, IReadOnlyList<IReadOnlyList<string>> Commands);
 
     private const int MaxDepth = 8;
 
@@ -34,13 +14,17 @@ internal sealed partial class DydoInvocationScanner
          "-redirectstandarderror", "-rse", "-credential", "-windowstyle", "-verb", "-environment"];
 
     private readonly List<IReadOnlyList<string>> _invocations = [];
+    private readonly List<IReadOnlyList<string>> _commands = [];
+    private readonly bool _throughWrappers;
     private bool _uncertain;
 
-    public static Scan Find(string command, ShellDialect dialect = ShellDialect.Unknown)
+    private DydoInvocationScanner(bool throughWrappers) => _throughWrappers = throughWrappers;
+
+    public static Scan Find(string command, ShellDialect dialect = ShellDialect.Unknown, bool throughWrappers = false)
     {
-        var scanner = new DydoInvocationScanner();
+        var scanner = new DydoInvocationScanner(throughWrappers);
         scanner.ScanText(command, 0, dialect);
-        return new Scan(scanner._invocations, scanner._uncertain);
+        return new Scan(scanner._invocations, scanner._uncertain, scanner._commands);
     }
 
     private static bool[] Readings(ShellDialect dialect) => dialect switch
@@ -71,6 +55,8 @@ internal sealed partial class DydoInvocationScanner
 
     private void Analyse(IReadOnlyList<string> words, IReadOnlyList<string> stdin, int depth)
     {
+        if (words.Count > 0)
+            _commands.Add(words);
         var at = CommandPosition.Skip(words);
         if (at >= words.Count)
             return;
@@ -95,6 +81,8 @@ internal sealed partial class DydoInvocationScanner
             RunCommandString(CommandPosition.EvalString(rest), stdin, depth, ShellDialect.PowerShell);
         else if (program is "start-process" or "saps" or "start")
             AnalyseStartProcess(rest, program == "start", depth);
+        else if (_throughWrappers && CommandPosition.ScriptOf(program, rest) is { } script)
+            ScanText(script.Text, depth + 1, script.Dialect);
     }
 
     private void AddDotnet(List<string> rest)
@@ -114,8 +102,6 @@ internal sealed partial class DydoInvocationScanner
             _invocations.Add(rest.Skip(at + 1).ToList());
     }
 
-    // dotnet run targets dydo when --project or -p names dydo or DynaDocs, as a .csproj or a
-    // directory. With no project it runs the current directory's, which may be dydo: counted, fail-closed.
     private static bool RunsDydo(List<string> options)
     {
         string? project = null;
@@ -136,8 +122,6 @@ internal sealed partial class DydoInvocationScanner
         return name.Equals("dydo", StringComparison.OrdinalIgnoreCase) || name.Equals("DynaDocs", StringComparison.OrdinalIgnoreCase);
     }
 
-    // A shell given no command string reads its commands from stdin: a here-string or heredoc is
-    // read again, and a pipe cannot be seen.
     private void RunCommandString(string? commandString, IReadOnlyList<string> stdin, int depth, ShellDialect dialect)
     {
         if (commandString != null)
@@ -175,11 +159,6 @@ internal sealed partial class DydoInvocationScanner
         }
     }
 
-    /// <summary>
-    /// Start-Process runs its FilePath (the first positional word) with its ArgumentList (the second,
-    /// a comma-separated array or one command-line string). cmd's start runs its first word that is
-    /// neither a /switch nor the window title.
-    /// </summary>
     private void AnalyseStartProcess(List<string> rest, bool cmdStart, int depth)
     {
         var (file, arguments) = ParseStartProcess(rest);
@@ -219,7 +198,6 @@ internal sealed partial class DydoInvocationScanner
         return (file, arguments);
     }
 
-    // One PowerShell array argument: words joined by commas, each split again into command-line words.
     private static int ReadArray(List<string> rest, int at, List<string> arguments)
     {
         while (at < rest.Count)

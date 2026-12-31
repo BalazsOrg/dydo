@@ -16,8 +16,8 @@ Feature: Read checked TLA+ results as a statechart
     Then only shortest bug paths are drawn when a rule breaks
     And no chart is written when every rule holds
 
-  Scenario: Both hosts require user invocation
+  Scenario: Both hosts allow model invocation
     Given the canonical statechart skill
     When setup projects the skill into both discovery roots
     Then both projections resolve to the canonical skill
-    And Claude and Codex disable implicit invocation
+    And Claude and Codex allow implicit invocation

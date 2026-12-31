@@ -1,0 +1,3 @@
+interface:
+  display_name: "Council"
+  short_description: "Judges from different model families weigh one question and reach a verdict"

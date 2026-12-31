@@ -27,7 +27,11 @@ Required frontmatter:
 - `type: decision`
 - `status: proposed | accepted | deprecated | superseded`
 - `date: YYYY-MM-DD`
-- `area: <category>` (optional, for filtering)
+- `area` is required. Choose a [listed area](../../reference/writing-docs.md#required-fields), for example `area: project`.
+- `applies: [<slug>, ...]`, the principles or axioms the record applies, or `applies: [new-ground]`
+  when none applies
+- `weighed:`, one `<slug> over <slug>, because <reason>` for each tension the record resolved; leave
+  it out when there was none
 - `ratification: pending` (only on a `proposed` record a tribunal decided while the user was away;
   removed when he ratifies or overturns it)
 

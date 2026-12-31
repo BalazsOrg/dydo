@@ -15,14 +15,16 @@ public class NudgeConfig
     [JsonPropertyName("severity")]
     public string Severity { get; set; } = "block";
 
-    /// <summary>
-    /// What the pattern is matched against: absent or "command" = the shell command line,
-    /// "new-file" = the project-relative path of a file a write tool is about to create.
-    /// Any other value matches nothing; <c>dydo validate</c> reports it.
-    /// </summary>
     [JsonPropertyName("match")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Match { get; set; }
+
+    /// <summary>
+    /// For a shipped nudge, the text a command must hold before <see cref="Pattern"/> can match it
+    /// (<see cref="Services.RequiredText"/>); empty when the pattern must always run.
+    /// </summary>
+    [JsonIgnore]
+    public string[][]? Required { get; init; }
 
     [JsonIgnore]
     public bool IsCommandMatch => Match == null || string.Equals(Match, "command", StringComparison.OrdinalIgnoreCase);

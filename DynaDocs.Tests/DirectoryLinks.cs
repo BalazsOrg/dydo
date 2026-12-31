@@ -4,7 +4,6 @@ using System.Diagnostics;
 
 internal static class DirectoryLinks
 {
-    /// <summary>A junction on Windows (no developer mode or elevation needed), a symlink elsewhere.</summary>
     public static void Create(string link, string target)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(link)!);

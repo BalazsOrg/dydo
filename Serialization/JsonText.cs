@@ -5,46 +5,12 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// Writes a JSON file a user owns as an edit of its original text, not a fresh serialization:
-/// every value the edit left alone keeps its bytes (spacing, escapes, key order, unknown keys),
-/// and the BOM, line endings and trailing newline stay the file's own. Only new or changed values
-/// are serialized, with relaxed escaping and the file's indent. The encoding stays the file's own
-/// too: <see cref="Read"/> detects it from the BOM and <see cref="Encode"/> writes in it.
-/// </summary>
 internal static class JsonText
 {
     private const char Bom = '﻿';
 
     private static readonly Encoding Utf8 = new UTF8Encoding(false);
 
-    // Detected by BOM, as File.ReadAllText does; UTF-32LE first, since its BOM begins with UTF-16LE's.
-    private static readonly Encoding[] BomEncodings =
-    [
-        new UTF32Encoding(bigEndian: false, byteOrderMark: true),
-        new UTF32Encoding(bigEndian: true, byteOrderMark: true),
-        new UTF8Encoding(true),
-        new UnicodeEncoding(bigEndian: false, byteOrderMark: true),
-        new UnicodeEncoding(bigEndian: true, byteOrderMark: true),
-    ];
-
-    /// <summary>
-    /// The file's text exactly as stored (a BOM stays as U+FEFF) in the encoding its BOM names,
-    /// UTF-8 without one; null when absent.
-    /// </summary>
-    public static StoredText? Read(string path)
-    {
-        if (!File.Exists(path))
-            return null;
-        var bytes = File.ReadAllBytes(path);
-        var encoding = BomEncodings.FirstOrDefault(candidate => bytes.AsSpan().StartsWith(candidate.Preamble)) ?? Utf8;
-        return new StoredText(encoding.GetString(bytes), encoding);
-    }
-
-    /// <summary>
-    /// The bytes of <paramref name="text"/> in the encoding of <paramref name="original"/>, UTF-8
-    /// for a new file. A UTF-16 or UTF-32 file keeps its BOM even when the text was rendered fresh.
-    /// </summary>
     public static byte[] Encode(StoredText? original, string text)
     {
         var encoding = original?.Encoding ?? Utf8;
@@ -53,48 +19,20 @@ internal static class JsonText
         return encoding.GetBytes(text);
     }
 
-    /// <summary>Parses text <see cref="Read"/> returned; throws <see cref="JsonException"/> when malformed.</summary>
     public static JsonNode? Parse(string text) => JsonNode.Parse(text.TrimStart(Bom));
 
-    /// <summary>Writes <paramref name="target"/> over <paramref name="original"/> only when the text changes.</summary>
-    public static void Write(string path, StoredText? original, JsonNode target)
-    {
-        var text = Render(original?.Text, target);
-        if (text != original?.Text)
-            File.WriteAllBytes(path, Encode(original, text));
-    }
-
-    /// <summary>
-    /// The text of <paramref name="target"/> as an edit of <paramref name="original"/>. Without a
-    /// parseable original it is a fresh, LF, newline-terminated document.
-    /// </summary>
     public static string Render(string? original, JsonNode target)
     {
-        if (original == null)
+        if (string.IsNullOrWhiteSpace(original?.TrimStart(Bom)))
             return Fresh(target, "", new Style("\n", ' ', 2)) + "\n";
 
         var bom = original.StartsWith(Bom) ? Bom.ToString() : "";
         var source = new Source(Encoding.UTF8.GetBytes(original[bom.Length..]));
-        Span root;
-        try
-        {
-            root = source.ReadRoot();
-        }
-        catch (JsonException)
-        {
-            return Fresh(target, "", new Style("\n", ' ', 2)) + "\n";
-        }
-
+        var root = source.ReadRoot();
         return bom + source.Slice(0, root.Start) + new Renderer(source).Render(root, target)
             + source.Slice(root.End, source.Bytes.Length);
     }
 
-    /// <summary>
-    /// Applies the change from <paramref name="baseline"/> to <paramref name="updated"/> onto
-    /// <paramref name="original"/>, in place where it can. A caller that models only part of a
-    /// file passes the model of the original as the baseline, so members the model adds or drops
-    /// on its own (defaults, unknown keys) leave the original alone. Returns the merged node.
-    /// </summary>
     public static JsonNode? Merge(JsonNode? original, JsonNode? baseline, JsonNode? updated)
     {
         if (JsonNode.DeepEquals(baseline, updated))
@@ -160,10 +98,8 @@ internal static class JsonText
         public string Unit => new(IndentCharacter, IndentSize);
     }
 
-    /// <summary>A member or item: the whitespace after its comma (or opening bracket), and its value.</summary>
     private sealed record Part(string? Name, string Lead, int KeyStart, Span Value);
 
-    /// <summary>One value's place in the original bytes; containers also hold their parts.</summary>
     private sealed record Span(JsonTokenType Kind, int Start, int End, List<Part> Parts, int TrailStart);
 
     private sealed class Source(byte[] bytes)
@@ -178,7 +114,6 @@ internal static class JsonText
             if (!reader.Read())
                 throw new JsonException("empty document");
             var root = ReadValue(ref reader);
-            // Anything but whitespace after the root makes the reader throw: the document is malformed.
             reader.Read();
             return root;
         }
@@ -267,8 +202,6 @@ internal static class JsonText
             return open + string.Join(",", parts) + trail + close;
         }
 
-        // An item keeps its original text when an equal one is still ahead; an item that changed
-        // takes an unused original of the same kind between its matched neighbours.
         private static int[] Match(List<JsonNode?> originals, JsonArray target)
         {
             var matched = Enumerable.Repeat(-1, target.Count).ToArray();
@@ -287,9 +220,6 @@ internal static class JsonText
             return matched;
         }
 
-        // Of the changed items and the originals free between their matched neighbours (matches
-        // ascend, so none there is taken), the pair sharing the most members; on a tie the later
-        // pair. An entry edited down keeps its text, and one inserted before it is the new one.
         private static (int Item, int Original)? Reuse(List<JsonNode?> originals, JsonArray target, int[] matched)
         {
             var pairs =
@@ -326,7 +256,6 @@ internal static class JsonText
             return source.Slice(lineStart, end);
         }
 
-        // The file's newline, and the indent of its first indented line as one level.
         private static Style Infer(string text)
         {
             var newline = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";

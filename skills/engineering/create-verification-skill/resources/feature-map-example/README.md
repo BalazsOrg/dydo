@@ -1,5 +1,3 @@
-<!-- Adapted from cursor/plugins pstack/create-verification-skill/references/feature-map-example/README.md at ecc249f1e306fc64ddf83c7bed16cacf7c2239db (MIT). -->
-
 # Notes verification map
 
 This directory is the maintained source for verifying the user-facing behavior of Notes. Read the index before driving the app, then use the matching feature file as the recipe.

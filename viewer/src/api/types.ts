@@ -1,5 +1,3 @@
-// The HTTP API contract shared with `dydo map` (plan §3, "HTTP API contract").
-
 export interface Team {
   id: string;
   key: string;
@@ -11,9 +9,7 @@ export interface Project {
   name: string;
   url: string;
   status: { name: string; type: string };
-  /** Linear's timeless date, `yyyy-mm-dd`. */
   targetDate: string | null;
-  /** ISO timestamps. */
   completedAt: string | null;
   canceledAt: string | null;
 }
@@ -30,8 +26,18 @@ export interface Issue {
   parentId: string | null;
   team: { id: string; key: string };
   project: { id: string; name: string } | null;
-  /** In Linear's order; empty when the issue has none. `color` is Linear's hex. */
   labels: { name: string; color: string }[];
+  createdAt: string;
+  closedAt: string | null;
+  dueDate: string | null;
+  now: Part[] | null;
+  closedInside: number;
+  closedBlockers: Part[] | null;
+}
+
+export interface Part {
+  identifier: string;
+  title: string;
 }
 
 export interface Relation {

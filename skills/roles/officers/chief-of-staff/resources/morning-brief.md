@@ -1,30 +1,21 @@
 # Morning brief
 
-Complete `overnight-mode` shutdown first: wait for `dydo mode set overnight off` to return its
-result, then run `dydo mode show` in a separate later tool call, never in parallel, and require
-`overnight: off`. If blocked, report shutdown incomplete with the observed mode and exact
-human-terminal action; a stopped watch
-does not establish mode off. Fill this template in the conversation after verified shutdown.
+- Fill this in the conversation once `overnight-mode` has verified the shutdown, writing nothing to the repo.
 
+```text
 ## The night
-
 <one real visual of the work touched>
+- <result; at most three result lines>
 
-- <result; at most three result lines total>
+## One-way or reserved PRs awaiting your click on any target
+- <title> (<PR link>): <result>. Review <verdict>; CI <state on the current head>.
 
-## PRs into master awaiting your click
+## Proposed DRs to ratify
+- <title> (<thread link>): <what it decides>. Ratify or decline.
 
-- <title> (<PR link>): <result>. Review <current verdict>; CI <state on current head>.
-
-## Questions — decided first
-
-- **Decided:** <title> (<ticket>): <context>; decided <what>, because <why>. Ratify or reverse.
-- **Open:** <title> (<ticket>): <context, options and consequences>. Recommend <answer>.
-
-## Your help needed
-
-- <concrete action or decision; context and why it needs you>
+## Waiting on you
+- <each HITL thread waiting on him, as a thread link>
 
 ## Next
-
-1. <next action and owner>
+1. <next action and its owner>
+```

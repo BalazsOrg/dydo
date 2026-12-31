@@ -13,8 +13,6 @@ import { skip } from "./tlc.ts";
 const replayJar = skip ? "" : pinnedTlc(path.resolve(process.env.TLA2TOOLS!));
 const test: typeof nativeTest = skip ? ((name: string) => nativeTest(name, { skip }, () => {})) as typeof nativeTest : nativeTest;
 
-// These are launch-resolution tests with synthetic helper bytes. They never claim
-// to compile Java, exercise RMI or establish real TLC/model semantics.
 async function fixture() {
   const scope = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-bootstrap-test-"));
   const scripts = path.join(scope, "canonical/scripts");

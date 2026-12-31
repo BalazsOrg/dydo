@@ -1,14 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DYDO_TEAM, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-// The fixture's target dates are chosen around this day, so overdue tints are fixed.
 const TODAY = new Date('2026-09-27T12:00:00');
-
-const trigger = (page: Page) => page.getByRole('button', { name: /^Project / });
-const search = (page: Page) => page.getByRole('combobox', { name: 'Search Projects' });
-const listbox = (page: Page) => page.getByRole('listbox', { name: 'Projects' });
-const group = (page: Page, name: string) => listbox(page).getByRole('group', { name, exact: true });
-const optionTexts = (page: Page, name: string) => group(page, name).getByRole('option').allTextContents();
 
 async function openTeam(page: Page) {
   await serveFixtures(page);
@@ -16,6 +9,12 @@ async function openTeam(page: Page) {
   await page.goto(`/?team=${DYDO_TEAM}`);
   await expect(trigger(page)).toBeEnabled();
 }
+
+const trigger = (page: Page) => page.locator('.toolbar').getByRole('button', { name: /^Project / });
+const search = (page: Page) => page.getByRole('combobox', { name: 'Search Projects' });
+const optionTexts = (page: Page, name: string) => group(page, name).getByRole('option').allTextContents();
+const group = (page: Page, name: string) => listbox(page).getByRole('group', { name, exact: true });
+const listbox = (page: Page) => page.getByRole('listbox', { name: 'Projects' });
 
 test('the Project picker groups, picks, expands Closed, searches and works by keyboard', async ({ page }) => {
   await openTeam(page);
@@ -34,17 +33,17 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
       'Closed',
     ]);
     expect(await optionTexts(page, 'In Progress')).toEqual([
-      'Release pipeline hardeningSep 15',
-      'Onboarding tourOct 3',
+      'Release pipeline hardening15 Sept',
+      'Onboarding tour3 Oct',
       'dydo 3.0 / Consolidate and release',
       'dydo 3.0 / Harmonize the skill system',
       'Visual Linear project map',
     ]);
-    expect(await optionTexts(page, 'Planned')).toEqual(['Docs site refreshAug 31', 'Viewer dark modeNov 20', 'Map export to PNGFeb 12, 2027']);
-    expect(await optionTexts(page, 'Paused')).toEqual(['Linear webhooksDec 1', 'Plugin marketplace']);
-    expect(await optionTexts(page, 'Backlog')).toEqual(['Windows installerMar 1, 2027', 'Offline cache']);
-    expect(await optionTexts(page, 'Closed')).toEqual(['▸Closed (7)']);
-    await expect(listbox(page).locator('.picker-date.overdue')).toHaveText(['Sep 15', 'Aug 31']);
+    expect(await optionTexts(page, 'Planned')).toEqual(['Docs site refresh31 Aug', 'Viewer dark mode20 Nov', 'Map export to PNG12 Feb']);
+    expect(await optionTexts(page, 'Paused')).toEqual(['Linear webhooks1 Dec', 'Plugin marketplace']);
+    expect(await optionTexts(page, 'Backlog')).toEqual(['Windows installer1 Mar', 'Offline cache']);
+    expect(await optionTexts(page, 'Closed')).toEqual(['Closed (7)']);
+    await expect(listbox(page).locator('.picker-date.overdue')).toHaveText(['15 Sept', '31 Aug']);
     await expect(listbox(page).locator('.picker-date.overdue').first()).toHaveCSS('color', 'rgb(220, 38, 38)');
     await expect(listbox(page).getByRole('option', { name: 'Dogfood' })).toHaveCount(0);
     await page.screenshot({ path: 'e2e/screenshots/picker-open.png' });
@@ -53,7 +52,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
   await test.step('pick: the URL names the Project and its map is drawn', async () => {
     await listbox(page).getByRole('option', { name: 'Visual Linear project map' }).click();
     await expect.poll(() => new URL(page.url()).searchParams.get('project')).toBe(SCENARIO_PROJECT);
-    await expect(node(page, 'DYD-268')).toBeVisible();
+    await expect(node(page, 'DYD-263')).toBeVisible();
     await expect(trigger(page)).toHaveAccessibleName('Project Visual Linear project map');
     await expect(trigger(page)).toBeFocused();
     await expect(listbox(page)).toHaveCount(0);
@@ -64,7 +63,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     await expect(listbox(page).getByRole('option', { name: 'Visual Linear project map' })).toHaveAttribute('aria-selected', 'true');
     await group(page, 'Closed').getByRole('option', { name: 'Closed (7)' }).click();
     expect(await optionTexts(page, 'Closed')).toEqual([
-      '▾Closed (7)',
+      'Closed (7)',
       'Search index rebuild',
       'CLI telemetry opt-out',
       'dydo 3.0 / Simplify the skill model',
@@ -80,7 +79,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     await page.locator('.canvas').click({ position: { x: 20, y: 20 } });
     await expect(listbox(page)).toHaveCount(0);
     await trigger(page).click();
-    expect(await optionTexts(page, 'Closed')).toEqual(['▸Closed (7)']);
+    expect(await optionTexts(page, 'Closed')).toEqual(['Closed (7)']);
   });
 
   await test.step('search: every status by name, Canceled included, each with a status cue', async () => {
@@ -89,7 +88,7 @@ test('the Project picker groups, picks, expands Closed, searches and works by ke
     await search(page).fill('map');
     await expect(listbox(page).getByRole('option')).toHaveText([
       'Visual Linear project mapIn Progress',
-      'Map export to PNGPlannedFeb 12, 2027',
+      'Map export to PNGPlanned12 Feb',
     ]);
     await search(page).fill('dydo 3.0');
     await expect(listbox(page).locator('.picker-cue')).toHaveText(['In Progress', 'In Progress', 'Completed', 'Completed', 'Completed', 'Completed', 'Completed', 'Canceled']);

@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Graph } from '../src/api/types';
-import { fixture, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-const saved = fixture<Graph>('graph-scenario.json');
+const saved = loadGraph('graph-scenario.json');
 const stamp = '2026-10-04T12:00:00Z';
 const refresh = (page: Page) => page.getByRole('button', { name: 'Refresh' });
 
@@ -16,7 +17,7 @@ async function revisit(page: Page, fresh = 'graph-scenario-refreshed.json') {
   await page.clock.install();
   await page.goto(mapUrl(SCENARIO_PROJECT));
   await expect(node(page, 'DYD-9001')).toBeVisible();
-  await expect(page.getByText(/Saved map/)).toContainText(stamp);
+  await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', stamp);
   await page.clock.runFor(64);
   const response = page.waitForResponse((answer) => answer.url().includes('/api/graph?'));
   release(); await response;
@@ -46,7 +47,7 @@ test('failed fresh fetch retains saved timestamp and map, and Refresh recovers',
   const served = await revisit(page, 'error-linear-auth.json');
   await expect(page.getByRole('alert')).toContainText('Failed to fetch fresh map.');
   await expect(refresh(page)).toBeEnabled();
-  await expect(page.getByText(/Saved map/)).toContainText(stamp);
+  await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', stamp);
   served.graphs[SCENARIO_PROJECT] = 'graph-scenario-refreshed.json';
   await refresh(page).click();
   await page.clock.fastForward(2500);
@@ -88,12 +89,12 @@ test('saved lookup settles before fresh starts, then old map completes its viewi
     await page.clock.runFor(16);
     return node(page, 'DYD-9001').isVisible();
   }).toBe(true);
-  await expect(page.getByText(/Saved map/)).toContainText(stamp);
+  await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', stamp);
   await page.clock.runFor(64);
   await page.clock.runFor(1900);
   await expect(node(page, 'DYD-9001')).toBeVisible();
   await expect(node(page, 'DYD-290')).toHaveCount(0);
-  await expect(page.getByText(/Saved map/)).toContainText(stamp);
+  await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', stamp);
   await expect(refresh(page)).toBeDisabled();
   await page.clock.runFor(600);
   await page.clock.resume();
@@ -119,12 +120,12 @@ for (const populated of [false, true]) {
       await page.clock.runFor(16);
       return page.locator('.react-flow').isVisible();
     }).toBe(true);
-    await expect(page.getByText(/Saved map/)).toContainText(stamp);
+    await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', stamp);
     await page.clock.runFor(64);
     const response = page.waitForResponse((answer) => answer.url().includes('/api/graph?'));
     release(); await response;
     await page.clock.runFor(1900);
-    await expect(page.getByText(/Saved map/)).toContainText(stamp);
+    await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', stamp);
     await expect(refresh(page)).toBeDisabled();
     await expect(page.locator('.react-flow__node')).toHaveCount(0);
     await page.clock.runFor(600);

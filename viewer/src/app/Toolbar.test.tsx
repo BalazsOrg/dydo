@@ -6,11 +6,11 @@ function renderToolbar(overrides: Partial<Parameters<typeof Toolbar>[0]> = {}) {
   const props = {
     teams: [{ id: 't', key: 'T', name: 'Team' }],
     projects: [{ id: 'p', name: 'Map', url: 'u', status: { name: 'In Progress', type: 'started' }, targetDate: null, completedAt: null, canceledAt: null }],
+    projectList: 'ready' as const,
     team: 't',
     project: null,
     hasPlates: true,
     showRelated: false,
-    summary: null,
     canRefresh: true,
     refreshing: false,
     notice: null as string | null,
@@ -62,7 +62,8 @@ describe('Toolbar', () => {
 
   it('shows the chosen team and whether related links are shown', () => {
     renderToolbar({ showRelated: true });
-    expect(screen.getByRole<HTMLSelectElement>('combobox').selectedOptions[0]?.textContent).toBe('Team (T)');
+    expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Team' }).selectedOptions[0]?.textContent).toBe('Team (T)');
+    expect(document.querySelector('.select .picker-value')?.textContent).toBe('Team (T)');
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Show related' }).checked).toBe(true);
   });
 
@@ -72,17 +73,16 @@ describe('Toolbar', () => {
   });
 
   it('disables the Project choice without a team and the plate buttons without plates', () => {
-    renderToolbar({ team: null, hasPlates: false, summary: 'Map: 3 issues' });
+    renderToolbar({ team: null, hasPlates: false });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Project Choose a Project' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Collapse all' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Expand all' }).disabled).toBe(true);
-    expect(screen.getByText('Map: 3 issues')).toBeTruthy();
   });
 
   it('offers Refresh beside the Project choice and reports it', () => {
     const props = renderToolbar({ project: 'p' });
     const buttons = screen.getAllByRole('button').map((button) => button.textContent);
-    expect(buttons.indexOf('Refresh')).toBe(buttons.indexOf('Map▾') + 1);
+    expect(buttons.indexOf('Refresh')).toBe(buttons.indexOf('Map') + 1);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(props.onRefresh).toHaveBeenCalledOnce();
     expect(screen.queryByRole('status')).toBeNull();
@@ -91,12 +91,5 @@ describe('Toolbar', () => {
   it('disables Refresh without a Project and while one runs', () => {
     renderToolbar({ canRefresh: false });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Refresh' }).disabled).toBe(true);
-  });
-
-  it('shows what the latest refresh changed right after the summary', () => {
-    renderToolbar({ summary: 'Map: 3 issues', notice: '3 changed · 1 new' });
-    const notice = screen.getByRole('status');
-    expect(notice.textContent).toBe('3 changed · 1 new');
-    expect(notice.previousElementSibling?.textContent).toBe('Map: 3 issues');
   });
 });

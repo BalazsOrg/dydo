@@ -21,29 +21,65 @@ public static partial class PrReadyCommand
         };
         var bodyOption = new Option<string?>("--body")
         {
-            Description = "PR body file that must name its ticket and hold the reviewer's PASS block"
+            Description = "PR body file that must name its ticket and hold the reviewer's PASS block (with --opening, the pending line instead)"
+        };
+        var openingOption = new Option<bool>("--opening")
+        {
+            Description = "Check a PR to open before its review: the --body file must hold the line 'Pending independent review.' instead of a PASS"
         };
 
         var command = new Command("pr-ready",
-            "Check a PR can be opened: clean tree, HEAD equal to its upstream, and with --body a ticket key and PASS review");
+            "Check a PR can be opened: clean tree, HEAD equal to its upstream, changed files within the token limit, and with --body a ticket key and PASS review, or with --opening a pending one");
         command.Arguments.Add(pathArgument);
+        var baseOption = new Option<string?>("--base")
+        {
+            Description = "Merge target for explained-code warnings and the token-limit gate (default: local origin/HEAD; nothing is fetched)"
+        };
         command.Options.Add(bodyOption);
+        command.Options.Add(openingOption);
+        command.Options.Add(baseOption);
         command.SetAction(parseResult => Run(
             Path.GetFullPath(parseResult.GetValue(pathArgument) ?? Environment.CurrentDirectory),
-            parseResult.GetValue(bodyOption)));
+            parseResult.GetValue(bodyOption), parseResult.GetValue(baseOption), parseResult.GetValue(openingOption)));
         return command;
     }
 
-    private static int Run(string directory, string? bodyFile)
+    private static int Run(string directory, string? bodyFile, string? baseRef, bool opening)
     {
-        var problems = PrReadyCheck.TreeProblems(directory) ?? [$"{directory} is not inside a git work tree"];
+        var tree = PrReadyCheck.TreeProblems(directory);
+        var problems = tree ?? [$"{directory} is not inside a git work tree"];
         if (bodyFile != null)
-            problems = [.. problems, .. BodyFileProblems(bodyFile)];
+            problems = [.. problems, .. BodyFileProblems(directory, bodyFile, opening)];
+        else if (opening)
+            problems = [.. problems, "--opening needs --body <file>, the PR body to check"];
+
+        try
+        {
+            foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
+                Console.Error.WriteLine($"warning: {warning}");
+            if (tree != null)
+            {
+                var gate = TokenLimitGate.Changed(directory, baseRef);
+                foreach (var warning in gate.Limit.Warnings)
+                    Console.Error.WriteLine($"warning: {warning}");
+                problems = [.. problems, .. gate.Problems()];
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            problems = [.. problems.Union([ex.Message])];
+        }
 
         foreach (var problem in problems)
             Console.Error.WriteLine($"not ready: {problem}");
         if (problems.Count > 0)
             return ExitCodes.ValidationErrors;
+
+        if (opening)
+        {
+            Console.WriteLine($"ready to open: {directory} is clean, HEAD matches its upstream, and the body names its ticket; independent review is pending");
+            return ExitCodes.Success;
+        }
 
         Console.WriteLine(bodyFile == null
             ? $"ready: {directory} is clean and HEAD matches its upstream"
@@ -51,24 +87,45 @@ public static partial class PrReadyCommand
         return ExitCodes.Success;
     }
 
-    private static List<string> BodyFileProblems(string bodyFile)
+    private const string ExpectedPass = "expected PASS - rubric/type: code; candidate <SHA>; base <SHA>; review <Review ticket link> "
+        + "(code, docs or merge; 7–40 hex digits per SHA; base optional; optional candidate:/base: colons; hyphen, en dash or em dash after PASS)";
+
+    private static List<string> BodyFileProblems(string directory, string bodyFile, bool opening)
     {
         if (!File.Exists(bodyFile))
             return [$"body file {bodyFile} not found"];
 
         var body = File.ReadAllText(bodyFile);
         List<string> problems = [];
-        if (!TicketKeyRegex().IsMatch(body))
-            problems.Add("the body names no ticket key, such as DYD-123");
-        if (!IndependentReview.HasSection(body))
+        if (!TicketKeyRegex().IsMatch(opening ? body : IndependentReview.WithoutReviewFields(body)))
+            problems.Add("the body names no ticket key, such as DYD-123"
+                + (TicketKeyRegex().IsMatch(body) ? "; one in a review line's 'review' field names the Review" : ""));
+        if (opening)
+        {
+            if (IndependentReview.PendingProblem(body) is { } pending)
+                problems.Add(pending);
+        }
+        else if (!IndependentReview.HasSection(body))
             problems.Add("the body has no '## Independent review' section");
-        else if (!IndependentReview.Parse(body).Any(verdict => verdict is
-                     { Pass: true, Rubric: "code" or "docs" or "merge", Candidate: not null }))
-            problems.Add("the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block with usable fields; "
-                + "expected PASS - rubric/type: code; candidate <SHA>; base <SHA> "
-                + "(code, docs or merge; 7–40 hex digits per SHA; base optional; optional candidate:/base: colons; hyphen, en dash or em dash after PASS)");
+        else if (PassProblem(directory, IndependentReview.Parse(body)) is { } problem)
+            problems.Add($"{problem}; {ExpectedPass}");
         return problems;
     }
+
+    private static string? PassProblem(string directory, List<ReviewVerdict> verdicts)
+    {
+        var passes = verdicts.Where(verdict => verdict is { Pass: true, Rubric: "code" or "docs" or "merge", Candidate: not null }).ToList();
+        if (passes.Count == 0)
+            return "the '## Independent review' section holds no reviewer 'PASS - rubric/type: ...' block with usable fields";
+        var unnamed = passes.Where(pass => pass.Reviews is not [_]).ToList();
+        var head = GitRunner.Run(directory, "rev-parse", "HEAD").Text.Trim();
+        var refused = unnamed.Find(pass => head.StartsWith(pass.Candidate!, StringComparison.Ordinal))
+            ?? (passes.Exists(pass => !unnamed.Exists(other => SameCommit(other.Candidate!, pass.Candidate!))) ? null : unnamed[0]);
+        return refused == null ? null : $"the PASS for {refused.Candidate} does not name one Review ticket";
+    }
+
+    private static bool SameCommit(string one, string other) =>
+        one.StartsWith(other, StringComparison.Ordinal) || other.StartsWith(one, StringComparison.Ordinal);
 
     [GeneratedRegex(@"\b[A-Z][A-Z0-9]*-\d+\b")]
     private static partial Regex TicketKeyRegex();

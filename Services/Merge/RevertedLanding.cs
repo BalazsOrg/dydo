@@ -1,0 +1,130 @@
+namespace DynaDocs.Services.Merge;
+
+using System.Text.RegularExpressions;
+using static CommitSha;
+
+internal sealed partial class RevertedLanding
+{
+    private const int Shown = 10;
+
+    private readonly ICommitGraph _commits;
+    private readonly LandedHistory _history;
+    private readonly Lazy<IReadOnlyDictionary<string, IReadOnlyList<FileChange>>> _changes;
+    private readonly List<Claim> _claims;
+    private readonly Dictionary<string, IReadOnlyList<string>> _exact = [];
+    private readonly Dictionary<string, HashSet<string>> _standing = [];
+
+    private RevertedLanding(ICommitGraph commits, LandedHistory history, params string[] tips)
+    {
+        _commits = commits;
+        _history = history;
+        _changes = new(() => commits.Changes(tips));
+        _claims = [.. history.Commits.Where(commit => commit.Parents.Count == 1).SelectMany(Claims)];
+    }
+
+    public static void Refuse(ICommitGraph commits, string target, string branch, bool shared, string pin, string head)
+    {
+        commits.Require(pin, head);
+        var history = new LandedHistory(commits.History(pin, head), pin, head, branch);
+        var check = new RevertedLanding(commits, history, pin, head);
+        var leftOut = history.Commits.Where(commit => history.Own.Contains(commit.Sha) && history.InTarget.Contains(commit.Sha))
+            .Select(commit => (Commit: commit, Reverts: check.RevertsOnTheTarget(commit.Sha)))
+            .Where(entry => entry.Reverts.Count > 0).ToList();
+        if (leftOut.Count == 0)
+            return;
+        var standing = leftOut.SelectMany(entry => entry.Reverts).ToHashSet();
+        throw Refusal(target, branch, shared, [.. leftOut.Select(entry => entry.Commit).Where(commit => commit.Parents.Count == 1)],
+            [.. history.Commits.Where(commit => standing.Contains(commit.Sha)).Select(commit => (commit, check.UndoneFrom(commit)))]);
+    }
+
+    private HashSet<string> RevertsOnTheTarget(string own) =>
+        StandingOf(ClaimedAgainst(own).Concat(UndoingTheLandingOf(own))
+            .Where(revert => _history.InTarget.Contains(revert) && !_history.Own.Contains(revert) && _history.LandingOf(revert) != _history.LandingOf(own)));
+
+    private HashSet<string> StandingOf(IEnumerable<string> reverts) => [.. reverts.Distinct().SelectMany(Standing)];
+
+    private HashSet<string> Standing(string revert)
+    {
+        if (_standing.TryGetValue(revert, out var known))
+            return known;
+        var restores = ExactlyUndoing(revert);
+        return _standing[revert] = restores.Count == 0 ? [revert] : StandingOf(restores.SelectMany(restore =>
+            ClaimedAgainst(restore).Concat(ExactlyUndoing(restore)).Concat(UndoingTheLandingOf(restore))));
+    }
+
+    private string UndoneFrom(LoggedCommit revert) =>
+        _history.LandingOf(revert.Sha) is { } landing && _commits.Undone(revert, [landing]) is [{ } tree] && tree != _history[landing].Tree ? landing : revert.Sha;
+
+    private IEnumerable<string> ClaimedAgainst(string commit) => _claims.Where(claim => claim.Out.Contains(commit)).Select(claim => claim.Revert);
+
+    private IEnumerable<string> UndoingTheLandingOf(string commit) => _history.LandingOf(commit) is not { } landing ? []
+        : ExactlyUndoing(landing).Where(revert => !_claims.Any(claim => claim.Revert == revert && !claim.Out.Contains(commit) && ExactlyUndoing(claim.Reverted).Contains(revert)));
+
+    private IReadOnlyList<string> ExactlyUndoing(string commit)
+    {
+        if (_exact.TryGetValue(commit, out var known))
+            return known;
+        var later = Touching(commit).Where(one => _history[one.Parents[0]].Tree != one.Tree).ToList();
+        var undone = later.Count == 0 ? [] : _commits.Undone(_history[commit], [.. later.Select(one => one.Parents[0])]);
+        return _exact[commit] = [.. later.Zip(undone).Where(pair => pair.First.Tree == pair.Second).Select(pair => pair.First.Sha)];
+    }
+
+    private IEnumerable<LoggedCommit> Touching(string commit)
+    {
+        var paths = _history.TakenOutWith(commit).SelectMany(ChangesOf).Select(change => change.Path).ToHashSet();
+        foreach (var later in _history.Since(commit))
+        {
+            var changes = ChangesOf(later.Sha);
+            if (!changes.Any(change => paths.Contains(change.Path)))
+                continue;
+            if (changes.Any(change => change.Status == "D" && paths.Contains(change.Path)))
+                paths.UnionWith(changes.Where(change => change.Status == "A").Select(change => change.Path));
+            yield return later;
+        }
+    }
+
+    private IReadOnlyList<FileChange> ChangesOf(string commit) => _changes.Value.GetValueOrDefault(commit, []);
+
+    private IEnumerable<Claim> Claims(LoggedCommit commit) =>
+        from match in RevertsRegex().Matches(commit.Message)
+        from reverted in _history.Commits
+        where reverted.Sha.StartsWith(match.Groups["sha"].Value, StringComparison.OrdinalIgnoreCase)
+        select new Claim(commit.Sha, reverted.Sha, _history.TakenOutWith(reverted.Sha));
+
+    private static MergeStop Refusal(string target, string branch, bool shared, List<LoggedCommit> leftOut, List<(LoggedCommit Commit, string From)> reverts)
+    {
+        var ticket = PlainNameRegex().IsMatch(branch) ? branch : "<ticket branch>";
+        return MergeStop.Refused($"{target} reverted commits this branch builds on, and nothing exactly undoes that; git counts them as merged, so this merge would not bring them back",
+        [
+            .. leftOut.Take(Shown).Select(commit => $"left out: {Line(commit)}"),
+            .. leftOut.Count > Shown ? [$"left out: {leftOut.Count - Shown} more"] : Array.Empty<string>(),
+            .. reverts.Select(revert => $"reverted by: {Line(revert.Commit)}"),
+            "to land them, run these; resolve and commit any merge that conflicts, then go on:",
+            "  git fetch origin",
+            .. Enumerable.Reverse(reverts).SelectMany((revert, index) => Restore(revert.Commit, revert.From, index == 0 ? null : reverts[reverts.Count - index].Commit)),
+            $"  git merge --no-edit origin/{ticket}",
+            $"  git merge --no-edit origin/{target}",
+            $"  git push origin HEAD:refs/heads/{(shared ? $"restore-{Short(reverts[0].Commit.Sha)}" : ticket)}",
+            shared ? $"then open a PR from it into {ticket}, land that, and get {ticket}'s new head a new Review" : "then get the new head a new Review",
+            $"to land only the later commits: rebase them onto origin/{target}, on a branch of another name, and get that a new Review"
+        ]);
+    }
+
+    private static IEnumerable<string> Restore(LoggedCommit revert, string from, LoggedCommit? older)
+    {
+        yield return $"  git switch -c restore-{Short(revert.Sha)} {Short(from)}";
+        yield return $"  git revert --no-edit {Short(revert.Sha)}";
+        if (older != null)
+            yield return $"  git merge --no-edit restore-{Short(older.Sha)}";
+    }
+
+    private static string Line(LoggedCommit commit) => $"{Short(commit.Sha)} {commit.Subject}";
+
+    [GeneratedRegex(@"\breverts commit (?<sha>[0-9a-f]{7,64})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex RevertsRegex();
+
+    [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._/-]*\z")]
+    private static partial Regex PlainNameRegex();
+
+    private sealed record Claim(string Revert, string Reverted, IReadOnlySet<string> Out);
+}

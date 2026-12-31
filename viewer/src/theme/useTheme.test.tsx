@@ -4,7 +4,6 @@ import { THEME_KEY } from './theme';
 import { ThemeControl } from './ThemeControl';
 import { useThemePreference } from './useTheme';
 
-/** A stand-in OS colour scheme the test can flip, as `matchMedia` reports it. */
 function fakeOs(dark: boolean) {
   const listeners = new Set<() => void>();
   const os = {

@@ -4,7 +4,7 @@ import { diffGraphs, type GraphDiff } from '../graph/graphDiff';
 
 export interface Failure { code: string; message: string }
 export type Loaded<T> = { value: T } | { failure: Failure };
-export interface Refresh { from: Graph; diff: GraphDiff }
+export interface Refresh { from: Graph; savedAt: string | null; diff: GraphDiff }
 export interface VisitState {
   graph: Loaded<Graph> | null;
   refresh: Refresh | null;
@@ -28,7 +28,6 @@ export function failureOf(loaded: Loaded<unknown> | null): Failure | null {
   return loaded !== null && 'failure' in loaded ? loaded.failure : null;
 }
 
-/** One visit owns its requests and the saved canvas's viewing window, including subsequent Refresh. */
 export class ProjectVisit {
   private readonly abort = new AbortController();
   private state: VisitState = { ...NO_GRAPH, refreshing: true };
@@ -52,7 +51,7 @@ export class ProjectVisit {
 
   refresh(): void {
     if (this.abort.signal.aborted || !this.savedSettled) return;
-    this.state = { ...this.state, refreshing: true, refreshFailure: null };
+    this.state = { ...this.state, refreshing: true };
     this.emit();
     void fetchGraph(this.project, this.abort.signal).then(
       (graph) => { if (!this.abort.signal.aborted) { this.pending = graph; this.apply(); } },
@@ -60,7 +59,6 @@ export class ProjectVisit {
     );
   }
 
-  /** The acknowledgement belongs to the exact saved graph whose fit completed. */
   ready(graph: Graph): void {
     if (this.state.savedAt === null || valueOf(this.state.graph) !== graph || this.readyAt !== null) return;
     this.readyAt = performance.now();
@@ -69,7 +67,9 @@ export class ProjectVisit {
 
   layoutFailed(graph: Graph): void {
     if (this.state.savedAt === null || valueOf(this.state.graph) !== graph) return;
-    this.state = { ...this.state, graph: this.state.refreshFailure === null ? null : { failure: this.state.refreshFailure }, savedAt: null, refreshFailure: null };
+    const { refreshing, refreshFailure } = this.state;
+    const settled = refreshFailure !== null && !refreshing;
+    this.state = { ...this.state, graph: settled ? { failure: refreshFailure } : null, savedAt: null, refreshFailure: settled ? null : refreshFailure };
     this.emit();
     this.apply();
   }
@@ -91,7 +91,8 @@ export class ProjectVisit {
       }
     }
     const from = valueOf(this.state.graph);
-    this.state = { graph: { value: this.pending }, refresh: from === null ? null : { from, diff: diffGraphs(from, this.pending) }, refreshing: false, refreshFailure: null, savedAt: null };
+    const refresh = from === null ? null : { from, savedAt: this.state.savedAt, diff: diffGraphs(from, this.pending) };
+    this.state = { graph: { value: this.pending }, refresh, refreshing: false, refreshFailure: null, savedAt: null };
     this.pending = null;
     this.acceptedFresh = true;
     this.emit();

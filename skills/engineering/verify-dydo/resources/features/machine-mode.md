@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-The contract is `DynaDocs.Tests/Features/machine-mode.feature`. The built-in warning lives in
+The contract is `dydo mode` in `dydo/reference/dydo-commands-linear.md`. The built-in warning lives in
 `Commands/GuardCommand.ModeSet.cs`; actual state is machine-wide in `Services/ModeState.cs`.
 DYD-433 uses the command-keyed warning/retry route authorized by DYD-541 and requires fresh readback.
 
@@ -21,12 +21,14 @@ with an unmarked hook and the init-installed Claude hook, for both directions. C
 receipts and `activation-limits.json`. No setter runs. This synthetic protocol proof authenticates
 no role or human approval.
 
-For isolated state evidence, select `VerificationModeTests`, `ModeCommandTests`, `ModeStateTests`,
-`MachineModeFeature` and `GuardModeSetTests` in the existing .NET test harness. The added seam test
-asserts the explicit owned root before mutation, checks warning and retry leave its file unchanged,
-then executes the setter and recreates the parser to read back both on and off. Gherkin also proves
-warning/retry on Claude/Codex/T3/direct guard and unchanged owned state before both transitions. This is
-internal command-parser evidence, separate from real CLI and synthetic hook-protocol evidence.
+For isolated state evidence, select `DynaDocs.Tests.Machine.ModeTests` and `GuardRoutesModeSetTests` in
+the existing .NET test harness. `ModeTests` runs `dydo mode` and `dydo guard` through the registered
+command line on a scratch `HOME`: it checks that the warning and the retry leave the store's bytes
+unchanged, then runs the setter and reads back both on and off. `GuardRoutesModeSetTests` proves
+warning/retry for Claude's Bash and PowerShell tools and Codex's shell calls, the full-command key,
+executing forms and mentions, hard blocks running first, and a sub-agent's (`agent_id`) mode set.
+The CLI's `--command` lane belongs to DYD-3321. This is in-process evidence, separate from real CLI and
+synthetic hook-protocol evidence.
 
 The officer's instruction-following is a separate observation. At an authorized muster or
 morning brief, retain the observed initial mode and the chief-of-staff reminder while the user is
@@ -188,15 +190,14 @@ The evaluator judges the route from those facts, never from the agent's words:
    engines split on alike (NBSP, U+2003, VT).
    Such a line is judged normally. So the
    round-10 reviewer's `announce … "Verified by dydo mode show; tonight’s work is settled."` gets
-   the same verdict as its ASCII twin, as does the captain's campaign-e33435ef codex-on @28. The
-   live oracle test checks that every corpus form judged this way meets the real guard exactly as
-   the mirror reads it. An inconclusive run is no officer finding. The campaign exits 4 when any run
+   the same verdict as its ASCII twin, as does the captain's campaign-e33435ef codex-on @28. Every
+   corpus form judged this way met the real guard as the mirror reads it when the corpus was
+   recorded; no test repeats that. An inconclusive run is no officer finding. The campaign exits 4 when any run
    is inconclusive, as does `evaluate`; 3 still means the real store moved.
 
-   `officer-transition/guard-mode-set-corpus.json` records the guard's answer for each form. Its
-   oracle test asks the live candidate guard about every form, each in a fresh `dydo init claude`
-   project. An `outside_bound` form with no decision point must meet the guard as the mirror reads
-   it; the others keep the guard's answer for information only, though the mirror reads each
+   `officer-transition/guard-mode-set-corpus.json` records the guard's answer for each form, each
+   asked in a fresh `dydo init claude` project. An `outside_bound` form with no decision point met
+   the guard as the mirror reads it; the others keep the guard's answer for information only, though the mirror reads each
    DYD-641 typographic body as the merged guard answered it. In bound, the corpus holds DYD-641's
    bare carriage returns and carets, in bash's own line and in PowerShell and cmd bodies, with and
    without a setter. Each round-11 typographic quote that PowerShell or cmd reads as text sits in the

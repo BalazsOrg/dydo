@@ -1,0 +1,158 @@
+namespace DynaDocs.Tests.Integration.GuardShell;
+
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using DynaDocs.Tests.EndToEnd;
+using DynaDocs.Tests.Integration.GuardHook;
+using Dytest.TestTags;
+
+[Collection("EndToEnd")]
+public sealed class DenylistProcessTests(EndToEndFixture fixture) : GuardHookCaseBase
+{
+    private const string StartupHooksSwitch = "System.StartupHookProvider.IsSupported";
+
+    private static readonly TimeSpan ChildDeadline = TimeSpan.FromSeconds(60);
+
+    private static readonly string[] Cleared =
+    [
+        "BASH_ENV", "ENV", "SHELL", "http_proxy", "https_proxy", "all_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY",
+        "ALL_PROXY", "NO_PROXY", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", "DOTNET_SYSTEM_GLOBALIZATION_PREDEFINED_CULTURES_ONLY",
+        "DOTNET_STARTUP_HOOKS",
+    ];
+
+    private static readonly string[] TurkishMisses =
+    [
+        "GIT PUSH --FORCE", "GIT REFLOG EXPIRE --EXPIRE=NOW", "DISKUTIL ERASEDISK", "GH API X -X DELETE",
+        "GH REPO EDIT --VISIBILITY=PUBLIC", "KEEPASSXC-CLI", "OP SIGNIN", "SECURITY FIND-INTERNET-PASSWORD", "BITWARDEN.APP",
+    ];
+
+    public static TheoryData<string, string> CultureRows()
+    {
+        var rows = new TheoryData<string, string>();
+        foreach (var culture in new[] { "tr-TR", "az-Latn-AZ" })
+            foreach (var command in TurkishMisses)
+                rows.Add(culture, command);
+        return rows;
+    }
+
+    [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("rules built in a Turkish or Azeri culture folded case by it and let the command through")]
+    [Trait("Job", "trap: DYD-610 rules built in a Turkish or Azeri culture folded case by it and let the command through")]
+    [MemberData(nameof(CultureRows))]
+    public async Task GuardStartedInATurkishCasingCulture_RefusesTheCommand(string culture, string command)
+    {
+        await InitProjectAsync();
+
+        var result = Guard(command, (StartupHook.CultureVariable, culture));
+
+        Assert.True(result.Stderr.Contains(StartupHook.CultureMarker + culture, StringComparison.Ordinal), $"culture not set:\n{result.Stderr}");
+        AssertDangerousDeny(result, $"{culture} let `{command}` through");
+    }
+
+    [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Trap("a timed-out rule must refuse every attempt with retry advice")]
+    [Trait("Job", "trap: DYD-4850 a timed-out rule must refuse every attempt with retry advice")]
+    [InlineData("first", "echo ready")]
+    [InlineData("first", "git status --short")]
+    [InlineData("last", "echo ready")]
+    [InlineData("last", "git status --short")]
+    [InlineData("second-pass", "echo ready")]
+    [InlineData("second-pass", "cp a.txt b.txt")]
+    public async Task RuleTimeout_RefusesWithRetryAdviceOnEveryAttempt(string rule, string command)
+    {
+        await InitProjectAsync();
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var firedLog = Path.Combine(HostScratch, $"fired-{attempt}.log");
+            var result = Guard(command, (StartupHook.TimeoutVariable, rule), (StartupHook.FiredLogVariable, firedLog));
+            var marks = File.Exists(firedLog) ? File.ReadAllLines(firedLog) : [];
+            var fired = marks.Where(line => line.StartsWith(StartupHook.FiredMarker, StringComparison.Ordinal))
+                .Select(line => line[StartupHook.FiredMarker.Length..].Trim().Split(" of ").Select(n => int.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToList();
+            Assert.True(fired.Count == 1 && fired[0][0] == (rule == "first" ? 0 : fired[0][1] - 1) && fired[0][1] > 1,
+                $"the {rule} rule's fault did not fire exactly once: {string.Join(" | ", marks)}\n{result.Stderr}");
+            var reason = AssertDangerousDeny(result, $"a timed-out {rule} rule let `{command}` through on try {attempt + 1}");
+            Assert.Contains("timed out", reason);
+            Assert.Contains("again", reason);
+            Assert.DoesNotContain("pattern detected", reason);
+        }
+    }
+
+    [Theory]
+    [Feature("dydo.guard.shell"), EndToEndTest, Contract("guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]
+    [Trait("Job", "contract: guard-system-denylist.md a harmless command is allowed when no rule times out, in a fresh child with nothing armed")]
+    [InlineData("echo ready")]
+    [InlineData("git status --short")]
+    public async Task WithoutTheTimeout_TheSameCommandIsAllowed(string command)
+    {
+        await InitProjectAsync();
+
+        var result = Guard(command, null);
+
+        Assert.True(result.ExitCode == 0 && result.Stdout == "", $"exit {result.ExitCode}\n{result.Stdout}\n{result.Stderr}");
+    }
+
+    private static string AssertDangerousDeny((int ExitCode, string Stdout, string Stderr) result, string message)
+    {
+        Assert.True(result.ExitCode == 0 && result.Stdout.Length > 0, $"{message}: exit {result.ExitCode}\n{result.Stderr}");
+        using var json = JsonDocument.Parse(result.Stdout);
+        var output = json.RootElement.GetProperty("hookSpecificOutput");
+        Assert.Equal("deny", output.GetProperty("permissionDecision").GetString());
+        var reason = output.GetProperty("permissionDecisionReason").GetString()!;
+        Assert.True(reason.StartsWith("BLOCKED:", StringComparison.Ordinal) && reason.Contains("dangerous", StringComparison.OrdinalIgnoreCase),
+            $"{message}: refused, but not as a dangerous command:\n{reason}");
+        return reason;
+    }
+
+    private (int ExitCode, string Stdout, string Stderr) Guard(string command, (string Name, string Value)? arm,
+        (string Name, string Value)? also = null)
+    {
+        var dll = fixture.DllPath;
+        var runtimeConfig = JsonNode.Parse(File.ReadAllText(Path.ChangeExtension(dll, ".runtimeconfig.json")))!;
+        runtimeConfig["runtimeOptions"]!["configProperties"]![StartupHooksSwitch] = true;
+        var runtimeConfigPath = Path.Combine(HostScratch, "dydo.runtimeconfig.json");
+        File.WriteAllText(runtimeConfigPath, runtimeConfig.ToJsonString());
+
+        var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path && File.Exists(path) ? path : "dotnet";
+        var start = new ProcessStartInfo(host)
+        {
+            WorkingDirectory = TestDir,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in new[] { "exec", "--runtimeconfig", runtimeConfigPath, "--depsfile", Path.ChangeExtension(dll, ".deps.json"),
+                     dll, "guard", "--host", "claude" })
+            start.ArgumentList.Add(argument);
+        foreach (var name in start.Environment.Keys.ToList())
+            if (Cleared.Contains(name) || name.StartsWith("XDG_", StringComparison.Ordinal) || name.StartsWith("DYDO_", StringComparison.Ordinal)
+                || name.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase))
+                start.Environment.Remove(name);
+        foreach (var name in new[] { "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME" })
+            start.Environment[name] = Environment.GetEnvironmentVariable(name);
+        if (arm is var (armName, armValue))
+        {
+            start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(StartupHook).Assembly.Location;
+            start.Environment[armName] = armValue;
+        }
+        if (also is var (alsoName, alsoValue)) start.Environment[alsoName] = alsoValue;
+
+        using var process = Process.Start(start)!;
+        process.StandardInput.Write(Hook("Bash", new { command }));
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(ChildDeadline))
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            Assert.Fail($"the guard child was still running after {ChildDeadline.TotalSeconds:0} s and was killed");
+        }
+        process.WaitForExit();
+        return (process.ExitCode, stdout.Result, stderr.Result);
+    }
+}

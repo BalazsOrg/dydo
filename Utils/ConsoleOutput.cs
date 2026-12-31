@@ -4,12 +4,6 @@ using DynaDocs.Models;
 
 public static class ConsoleOutput
 {
-    public static void WriteHeader(string text)
-    {
-        Console.WriteLine(text);
-        Console.WriteLine();
-    }
-
     public static void WriteError(string text)
     {
         Console.ForegroundColor = ConsoleColor.Red;
@@ -31,41 +25,42 @@ public static class ConsoleOutput
         Console.ResetColor();
     }
 
-    public static void WriteViolations(ValidationResult result)
+    public static void WriteViolations(ValidationResult result, int projectErrors = 0)
     {
         var errors = result.Violations.Where(v => v.Severity == ViolationSeverity.Error).ToList();
         var warnings = result.Violations.Where(v => v.Severity == ViolationSeverity.Warning).ToList();
 
         if (errors.Count > 0)
         {
-            WriteError("ERRORS:");
-            foreach (var fileGroup in errors.GroupBy(v => v.FilePath).OrderBy(g => g.Key))
-            {
-                Console.WriteLine($"  {fileGroup.Key}");
-                foreach (var violation in fileGroup)
-                {
-                    var lineInfo = violation.LineNumber.HasValue ? $"Line {violation.LineNumber}: " : "";
-                    Console.WriteLine($"    - {lineInfo}{violation.Message}");
-                }
-            }
-            Console.WriteLine();
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("ERRORS:");
+            Console.ResetColor();
+            WriteViolationsByFile(errors);
         }
 
         if (warnings.Count > 0)
         {
             WriteWarning("WARNINGS:");
-            foreach (var fileGroup in warnings.GroupBy(v => v.FilePath).OrderBy(g => g.Key))
-            {
-                Console.WriteLine($"  {fileGroup.Key}");
-                foreach (var violation in fileGroup)
-                {
-                    var lineInfo = violation.LineNumber.HasValue ? $"Line {violation.LineNumber}: " : "";
-                    Console.WriteLine($"    - {lineInfo}{violation.Message}");
-                }
-            }
-            Console.WriteLine();
+            WriteViolationsByFile(warnings);
         }
 
-        Console.WriteLine($"Found {result.ErrorCount} errors, {result.WarningCount} warnings in {result.TotalFilesChecked} files.");
+        var scope = projectErrors == 0
+            ? $"in {result.TotalFilesChecked} files"
+            : $"across project checks and {result.TotalFilesChecked} files";
+        Console.WriteLine($"Found {result.ErrorCount + projectErrors} errors, {result.WarningCount} warnings {scope}.");
+    }
+
+    private static void WriteViolationsByFile(IEnumerable<Violation> violations)
+    {
+        foreach (var fileGroup in violations.GroupBy(v => v.FilePath).OrderBy(g => g.Key))
+        {
+            Console.WriteLine($"  {fileGroup.Key}");
+            foreach (var violation in fileGroup)
+            {
+                var lineInfo = violation.LineNumber.HasValue ? $"Line {violation.LineNumber}: " : "";
+                Console.WriteLine($"    - {lineInfo}{violation.Message}");
+            }
+        }
+        Console.WriteLine();
     }
 }

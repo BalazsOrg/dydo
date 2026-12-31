@@ -2,6 +2,7 @@ namespace DynaDocs.Rules;
 
 using DynaDocs.Models;
 using DynaDocs.Services;
+using DynaDocs.Utils;
 
 public class OffLimitsRule : RuleBase
 {
@@ -10,16 +11,17 @@ public class OffLimitsRule : RuleBase
 
     private readonly IOffLimitsService _offLimitsService;
 
-    public OffLimitsRule(IOffLimitsService? offLimitsService = null)
+    private readonly IConfigService _configService;
+
+    public OffLimitsRule(IOffLimitsService? offLimitsService = null, IConfigService? config = null)
     {
         _offLimitsService = offLimitsService ?? new OffLimitsService();
+        _configService = config ?? new ConfigService();
     }
 
     public override IEnumerable<Violation> ValidateFolder(string folderPath, List<DocFile> allDocs, string basePath)
     {
-        // Only validate at the dydo root level (not in subfolders)
-        var configService = new ConfigService();
-        var dydoRoot = configService.GetDydoRoot(basePath);
+        var dydoRoot = _configService.GetDydoRoot(basePath);
 
         var normalizedFolderPath = Path.GetFullPath(folderPath).TrimEnd(Path.DirectorySeparatorChar);
         var normalizedDydoRoot = Path.GetFullPath(dydoRoot).TrimEnd(Path.DirectorySeparatorChar);
@@ -27,10 +29,12 @@ public class OffLimitsRule : RuleBase
         if (!normalizedFolderPath.Equals(normalizedDydoRoot, StringComparison.OrdinalIgnoreCase))
             yield break;
 
+        var projectRoot = _configService.GetProjectRoot(basePath) ?? basePath;
+        var file = PathUtils.DocumentPath(Path.GetRelativePath(projectRoot, Path.Combine(dydoRoot, OffLimitsService.OffLimitsFileName)));
         if (!_offLimitsService.OffLimitsFileExists(basePath))
         {
             yield return new Violation(
-                "dydo/files-off-limits.md",
+                file,
                 Name,
                 "files-off-limits.md not found. Run 'dydo init claude' to create it.",
                 ViolationSeverity.Warning
@@ -44,20 +48,19 @@ public class OffLimitsRule : RuleBase
         foreach (var issue in formatIssues)
         {
             yield return new Violation(
-                "dydo/files-off-limits.md",
+                file,
                 Name,
                 issue.Message,
                 issue.IsError ? ViolationSeverity.Error : ViolationSeverity.Warning
             );
         }
 
-        var projectRoot = configService.GetProjectRoot(basePath) ?? basePath;
         var missingPaths = _offLimitsService.ValidateLiteralPaths(projectRoot);
 
         foreach (var path in missingPaths)
         {
             yield return new Violation(
-                "dydo/files-off-limits.md",
+                file,
                 Name,
                 $"Literal path in off-limits file does not exist: {path}",
                 ViolationSeverity.Warning

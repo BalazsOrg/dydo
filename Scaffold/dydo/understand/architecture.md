@@ -8,7 +8,8 @@ type: concept
 This page maps the project's structure, component boundaries, and important data flows.
 
 > **Fill this in.** Give agents a brief bird's-eye view of the technologies, boundaries, and data flow
-> they need to change this project safely. Link to narrow details instead of copying them here.
+> they need to change this project safely. Declare the code paths you describe in
+> [`explains` frontmatter](../reference/writing-docs.md#additional-fields). Link to details.
 
 ---
 
@@ -47,10 +48,10 @@ Input → Processing → Durable output
 
 ## Knowledge and Work Boundary
 
-- **Linear** owns Initiatives, Projects, tickets, optional Milestones and Cycles, plus live status,
+- **Linear** owns Initiatives, Projects, tickets, optional Milestones and Cycles, temporary
+  [feature specs](../reference/feature-spec-convention.md) and FutureFeatures, plus live status,
   priority, assignment, dependencies, updates, and review state.
-- **Git/dydo** owns architecture, Decisions, reviewed Project plans, guides, audits, assimilation
-  evidence, changelog, and temporary [feature specs](../reference/feature-spec-convention.md). Linear owns FutureFeatures.
+- **Git/dydo** owns architecture, Decisions, guides, audits, assimilation evidence, and changelog.
 - Link between the two; do not mirror volatile Linear state into repository documents.
 
 ---
@@ -62,8 +63,7 @@ Input → Processing → Durable output
 | *[Type of code]* | `path/` |
 | Live work and current execution state | Linear |
 | Durable design rationale | `dydo/project/decisions/` |
-| Reviewed architecture contracts | `dydo/project/plans/` |
-| Temporary shared feature intent | `dydo/reference/working-specs/<project-slug>/` |
+| Temporary shared feature intent | Linear: spec documents on the Project |
 
 ---
 
@@ -76,4 +76,3 @@ Input → Processing → Durable output
 ## Related
 
 - [dydo Glossary](../reference/dydo-glossary.md) - Work and knowledge vocabulary
-- [Coding Standards](../guides/coding-standards.md) - Code conventions

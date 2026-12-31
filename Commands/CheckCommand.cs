@@ -20,20 +20,25 @@ public static class CheckCommand
         };
 
         var command = new Command("check", "Validate documentation and report violations");
+        var baseOption = new Option<string?>("--base")
+        {
+            Description = "Warn when explained code changed since the merge base with this ref"
+        };
         command.Arguments.Add(pathArgument);
         command.Options.Add(rootOption);
+        command.Options.Add(baseOption);
 
         command.SetAction(parseResult =>
         {
             var path = parseResult.GetValue(pathArgument);
             var root = parseResult.GetValue(rootOption);
-            return Execute(path, root);
+            return Execute(path, root, parseResult.GetValue(baseOption));
         });
 
         return command;
     }
 
-    private static int Execute(string? path, string? root)
+    private static int Execute(string? path, string? root, string? baseRef)
     {
         try
         {
@@ -41,16 +46,21 @@ public static class CheckCommand
             if (projectRoot == null)
                 return ExitCodes.ToolError;
 
-            var configService = new ConfigService();
+            var configService = ConfigService.WithinRepositoryOf(projectRoot);
             var config = configService.LoadConfigStrict(projectRoot);
-            var configHasErrors = ValidateConfig(config);
+            var configErrors = ValidateConfig(config);
+            var evidenceProblems = PrReadyCheck.EvidenceProblems(projectRoot);
+            foreach (var problem in evidenceProblems)
+                ConsoleOutput.WriteError(problem);
 
-            var docsOutcome = ValidateDocs(path, projectRoot);
+            var projectErrors = configErrors + evidenceProblems.Count;
+            var directory = File.Exists(root) ? Path.GetDirectoryName(Path.GetFullPath(root))! : root ?? projectRoot;
+            var docsOutcome = ValidateDocs(path, projectRoot, directory, baseRef, configService, projectErrors);
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
             return WriteSummary(
-                configHasErrors || docsOutcome.HasErrors,
+                projectErrors > 0 || docsOutcome.HasErrors,
                 docsOutcome.HasWarnings);
         }
         catch (Exception ex)
@@ -60,23 +70,29 @@ public static class CheckCommand
         }
     }
 
-    private static bool ValidateConfig(Models.DydoConfig? config)
+    private static int ValidateConfig(Models.DydoConfig? config)
     {
-        if (config == null) return false;
+        if (config == null) return 0;
         var errors = CheckConfigValidator.Validate(config);
-        if (errors.Count == 0) return false;
+        if (errors.Count == 0) return 0;
         Console.WriteLine("Checking dydo.json...");
         foreach (var error in errors)
             ConsoleOutput.WriteError($"  {error}");
         Console.WriteLine();
-        return true;
+        return errors.Count;
     }
 
     private record DocsOutcome(bool IsToolError, bool HasErrors, bool HasWarnings);
 
-    private static DocsOutcome ValidateDocs(string? path, string projectRoot)
+    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string directory, string? baseRef, IConfigService config, int projectErrors)
     {
-        var basePath = PathUtils.FindDocsFolder(projectRoot);
+        if (DocsFolder.Problem(projectRoot, "no document was checked") is { } problem)
+        {
+            ConsoleOutput.WriteError(problem);
+            return new DocsOutcome(false, true, false);
+        }
+
+        var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -86,9 +102,9 @@ public static class CheckCommand
         }
         if (basePath != null && reportScope != null)
         {
-            if (CheckDocValidator.IsUnderScope(basePath, reportScope))
+            if (PathContainment.ScopeWithin(basePath, reportScope))
                 reportScope = null;
-            else if (!CheckDocValidator.IsUnderScope(reportScope, basePath))
+            else if (!PathContainment.ScopeWithin(reportScope, basePath))
             {
                 ConsoleOutput.WriteError($"Path is outside the docs tree: {path}");
                 return new DocsOutcome(true, false, false);
@@ -96,14 +112,20 @@ public static class CheckCommand
         }
         if (basePath == null)
         {
-            Console.WriteLine("No docs folder found.");
-            return new DocsOutcome(false, false, false);
+            const string message = "No docs folder found. No documents were checked.";
+            if (config.FindConfigFile(projectRoot) == null)
+            {
+                ConsoleOutput.WriteError(message);
+                return new DocsOutcome(true, false, false);
+            }
+            ConsoleOutput.WriteWarning(message);
+            return new DocsOutcome(false, false, true);
         }
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
-        var result = CheckDocValidator.Validate(basePath, reportScope);
-        ConsoleOutput.WriteViolations(result);
+        var result = CheckDocValidator.Validate(basePath, config, directory, reportScope, baseRef);
+        ConsoleOutput.WriteViolations(result, projectErrors);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }
 

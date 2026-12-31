@@ -1,54 +1,202 @@
-import ELK from 'elkjs/lib/elk.bundled.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildMapModel } from '../graph/mapModel';
-import { blocks, makeGraph, makeIssue } from '../graph/testIssues';
-import { createElk, layoutMap } from './layout';
+import { blocks, makeGraph, makeIssue, related } from '../graph/testIssues';
+import { createElk } from './layout';
+import { drawn, opened, type Point } from './testMap';
 
-const view = { collapsed: new Set<string>(), showRelated: false };
-const graph = makeGraph(
-  [makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('B', { parentId: 'P' }), makeIssue('X'), makeIssue('Y')],
-  [blocks('X', 'A'), blocks('A', 'B'), blocks('P', 'A')],
-);
+const levels = [
+  { level: "on the Project's map", parent: null, above: [], map: null },
+  { level: 'inside an expanded card', parent: 'outer', above: [opened('outer', 1)], map: null },
+  { level: "on a ticket's own map, two levels down", parent: 'inner', above: [opened('outer', 1), opened('inner', 1, 'outer')], map: 'inner' },
+] as const;
 
-describe('layoutMap with ELK', () => {
-  it('places blockers left of the issues they block', async () => {
-    const flow = await layoutMap(new ELK(), buildMapModel(graph, view));
-    const absolute = (id: string) => {
-      const node = flow.nodes.find((candidate) => candidate.id === id);
-      const parent = flow.nodes.find((candidate) => candidate.id === node?.parentId);
-      return (node?.position.x ?? NaN) + (parent?.position.x ?? 0);
-    };
-    expect(absolute('X')).toBeLessThan(absolute('A'));
-    expect(absolute('A')).toBeLessThan(absolute('B'));
+describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above, map }) => {
+  it('puts a blocker left of what it blocks, and unconnected groups oldest left', async () => {
+    const { at } = await drawn(makeGraph([...above, opened('E', 6, parent), opened('D', 5, parent), opened('A', 4, parent)]), false, map);
+    expect([at('A').right < at('D').x, at('D').right < at('E').x]).toEqual([true, true]);
+    expect([at('A').y, at('D').y, at('E').y]).toEqual([at('A').y, at('A').y, at('A').y]);
+
+    const linked = await drawn(makeGraph([...above, opened('B', 2, parent), opened('C', 3, parent)], [blocks('C', 'B')]), false, map);
+    expect(linked.at('C').right).toBeLessThan(linked.at('B').x);
   });
 
-  it('keeps sub-issues inside their plate', async () => {
-    const flow = await layoutMap(new ELK(), buildMapModel(graph, view));
-    const plate = flow.nodes.find((node) => node.id === 'P');
-    for (const child of flow.nodes.filter((node) => node.parentId === 'P')) {
-      expect(child.position.x).toBeGreaterThanOrEqual(0);
-      expect(child.position.y).toBeGreaterThan(96);
-      expect(child.position.x + (child.width ?? 0)).toBeLessThanOrEqual(plate?.width ?? 0);
-      expect(child.position.y + (child.height ?? 0)).toBeLessThanOrEqual(plate?.height ?? 0);
+  it('ages a group by its first ticket, not by its blocker', async () => {
+    const graph = makeGraph(
+      [...above, ...['M1', 'M2', 'M3'].map((id) => opened(id, 10, parent)), opened('X', 9, parent), opened('Z', 3, parent), opened('Y', 2, parent)],
+      [blocks('M1', 'M2'), blocks('M2', 'M3'), blocks('X', 'Y')],
+    );
+    const { at } = await drawn(graph, false, map);
+    expect(at('X').right).toBeLessThan(at('Y').x);
+    expect(at('Y').right).toBeLessThan(at('Z').x);
+  });
+
+  it('gives the longest chain the top row, in its group and over the older and bigger groups', async () => {
+    const beside = ['S', ...Array.from({ length: 12 }, (_, index) => `T${String(index)}`)];
+    const star = Array.from({ length: 20 }, (_, index) => `H${String(index + 1)}`);
+    const graph = makeGraph(
+      [...above, ...beside.map((id) => opened(id, 5, parent)), ...['D', 'C', 'B', 'A'].map((id) => opened(id, 8, parent)), ...star.map((id) => opened(id, 2, parent))],
+      [blocks('S', 'C'), ...beside.slice(1).map((id) => blocks(id, 'D')), blocks('A', 'B'), blocks('B', 'C'), blocks('C', 'D'), ...star.slice(1).map((id) => blocks('H1', id))],
+    );
+    const { at } = await drawn(graph, false, map);
+    expect(['A', 'B', 'C', 'D'].map((id) => at(id).y)).toEqual(Array(4).fill(at('A').y));
+    expect(['A', 'B', 'C'].map((id, index) => at(id).right < at(['B', 'C', 'D'][index] ?? '').x)).toEqual([true, true, true]);
+    expect(Math.min(...beside.map((id) => at(id).y))).toBeGreaterThanOrEqual(at('A').bottom);
+    expect(Math.min(...star.map((id) => at(id).y))).toBeGreaterThan(Math.max(...beside.map((id) => at(id).bottom)));
+  });
+
+  it('contract: DYD-5204, point 2 (one day\'s tickets as a block four or five wide, never one long column) | puts the unlinked tickets of one day in one block, at least four wide, right of the day before', async () => {
+    const day = (on: number, count: number) => Array.from({ length: count }, (_, index) => ({ ...opened(`d${String(on)}-${String(index)}`, on, parent), createdAt: `2026-12-0${String(on)}T1${String(index % 10)}:00:00` }));
+    const [first, second] = [day(3, 10), day(4, 9)];
+    const { at, flow } = await drawn(makeGraph([...above, ...first, ...second]), false, map);
+    const across = (issues: { id: string }[]) => new Set(issues.map(({ id }) => at(id).x)).size;
+    expect([across(first) >= 4, across(second) >= 4]).toEqual([true, true]);
+    expect(Math.max(...first.map(({ id }) => at(id).right)) < Math.min(...second.map(({ id }) => at(id).x))).toBe(true);
+    expect(flow.days.filter(({ key }) => key.startsWith('d')).map(({ opened: time }) => time.slice(0, 10))).toEqual(['2026-12-03', '2026-12-04']);
+  });
+
+  it('puts no day over linked tickets, which go by their links', async () => {
+    const { flow } = await drawn(makeGraph([...above, opened('A', 4, parent), opened('B', 3, parent)], [blocks('A', 'B')]), false, map);
+    expect(flow.days.filter(({ key }) => ['A', 'B'].includes(key))).toEqual([]);
+  });
+
+  it('never puts an older ticket right of a newer one, however many there are', async () => {
+    const days = Array.from({ length: 28 }, (_, index) => index + 1);
+    const { at } = await drawn(makeGraph([...above, ...days.map((day) => opened(`d${String(day)}`, day, parent))]), false, map);
+    const xs = days.map((day) => at(`d${String(day)}`).x);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(new Set(xs).size).toBeGreaterThan(3);
+    expect(new Set(xs).size).toBeLessThan(28);
+  });
+});
+
+const nested = makeGraph(
+  [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('Q', 5, 'P'), opened('C', 6, 'Q'), opened('Y', 7)],
+  [blocks('X', 'C'), blocks('C', 'Y'), blocks('A', 'B')],
+);
+
+const besideTheChain = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('N', 6, 'P'), opened('Y', 7)];
+const past = [blocks('A', 'B'), blocks('B', 'C'), blocks('A', 'N'), blocks('N', 'Y'), blocks('X', 'N')];
+const wide = [opened('W1', 8, 'B'), opened('W2', 9, 'B'), opened('W3', 10, 'B')];
+
+const sideBySide = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('S', 4), opened('C', 5, 'S'), opened('D', 6, 'S'), opened('E', 7)];
+
+const trunk = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('D', 6, 'P'), opened('Y', 7)];
+const shared = [blocks('A', 'D'), blocks('B', 'D'), blocks('A', 'C')];
+
+const fan = (blocked: number, blockers: number) => {
+  const [xs, ys] = [Array.from({ length: blocked }, (_, index) => `X${String(index)}`), Array.from({ length: blockers }, (_, index) => `Y${String(index)}`)];
+  return makeGraph(
+    [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), ...[...xs, ...ys].map((id) => opened(id, 4, 'P'))],
+    [blocks('A', 'B'), ...xs.map((id) => blocks('A', id)), ...ys.map((id) => blocks(id, 'B'))],
+  );
+};
+
+const work = { now: [{ identifier: 'T-1', title: 'Build it' }], closedBlockers: [{ identifier: 'T-2', title: 'Clear the way' }] };
+
+function meet(one: Point[], two: Point[]): boolean {
+  const turns = (points: Point[]) => points.slice(1, -1).map(({ x, y }) => `${String(Math.round(x))},${String(Math.round(y))}`);
+  return turns(one).some((turn) => turns(two).includes(turn));
+}
+
+function shareAStretch(one: Point[], two: Point[]): boolean {
+  const runs = (points: Point[]) => points.slice(1).map((to, index) => ({ from: points[index] ?? to, to }));
+  return runs(one).some((a) => runs(two).some((b) => (['x', 'y'] as const).some((along) => {
+    const across = along === 'x' ? 'y' : 'x';
+    if (a.from[across] !== a.to[across] || b.from[across] !== b.to[across] || Math.abs(a.from[across] - b.from[across]) >= 3) return false;
+    const end = Math.min(Math.max(a.from[along], a.to[along]), Math.max(b.from[along], b.to[along]));
+    return end - Math.max(Math.min(a.from[along], a.to[along]), Math.min(b.from[along], b.to[along])) > 8;
+  })));
+}
+
+describe('layoutMap', () => {
+  it('stores nothing: the same graph is drawn the same way twice', async () => {
+    const [first, second] = [await drawn(nested), await drawn(nested)];
+    expect(second.flow).toEqual(first.flow);
+  });
+
+  it('contract: dydo 4.0.0 C11 (the order comes from relations and createdAt only, never from the order Linear answers in) | draws the same graph alike in whatever order its tickets and relations come, ties included', async () => {
+    const chains = (at: string, parentId: string | null) => ({
+      issues: ['R', 'a1', 'a2', 'b1', 'b2', 'lone'].map((id) => makeIssue(at + id, { parentId })),
+      links: [['R', 'a1'], ['a1', 'a2'], ['R', 'b1'], ['b1', 'b2']].map(([from, to]) => blocks(`${at}${String(from)}`, `${at}${String(to)}`)),
+    });
+    const [top, inner] = [chains('', null), chains('P-', 'P')];
+    const links = [...top.links, ...inner.links, blocks('X1', 'P-a1'), blocks('X2', 'P-b1'), blocks('P-lone', 'a1')];
+    const graph = makeGraph([makeIssue('P'), ...top.issues, ...inner.issues], links, [makeIssue('X1'), makeIssue('X2')]);
+    const one = await drawn(graph);
+    const other = await drawn(makeGraph(graph.issues.toReversed(), graph.relations.toReversed(), graph.external.toReversed()));
+    expect(other.flow).toEqual(one.flow);
+    expect(one.at('a1').y).toBeLessThan(one.at('b1').y);
+  });
+
+  it('holds sub-issues inside their plate, below its header, and no two cards overlap', async () => {
+    const { flow, at } = await drawn(nested);
+    for (const node of flow.nodes) {
+      if (node.parentId !== undefined) {
+        const [plate, child] = [at(node.parentId), at(node.id)];
+        expect([child.x > plate.x, child.y > plate.y + 96, child.right < plate.right, child.bottom < plate.bottom]).toEqual([true, true, true, true]);
+      }
+      for (const other of flow.nodes.filter((sibling) => sibling.parentId === node.parentId && sibling.id !== node.id)) {
+        const [a, b] = [at(node.id), at(other.id)];
+        expect(a.right <= b.x || b.right <= a.x || a.bottom <= b.y || b.bottom <= a.y).toBe(true);
+      }
     }
   });
 
-  it('routes laid-out edges orthogonally and leaves plate-to-own-child edges unrouted', async () => {
-    const flow = await layoutMap(new ELK(), buildMapModel(graph, view));
-    const route = flow.edges.find((edge) => edge.id === 'blocks:X->A')?.data?.points;
-    expect(route?.length).toBeGreaterThanOrEqual(2);
-    route?.slice(1).forEach((point, index) => {
-      const previous = route[index];
-      expect(point.x === previous?.x || point.y === previous?.y).toBe(true);
-    });
-    expect(flow.edges.find((edge) => edge.id === 'blocks:P->A')?.data?.points).toBeNull();
+  it.each([
+    ['nested cards', nested],
+    ['a card below another in one column', makeGraph(besideTheChain, past)],
+    ['a card below a taller one in one column', makeGraph([...besideTheChain, ...wide], past)],
+    ['two pairs across two cards', makeGraph(sideBySide, [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'E')])],
+    ['cards of different heights', makeGraph(sideBySide.map((issue) => (['A', 'S', 'D'].includes(issue.id) ? { ...issue, ...work } : issue)), [blocks('A', 'C'), blocks('B', 'D'), blocks('A', 'S')])],
+    ['two cards that block one, across two cards', makeGraph(sideBySide, [blocks('B', 'D'), blocks('A', 'C'), blocks('B', 'C')])],
+    ['two cards that block one, inside a card', makeGraph(trunk, shared)],
+    ['many lines between two cards of the chain', fan(6, 7)],
+    ['more lines than have room at full distance', fan(30, 30)],
+    ['more lines into the chain than out of it', fan(27, 60)],
+    ['the same, with links that leave and enter', makeGraph(trunk, [...shared, blocks('A', 'Y'), blocks('X', 'D')])],
+  ])('routes an edge at right angles from its blocker to what it blocks, clear of every other card and of links it has no ticket in common with: %s', async (_, graph) => {
+    const { flow, at } = await drawn(graph);
+    expect(flow.edges).toHaveLength(graph.relations.length);
+    for (const edge of flow.edges) {
+      const points = edge.data?.points ?? [];
+      const strangers = flow.edges.filter((other) => ![other.source, other.target].some((id) => id === edge.source || id === edge.target));
+      expect(strangers.filter(({ data }) => shareAStretch(points, data?.points ?? []) || meet(points, data?.points ?? [])).map((other) => other.id)).toEqual([]);
+      const [source, target] = [at(edge.source), at(edge.target)];
+      expect(points[0]).toEqual({ x: source.right, y: expect.any(Number) as number });
+      expect(points.at(-1)).toEqual({ x: target.x, y: expect.any(Number) as number });
+      const end = points.at(-1)?.y ?? NaN;
+      expect(end > target.y && end < target.bottom).toBe(true);
+      points.slice(1).forEach((point, index) => {
+        const from = points[index] ?? point;
+        expect(point.x === from.x || point.y === from.y).toBe(true);
+        const holds = (id: string, end: string): boolean => {
+          const plate = flow.nodes.find((node) => node.id === end)?.parentId;
+          return plate !== undefined && (plate === id || holds(id, plate));
+        };
+        for (const card of flow.nodes.filter(({ id }) => !holds(id, edge.source) && !holds(id, edge.target)).map((node) => at(node.id))) {
+          const through = Math.max(from.x, point.x) > card.x && Math.min(from.x, point.x) < card.right && Math.max(from.y, point.y) > card.y && Math.min(from.y, point.y) < card.bottom;
+          expect(through).toBe(false);
+        }
+      });
+    }
   });
 
-  it('packs unconnected groups side by side instead of one column', async () => {
-    const many = makeGraph(Array.from({ length: 30 }, (_, index) => makeIssue(`i${String(index)}`)));
-    const flow = await layoutMap(new ELK(), buildMapModel(many, view));
-    const xs = new Set(flow.nodes.map((node) => node.position.x));
-    expect(xs.size).toBeGreaterThan(3);
+  it('keeps the chain level whichever of its links comes first, one from inside a card of it included', async () => {
+    const issues = [opened('P', 1), opened('Q', 2, 'P'), opened('B', 3, 'P'), opened('D', 4, 'P'), opened('q', 5, 'Q')];
+    const links = [blocks('q', 'B'), blocks('Q', 'D'), blocks('Q', 'B')];
+    for (const order of [links, links.toReversed()]) {
+      const { at } = await drawn(makeGraph(issues, order));
+      expect(at('B').y).toBe(at('Q').y);
+    }
+  });
+
+  it('gives a card and a plate header room for the rows they show, and what is inside one for the day above it', async () => {
+    const { at } = await drawn(makeGraph([{ ...opened('P', 1), ...work }, opened('A', 2, 'P'), { ...opened('X', 3), ...work }]));
+    expect([at('A').bottom - at('A').y, at('X').bottom - at('X').y, at('A').y - at('P').y]).toEqual([96, 140, 140 + 32 + 14 + 26]);
+  });
+
+  it('keeps a blocker left when a related link points the other way', async () => {
+    const { at } = await drawn(makeGraph([opened('A', 1), opened('B', 2)], [related('B', 'A'), blocks('A', 'B')]), true);
+    expect(at('A').right).toBeLessThan(at('B').x);
   });
 });
 

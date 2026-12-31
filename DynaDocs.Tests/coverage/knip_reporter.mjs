@@ -1,4 +1,3 @@
-/* Preserve the native issue report beside its workspace and file counters. */
 import nativeJson from './node_modules/knip/dist/reporters/json.js';
 
 export default async function report(options) {

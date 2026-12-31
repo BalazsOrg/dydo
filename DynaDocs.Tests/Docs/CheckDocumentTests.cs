@@ -1,0 +1,246 @@
+namespace DynaDocs.Tests.Docs;
+
+using Dytest.TestTags;
+
+public sealed partial class CheckDocumentTests
+{
+    private const string Guide = DocsCase.Guide;
+    private const string Body = "\n# Doc\n\nText.\n";
+    private const string Decision = "---\narea: project\ntype: decision\n";
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md Frontmatter (required area and type, their values; status and date on a decision, date on a changelog, YYYY-MM-DD)")]
+    [Trait("Job", "contract: writing-docs.md Frontmatter (required area and type, their values; status and date on a decision, date on a changelog, YYYY-MM-DD)")]
+    [InlineData("guides/doc.md", Guide + Body, 0, null)]
+    [InlineData("guides/doc.md", "# Doc\n\nText.\n", 1, "frontmatter")]
+    [InlineData("guides/doc.md", "---\ntype: guide\n---\n" + Body, 1, "area")]
+    [InlineData("guides/doc.md", "---\narea: guides\n---\n" + Body, 1, "type")]
+    [InlineData("guides/doc.md", "---\narea: elsewhere\ntype: guide\n---\n" + Body, 1, "elsewhere")]
+    [InlineData("guides/doc.md", "---\narea: guides\ntype: essay\n---\n" + Body, 1, "essay")]
+    [InlineData("understand/doc.md", "---\narea: understand\ntype: concept\n---\n" + Body, 0, null)]
+    [InlineData("reference/doc.md", "---\narea: reference\ntype: reference\n---\n" + Body, 0, null)]
+    [InlineData("guides/doc.md", "---\narea: general\ntype: context\n---\n" + Body, 0, null)]
+    [InlineData("guides/doc.md", "---\narea: frontend\ntype: pitfall\n---\n" + Body, 0, null)]
+    [InlineData("guides/doc.md", "---\narea: backend\ntype: guide\n---\n" + Body, 0, null)]
+    [InlineData("guides/doc.md", "---\narea: microservices\ntype: guide\n---\n" + Body, 0, null)]
+    [InlineData("guides/doc.md", "---\narea: platform\ntype: guide\n---\n" + Body, 0, null)]
+    [InlineData("guides/_guides.md", "---\narea: guides\ntype: folder-meta\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: proposed\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: deprecated\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: superseded\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "date: 2025-01-15\n---\n" + Body, 1, "status")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: pondering\ndate: 2025-01-15\n---\n" + Body, 1, "pondering")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\n---\n" + Body, 1, "date")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 15/01/2025\n---\n" + Body, 1, "15/01/2025")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 2025-02-30\n---\n" + Body, 1, "2025-02-30")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15\"\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: 2025-01-15 # approved\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15\" # c\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15 # c\"\n---\n" + Body, 1, "2025-01-15 # c")]
+    [InlineData("project/decisions/001-one.md", Decision + "status: accepted\ndate: \"2025-01-15'\n---\n" + Body, 1, "Invalid date value")]
+    [InlineData("project/decisions/001-one.md", "---\narea: project # a\ntype: decision # t\nstatus: accepted # s\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", "---\narea: \"project\"\ntype: 'decision' # t\nstatus: \"accepted\"\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/decisions/001-one.md", "---\narea: project\ntype: \"decision\"\nstatus: 'pondering'\ndate: 2025-01-15\n---\n" + Body, 1, "pondering")]
+    [InlineData("guides/doc.md", "---\narea: guides#a\ntype: guide\n---\n" + Body, 1, "guides#a")]
+    [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\ndate: 2025-01-15\n---\n" + Body, 0, null)]
+    [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\ndate: 2025-1-5\n---\n" + Body, 1, "2025-1-5")]
+    [InlineData("project/changelog/one.md", "---\narea: project\ntype: changelog\n---\n" + Body, 1, "date")]
+    [InlineData("guides/doc.md", "---\r\narea: guides\r\ntype: guide\r\n---\r\n\r\n# Doc\r\n\r\nText.\r\n", 0, null)]
+    public void Frontmatter_NamesTheFieldItNeeds(string path, string text, int exit, string? word) =>
+        Checked(path, text, exit, word);
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md Naming Conventions (kebab-case files and folders)")]
+    [Trait("Job", "contract: writing-docs.md Naming Conventions (kebab-case files and folders)")]
+    [InlineData("guides/api-authentication.md", 0)]
+    [InlineData("guides/API Authentication.md", 1)]
+    [InlineData("guides/apiAuthentication.md", 1)]
+    [InlineData("guides/api_authentication.md", 1)]
+    [InlineData("guides/api-v2/doc.md", 0)]
+    [InlineData("Guides/doc.md", 1)]
+    [InlineData("guides/My Folder/doc.md", 1)]
+    public void Naming_IsKebabCase(string path, int exit) =>
+        Checked(path, Guide + Body, exit, exit == 0 ? null : "kebab-case");
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check discarded a folder's last dotted part or exempted it as a filename")]
+    [Trait("Job", "trap: DYD-5001 check discarded a folder's last dotted part or exempted it as a filename")]
+    [InlineData("1. Getting Started", "1. Getting Started")]
+    [InlineData("api.V2_Draft", "api.V2_Draft -> api.v2-draft")]
+    [InlineData("CLAUDE.md", "CLAUDE.md -> claude.md")]
+    public void CheckFile_ReportsTheWholeFolderName(string folder, string finding)
+    {
+        using var docs = new DocsCase();
+        var file = docs.Write($"guides/{folder}/doc.md", Guide + Body);
+
+        var (_, output) = docs.Expect(1, "check", file);
+
+        Assert.Contains($"Folder name should be kebab-case: {finding}{Environment.NewLine}", output);
+    }
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check suggested an invalid, unchanged or empty folder name")]
+    [Trait("Job", "trap: DYD-5001 check suggested an invalid, unchanged or empty folder name")]
+    [InlineData("Q&A")]
+    [InlineData("q&a")]
+    [InlineData("---")]
+    public void Check_OmitsUnusableFolderSuggestions(string folder)
+    {
+        using var docs = new DocsCase();
+        docs.Write($"guides/{folder}/doc.md", Guide + Body);
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains($"Folder name should be kebab-case: {folder}{Environment.NewLine}", output);
+    }
+
+    [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("rejecting all dotted folders or dropping the CLAUDE.md file exemption would reject a valid guide")]
+    [Trait("Job", "trap: DYD-5001 rejecting all dotted folders or dropping the CLAUDE.md file exemption would reject a valid guide")]
+    public void Check_AllowsAVersionedFolderAndAnExemptFile() =>
+        Checked("guides/_v1.2.3/CLAUDE.md", Guide + Body, 0, null);
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md Title and Optional Summary (an H1 is required; a summary, section or list may follow it)")]
+    [Trait("Job", "contract: writing-docs.md Title and Optional Summary (an H1 is required; a summary, section or list may follow it)")]
+    [InlineData("\n# Doc\n", 0)]
+    [InlineData("\n# Doc\n\nAn optional summary.\n", 0)]
+    [InlineData("\n# Doc\n\n## Details\n\nText.\n", 0)]
+    [InlineData("\n# Doc\n\n- First item\n- Second item\n", 0)]
+    [InlineData("\n## Details\n\nText.\n", 1)]
+    [InlineData("\nText without a heading.\n", 1)]
+    public void Title_IsAnH1_AndTheSummaryIsOptional(string body, int exit) =>
+        Checked("guides/doc.md", Guide + body, exit, exit == 0 ? null : "title");
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md Links (relative paths, no broken links, no absolute paths, no wikilinks) and Rules Enforced (Links)")]
+    [Trait("Job", "contract: writing-docs.md Links (relative paths, no broken links, no absolute paths, no wikilinks) and Rules Enforced (Links)")]
+    [InlineData("[Target](./target.md)", 0, null)]
+    [InlineData("[Target](./target.md#section)", 0, null)]
+    [InlineData("[Here](#doc)", 0, null)]
+    [InlineData("[Nested](./deep/nested.md)", 0, null)]
+    [InlineData("[Up](../reference/far.md)", 0, null)]
+    [InlineData("[Top](../index.md)", 0, null)]
+    [InlineData("[Web](https://example.com/page.md)", 0, null)]
+    [InlineData("![Logo](./assets/logo.png)", 0, null)]
+    [InlineData("[Missing](./missing.md)", 1, "./missing.md")]
+    [InlineData("[Missing](../reference/missing.md)", 1, "../reference/missing.md")]
+    [InlineData("[Anchor](./target.md#nowhere)", 1, "#nowhere")]
+    [InlineData("[Here](#nowhere)", 1, "#nowhere")]
+    [InlineData("![Gone](./assets/gone.png)", 1, "./assets/gone.png")]
+    [InlineData("[Absolute](/dydo/guides/target.md)", 1, "/dydo/guides/target.md")]
+    [InlineData("[Absolute](/guides/target.md)", 1, "/guides/target.md")]
+    [InlineData("[No extension](./target)", 1, "./target")]
+    [InlineData("[[target]]", 1, "[[target]]")]
+    [InlineData("See `[Missing](./missing.md)` and `[[target]]`.", 0, null)]
+    [InlineData("```md\n[Missing](./missing.md)\n[[target]]\n```", 0, null)]
+    public void Links_AreRelativeAndResolve(string link, int exit, string? shown)
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/target.md", Guide + "\n# Target\n\n## Section\n\nText.\n");
+        docs.Write("guides/deep/nested.md", Guide + "\n# Nested\n");
+        docs.Write("reference/far.md", "---\narea: reference\ntype: reference\n---\n\n# Far\n");
+        docs.WriteFile("dydo/guides/assets/logo.png", "png");
+        docs.Write("guides/doc.md", Guide + Body + "\n" + link + "\n");
+
+        var (_, output) = docs.Expect(exit, "check");
+
+        if (shown is null)
+            Assert.DoesNotContain("doc.md", output);
+        else
+            Assert.Contains(shown, output);
+    }
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("writing-docs.md Links (absolute paths and wikilinks are reported even when they name existing files)")]
+    [Trait("Job", "contract: writing-docs.md Links (absolute paths and wikilinks are reported even when they name existing files)")]
+    [InlineData("[Absolute](/guides/target.md)", "absolute")]
+    [InlineData("[Absolute](/dydo/guides/target.md)", "absolute")]
+    [InlineData("[[target]]", "wikilink")]
+    public void ANonRelativeLink_IsNamedForWhatItIs(string link, string word)
+    {
+        using var docs = new DocsCase();
+        docs.Write("guides/target.md", Guide + "\n# Target\n");
+        docs.Write("guides/doc.md", Guide + Body + "\n" + link + "\n");
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains(word, output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a link target Path.GetFullPath rejects (a NUL, or past 32,767 characters on Windows) stopped check with a tool error instead of a broken link, and hid the other docs' findings")]
+    [Trait("Job", "trap: a link target Path.GetFullPath rejects (a NUL, or past 32,767 characters on Windows) stopped check with a tool error instead of a broken link, and hid the other docs' findings")]
+    public void UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn()
+    {
+        using var docs = new DocsCase();
+        var overlong = "./" + string.Concat(Enumerable.Repeat("segment/", 5000)) + "missing";
+        docs.Write("guides/odd.md", Guide + Body + $"\n[Nul](./miss\0ing.md)\n[Long]({overlong}.md)\n![Shot]({overlong}.png)\n");
+        docs.Write("guides/other.md", Guide + Body + "\n[Nowhere](./nowhere.md)\n");
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains("./miss\0ing.md", output);
+        Assert.Contains(overlong + ".md", output);
+        Assert.Contains(overlong + ".png", output);
+        Assert.Contains("./nowhere.md", output);
+    }
+
+    [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a hub carrying the retired 'Auto-generated by dydo fix' banner was skipped, so its broken links passed check")]
+    [Trait("Job", "trap: a hub carrying the retired 'Auto-generated by dydo fix' banner was skipped, so its broken links passed check")]
+    public void AHubWithTheRetiredGeneratedBanner_IsStillChecked()
+    {
+        using var docs = new DocsCase();
+        docs.Write("index.md", "---\narea: general\ntype: hub\n---\n\n<!-- Auto-generated by 'dydo fix'. Do not edit - changes will be overwritten. -->\n\n# Index\n\n- [Gone](./guides/missing.md)\n");
+
+        var (_, output) = docs.Expect(1, "check");
+
+        Assert.Contains("./guides/missing.md", output);
+    }
+
+    [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("dydo-commands-core.md dydo check (validates uncustomized foundation docs, as a warning)")]
+    [Trait("Job", "contract: dydo-commands-core.md dydo check (validates uncustomized foundation docs, as a warning)")]
+    [InlineData("understand/about.md", "[Describe the project in 2-3 sentences]", 0, "about")]
+    [InlineData("understand/architecture.md", "**Fill this in.**", 0, "architecture")]
+    [InlineData("understand/about.md", "A real description.", 0, null)]
+    public void AnUncustomizedFoundationDoc_IsAWarning(string path, string body, int exit, string? word)
+    {
+        using var docs = new DocsCase();
+        docs.Write(path, $"---\narea: understand\ntype: context\n---\n\n# Page\n\n{body}\n");
+
+        var (_, output) = docs.Expect(exit, "check");
+
+        if (word is null)
+            Assert.DoesNotContain(Path.GetFileName(path), output);
+        else
+            Assert.Contains(word, output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal const string Idea = "---\narea: project\ntype: concept\nstatus: idea\n---\n\n# Idea\n";
+    internal const string Promoted = "---\narea: project\ntype: concept\nstatus: promoted\n";
+    internal const string Sections = "\n## Rationale\n\nWorth retaining.\n\n## Related\n\n[Decision](../decisions/001-one.md)\n";
+
+    private static void Checked(string path, string text, int exit, string? word)
+    {
+        using var docs = new DocsCase();
+        Checked(docs, path, text, exit, word);
+    }
+
+    private static void Checked(DocsCase docs, string path, string text, int exit, string? word)
+    {
+        docs.Write(path, text);
+
+        var (_, output) = docs.Expect(exit, "check");
+
+        if (word is null)
+        {
+            Assert.DoesNotContain(Path.GetFileName(path), output);
+            return;
+        }
+        Assert.Contains(Path.GetFileName(path), output);
+        Assert.Contains(word, output, StringComparison.OrdinalIgnoreCase);
+    }
+}

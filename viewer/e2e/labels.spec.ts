@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
+import { loadGraph } from '../fixtures/loadGraph';
+import { everyPlate, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
 interface Box {
   left: number;
@@ -11,18 +12,16 @@ interface Box {
 interface TopRow {
   row: Box;
   link: Box;
-  /** The map's zoom: page pixels per layout pixel. */
   scale: number;
   chips: { text: string; box: Box; truncated: boolean; clippedBelow: boolean }[];
 }
 
 async function openScenario(page: Page) {
   await serveFixtures(page);
-  await page.goto(mapUrl(SCENARIO_PROJECT));
+  await page.goto(mapUrl(SCENARIO_PROJECT, undefined, everyPlate(loadGraph('graph-scenario.json'))));
   await expect(node(page, 'DYD-268')).toBeVisible();
 }
 
-/** The label row, its chips and the link of a card's top row, in page pixels. */
 function topRow(card: Locator): Promise<TopRow> {
   return card.locator('.card-top').first().evaluate((top) => {
     const box = (element: Element) => {
@@ -34,14 +33,14 @@ function topRow(card: Locator): Promise<TopRow> {
     const viewport = top.closest('.react-flow__viewport');
     if (row === null || link === null || viewport === null) throw new Error('no label row, link or map viewport');
     const scale = new DOMMatrix(getComputedStyle(viewport).transform).a;
+    const cutsBelow = (name: Element) => getComputedStyle(name).overflowY !== 'visible' || box(name).top + name.scrollHeight * scale > box(row).bottom;
     return { row: box(row), link: box(link), scale, chips: [...row.querySelectorAll('.label-chip')].map((chip) => {
         const name = chip.querySelector('.label-name');
         return {
           text: chip.textContent,
           box: box(chip),
           truncated: name !== null && name.scrollWidth > name.clientWidth,
-          // A name box shorter than its glyphs cuts the descenders of g, p and y.
-          clippedBelow: name !== null && name.scrollHeight > name.clientHeight,
+          clippedBelow: name !== null && cutsBelow(name),
         };
       }) };
   });
@@ -60,7 +59,6 @@ test.describe('label chips (DYD-303)', () => {
       const shown = chips.filter((chip) => inside(chip.box, row));
       expect(shown.length, identifier).toBeGreaterThan(0);
       chips.forEach((chip) => expect(inside(chip.box, row) || outside(chip.box, row), `${identifier} ${chip.text}`).toBe(true));
-      // The shown chips are a prefix, never a later chip in the place of a hidden one.
       expect(shown.map((chip) => chip.text)).toEqual(chips.slice(0, shown.length).map((chip) => chip.text));
       shown.forEach((chip) => expect(Math.abs(middle(chip.box) - middle(link)), `${identifier} ${chip.text}`).toBeLessThan(1));
       shown.forEach((chip) => expect(chip.truncated, `${identifier} ${chip.text} is cut`).toBe(false));
@@ -82,7 +80,7 @@ test.describe('label chips (DYD-303)', () => {
     await openScenario(page);
     const card = node(page, 'DYD-271');
     await expect(card.locator('.label-chip')).toHaveText(['AFK', 'Bug', 'HITL']);
-    await expect(card.locator('.labels')).toHaveAttribute('title', 'AFK, Bug, HITL, Merge, Walkthrough');
+    await expect(card.locator('.labels')).toHaveAttribute('data-tip', 'AFK, Bug, HITL, Merge, Walkthrough');
     const { row, chips } = await topRow(card);
     expect(chips.map((chip) => inside(chip.box, row))).toEqual([true, true, true]);
   });

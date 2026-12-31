@@ -1,7 +1,7 @@
 # Runtime and provenance
 
 This folder vendors `pstack/skills/statechart` from `cursor/plugins` at
-`1ba91fc25c0977741dd0e267849e6234b037ed0a`. The adjacent [LICENSE](../LICENSE)
+`eb55343ae3a4756eb49fee9367d1e870992414b4`. The adjacent [LICENSE](../LICENSE)
 preserves MIT Copyright (c) 2026 Lauren Tan. [Provenance](../PROVENANCE.md) records local changes.
 
 ## Prerequisites
