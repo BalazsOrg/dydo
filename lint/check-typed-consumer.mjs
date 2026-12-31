@@ -1,5 +1,3 @@
-// DYD-3011: node lint/check-typed-consumer.mjs <clean consumer directory>
-// Install the packed plugin, ESLint, Perfectionist, the TS parser, TypeScript and @types/node there first.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,7 +11,6 @@ const examples = record.split('```js').map(block => block.split('```')[0].trim()
 for (const part of ['dydo.configs.typescript', 'guardClassOrder('])
   assert.ok(examples.some(code => code.includes('dydo.configs.recommended') && code.includes(part)), `Missing the ESLint config with ${part} in the TS stack`);
 
-// Keep the public imports and check the whole examples against ESLint's flat config type.
 const files = examples.map((example) => {
   const file = join(mkdtempSync(join(consumer, 'strict-')), 'eslint.config.mts');
   writeFileSync(file, example.replace(/;$/, '') + ' satisfies import("eslint").Linter.Config[];\n');

@@ -2,7 +2,6 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>The one guarantee of <see cref="EndToEndFixture"/> no process case can show: what it does without a build.</summary>
 public sealed class EndToEndFixtureTests : IDisposable
 {
     private readonly string _folder = FixtureRoot.CreateFolder("dydo-e2e-build-");

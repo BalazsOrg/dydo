@@ -8,7 +8,6 @@ public static class StatechartCommand
 {
     public static Command Create()
     {
-        // Program.cs runs these and leaves only their --help to the tree.
         var command = new ForwardedCommand("statechart", "Check a TLA+ model with managed prerequisites and native process ownership", programTakesHelp: false);
         command.Arguments.Add(new Argument<string?>("spec") { Arity = ArgumentArity.ZeroOrOne });
         foreach (var option in new[] { "--config", "--view", "--out", "--skill" }) command.Options.Add(new Option<string?>(option));
@@ -77,7 +76,6 @@ public static class StatechartCommand
         }
     }
 
-    // Probes local candidates under a Job Object lifetime, so the diagnosis itself runs only on Windows.
     private static async Task DiagnoseAsync(TextWriter output)
     {
         var assets = new StatechartAssets();
@@ -104,7 +102,6 @@ public static class StatechartCommand
     private static async Task<string> VersionAsync(string? runtime, string flag, StatechartLifetime lifetime) => runtime is null
         ? "missing" : await StatechartProbe.CaptureAsync(runtime, [flag], lifetime, Environment.CurrentDirectory, CancellationToken.None);
 
-    // The offline diagnosis never claims chart readiness: only a managed renderer receipt can.
     internal static string Report(StatechartAssets assets, string payload, string? node, string nodeVersion,
         string? java, string javaVersion, string? tlc)
     {

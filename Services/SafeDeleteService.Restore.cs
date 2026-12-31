@@ -5,7 +5,6 @@ using DynaDocs.Utils;
 
 internal sealed partial class SafeDeleteService
 {
-    /// <summary>Lists both of the archive's folders; an entry that cannot be read is named and the rest still list.</summary>
     internal int List() => Execute(() =>
     {
         var repository = new SafeDeleteRepository(directory);
@@ -37,9 +36,6 @@ internal sealed partial class SafeDeleteService
         }
     }
 
-    /// <summary>
-    /// Restores one entry, or refuses and leaves nothing behind: whatever this run created is taken back.
-    /// </summary>
     internal int Restore(string id, string? requestedBranch, string? requestedPath, bool remote) => Execute(() =>
     {
         var repository = new SafeDeleteRepository(directory);

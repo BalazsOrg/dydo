@@ -9,7 +9,6 @@ const CHANGED = ['DYD-263', 'DYD-264', 'DYD-265', 'DYD-266', 'DYD-268'];
 const ADDED = ['DYD-290', 'DYD-291'];
 const REMOVED = ['DYD-262', 'DYD-9001'];
 
-/** Opens fixture A focused on DYD-269 and lets the focus settle, then serves fixture B. */
 async function openA(page: Page) {
   const served = await serveFixtures(page);
   await page.goto(mapUrl(SCENARIO_PROJECT, issueId(before, 'DYD-269'), everyPlate(before)));
@@ -37,14 +36,12 @@ test('Refresh swaps in the new graph in place and cascades what changed, then fi
   for (const identifier of REMOVED) await expect(node(page, identifier)).toHaveCount(0);
   for (const identifier of ADDED) await expect(node(page, identifier)).toHaveClass(/refresh-added/);
   for (const identifier of CHANGED) await expect(node(page, identifier)).toHaveClass(/refresh-changed/);
-  // Linear has it In Review, but a ticket inside it is in progress (DYD-5204, point 6).
   await expect(node(page, 'DYD-265').locator('.plate-header .state-name').first()).toHaveText('In Progress');
   await expect(node(page, 'DYD-268').locator('.pickable-badge')).toHaveCount(0);
   await expect(node(page, 'DYD-268').locator('.assignee').first()).toHaveText('Balazs');
   await expect(blocking(page, after, 'DYD-290', 'DYD-291')).toHaveClass(/refresh-added/);
   await expect(blocking(page, before, 'DYD-270', 'DYD-266')).toHaveCount(0);
 
-  // One after another, in reading order: each turn a stagger after the last.
   const turns = await page
     .locator('.react-flow__node.refresh-changed, .react-flow__node.refresh-added')
     .evaluateAll((nodes) => nodes.map((element) => Number.parseInt((element as HTMLElement).style.getPropertyValue('--refresh-delay'), 10)).sort((a, b) => a - b));
@@ -65,8 +62,6 @@ test('Refresh swaps in the new graph in place and cascades what changed, then fi
 });
 
 test('a second Refresh waits for the first to land, keeping the map, its viewport and its marks', async ({ page }) => {
-  // The old map's exit hold is a page timer, so a paused clock keeps the new map from landing, and Refresh
-  // busy, until the test resumes it. Unheld, the window is ~300 ms, shorter than a late poll of the notice.
   await page.clock.install();
   const asked: string[] = [];
   page.on('request', (request) => {
@@ -75,7 +70,6 @@ test('a second Refresh waits for the first to land, keeping the map, its viewpor
   await openA(page);
   await page.evaluate(() => {
     const seen: string[] = [];
-    // Once Refresh is busy, every moment it is free again while the old map is still drawn.
     const freedEarly: boolean[] = [];
     let busy = false;
     Object.assign(window, { placeholdersSeen: seen, freedEarly });
@@ -88,15 +82,12 @@ test('a second Refresh waits for the first to land, keeping the map, its viewpor
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
   });
   const shown = await viewport(page);
-  // Pause where the page's wall clock already stands: fixed, it cannot run past the target however long the host
-  // stalls, so the pause jumps no time and fires no timer early. Only Date stands still; timers and frames run on ticks.
   const now = new Date();
   await page.clock.setFixedTime(now);
   await page.clock.pauseAt(now);
 
   await refresh(page).click();
   await expect(notice(page)).toHaveText('5 changed · 2 new · 2 removed · 2 links added · 1 link removed');
-  // The answer is in; the old map still shows while the new one lays out, and Refresh stays busy.
   await expect(refresh(page)).toBeDisabled();
   await page.keyboard.press('r');
   await expect(node(page, 'DYD-9001')).toHaveClass(/refresh-removed/);

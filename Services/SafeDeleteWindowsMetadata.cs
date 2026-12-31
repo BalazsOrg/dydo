@@ -19,7 +19,6 @@ internal static class SafeDeleteWindowsMetadata
         return Convert.ToBase64String(descriptor);
     }
 
-    /// <summary>The volume and file ID, which a new folder at the same path does not share, or null when Windows does not tell.</summary>
     internal static string? Identity(string path)
     {
         using var handle = CreateFile(path, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
@@ -44,7 +43,7 @@ internal static class SafeDeleteWindowsMetadata
         var (handle, error) = (FindFirstStream(path, 0, data, 0), Marshal.GetLastPInvokeError());
         if (handle == new IntPtr(-1))
         {
-            if (error == 38) return; // ERROR_HANDLE_EOF: no data streams, as for a directory.
+            if (error == 38) return;
             throw new IOException($"Cannot establish Windows stream metadata: Win32 error {error}");
         }
         try

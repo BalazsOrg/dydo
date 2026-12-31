@@ -1,16 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// Heredoc and here-string bodies as literal data: a quoted-delimiter heredoc or an <c>@'…'@</c>
-/// body only data commands read is neither expanded nor run, so it is not searched; an expanding
-/// body is; any other consumer keeps the body as code; and the body's line must read for certain as
-/// simple commands (dydo/understand/guard-system-bash.md Layer 2 parts 4 and 5).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
 {
-    // The body holds what would make the write unverifiable if it were searched: a variable, a
-    // substitution, backticks, a line break. Literal data, so the write to an ordinary file runs.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 a quoted-delimiter heredoc or @'...'@ body that only data commands read is literal: its $ or backticks make no write unverifiable")]
     [InlineData("Bash", "cat > notes.md <<'EOF'\ncost: $5 and `date`\nEOF")]
@@ -26,7 +18,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task QuotedBodyOnlyDataCommandsRead_IsLiteral(string tool, string command, string? agentId = null) =>
         await AssertAllowed(tool, command, agentId);
 
-    // Real bodies from the 3.6.0 session retro: a slot script, evidence tables, a review verdict.
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-02, literal data written to a literal destination was refused as a bypass")]
     [InlineData("PowerShell", GuardRetroCommands.Gs02SetContentEvidence)]
@@ -36,7 +27,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task RetroBodyWrite_IsLiteral(string tool, string command) =>
         await AssertAllowed(tool, command);
 
-    // An expanding body is searched, apostrophes and all.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 an expanding body (<<EOF, @\"...\"@) is still searched, apostrophes and all: Don't $(rm dydo/index.md) it's is refused")]
     [InlineData("Bash", "cat > notes.md <<EOF\nDon't $(rm dydo/index.md) it's\nEOF")]
@@ -57,7 +47,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task ExpansionInAnExpandingBody_IsRefusedAsUnverifiable(string tool, string command) =>
         await AssertUnverifiableWriteRefused(tool, command);
 
-    // Ported for the expanding-body half: a case arm in a substitution is still extracted.
     [Theory]
     [Trait("Job", "trap: DYD-406 case arms in an expanding body hid their file operations")]
     [InlineData("x", "rm dydo/files-off-limits.md")]
@@ -67,7 +56,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task CaseArmInAnExpandingBody_IsRefused(string pattern, string mutation) =>
         await AssertRefusedOnEveryAttempt("Bash", "cat <<EOF\n$(case x in " + pattern + ") " + mutation + ";; esac)\nEOF");
 
-    // The body holds a write the bypass rule refuses, so it passes only as data.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 a body is data when cat, tee, grep, echo, Write-Output, Set-Content, Add-Content or Out-File read it and every command it is piped on to is one of them")]
     [InlineData("Bash", "cat <<'EOF'\necho x > $OUT\nEOF")]
@@ -78,7 +66,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task BodyDataCommandsAloneRead_IsData(string tool, string command) =>
         await AssertAllowed(tool, command);
 
-    // Any other consumer, under any path or quoting, keeps the body as code: its write is read.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 any other consumer, under any path or quoting, keeps the body as code (bash <<'EOF', a quoted Git-bash path, . /dev/stdin, | sudo bash, | wsl bash, iex @'...'@)")]
     [InlineData("Bash", "bash <<'EOF'\necho x > $OUT\nEOF")]
@@ -105,7 +92,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task BodyAnotherConsumerReads_IsCode(string tool, string command, string? agentId = null) =>
         await AssertUnverifiableWriteRefused(tool, command, agentId);
 
-    // The body's line must read for certain as simple commands, and be the first line of code.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 the body's line must be the command's first line of code, read for certain as simple commands: no group, substitution, compound command, line continuation or pipe carried to the next line")]
     [InlineData("Bash", "{ cat <<'EOF'; } | bash\necho x > $OUT\nEOF")]
@@ -133,7 +119,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task BodyLineNotReadForCertainAsSimpleCommands_IsCode(string tool, string command, string? agentId = null) =>
         await AssertUnverifiableWriteRefused(tool, command, agentId);
 
-    // Blank and comment lines before the body's line hold no code.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 the body's line is the first line of code: blank and comment lines before it hold none")]
     [InlineData("# write the notes\ncat > notes.md <<'EOF'\n$HOME\nEOF")]
@@ -141,7 +126,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task BodyLineAfterBlankOrCommentLines_IsData(string command) =>
         await AssertAllowed("Bash", command);
 
-    // A body a command only reads is no command, so its lines extract nothing.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 5 a heredoc or here-string body a command only reads is no command, so a body line such as rm extracts nothing")]
     [InlineData("Bash", "cat > out.md <<'EOF'\nrm dydo/index.md\nEOF")]
@@ -151,7 +135,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task ChangeABodyOnlyNames_IsNotExtracted(string tool, string command) =>
         await AssertAllowed(tool, command);
 
-    // Fed to a shell, the same body line is a command, and the protected tier meets it.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 and part 5 a heredoc body a runner reads is code, so its rm of a protected file is extracted and refused")]
     [InlineData("bash <<'EOF'\nrm dydo/index.md\nEOF")]
@@ -161,7 +144,6 @@ public sealed class GuardShellDataBodyTests : LiteralDataCaseBase
     public async Task ProtectedDeleteInAHeredocARunnerRuns_IsRefused(string command, string? agentId = null) =>
         await AssertRefusedOnEveryAttempt("Bash", command, agentId);
 
-    // Only the redirection: a delete in a here-string a runner runs passes today (DYD-3479).
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4 a here-string body a runner reads is code, so its redirection to a protected file is extracted and refused")]
     [InlineData("@'\necho y > dydo/index.md\n'@ | wsl bash")]

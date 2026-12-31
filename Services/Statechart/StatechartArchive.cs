@@ -161,8 +161,6 @@ internal sealed class StatechartArchive
         if (!OperatingSystem.IsWindows() && _modes[name] != 0) File.SetUnixFileMode(Full(name), _modes[name]);
     }
 
-    // Tar names a hard link's target from the archive root and a symbolic link's from the link's directory.
-    // The walk expands symbolic links; a hard link it reaches is followed to the file it copies.
     private string Resolve(string name, (string Target, bool Hard) link)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -178,10 +176,8 @@ internal sealed class StatechartArchive
         }
     }
 
-    // The empty name is the extraction root, which a link may reach.
     private bool IsDirectory(string name) => name.Length == 0 || _directories[name];
 
-    // Every link resolves before any is created, so a rejected archive leaves no link behind.
     private void Links()
     {
         var resolved = _links.ToDictionary(row => row.Key, row => Resolve(row.Key, row.Value));

@@ -1,20 +1,14 @@
-// Criterion 6: every measure in the statistics panel, each compared with the oracle's own count
-// from the embedded data, plus the per-box PageRank the sizing draws from.
 import {oracle, binsMatch, binRange} from './oracle.mjs';
 
 const fmt = x => Math.round(x).toLocaleString('en-US');
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 const sameSet = (a, b) => a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
-// What the panel shows: tiles, histogram bars, and the files each list names, with their numbers.
-// Only what a reader sees (__seen) is read: a hidden tile, list entry, link or text reads as absent.
 const shown = d => d.fn(() => {
   const seenText = el => el && __seen(el) ? el.textContent : '';
   const all = (root, s) => root ? [...root.querySelectorAll(s)].filter(__seen) : [];
   const at = k => document.querySelector(`#stats [data-stat="${k}"]`);
   const tiles = Object.fromEntries(all(document, '#stats .tile').map(t => [t.dataset.stat, seenText(t.querySelector('b'))]));
-  // A histogram as drawn: each column's visible axis label and count label, and the on-screen height
-  // of its bar. Tooltips are never read; text or a bar the reader cannot see, by __seen, reads as absent.
   const bars = k => [...at(k).querySelectorAll('svg.hist > g')].map(g => {
     const [count, axis] = [...g.querySelectorAll('text')].map(t => __seen(t) ? t.textContent.trim() : '');
     const bar = g.querySelector('.bar');
@@ -28,10 +22,6 @@ const shown = d => d.fn(() => {
     cycleText: seenText(at('cycles')), largest: items('largest'), top: items('top-pagerank')};
 });
 
-// Whether a drawn histogram shows exactly the given values: its bins, read from their visible count
-// labels, count every value once; a bar stands over each non-empty bin and only there; and bar
-// heights are in proportion to the recomputed counts. The tallest bar spans the 72-unit plot, and a
-// bar shorter than 2 units is drawn at 2 so it stays visible.
 function drawnMatch(columns, values){
   if(!columns.length) return 'no columns drawn';
   const want = columns.map(c => { const [lo, hi] = binRange(c.label); return values.filter(v => v >= lo && v <= hi).length; });
@@ -76,7 +66,6 @@ export async function statsClaims({d, claim, assert, openTab, setToggle}){
       const max = Math.max(0, ...o.depth.values());
       assert(s.deepest.length && s.deepest.every(i => o.depth.get(i) === max), `deepest shown ${s.deepest}, the deepest files are ${max} hops away`);
       assert(sameSet(s.unreachable, o.unreachable), `unreachable shown ${s.unreachable.length}: ${s.unreachable.slice(0, 4)}…, expected ${o.unreachable.length}`);
-      // What points into an unreachable file is never reachable itself, but it need not be a cycle.
       const fromAcyclic = L.edges.find(e => o.unreachable.includes(e.t) && !o.cycles.some(c => c.includes(e.s)));
       assert(o.unreachable.length ? /nothing reachable from an entry points to them/.test(s.unreachableText) : true,
         `the unreachable files are explained as "${s.unreachableText}"`);

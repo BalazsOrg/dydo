@@ -2,20 +2,17 @@ import type { Graph, Issue } from '../api/types';
 import { isClosed } from './rules';
 import { IssueTree } from './tree';
 
-/** How far the work inside a ticket is, over its sub-tickets at any depth, and the status that work gives it. */
 export interface Inside {
   closed: number;
   review: number;
   running: number;
   waiting: number;
   total: number;
-  /** Linear's own status, unless something inside moves that it does not say. */
   state: Issue['state'];
 }
 
 export type Stage = 'closed' | 'review' | 'running' | 'waiting';
 
-/** The Project's open tickets by stage, each by the status its card shows. What closed long ago is not counted, as it is not read. */
 export function projectTotals(graph: Graph): Pick<Inside, Stage> {
   const inside = insideOf(graph);
   const totals = { closed: 0, review: 0, running: 0, waiting: 0 };
@@ -23,7 +20,6 @@ export function projectTotals(graph: Graph): Pick<Inside, Stage> {
   return { ...totals, closed: 0 };
 }
 
-/** Every ticket that holds sub-tickets, by id. A sub-ticket counts by the status its own card shows. */
 export function insideOf(graph: Graph): Map<string, Inside> {
   const tree = new IssueTree(graph.issues);
   const found = new Map<string, Inside>();
@@ -44,7 +40,6 @@ export function insideOf(graph: Graph): Map<string, Inside> {
   return found;
 }
 
-/** Work in progress inside wins over everything Linear says of the ticket itself, and work in review over all but progress. */
 function shownState(own: Issue['state'], inside: Issue['state'][]): Issue['state'] {
   if (stageOf(own) === 'running') return own;
   const moving = inside.find((state) => stageOf(state) === 'running');

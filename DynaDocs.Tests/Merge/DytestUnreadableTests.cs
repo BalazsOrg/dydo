@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Merge;
 using DynaDocs.Commands;
 using Dytest.TestTags;
 
-/// <summary>
-/// A profile DYTEST 0.2.0 refuses to load says nothing about what is covered, so <c>dydo merge</c> never takes it to cover
-/// nothing (dydo/reference/dydo-merge-dytest.md). Each refusal's way out is one that works.
-/// </summary>
 [Collection("Integration")]
 public sealed class DytestUnreadableTests : DytestCase
 {

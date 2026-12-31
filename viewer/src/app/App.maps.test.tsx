@@ -9,7 +9,6 @@ beforeEach(stubAppApi);
 afterEach(restoreAppApi);
 
 describe('App maps inside maps (DYD-5204, point 3)', () => {
-  // P holds A, which holds D, which holds the leaf L; X blocks L.
   const deep = makeGraph([makeIssue('P'), makeIssue('A', { parentId: 'P' }), makeIssue('D', { parentId: 'A' }), makeIssue('L', { parentId: 'D' }), makeIssue('X')], [blocks('X', 'L')]);
   const at = () => new URLSearchParams(window.location.search).get('at');
   const path = () => [...screen.getByRole('navigation', { name: 'Path' }).querySelectorAll('li')].map((step) => step.textContent);

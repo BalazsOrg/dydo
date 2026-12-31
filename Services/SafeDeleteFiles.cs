@@ -118,7 +118,6 @@ internal static class SafeDeleteFiles
         }
     }
 
-    // Git calls a folder a repository only when it holds a HEAD, so git, a process each time, is asked only then.
     private static void RefuseNestedGitDirectory(string directory)
     {
         if (new FileInfo(Path.Combine(directory, "HEAD")) is { Exists: false, LinkTarget: null }) return;
@@ -218,10 +217,6 @@ internal static class SafeDeleteFiles
         return ListXattr(path, names, (ulong)length) == length && OnlySystemLabels(names);
     }
 
-    /// <summary>
-    /// Whether the attribute names, each ended by a zero byte, are only labels the system gives a file by its own policy, as SELinux
-    /// does to every file and will again to a restored one. Any other name is somebody's metadata.
-    /// </summary>
     internal static bool OnlySystemLabels(byte[] names) =>
         System.Text.Encoding.UTF8.GetString(names).Split('\0', StringSplitOptions.RemoveEmptyEntries).All(name => name == "security.selinux");
 

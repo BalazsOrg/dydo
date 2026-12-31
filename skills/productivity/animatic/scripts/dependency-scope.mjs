@@ -14,8 +14,6 @@ export function guardImports(home) {
     return;
   }
 
-  // Node 18's ESM loader does not see require(). Guard the CommonJS resolution
-  // separately, before the loader can execute an ancestor's module.
   const original = Module._resolveFilename;
   Module._resolveFilename = function (name, parent, ...args) {
     const target = original.call(this, name, parent, ...args);
@@ -26,8 +24,6 @@ export function guardImports(home) {
   if (Module.register) {
     Module.register(loader, { data: home });
   } else if (!process.execArgv.includes(loader)) {
-    // Before 18.19 a loader can only be supplied at process startup. This runs
-    // before dispatch, so the selected command still executes exactly once.
     const args = [...process.execArgv, "--experimental-loader", loader, ...process.argv.slice(1)];
     const child = spawnSync(process.execPath, args, { stdio: "inherit", env: { ...process.env, ANIMATIC_HOME: home } });
     if (child.error) throw child.error;
@@ -35,8 +31,6 @@ export function guardImports(home) {
   }
 }
 
-// Follow nearest node_modules first, stopping at this project's boundary. A
-// package may have no public entry point (e.g. data or subpath exports only).
 function dependencyDir(root, from, name) {
   if (!/^(?:@[^/\\]+\/)?[^/\\]+$/.test(name) || name.includes("..")) throw Error("Invalid dependency: " + name);
   for (let dir = from; inside(root, dir); dir = path.dirname(dir)) {
@@ -50,8 +44,6 @@ function dependencyDir(root, from, name) {
   throw Error("Missing local dependency: " + name);
 }
 
-// Node tests conditions in object order. A later branch cannot rescue a
-// selected file that is missing on disk.
 function selected(entry, conditions) {
   if (typeof entry === "string" || entry === null) return entry;
   for (const [condition, value] of Object.entries(entry)) {
@@ -77,7 +69,6 @@ function checkEntry(dir, pkg, conditions) {
   }
   const entries = Object.entries(pkg.exports).filter(([key]) => key.startsWith("./") && !key.includes("*"));
   const root = pkg.exports["."] ?? pkg.exports;
-  // Wildcards and dynamic language paths are exercised by the renderer probe.
   const paths = root === pkg.exports && entries.length ? entries.map(([, value]) => value) : [root];
   for (const entry of paths) {
     const target = selected(entry, conditions);
@@ -87,7 +78,7 @@ function checkEntry(dir, pkg, conditions) {
 
 export function checkDependencies(name, home) {
   const root = path.join(home, "node_modules");
-  if (!fs.existsSync(path.join(root, name))) return; // Normal missing-package diagnostic.
+  if (!fs.existsSync(path.join(root, name))) return;
   const seen = new Set();
   const conditions = new Set(["node", "node-addons", "default", name === "shiki" ? "import" : "require"]);
   if (process.features.require_module) conditions.add("module-sync");
@@ -107,7 +98,6 @@ export function checkDependencies(name, home) {
   visit(dependencyDir(root, root, name));
 }
 
-// Match the pinned frame generator's theme, extension aliases and load path.
 const aliases = { yml: "yaml", mjs: "js", cjs: "js", mts: "ts", cts: "ts", md: "markdown", sh: "bash", zsh: "bash", py: "python", rb: "ruby", rs: "rust" };
 const theme = "vitesse-dark";
 const checked = new Set();
@@ -117,8 +107,6 @@ export async function verifyShiki(home, lang = "js", inferred = false) {
   const key = JSON.stringify([entry, lang]);
   if (checked.has(key)) return home;
   const shiki = await import(pathToFileURL(entry).href);
-  // Only an unrecognized extension may fall back. A registered language
-  // whose loader fails means this installation is broken.
   if (inferred && shiki.bundledLanguages && !Object.hasOwn(shiki.bundledLanguages, lang)) return;
   const highlighter = await shiki.createHighlighter({ themes: [theme], langs: [] });
   try {

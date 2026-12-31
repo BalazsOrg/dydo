@@ -2,23 +2,15 @@ namespace DynaDocs.Services.Map;
 
 using System.Net;
 
-/// <summary>
-/// The loopback HTTP server behind `dydo map`: `http://localhost:&lt;free port&gt;/`, GET only, the
-/// viewer bundle at `/` and the API under `/api/`. The `localhost` prefix needs no URL reservation on
-/// Windows and refuses requests whose Host header names anything else.
-/// </summary>
 internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? portSource = null) : IDisposable
 {
     private const int BindAttempts = 5;
     private const string Json = "application/json; charset=utf-8";
 
-    // Test seam: the bind-retry test holds a port occupied so the first attempt fails, then hands
-    // back a free one to prove the retry binds with a fresh listener.
     private readonly Func<int> nextPort = portSource ?? NetworkGate.FreeLoopbackPort;
 
     private HttpListener listener = null!;
 
-    /// <summary>Binds a free loopback port and returns the URL the browser opens.</summary>
     public Uri Start()
     {
         for (var attempt = 1; ; attempt++)
@@ -33,14 +25,12 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
                 listener = candidate;
                 return new Uri(url);
             }
-            // Another process can take the probed port before the listener binds it.
             catch (HttpListenerException) when (attempt < BindAttempts)
             {
             }
         }
     }
 
-    /// <summary>Tracks concurrent requests and drains them until <paramref name="ct"/> is cancelled.</summary>
     public async Task RunAsync(CancellationToken ct)
     {
         using var stop = ct.Register(listener.Stop);
@@ -56,7 +46,6 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
-            // Stopping the listener faults the pending accept; that is the way out.
         }
         finally
         {
@@ -84,7 +73,6 @@ internal sealed class MapServer(MapApi api, ViewerBundle viewer, Func<int>? port
         }
         catch (HttpListenerException)
         {
-            // The browser went away mid-answer; the next request is unaffected.
         }
     }
 

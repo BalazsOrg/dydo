@@ -7,12 +7,6 @@ using DynaDocs.Utils;
 
 public static partial class GuardCommand
 {
-    /// <summary>
-    /// Dangerous-pattern and nudge checks run for every shell command, dydo invocations included,
-    /// so a security-critical nudge cannot be bypassed by prefixing a dydo call (DR-041). Every hard
-    /// block runs before any warn nudge, so a refused call neither arms nor spends a warn's once-only
-    /// marker and the refusal repeats on every try (DYD-386).
-    /// </summary>
     private static int HandleBashCommand(
         GuardContext ctx,
         OffLimitsService offLimitsService,
@@ -25,17 +19,13 @@ public static partial class GuardCommand
 
         var shell = ExecutingShellOf(ctx);
         var directory = ExecutionDirectory(ctx);
-        // The lift's own reading: a Codex argv envelope in the shell it names, and the command
-        // strings ssh and watch run.
         var scan = DydoInvocationScanner.Find(command, ctx.EnvelopeDialect ?? shell, throughWrappers: true);
         var nudgeMatching = new NudgeMatching(command, shell);
-        // Each gh pr create's own body file, read once however many nudge checks ask (DYD-639).
         var prBodies = new Dictionary<int, string?>();
         string? PrBody(int launch) => prBodies.TryGetValue(launch, out var body)
             ? body
             : prBodies[launch] = PrBodyAt(command, launch, ctx.ToolCwd ?? ctx.Cwd, shell, env, offLimitsService);
 
-        // dydo commands skip the cd-chain coaching (they are never a needless cd compound).
         var hardBlock = BlockIfGuardLift(command, scan)
             ?? BlockIfGitNamesLiftRecord(scan, directory)
             ?? (isDydo && isWorker ? BlockIfWorkerDydoCommand(command) : null)
@@ -50,8 +40,6 @@ public static partial class GuardCommand
         return CheckWarnNudges(command, env, IsModeSet(command, shell), shell, PrBody, nudgeMatching) ?? ExitCodes.Success;
     }
 
-    // Where a shell call runs, so a relative path in it names what the shell would open: Codex's
-    // per-call workdir, else the host's cwd, else this process's.
     private static string ExecutionDirectory(GuardContext ctx) =>
         ctx.ToolCwd ?? ctx.Cwd ?? Environment.CurrentDirectory;
 
@@ -81,8 +69,6 @@ public static partial class GuardCommand
         return ExitCodes.ToolError;
     }
 
-    // The auto-approval coaching block. It never prints the rest of the command: run where the agent stands, that
-    // acts on another folder, and an agent does what the guard says (DYD-4422).
     private static int? BlockIfCdChain(string command, IBashCommandAnalyzer bashAnalyzer)
     {
         var (isCdChain, folder, _) = bashAnalyzer.DetectNeedlessCd(command);
@@ -140,17 +126,9 @@ public static partial class GuardCommand
         return null;
     }
 
-    /// <summary>
-    /// One shell file operation against host memory and the tiers, which match <c>op.Path</c> as
-    /// written. A lift reads it from <paramref name="directory"/>, where the shell runs, both to ask the
-    /// right repository's lift and to refuse a lift record's folder, and a copy, link or move into the
-    /// git dir that holds it.
-    /// </summary>
     internal static int? CheckBashFileOperation(
         FileOperation op, string directory, OffLimitsService offLimitsService, HostMemoryFolders memory)
     {
-        // DR 055: a shell op that can change a host memory file is blocked; reading one is not,
-        // and a copy only reads its sources (`cp <memory>/MEMORY.md notes.md`).
         if (memory.Contains(op.Path))
             return op.Type is FileOperationType.Read or FileOperationType.Execute || op.IsCopySource
                 ? null
@@ -166,12 +144,6 @@ public static partial class GuardCommand
             return ExitCodes.ToolError;
         }
 
-        // Anything that is not a read of op.Path can leave different bytes or different
-        // permissions there: writes, deletes, moves, copies, chmod/chown/takeown. Stated as an
-        // exclusion so a future op type is guarded by default instead of silently exempt, and
-        // because the analyzer tags a copy's source and destination alike - `cp <protected>
-        // elsewhere` is blocked too. Conservative on purpose: the content stays readable through
-        // Read, cat and head. Execute names a binary to run, not a file to change.
         if (op.Type is not (FileOperationType.Read or FileOperationType.Execute))
             return BlockIfLiftRecordContainer(op, directory)
                 ?? BlockIfPathProtected(op.Path, directory, offLimitsService, $"{op.Type} via {op.Command}");
@@ -179,11 +151,6 @@ public static partial class GuardCommand
         return null;
     }
 
-    /// <summary>
-    /// Collapses '.'/'..' segments lexically so no traversal sequence
-    /// ('.../memory/../../secret') can slip past a path-based guard check (off-limits,
-    /// host memory). Pure normalization - no filesystem or worktree remapping.
-    /// </summary>
     internal static string? ResolveTraversal(string? path)
     {
         if (string.IsNullOrEmpty(path))
@@ -206,14 +173,11 @@ public static partial class GuardCommand
         timedOut = false;
         try
         {
-            // KeyAvailable throws InvalidOperationException when stdin is redirected.
             _ = Console.KeyAvailable;
             return false;
         }
         catch (InvalidOperationException)
         {
-            // Stdin is redirected - read with a timeout to avoid blocking forever
-            // if the pipe is open but has no data (e.g., chained commands)
             var readTask = Task.Run(() => Console.In.ReadToEnd());
             if (readTask.Wait(wait))
             {
@@ -225,22 +189,9 @@ public static partial class GuardCommand
         }
     }
 
-    /// <summary>
-    /// Returns the first word a sub-agent may not pass to dydo, or null when the command is allowed.
-    /// A command <see cref="IsDydoCommand"/> does not match is allowed. A matched command is allowed
-    /// only when every dydo token in it that is followed by a word is followed by an allowed word; a
-    /// bare dydo prints help. The token matches anywhere, case-insensitively, with an optional
-    /// .exe/.cmd/.ps1/.bat suffix; dydo followed by a letter, digit, '.', '-' or '/' is part of a
-    /// longer word or a path (dydo/guides, dydo.json) and is skipped. A matched line therefore blocks
-    /// a dydo directory given as its own word, such as dydo check dydo src.
-    /// </summary>
     internal static string? FindWorkerBlockedDydoCommand(string command) =>
         DydoWords(command).FirstOrDefault(word => !WorkerAllowedDydoWords.Contains(word));
 
-    /// <summary>
-    /// Every word the worker-lane scan reads after a dydo token in <paramref name="command"/>, in order;
-    /// none when <see cref="IsDydoCommand"/> does not match it.
-    /// </summary>
     internal static IEnumerable<string> DydoWords(string command)
     {
         if (!IsDydoCommand(command))
@@ -251,18 +202,9 @@ public static partial class GuardCommand
             .Where(word => word.Length > 0);
     }
 
-    /// <summary>
-    /// The command as the shell reads its words: backslash-newline and backtick-newline
-    /// continuations deleted, then quotes, backslashes, backticks and carets, so d"y"do, d\ydo and
-    /// `dydo init` read as dydo.
-    /// </summary>
     private static string NormaliseForDydoScan(string command) =>
         WorkerScanStripRegex().Replace(JoinLineContinuations(command), "");
 
-    /// <summary>
-    /// <paramref name="text"/> with every backslash-newline and backtick-newline continuation deleted,
-    /// as the shell joins the lines.
-    /// </summary>
     internal static string JoinLineContinuations(string text) =>
         LineContinuationRegex().Replace(text, "");
 
@@ -272,9 +214,6 @@ public static partial class GuardCommand
     [GeneratedRegex(@"[""'\\`^]")]
     private static partial Regex WorkerScanStripRegex();
 
-    // dydo, then the word after any whitespace but a line break, or brace-expansion commas, up to
-    // whitespace or a terminator. \s is Unicode-aware on both sides, so form feed, vertical tab, NBSP,
-    // U+2003 and NEL separate dydo from its word exactly as PowerShell treats them.
     [GeneratedRegex(@"dydo(?:\.(?:exe|cmd|ps1|bat))?(?![\w.\-/])(?:[^\S\r\n]|,)*(?<word>[^\s;&|)}]*)", RegexOptions.IgnoreCase)]
     private static partial Regex DydoTokenRegex();
 

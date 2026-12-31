@@ -2,7 +2,6 @@ import type { Part } from '../api/types';
 import type { MapNode } from '../graph/mapModel';
 import { hasChips, isRunning } from '../layout/cardSize';
 
-/** What runs on the ticket now, as `dydo survey board` says it, and the chips that ask for a look. */
 export function WorkRows({ node }: { node: MapNode }) {
   const { issue, signals } = node;
   const now = (issue.now ?? []).map(named);

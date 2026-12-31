@@ -8,12 +8,6 @@ using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// <see cref="MergeScenario"/> with real commits in its checkout, so <c>dydo merge</c> asks git itself what
-/// the merge gives; GitHub stays the canned one, and origin is never reached. Both branches start at one
-/// commit: the target, <c>feature/x</c> unless a test names another, and <c>ticket</c>, the PR's.
-/// <see cref="Merge"/> runs the command line for the two branches' tips.
-/// </summary>
 internal sealed partial class RealMerge : IDisposable
 {
     private readonly string _originalDirectory = Environment.CurrentDirectory;
@@ -41,35 +35,26 @@ internal sealed partial class RealMerge : IDisposable
 
     public FakeGitHub GitHub => Scenario.GitHub;
 
-    /// <summary>The target branch.</summary>
     public string Into { get; }
 
-    /// <summary>What the PR's body opens with, before the text every body holds.</summary>
     public string Lead { get; set; } = "";
 
-    /// <summary>Changes what GitHub serves, after <see cref="Serve"/> and before the command runs.</summary>
     public Action? Arrange { get; set; }
 
-    /// <summary>The commit both branches start at, which the PR's PASS names as its base.</summary>
     public string Base { get; }
 
     public string Tip => Run("rev-parse", $"refs/heads/{Into}");
 
     public string Head => Run("rev-parse", "refs/heads/ticket");
 
-    /// <summary>The commit the PR's PASS names; the PR's head unless a test says otherwise.</summary>
     public string? Reviewed { get; set; }
 
-    /// <summary>The base the PASS names; unless a test says otherwise the one an honest reviewer compares with: into a default branch, what the reviewed commit holds of it.</summary>
     public string? ReviewedAgainst { get; set; }
 
-    /// <summary>The PR's branch name on GitHub.</summary>
     public string HeadRef { get; set; } = "tauntphoenix/dyd-1-frame";
 
-    /// <summary>More verdict lines for the PR's review section, after the PASS.</summary>
     public string? Verdicts { get; set; }
 
-    /// <summary>The tree GitHub reports for the landed merge; the one git gives unless a test says otherwise.</summary>
     public string? LandedTree { get; set; }
 
     public void Dispose()
@@ -82,10 +67,8 @@ internal sealed partial class RealMerge : IDisposable
 
     public string RulesPath => $"{Repo}/rules/branches/{Into}?per_page=100&page=1";
 
-    /// <summary>Runs git in the checkout.</summary>
     public string Run(params string[] arguments) => Git(Scenario.Root, arguments).Text.Trim();
 
-    /// <summary>Commits the files on the current branch and returns the commit.</summary>
     public string Commit(string message, params (string Path, string Text)[] files)
     {
         foreach (var (path, text) in files)
@@ -105,14 +88,12 @@ internal sealed partial class RealMerge : IDisposable
         return Commit(message, files);
     }
 
-    /// <summary>The target and the ticket each change a file of their own.</summary>
     public void Diverge()
     {
         CommitOn(Into, "target work", ("target.txt", "target\n"));
         CommitOn("ticket", "ticket work", ("ticket.txt", "ticket\n"));
     }
 
-    /// <summary>Merges <paramref name="other"/> into <paramref name="branch"/>; with <paramref name="hand"/>, a file is changed by hand in the merge.</summary>
     public string MergeInto(string branch, string other, string? hand = null)
     {
         Run("switch", branch);
@@ -120,7 +101,6 @@ internal sealed partial class RealMerge : IDisposable
         return hand == null ? Commit($"merge {other} into {branch}") : Commit($"merge {other} into {branch}", ("shared.txt", hand));
     }
 
-    /// <summary>Merges <paramref name="other"/>, which conflicts in <c>shared.txt</c>, resolving it by hand to <paramref name="text"/>.</summary>
     public string ResolveInto(string branch, string other, string text)
     {
         Run("switch", branch);
@@ -129,7 +109,6 @@ internal sealed partial class RealMerge : IDisposable
         return Commit($"merge {other} into {branch}", ("shared.txt", text));
     }
 
-    /// <summary>The tree <c>git merge</c> itself gives for the two branches, in a detached checkout.</summary>
     public string AutomaticTree()
     {
         Run("switch", "--detach", Tip);
@@ -137,7 +116,6 @@ internal sealed partial class RealMerge : IDisposable
         return Run("rev-parse", "HEAD^{tree}");
     }
 
-    /// <summary>Runs <c>dydo merge</c> as typed, for the ticket's head onto the target's tip.</summary>
     public (int Exit, string Stdout, string Stderr) Merge(bool dryRun = false, string? head = null)
     {
         var tip = Tip;
@@ -147,7 +125,6 @@ internal sealed partial class RealMerge : IDisposable
         return Dydo(tip, head, dryRun);
     }
 
-    /// <summary>Runs <c>dydo merge</c> as typed with these pins, against whatever GitHub serves now.</summary>
     public (int Exit, string Stdout, string Stderr) Dydo(string tip, string head, bool dryRun = false)
     {
         Environment.CurrentDirectory = Scenario.Root;
@@ -155,7 +132,6 @@ internal sealed partial class RealMerge : IDisposable
         return Scenario.Capture(() => MergeCommand.Create(Scenario.Sources with { Commits = root => new GitCommitGraph(root) }).Parse(arguments).Invoke());
     }
 
-    /// <summary>Serves the open PR, reviewed and green, with the target at <paramref name="tip"/>.</summary>
     public void Serve(string tip, string head)
     {
         var against = ReviewedAgainst ?? (Into == Target ? Base : Run("merge-base", Reviewed ?? head, tip));
@@ -174,7 +150,6 @@ internal sealed partial class RealMerge : IDisposable
         GitHub.On("GET", RulesPath, Reply(200, "[]"));
         GitHub.On("GET", Compare(against, tip), Reply(200, """{ "status": "ahead" }"""));
         GitHub.On("GET", Compare(head, tip), Reply(200, new JsonObject { ["status"] = Contains(tip, head) ? "ahead" : "diverged" }));
-        // How a landing on master is written does not hang on this answer, so there it stays unanswered.
         if (Into == Target)
             GitHub.On("GET", Compare(tip, head), Reply(200, new JsonObject { ["status"] = Contains(head, tip) ? "ahead" : "diverged" }));
         GitHub.On("GET", Suites.Replace(Sha, head), Reply(200, SuitePage(Suite("GitHub Actions", "completed", "success"))));
@@ -187,10 +162,6 @@ internal sealed partial class RealMerge : IDisposable
         GitHub.On("POST", "graphql", Reply(200, """{ "data": { "updateRefs": { "clientMutationId": null } } }"""));
     }
 
-    /// <summary>
-    /// Runs every git command a refusal prints, as printed, against an origin of its own that holds the ticket under its
-    /// name on GitHub and the target; a merge that conflicts is resolved in <c>shared.txt</c> to the text.
-    /// </summary>
     public void RunPrintedSteps(string refusal, string? resolution = null)
     {
         var steps = StepsRegex().Matches(refusal).Select(match => match.Groups[1].Value.Split(' ')).ToList();

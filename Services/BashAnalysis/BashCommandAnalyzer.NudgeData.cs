@@ -5,13 +5,6 @@ using System.Text.RegularExpressions;
 /// <summary>Which text of a command is data to the nudges.</summary>
 public partial class BashCommandAnalyzer
 {
-    /// <summary>
-    /// Whether a raw nudge match counts. Every unquoted or unknown quoted operand counts;
-    /// only the recorded quoted search/filter roles, comments and data bodies are exempt.
-    /// Known executable strings are read recursively, preserving code inside quoted arguments.
-    /// </summary>
-    // A command's data positions are classified once, then every raw nudge match is a lookup.
-    // Positions retain their source coordinates through words, body normalization and command strings.
     internal static Func<int, bool> NudgeClassifier(string text, ShellDialect dialect)
     {
         var data = new NudgeDataReading().Read(text, dialect, BodyOutput.Data, 0);
@@ -100,16 +93,12 @@ public partial class BashCommandAnalyzer
             }
         }
 
-        // GroupWord emits child words into an unquoted parent word too. That representation
-        // still counts; a child's quoted-data role cannot discharge its parent's occurrence.
         private static void CountGroupWords(ShellReader.Scope group, bool[] data, int start)
         {
             foreach (var range in GroupWordRanges(group))
                 Fill(data, start, range.Start.Value, range.End.Value, false);
         }
 
-        // Source ranges include comments and delimiters that GroupWord never emits. Follow only
-        // emitted characters, projecting normalized body coordinates back to their source.
         private static IEnumerable<Range> GroupWordRanges(ShellReader.Scope group)
         {
             foreach (var origins in group.Commands.SelectMany(command => command.WordOrigins))

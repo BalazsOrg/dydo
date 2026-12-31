@@ -179,8 +179,6 @@ internal static class FixFileHandler
         StoredText.Replace(doc.FilePath, original, text);
     }
 
-    // Written back, bytes the file's encoding cannot hold would become replacement characters (DYD-4413),
-    // so fix changes nothing about such a file. The reason why, or null for a file that decodes.
     private static string? Undecodable(DocFile doc) =>
         StoredText.Read(doc.FilePath) is { Exact: false } stored
             ? $"{doc.RelativePath} - Left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8, then run 'dydo fix' again"

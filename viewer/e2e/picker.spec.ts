@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DYDO_TEAM, LARGE_PROJECT, mapUrl, node, SCENARIO_PROJECT, serveFixtures } from './serveFixtures';
 
-// The fixture's target dates are chosen around this day, so overdue tints are fixed.
 const TODAY = new Date('2026-09-27T12:00:00');
 
 async function openTeam(page: Page) {

@@ -9,24 +9,20 @@ type Drawn = Awaited<ReturnType<typeof drawn>>;
 
 const large = loadGraph('graph-large.json');
 
-/** These tickets, oldest first, on the map itself or in a card on it. */
 const nested = (depth: 0 | 1, ids: string, relations: string): Graph =>
   makeGraph([...(depth === 0 ? [] : [opened('card', 1)]), ...ids.split(' ').map((id, index) => opened(id, index + 1, depth === 0 ? null : 'card'))], links(relations));
 
-/** `a>b` says that a blocks b, `a~b` that they are related. */
 const links = (text: string): Relation[] =>
   text.split(' ').map((link) => {
     const [from = '', to = ''] = link.split(/[>~]/);
     return link.includes('~') ? related(from, to) : blocks(from, to);
   });
 
-/** The drawn blocking links whose blocker is not left of what it blocks, though no blocking path leads back to it. */
 function wrongWayRound({ flow, at }: Drawn): string[] {
   const pathOf = (id: string): string[] => {
     const parent = flow.nodes.find((node) => node.id === id)?.parentId;
     return [...(parent === undefined ? [] : pathOf(parent)), id];
   };
-  // Two cards of one level: the ends themselves, or what holds them there.
   const pairs = flow.edges.flatMap(({ data, source, target }) => {
     const [from, to] = [pathOf(source), pathOf(target)];
     const [a, b] = [from.find((id) => !to.includes(id)), to.find((id) => !from.includes(id))];
@@ -42,7 +38,6 @@ function wrongWayRound({ flow, at }: Drawn): string[] {
 
 const routeOf = ({ flow }: Drawn, id: string): Point[] => flow.edges.find((edge) => edge.id === id)?.data?.points ?? [];
 
-/** The links drawn through the header of an expanded card, where its bar and its button are. */
 function throughHeaders({ flow, at }: Drawn): string[] {
   const headers = flow.nodes.filter(({ data }) => data.node.expanded === true).map(({ id, data }) => ({ ...at(id), bottom: at(id).y + cardSize(data.node).height }));
   return flow.edges
@@ -50,7 +45,6 @@ function throughHeaders({ flow, at }: Drawn): string[] {
     .map(({ id }) => id);
 }
 
-/** The straight runs of a route, each as the box it covers. */
 const runsOf = (points: Point[]): Corner[] =>
   points.slice(1).map((to, index) => {
     const from = points[index] ?? to;
@@ -130,7 +124,6 @@ describe('lines', () => {
   });
 });
 
-/** Whether a level run goes through an upright one. */
 function crosses(level: Corner, upright: Corner): boolean {
   return level.y === level.bottom && upright.x === upright.right && level.x < upright.x && level.right > upright.x && upright.y < level.y && upright.bottom > level.y;
 }

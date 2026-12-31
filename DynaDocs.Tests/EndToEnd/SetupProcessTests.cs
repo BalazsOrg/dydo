@@ -2,12 +2,6 @@ namespace DynaDocs.Tests.EndToEnd;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// Project setup through the built CLI, the way a user runs it: <c>dotnet dydo.dll</c> in a fresh
-/// folder, the answer read from the process exit code and streams (getting-started.md steps 1, 2
-/// and 8; dydo-commands-utilities.md Exit Codes). Its <see cref="EndToEndProject"/> gets a
-/// SHELL no profile detection knows.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class SetupProcessTests : IDisposable
 {

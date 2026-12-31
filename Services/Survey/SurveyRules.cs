@@ -3,11 +3,6 @@ namespace DynaDocs.Services.Survey;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>
-/// The survey's finding rules over one Project read. Closed means a <c>completed</c>, <c>canceled</c> or
-/// <c>duplicate</c> state; every other state type, backlog and triage included, is open. Of a ticket outside the
-/// Project, only the blockers in the Project are seen.
-/// </summary>
 internal static class SurveyRules
 {
     private static readonly HashSet<string> AutoOfferTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -44,7 +39,6 @@ internal static class SurveyRules
         return lines;
     }
 
-    // A ticket outside the Project may have blockers the survey does not see, so its reason says so.
     private static string UnblockedReason(bool inProject, IEnumerable<MapIssue> blockers) =>
         (inProject ? "every blocker is closed: " : "every blocker in the Project's graph is closed: ")
         + string.Join(", ", blockers.Select(blocker => blocker.Identifier).Distinct()

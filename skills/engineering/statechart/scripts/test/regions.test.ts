@@ -90,7 +90,6 @@ test("trap: DYD-5090, one state has one combination, however many regions the vi
   assert.equal(chart.match(/: v0$/gm)?.length, 4096);
 });
 
-// x and l both show a0 b0, only x holds the key, and only x can finish. The loop is m, b, c, l.
 function settles(...extra: Step[]) {
   const graph: Graph = { states: new Map(), steps: [] };
   for (const [id, a, b] of [

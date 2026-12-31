@@ -5,10 +5,6 @@ using System.Diagnostics;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 
-/// <summary>
-/// Derived classes must add [Collection("Integration")]: tests share process-global state
-/// and must run sequentially.
-/// </summary>
 public abstract class IntegrationTestBase : IDisposable
 {
     protected string TestDir { get; }
@@ -24,7 +20,6 @@ public abstract class IntegrationTestBase : IDisposable
     {
     }
 
-    /// <summary>Allocates <see cref="TestDir"/> in <paramref name="parent"/> instead of the process temp folder.</summary>
     protected IntegrationTestBase(string parent)
     {
         TestDir = Path.Combine(parent, "dydo-integration-test-" + Guid.NewGuid().ToString("N")[..8]);
@@ -35,7 +30,6 @@ public abstract class IntegrationTestBase : IDisposable
         _originalOut = Console.Out;
         _originalErr = Console.Error;
         _originalIn = Console.In;
-        // Clear env vars that leak into dispatch logic
         Environment.SetEnvironmentVariable("DYDO_WINDOW", null);
 
         Environment.CurrentDirectory = TestDir;
@@ -57,7 +51,6 @@ public abstract class IntegrationTestBase : IDisposable
             }
             catch
             {
-                // Ignore cleanup failures in tests
             }
         }
 
@@ -142,7 +135,6 @@ public abstract class IntegrationTestBase : IDisposable
         return File.ReadAllText(fullPath);
     }
 
-    /// <summary>The DynaDocs checkout the test assembly was built from.</summary>
     protected internal static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

@@ -11,11 +11,9 @@ import { WorkRows } from './WorkRows';
 
 interface IssueSummaryProps {
   node: MapNode;
-  /** The status colour as it reads on this card. */
   color: string;
 }
 
-/** The labels, Linear link, title, work, status and assignee every map card shows. */
 export function IssueSummary({ node, color }: IssueSummaryProps) {
   const { issue, pickable, inside, linearState } = node;
   return (
@@ -58,7 +56,6 @@ export function IssueSummary({ node, color }: IssueSummaryProps) {
   );
 }
 
-/** The identifier, opening the issue in Linear in a new tab without selecting the card. */
 export function LinearLink({ issue }: { issue: Issue }) {
   return (
     <a
@@ -75,7 +72,6 @@ export function LinearLink({ issue }: { issue: Issue }) {
   );
 }
 
-/** Opens the ticket's own map, as a click anywhere on its card does; a button, so the keyboard gets there too. */
 function PlateTitle({ issue }: { issue: Issue }) {
   const { openPlate } = useMapActions();
   return (

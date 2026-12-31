@@ -1,14 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// The off-limits tier through the shell: every file operation a command names is checked on its
-/// own, read included, and the patterns match there as they do for the file tools
-/// (dydo/understand/guard-system-bash.md part 5, guard-system-paths.md Off-limits, files-off-limits.md).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
 {
-    // {0} is the path. The off-limits row names .env.local, the twin an ordinary notes.txt.
     private static readonly string[] OperationsBashReads =
     [
         "cat {0}", "head -n 10 {0}", "tail {0}", "less {0}", "more {0}", "grep pattern {0}", "awk '{{print}}' {0}",
@@ -21,7 +15,6 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
         "echo \\>| rm {0}", "ls; cat {0}", "true && rm {0}", "false || tee {0}", "cat notes.md | tee {0}",
     ];
 
-    // An escaped > redirects nothing in PowerShell either, so the | after it still pipes into the command.
     private static readonly string[] OperationsPowerShellReads = ["echo `>| rm {0}"];
 
     private static readonly string[] OperationsEveryReading =
@@ -54,7 +47,6 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
         (await ShellCallAsync(tool, string.Format(template, "notes.txt"))).AssertPreToolUseAllowed();
     }
 
-    // The worker lane runs the same shell analysis (guard-system-hook.md: the tiers bind on every caller).
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md off-limits blocks every shell operation for every caller, a native sub-agent's call included; an ordinary path passes there too")]
     [InlineData("Bash", "cat config/secrets.json", "notes.md")]
@@ -70,9 +62,6 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
         (await ShellCallAsync(tool, command.Replace("config/secrets.json", ordinary), "wkr-1")).AssertPreToolUseAllowed();
     }
 
-    // Glob syntax as files-off-limits.md documents it: * within a segment, ** across segments, ? one
-    // character, any case on every platform, '..' resolved, and a quoted PowerShell path in either
-    // separator. An unquoted backslash path in PowerShell reaches no tier: DYD-2269, so no row pins it.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md off-limits patterns use glob syntax (**/ optional prefix, ** any path, * one segment, ? one character) and match case-insensitively on every platform, through a shell command as for the file tools")]
     [InlineData("Bash", "cat config/vault/keys.txt", "**/vault/**")]
@@ -105,7 +94,6 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
         else AssertOffLimits(result.AssertPreToolUseDenied(), pattern);
     }
 
-    // Claude Code hands absolute paths; the repo-relative pattern still matches one inside the project.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md off-limits patterns are repo-relative, so an absolute path inside the project that a shell command names matches them")]
     [InlineData("cat", "config/secrets.json", "**/secrets.json")]
@@ -122,8 +110,6 @@ public sealed class GuardShellOffLimitsTests : GuardShellFileCaseBase
         else AssertOffLimits(result.AssertPreToolUseDenied(), pattern);
     }
 
-    // The whitelist lifts the configured off-limits patterns for the paths it lists, and nothing else:
-    // never dydo/_system/** and never the protected tier, whatever it lists.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md the whitelist carves exceptions to the configured off-limits patterns, never to the hardcoded dydo/_system/**, and does not apply to the protected tier")]
     [InlineData("cat .env.example", "allow")]

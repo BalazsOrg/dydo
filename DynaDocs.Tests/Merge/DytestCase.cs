@@ -4,9 +4,6 @@ using System.Text.Json.Nodes;
 using DynaDocs.Services.Merge;
 using static MergeScenario;
 
-/// <summary>
-/// A PR on real commits whose project's DYTEST profile lists <see cref="Listed"/>, and a scripted <c>dytest</c>.
-/// </summary>
 public abstract class DytestCase : IDisposable
 {
     protected const string Listed = "Source/Widget.cs";
@@ -42,7 +39,6 @@ public abstract class DytestCase : IDisposable
 
     protected void OnTicket(params (string Path, string Text)[] files) => _m.CommitOn("ticket", "ticket work", files);
 
-    /// <summary>dytest answers like 0.2.0 for the tree and target it is asked about; a case changes the one thing it is about.</summary>
     private protected void Dytest(string status, Action<JsonObject>? change = null, int? exit = null) => _m.Scenario.Dytest = arguments =>
     {
         var answer = JsonNode.Parse($$"""

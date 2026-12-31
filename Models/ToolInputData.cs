@@ -17,15 +17,9 @@ public class ToolInputData
     [JsonPropertyName("new_string")]
     public string? NewString { get; set; }
 
-    /// <summary>
-    /// The shell command line. Codex may send it as an argv array instead, which reads as its words
-    /// joined into one POSIX line; <see cref="CommandArgv"/> keeps the array, and the guard reads a
-    /// shell envelope in it as that script.
-    /// </summary>
     [JsonIgnore]
     public string? Command { get; set; }
 
-    /// <summary>The command as Codex sent it when it sent an argv array, else null.</summary>
     [JsonIgnore]
     internal IReadOnlyList<string>? CommandArgv { get; private set; }
 

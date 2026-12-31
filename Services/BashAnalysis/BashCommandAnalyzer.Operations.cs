@@ -8,7 +8,6 @@ public partial class BashCommandAnalyzer
     private static readonly HashSet<string> ShellInterpreters =
         new(StringComparer.OrdinalIgnoreCase) { "bash", "sh", "zsh" };
 
-    // powerShell: the command runs in PowerShell, as a bash -c script never does.
     private void AnalyzeSubCommand(string command, BashAnalysisResult result, bool powerShell)
     {
         if (string.IsNullOrWhiteSpace(command))
@@ -32,7 +31,6 @@ public partial class BashCommandAnalyzer
         AnalyzeSedCommand(cmdName, tokens, result);
         AnalyzeAwkCommand(cmdName, tokens, result);
 
-        // Redirection operators apply to all commands
         AnalyzeRedirection(command, result, powerShell);
 
         if (AllCommands.TryGetValue(cmdName, out var opType))
@@ -47,11 +45,6 @@ public partial class BashCommandAnalyzer
     private static readonly HashSet<string> ContentReaders = new(StringComparer.OrdinalIgnoreCase)
         { "get-content", "gc", "cat", "type", "select-string" };
 
-    /// <summary>
-    /// The read a PowerShell assignment makes (<c>$p = Get-Content notes.md</c>, spaced or not): its
-    /// right side when that is a content reader, read on its own. Any other right side stays an unknown
-    /// <c>$</c> command, flagged as an uncertain write. No PowerShell evaluation beyond this.
-    /// </summary>
     private static string? ReadAssignmentSource(string command)
     {
         var assignment = VariableAssignmentRegex().Match(command);
@@ -128,10 +121,6 @@ public partial class BashCommandAnalyzer
         }
     }
 
-    /// <summary>
-    /// When the command name is a variable ($CMD) or substitution (`cmd`), the actual
-    /// command is unknown - flag path-like arguments as uncertain writes.
-    /// </summary>
     private static void AnalyzeUncertainCommand(string cmdName, List<string> tokens, BashAnalysisResult result)
     {
         if (!cmdName.StartsWith('$') && !cmdName.StartsWith('`'))
@@ -156,7 +145,6 @@ public partial class BashCommandAnalyzer
             var token = tokens[i];
             if (token == "-c")
                 return i;
-            // Combined flags: -xc, -exc, etc. - if starts with - (not --) and contains 'c'
             if (token.Length > 1 && token[0] == '-' && token[1] != '-' && token.Contains('c'))
                 return i;
         }
@@ -183,8 +171,6 @@ public partial class BashCommandAnalyzer
         }
     }
 
-    // The flags that name a copy's destination, per command. Without one, a copy writes its last
-    // path; robocopy its second (`robocopy <src> <dst> [files]`).
     private static readonly Dictionary<string, string[]> CopyTargetFlags = new(StringComparer.OrdinalIgnoreCase)
     {
         ["cp"] = ["-t", "--target-directory"],

@@ -5,19 +5,9 @@ using System.Text.Json.Nodes;
 using DynaDocs.Tests.Integration.GuardHook;
 using DynaDocs.Tests.Integration.Setup;
 
-/// <summary>
-/// <c>dydo code-check</c> and its compatibility alias <c>dydo gap-check</c> through the built CLI, the way a
-/// user runs them (dydo-commands-utilities.md, dydo code-check). The project's <c>testing.runner</c> is a
-/// stand-in shell script that records its working directory, its arguments and its process id, then exits
-/// as the case says. The process gets scratch homes, and its project sits under <see cref="FixtureRoot"/>.
-/// The stand-in is a POSIX script, so every row that starts it is <see cref="PosixFactAttribute"/>: Windows
-/// is not tested (Balazs, 16 Dec). The rows where no runner starts run on every platform.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class CodeCheckProcessTests : IDisposable
 {
-    // The project folder's name holds an apostrophe and spaces, beside sibling sentinels, so a runner
-    // that built a path into shell text would write beside the project (DYD-3413 B2).
     private const string ProjectName = "it's a b";
     private const string Canonical = "code-check";
     private const string Alias = "gap-check";
@@ -50,7 +40,7 @@ public sealed class CodeCheckProcessTests : IDisposable
     public void Dispose()
     {
         try { if (_caseDir != null) Directory.Delete(_caseDir, true); }
-        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        catch (IOException) { }
         _host.Dispose();
         GC.SuppressFinalize(this);
     }
@@ -61,8 +51,6 @@ public sealed class CodeCheckProcessTests : IDisposable
 
     private string ChildPid => Path.Combine(_projectDir, "child.pid");
 
-    /// <summary>The stand-in runner. It names only fixed relative files: the runner starts in the
-    /// configuration folder, and no path is ever written into its shell text.</summary>
     private void WriteRunner(int exitCode, bool hang = false)
     {
         var path = Path.Combine(_projectDir, "run.sh");
@@ -173,7 +161,6 @@ public sealed class CodeCheckProcessTests : IDisposable
     private const string Invalid = "dydo.json testing.runner is invalid in ";
     private const string CouldNotStart = "dydo.json testing.runner could not start ";
 
-    // Each row ends with how its message starts, after the command's name.
     public static TheoryData<string, string, string> BrokenConfigurations => new()
     {
         { "no dydo.json", "", "dydo.json testing.runner is required; no dydo.json was found from " },
@@ -196,7 +183,6 @@ public sealed class CodeCheckProcessTests : IDisposable
     [Trait("Job", "contract: dydo-commands-utilities.md dydo code-check, a configuration or startup failure exits 2 and starts no runner; DYD-1373 both spellings fail alike, each naming the command the caller typed, so scripted dydo gap-check output is unchanged")]
     public void CodeCheck_ConfigurationOrStartupFailure_ExitsTwoAndStartsNothing(string name, string config, string says)
     {
-        // A working runner sits where the malformed rows point, so only the refusal keeps it from starting.
         WriteRunner(0);
         if (config.Length > 0) File.WriteAllText(Path.Combine(_projectDir, "dydo.json"), config);
 
@@ -276,7 +262,6 @@ public sealed class CodeCheckProcessTests : IDisposable
             using (var signal = Process.Start(new ProcessStartInfo("kill") { ArgumentList = { "-INT", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }, UseShellExecute = false })!)
                 signal.WaitForExit();
             var exited = process.WaitForExit(60_000);
-            // Liveness is read before any stream is drained and before the cleanup below.
             var survivors = (Runner: Alive(runner.Value), Child: Alive(child.Value));
 
             Assert.True(exited, $"dydo {spelling} did not exit after the interrupt");
@@ -315,7 +300,6 @@ public sealed class CodeCheckProcessTests : IDisposable
     private static int ReadPid(string path) =>
         int.Parse(File.ReadAllText(path).Trim(), System.Globalization.CultureInfo.InvariantCulture);
 
-    /// <summary>Running and not a zombie; a process that ends while it is read is not alive.</summary>
     private static bool Alive(int pid)
     {
         try

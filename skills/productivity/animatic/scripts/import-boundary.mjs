@@ -1,13 +1,7 @@
-// Shared by the synchronous hooks and Node's older asynchronous ESM loader.
-// The latter runs in another realm, so it cannot use a mutable set of roots
-// populated by check. Derive the installation from each importing file.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// Both imports pass through the same loader realm, even on older Node.
-// Return the checked module's ESM cache key when the frame generator asks
-// for the package path. Resolving that alias again could select another file.
 const checker = new URL("./dependency-scope.mjs", import.meta.url).href;
 const renderer = new URL("./frames.mjs", import.meta.url).href;
 const shikiEntries = new Map();

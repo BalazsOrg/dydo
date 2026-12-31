@@ -3,10 +3,8 @@ import { EDGE_COLORS } from '../layout/toFlow';
 import { Chevron } from '../ui/Chevron';
 import { StageCount } from './StageCount';
 
-/** Kept for the next visit, like the theme. */
 const LEGEND_KEY = 'dydo-map-legend';
 
-/** Starts folded, as it lies over the map, and stays as the reader left it. */
 export function Legend() {
   const [open, setOpen] = useState(wasOpen);
   const keep = (next: boolean) => {
@@ -52,7 +50,6 @@ export function Legend() {
   );
 }
 
-/** Blocked storage throws on any access; it reads as folded. */
 function wasOpen(): boolean {
   try {
     return localStorage.getItem(LEGEND_KEY) === 'open';

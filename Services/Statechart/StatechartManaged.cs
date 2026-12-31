@@ -3,8 +3,6 @@ namespace DynaDocs.Services.Statechart;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-// Readiness keys on the lock entry, the verified content and the RID. Release and payload only record
-// the last verification, so an update that keeps the lock re-stamps instead of reinstalling.
 internal sealed class StatechartManaged(StatechartHome home, StatechartAssets assets, string rid, StatechartDownload[] downloads)
 {
     private readonly StatechartDownload[] _downloads = downloads;
@@ -54,8 +52,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
         return Combine(selected, Read());
     }
 
-    // An update that kept the lock: prove the selection with this payload, then re-stamp the stale components it ran.
-    // False when there are none, such as after waiting for another run's re-stamp or under an explicit override.
     public async Task<bool> RestampAsync(StatechartDependencies selected, string payload, CancellationToken token)
     {
         if (Exercised(Inspect(), selected).Length == 0) return false;
@@ -81,7 +77,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
     private static (string Name, string? Path)[] Components(StatechartDependencies dependencies) =>
         [("node", dependencies.Node), ("java", dependencies.Java), ("tlc", dependencies.Tlc), ("pele", dependencies.Renderer)];
 
-    // Stale components the selection runs from this store; a readiness proof says nothing about one an override replaced.
     private static string[] Exercised(StatechartManagedState state, StatechartDependencies selected)
     {
         var managed = Components(state.Dependencies);
@@ -115,7 +110,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
         return new(new(paths["node"], paths["java"], paths["tlc"], paths["pele"]), stale.ToArray(), damaged.ToArray());
     }
 
-    // The receipt and executable while the lock entry, RID and content still match the receipt; otherwise null.
     private (JsonObject Identity, string Executable)? Verified(StatechartDownload item, string directory)
     {
         try
@@ -154,7 +148,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
         return installed;
     }
 
-    // Moves a verified component into the store; a component that failed verification moves into the stage it is deleted with.
     private void Place(StatechartDownload item, string component, string stage, JsonObject readiness)
     {
         var now = DateTimeOffset.UtcNow.ToString("O");
@@ -192,7 +185,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
     private Task<FileStream> Lock(string parent, CancellationToken token) =>
         StatechartLock.AcquireAsync(Path.Combine(parent, rid + ".install.lock"), token);
 
-    // Runs under the install lock, so no other run for this RID still uses these stages or receipt files.
     private void SweepStages(string parent)
     {
         foreach (var stage in Directory.EnumerateDirectories(parent, ".install-" + rid + "-*"))
@@ -201,7 +193,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
             if ((File.GetAttributes(receipt) & FileAttributes.ReparsePoint) == 0) File.Delete(receipt);
     }
 
-    // The root appears with its marker in one rename, so no crash leaves a root that every later run refuses.
     private void CreateRoot(string stage)
     {
         var fresh = Path.Combine(stage, "store");
@@ -215,7 +206,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
         try { Directory.Delete(stage, recursive: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            // A file still in use keeps this stage until the next install sweeps it.
         }
     }
 
@@ -233,7 +223,6 @@ internal sealed class StatechartManaged(StatechartHome home, StatechartAssets as
         else if (name == "java" && rid.StartsWith("osx-", StringComparison.Ordinal)) relative = "Contents/Home/bin/java";
         var target = Path.Combine(top, relative);
         if (!File.Exists(target)) throw new IOException("Locked " + name + " archive has no expected executable: " + relative);
-        // Receipts record content hashes, not modes, so a runtime that lost its execute bit still matches one.
         if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(target) & UnixFileMode.UserExecute) == 0)
             throw new IOException("Managed " + name + " cannot execute: " + relative);
         return target;

@@ -5,14 +5,9 @@ using DynaDocs.Utils;
 
 internal static class DocsFolder
 {
-    /// <summary>The documentation root the dydo.json in <paramref name="projectRoot"/> names.</summary>
     internal static string RootOf(string projectRoot) =>
         Path.Combine(projectRoot, ConfigFileLocator.RootFolder(Structure(Path.Combine(projectRoot, ConfigFileLocator.FileName)).Root));
 
-    /// <summary>
-    /// The folder of the project's docs: the one dydo.json sets, or docs/ when it names none and the default cannot be used. Null
-    /// when there is none, also when the one it names cannot be used (<see cref="Problem"/>), so no command turns to another.
-    /// </summary>
     public static string? Find(string startPath)
     {
         if (ConfigFile(startPath) is { } config)
@@ -27,11 +22,9 @@ internal static class DocsFolder
         return structure.NamesRoot ? null : FindLegacy(project);
     }
 
-    /// <summary>The docs folder dydo.json names, when it is there and has no index.md yet.</summary>
     public static string? WithoutIndex(string startPath) =>
         ConfigFile(startPath) is { } config && Missing(config) == IndexOf(Root(config)) ? Root(config) : null;
 
-    /// <summary>Why the docs folder dydo.json names cannot be used, what follows (<paramref name="consequence"/>) and the cure, or null.</summary>
     public static string? Problem(string startPath, string consequence)
     {
         if (ConfigFile(startPath) is not { } config || Missing(config) is not { } missing)
@@ -44,8 +37,6 @@ internal static class DocsFolder
                 + "Add the file, for example with 'dydo index', and run this again.";
     }
 
-    // What is not there: the folder dydo.json names, or its index.md. Only a folder it names can be missing: a project that names
-    // none may keep its docs in docs/ and have a dydo/ for dydo's own state.
     private static string? Missing(string config)
     {
         if (!Structure(config).NamesRoot)

@@ -2,7 +2,6 @@ import { ControlButton, Controls, useReactFlow, useStore } from '@xyflow/react';
 
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
-/** React Flow's own zoom buttons, less the browser tooltips they come with. */
 export function MapControls() {
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const furthestIn = useStore(({ transform, maxZoom }) => transform[2] >= maxZoom);

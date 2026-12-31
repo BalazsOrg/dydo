@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.EndToEnd;
 using System.Diagnostics;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// <c>dydo mode set</c> through the built CLI when the write itself fails, as on a full disk. The child
-/// runs under a zero file-size limit with SIGXFSZ ignored: files still open, are created and truncate,
-/// and the first byte written to one fails with EFBIG. HOME and XDG_DATA_HOME are scratch, so the store
-/// is too. The limit is POSIX; Windows promises no more here than File.Move's documented replacement.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class ModeStoreFailedWriteProcessTests(EndToEndFixture fixture) : IDisposable
 {
@@ -25,11 +19,10 @@ public sealed class ModeStoreFailedWriteProcessTests(EndToEndFixture fixture) : 
     public void Set_WhoseWriteFails_KeepsThePreviousValue()
     {
         if (OperatingSystem.IsWindows())
-            return; // no file-size limit to fail the write with
+            return;
         Assert.Equal((0, "overnight: on\n", ""), Run("", "set", "overnight", "on"));
         var before = File.ReadAllBytes(Store);
 
-        // .NET maps its own code through a sized file unless W^X is off, and could not start under the limit.
         var (code, stdout, stderr) = Run("trap '' XFSZ; ulimit -c 0; ulimit -f 0; export DOTNET_EnableWriteXorExecute=0; ", "set", "overnight", "off");
 
         Assert.True(before.AsSpan().SequenceEqual(File.ReadAllBytes(Store)),

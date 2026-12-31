@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Integration;
 
 using DynaDocs.Services;
 
-/// <summary>
-/// Makes <c>tree</c> a git repository whose files are committed on <c>feature</c> and pushed with
-/// <c>-u</c> to a bare origin at <c>origin</c>: the clean, pushed state a PR is opened from.
-/// </summary>
 internal static class PushedRepository
 {
     public static void Create(string tree, string origin)
@@ -23,11 +19,6 @@ internal static class PushedRepository
         Git(tree, "push", "-u", "origin", "feature");
     }
 
-    /// <summary>
-    /// Gives <c>tree</c> a merge target holding everything committed so far, <c>origin/target</c>, as
-    /// its <c>origin/HEAD</c>, the default pr-ready's token-limit gate compares against. A branch of its
-    /// own, so <c>feature</c> stays an ordinary branch to the guard.
-    /// </summary>
     public static void AddTarget(string tree)
     {
         Git(tree, "update-ref", "refs/remotes/origin/target", "HEAD");

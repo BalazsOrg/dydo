@@ -5,11 +5,6 @@ using System.Text.Json.Nodes;
 using DynaDocs.Models;
 using DynaDocs.Serialization;
 
-/// <summary>
-/// The Claude Code guard hook <c>dydo init claude</c> commits to <c>.claude/settings.json</c>, and the
-/// check that a project still runs it (DYD-501). Init and validation share these strings, so the check
-/// accepts exactly what init writes.
-/// </summary>
 public static class ClaudeGuardWiring
 {
     /// <summary>The <c>--host</c> value in the Claude Code hook command dydo init writes.</summary>
@@ -19,7 +14,6 @@ public static class ClaudeGuardWiring
 
     private const string SettingsPath = ".claude/settings.json";
 
-    // A repeated key parses lazily and throws on first read, so it is refused here as invalid JSON.
     private static readonly JsonDocumentOptions NoDuplicateKeys = new() { AllowDuplicateProperties = false };
 
     /// <summary>
@@ -45,14 +39,12 @@ public static class ClaudeGuardWiring
         {
             return Inspect(JsonNode.Parse(stored.Text.TrimStart('\uFEFF'), documentOptions: NoDuplicateKeys));
         }
-        // A lone surrogate escape parses, then throws InvalidOperationException once its string is read.
         catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             return UnguardedUntilFixed("the file is not valid JSON");
         }
     }
 
-    // init --join reads a present hooks as an object and its PreToolUse as an array, and fails on any other shape.
     private static ValidationIssue? Inspect(JsonNode? root)
     {
         if (root is not JsonObject settings)
@@ -79,7 +71,6 @@ public static class ClaudeGuardWiring
     private static ValidationIssue Unguarded(string reason) =>
         Warning($"{reason}. Run 'dydo init claude --join'.");
 
-    // init --join refuses a file it cannot parse, or whose hooks it cannot read, rather than repair it.
     private static ValidationIssue UnguardedUntilFixed(string reason) =>
         Warning($"{reason}. Fix the JSON, then run 'dydo init claude --join'.");
 

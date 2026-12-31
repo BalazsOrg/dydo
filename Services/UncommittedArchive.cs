@@ -6,15 +6,6 @@ using System.Text.RegularExpressions;
 using DynaDocs.Models;
 using DynaDocs.Serialization;
 
-/// <summary>
-/// The archive's subfolder for uncommitted work, <c>safe-delete-archive/.uncommitted/</c>, which
-/// <c>dydo archive clean</c> fills: one <c>&lt;UTC timestamp&gt;-&lt;branch&gt;</c> folder per worktree with
-/// <c>tracked.patch</c>, <c>staged.patch</c>, <c>working/</c>, <c>untracked/</c>, <c>evidence/</c>, <c>ignored/</c> and
-/// <c>manifest.json</c>. A ref <c>refs/dydo-archive/&lt;id&gt;</c> keeps the entry's commits from git's garbage collection.
-/// The entries the former <c>dydo clean</c> left in <c>dydo/clean-archive/</c> are listed, restored and pruned
-/// where they are; nothing new is written there and nothing is moved.
-/// When a folder on the way is a link, the archive is not used at all, so retention never reaches outside the git directory.
-/// </summary>
 internal sealed partial class UncommittedArchive(string gitCommonDirectory, long capBytes, Action<string> checkpoint)
 {
     public static readonly TimeSpan Retention = TimeSpan.FromDays(90);
@@ -27,10 +18,8 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     public bool Exists => Directory.Exists(_root) || Directory.Exists(_former);
 
-    /// <summary>A fresh entry path for <paramref name="label"/>; nothing is created.</summary>
     public string NewEntryPath(string label, DateTime utcNow)
     {
-        // The name is also a ref name, where git refuses "..", a trailing "." and a trailing ".lock".
         var safe = UnsafeNameCharacters().Replace(label, "-").Replace("..", "-", StringComparison.Ordinal).Replace(".lock", "-lock", StringComparison.Ordinal).TrimEnd('.');
         var name = utcNow.ToString(StampFormat, CultureInfo.InvariantCulture) + "-" + safe;
         var path = Path.Combine(_root, name);
@@ -39,10 +28,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         return path;
     }
 
-    /// <summary>
-    /// Copies the work beside its final place, proves the copy from the bytes on disk, and only then gives it
-    /// the entry's name. A failed write leaves no entry and removes what it wrote.
-    /// </summary>
     public void Write(string entry, WorktreeWork work, DateTime utcNow)
     {
         var (tree, snapshot, plan) = (work.Tree, work.Snapshot, work.Plan);
@@ -101,7 +86,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         }
     }
 
-    /// <summary>The one entry <paramref name="id"/> names, in either folder, or null.</summary>
     public string? Find(string id)
     {
         if (!EntryName().IsMatch(id))
@@ -113,10 +97,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             : found.SingleOrDefault();
     }
 
-    /// <summary>
-    /// The entry's manifest and the trees its patches make, after checking every copied file against the manifest.
-    /// Throws, naming the damage, when the entry cannot rebuild what it says it holds.
-    /// </summary>
     public static UncommittedSnapshot Prove(string entry, string directory, UncommittedManifest manifest)
     {
         SafeDeleteStore.CheckContainer(entry);
@@ -127,7 +107,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
                 throw new InvalidDataException($"Archived file is missing or damaged: {file.Kind}/{file.Path}");
         }
 
-        // A newer entry names its trees, which only its patches make. It has no patch when Git sees no change in its files.
         if (manifest.WorkingTree == null && manifest.Files!.Any(file => file.Kind == "tracked") && !File.Exists(TrackedPatch(entry)) && !File.Exists(StagedPatch(entry)))
             throw new InvalidDataException("Archived patch is missing");
         var trees = UncommittedSnapshot.Of(directory, manifest.Head!, entry, manifest);
@@ -140,7 +119,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     public static UncommittedManifest Read(string entry)
     {
         var manifest = JsonSerializer.Deserialize(File.ReadAllBytes(Path.Combine(entry, "manifest.json")), SafeDeleteJsonContext.Default.UncommittedManifest);
-        // Links came later than the first entries; every other field was always written.
         if (manifest is not { Worktree.Length: > 0, Head.Length: 40 or 64, Files: not null } || !manifest.Head.All(char.IsAsciiHexDigit)
             || manifest.Files.Any(file => file is not { Path.Length: > 0, Kind: "tracked" or "untracked" or "evidence" or "ignored" })
             || manifest.Commits?.Any(commit => commit == null || commit.Length != manifest.Head.Length || !commit.All(char.IsAsciiHexDigit)) == true
@@ -149,7 +127,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         return manifest;
     }
 
-    /// <summary>Where the entry keeps a file's bytes: a tracked file's in <c>working/</c>, any other's in its kind's folder.</summary>
     public static string CopyOf(string entry, UncommittedFile file) =>
         LinkSafeDelete.Extended(SafeDeletePaths.Child(Path.Combine(entry, FolderOf(file.Kind)), file.Path));
 
@@ -159,9 +136,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
 
     public static string StagedPatch(string entry) => Path.Combine(entry, "staged.patch");
 
-    /// <summary>
-    /// Removes the entries past their retention and returns each with why. Throws, pruning nothing, when the archive sits behind a link.
-    /// </summary>
     public List<string> Prune(DateTime utcNow, bool dryRun)
     {
         if (!dryRun)
@@ -169,7 +143,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         return [.. Entries().Where(entry => utcNow - entry.Stamp > Retention).ToList().Select(entry => Remove(entry.Path, "older than 90 days", dryRun))];
     }
 
-    // The former dydo clean did not keep an entry's commit, so a garbage collection could take it before the entry expired.
     private void KeepFormerCommits()
     {
         foreach (var entry in Entries().Select(entry => entry.Path).Where(path => Path.GetDirectoryName(path) == _former))
@@ -180,7 +153,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         }
     }
 
-    /// <summary>Prints every entry, newest first, with what it holds and when it expires; returns how many there are and how many cannot be read.</summary>
     public (int Entries, int Damaged) List(TextWriter output)
     {
         var entries = Entries().Reverse().ToList();
@@ -192,7 +164,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         return (entries.Count + stopped.Length, entries.Count(entry => TryRead(entry.Path) == null));
     }
 
-    // Every folder from the git directory down to an entry is real, so what is enumerated is inside it.
     private void ThrowIfLinked()
     {
         foreach (var folder in new[] { Path.GetDirectoryName(_former)!, _former, Path.GetDirectoryName(_root)!, _root })
@@ -217,7 +188,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
             .ThenBy(entry => entry.Path, StringComparer.Ordinal);
     }
 
-    // The ref goes last: a run stopped in between leaves a spare ref, never an entry without its HEAD.
     private string Remove(string path, string reason, bool dryRun)
     {
         var name = Path.GetFileName(path);
@@ -250,7 +220,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // It keeps its .incomplete- name, so it never passes for an entry; the worktree still holds the work.
         }
     }
 
@@ -278,7 +247,6 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
     private static bool HasOwnBytes(string worktree, string path) =>
         File.Exists(LinkSafeDelete.Extended(Path.Combine(worktree, path))) && ArchivePlan.LinkOnPath(worktree, path) == null;
 
-    // One commit that has all of them as parents, so one ref keeps them; HEAD itself when there is no other.
     private string Keeper(string head, IReadOnlyList<string> commits)
     {
         var others = commits.Where(commit => commit != head).ToList();
@@ -302,16 +270,11 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         return new UncommittedFile(relativePath, kind, new FileInfo(destination).Length, SafeDeletePaths.Hash(source));
     }
 
-    /// <summary>About how many bytes archiving <paramref name="plan"/> takes: its files, without the patches.</summary>
     public static long SizeOf(string worktree, ArchivePlan plan) => Sizes(worktree, plan).Sum(file => file.Bytes);
 
     private static List<(string Path, long Bytes)> Sizes(string worktree, ArchivePlan plan) =>
         [.. new[] { plan.Tracked, plan.Untracked, plan.Evidence, plan.Ignored }.SelectMany(paths => paths).Select(path => (path, SizeOf(Path.Combine(worktree, path))))];
 
-    /// <summary>
-    /// Why the archive has no room for <paramref name="plan"/>, with what is large and the ways on, or null.
-    /// <paramref name="planned"/> is what a dry run would have added. An entry never goes to make room: it may be the only copy.
-    /// </summary>
     public string? NoRoomFor(string worktree, ArchivePlan plan, long planned, DateTime utcNow)
     {
         var sizes = Sizes(worktree, plan);

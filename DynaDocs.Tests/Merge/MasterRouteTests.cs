@@ -7,10 +7,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// <c>dydo merge</c> into master without the user's click (4.0.0 spec R26, R29, N6): the evidence it needs, the
-/// second look right before landing, and what it says it did not check.
-/// </summary>
 [Collection("Integration")]
 public sealed class MasterRouteTests : MasterMerge
 {
@@ -101,7 +97,6 @@ public sealed class MasterRouteTests : MasterMerge
         AssertRefused($"refused: the PASS for {_m.Head[..12]} names no base by its full SHA");
     }
 
-    // The head's CI ran on the head's own tree. That is the tree master gets only while the head holds master's tip.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("gates are green on the combined tree with current master only when the head holds it; a clean sync keeps the PASS")]
     [Trait("Job", "contract: 4.0.0 spec R26, R29 (gates are green on the combined tree with current master only when the head holds it; a clean sync keeps the PASS)")]
@@ -171,7 +166,6 @@ public sealed class MasterRouteTests : MasterMerge
         Assert.Empty(_m.GitHub.Writes);
     }
 
-    // A person's click, or a merge by hand, is not this command's landing.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge, a SHA already in the base first (a rerun after the landing is already integrated, exit 0; a merge the command did not make is exit 2)")]
@@ -213,7 +207,6 @@ public sealed class MasterRouteTests : MasterMerge
         Assert.Contains(walkthrough, AssertLands());
     }
 
-    // The steps' usual last push would land the restore on the feature branch without a PR or a review.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landing reverted on master is refused, and its steps push to a branch of their own, never to the feature branch")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a landing reverted on master is refused, and its steps push to a branch of their own, never to the feature branch)")]
@@ -239,7 +232,6 @@ public sealed class MasterRouteTests : MasterMerge
         Assert.Equal(("ticket", "repair"), (_m.Run("show", "ticket:ticket.txt"), _m.Run("show", "ticket:repair.txt")));
     }
 
-    // What lands is the head against master's tip; what was reviewed is the commit against the base its PASS names.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the review saw all that lands"), Trap("a sync that drops master's work, passed against an older base, took that work off master")]
     [Trait("Job", "contract: 4.0.0 spec R26 (the review saw all that lands); trap: DYD-4036 a sync that drops master's work, passed against an older base, took that work off master")]
@@ -268,7 +260,6 @@ public sealed class MasterRouteTests : MasterMerge
         AssertLands();
     }
 
-    // Of two merge bases git shows a reviewer one, and it may be the one that never held what the commit dropped.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a commit with two merge bases dropped master's work, and a merge-base diff against the named base hid it")]
     [Trait("Job", "trap: DYD-4061 a commit with two merge bases dropped master's work, and a merge-base diff against the named base hid it")]
@@ -332,7 +323,6 @@ public sealed class MasterRouteTests : MasterMerge
             AssertRefused($"refused: checks on {_m.Head[..12]} are not green: gate from app 15368 missing");
     }
 
-    // origin/HEAD is set in every ordinary clone.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the route is open where the local origin/HEAD names the default branch")]
     [Trait("Job", "contract: dydo-merge-into-master (the route is open where the local origin/HEAD names the default branch)")]

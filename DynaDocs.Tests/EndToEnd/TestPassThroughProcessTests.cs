@@ -3,17 +3,10 @@ namespace DynaDocs.Tests.EndToEnd;
 using System.Diagnostics;
 using Dytest.TestTags;
 
-/// <summary>
-/// <c>dydo test</c>, <c>dydo test gate</c> and <c>dydo test dashboard</c> through the built CLI, against a
-/// stand-in <c>dytest</c> on PATH: the caller's arguments, stdout, stderr and exit code reach the
-/// caller unchanged, and with no <c>dytest</c> on PATH each prints one line and exits non-zero.
-/// The pass-through inherits the console, so only a child process can observe it. Linux only (DYD-3245).
-/// </summary>
 [Collection("EndToEnd")]
 [Trait("Job", "contract: DYD-3245 dydo test pass-through to dytest; dydo-commands-utilities.md dydo test")]
 public sealed class TestPassThroughProcessTests : IDisposable
 {
-    // Echoes its arguments one per line, writes one stderr line, and exits with STUB_EXIT.
     private const string StandIn = """
         #!/bin/sh
         printf 'arg:%s\n' "$@"
@@ -34,7 +27,7 @@ public sealed class TestPassThroughProcessTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(_root, true); }
-        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        catch (IOException) { }
         GC.SuppressFinalize(this);
     }
 
@@ -75,12 +68,9 @@ public sealed class TestPassThroughProcessTests : IDisposable
         Assert.True(lines.Length == 1, $"expected one stderr line, got:\n{stderr}");
         Assert.Contains("DYTEST is not installed", lines[0]);
         Assert.Contains("github.com/BalazsOrg/dytest", lines[0]);
-        // The pin is the full tag URL, installed with pipx --force (DYD-3494), never a branch.
         Assert.Contains("pipx install --force 'git+https://github.com/BalazsOrg/dytest.git@v0.2.0'", lines[0]);
     }
 
-    // PATH holds only the case's folder, so the stand-in is the only dytest dydo can find; dotnet
-    // itself is started by its full path.
     private (int Code, string Stdout, string Stderr) Run(string pathFolder, string[] arguments)
     {
         var start = new ProcessStartInfo(DotnetHost())

@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// The default branch stays, whatever tells which one it is (dydo-commands-worktrees.md, dydo archive; DYD-3951 blocker 1).
-/// It is merged into itself on origin, so the merged check alone would let it go. The main checkout stands on another
-/// branch in every row.
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanDefaultBranchTests : IDisposable
 {
@@ -66,7 +61,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Assert.True(_case.HasBranch(name));
     }
 
-    // trunk is merged into origin's master, so only the other remote's answer keeps it.
     [Theory]
     [InlineData("its HEAD here is unset", "it is the default branch of upstream")]
     [InlineData("its HEAD here is out of date", "it is the default branch of upstream")]
@@ -80,7 +74,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [Trait("Job", "trap: DYD-4013 and DYD-4044, dydo archive clean deleted the default branch of another remote than origin, which archive worktree refuses")]
     public void AnotherRemotesDefault_IsKept(string state, string? reason)
     {
-        // The name comes back in git's error, where it must not reorder the line.
         var upstream = Path.Combine(_case.Root, "up\u202estream.git");
         Git(_case.Root, "clone", "-q", "--bare", _case.Origin, upstream);
         Git(_case.Main, "remote", "add", "upstream", upstream);
@@ -114,7 +107,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Assert.DoesNotContain('\u202e', dry.Stdout + real.Stdout);
     }
 
-    // The fetch that proves the merge succeeds, and every question fails, with origin/HEAD here out of date.
     [Fact]
     [Trait("Job", "trap: DYD-4044, dydo archive clean deleted origin's default when origin answered the fetch only, because an old origin/HEAD stood in for its answer")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -140,10 +132,8 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [Trait("Job", "trap: DYD-4043 and DYD-4104, a setting such as remote.a-fork.prune in the user's config lists a remote everywhere; asked in vain, it kept every branch, and every worktree with a submodule")]
     public void ARemoteWithoutAnAddress_IsNotAsked()
     {
-        // dydo drops GIT_CONFIG_GLOBAL for some of its calls, so the setting is in both places git may read.
         foreach (var config in new[] { _case.Machine.GlobalConfig, Path.Combine(_case.Machine.Home, ".gitconfig") })
             File.AppendAllText(config, "[remote \"a-fork\"]\n\tprune = true\n");
-        // It sorts before origin, so it would be asked first.
         Assert.StartsWith("a-fork", Git(_case.Main, "remote").Text);
         var plain = _case.AddWorktree("plain");
         var holder = _case.AddWorktree("holder");
@@ -151,7 +141,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Git(submodule, "switch", "-q", "-c", "topic");
         CommitFile(submodule, "topic.txt", "pushed\n");
         Git(submodule, "push", "-q", "origin", "topic");
-        // Copies left behind by a remote of that name, once taken out of the config by hand, do not bring it back.
         Git(_case.Main, "update-ref", "refs/remotes/a-fork/plain", "plain");
         Git(submodule, "update-ref", "refs/remotes/a-fork/topic", "topic");
 
@@ -162,7 +151,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Assert.False(Directory.Exists(holder));
     }
 
-    // Nothing says which branch is the default until a real run's fetch makes Git set origin/HEAD, so both must go by what was here before.
     [Fact]
     [Trait("Job", "trap: DYD-4013, a dry run kept a branch named main and the real run deleted it, because its fetch had set origin/HEAD")]
     public void ADryRunAndARealOne_KeepTheSameBranch()
@@ -192,7 +180,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
         Assert.True(_case.HasBranch("feature"));
     }
 
-    // A bare repository's HEAD is its default. Nothing else here says so, and a main branch stands beside it.
     [Theory]
     [InlineData("branch")]
     [InlineData("worktree")]
@@ -200,7 +187,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
     [Trait("Job", "trap: DYD-3951 blocker 1, the branch a bare repository's HEAD names was archived and deleted, which left the HEAD naming nothing")]
     public void ABareRepositorysHead_IsNotDeleted(string subcommand)
     {
-        // The quote must not end the one in the advice.
         var bare = Path.Combine(_case.Root, "o'brien.git");
         Git(_case.Root, "clone", "-q", "--bare", _case.Origin, bare);
         Git(bare, "branch", "develop", "master");
@@ -209,7 +195,6 @@ public sealed class CleanDefaultBranchTests : IDisposable
         var tree = Path.Combine(_case.Root, "on-develop");
         if (subcommand == "clean")
         {
-            // Merged into origin's default, so only the rule keeps it.
             Git(bare, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
         }
         else

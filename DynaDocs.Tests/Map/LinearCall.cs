@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Map;
 
-/// <summary>One GraphQL request <see cref="FakeLinear"/> received.</summary>
 internal sealed record LinearCall(
     string Operation,
     string Query,

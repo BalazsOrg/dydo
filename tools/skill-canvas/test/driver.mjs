@@ -1,5 +1,3 @@
-// What the check does to the page: real mouse input through Input.dispatchMouseEvent, reads of
-// page state through Runtime.evaluate, and screenshots.
 import {writeFileSync} from 'node:fs';
 
 export function driver(page){
@@ -31,7 +29,6 @@ export function driver(page){
     await release(releaseAt.x, releaseAt.y);
   }
   async function click(p){ await hover(p.x, p.y); await press(p.x, p.y); await release(p.x, p.y); }
-  // A wheel turn at x, y, which zooms the canvas anywhere but over prose that scrolls.
   const zoomWheel = (x, y, deltaY) => page.send('Input.dispatchMouseEvent', {type: 'mouseWheel', x, y, deltaX: 0, deltaY});
   async function dblclick(p){
     await hover(p.x, p.y);
@@ -43,22 +40,17 @@ export function driver(page){
 
   const KEYS = {Enter: {code: 'Enter', windowsVirtualKeyCode: 13, text: '\r'}, ' ': {code: 'Space', windowsVirtualKeyCode: 32, text: ' '},
     Tab: {code: 'Tab', windowsVirtualKeyCode: 9}, f: {code: 'KeyF', windowsVirtualKeyCode: 70, text: 'f'}};
-  // modifiers as CDP counts them: 8 holds Shift.
   async function key(k, modifiers = 0){
     await page.send('Input.dispatchKeyEvent', {type: 'keyDown', key: k, modifiers, ...KEYS[k]});
     await page.send('Input.dispatchKeyEvent', {type: 'keyUp', key: k, modifiers, code: KEYS[k].code, windowsVirtualKeyCode: KEYS[k].windowsVirtualKeyCode});
   }
 
-  // Page-side probes. They run in the page, so they may only use what a page defines.
   const transform = () => ev(`document.querySelector('#world').style.transform`);
   const selection = () => ev(`getSelection().toString()`);
-  // The pan's state as the page holds it: the grabbing cursor, a live gesture, the pointer capture.
   const dragState = () => ev(`(() => { const vp = document.querySelector('#vp');
     return {drag: vp.classList.contains('drag'), gesture: gesture !== null, capture: vp.hasPointerCapture(1)}; })()`);
-  // The library data exactly as embedded in the page, before any of the page's code touched it.
   const data = () => ev(`JSON.parse(document.getElementById('data').textContent)`);
 
-  // A point of bare canvas: the topmost element there is the canvas itself, not a box or a panel.
   const emptyPoint = () => fn(() => {
     const vp = document.querySelector('#vp');
     for(let y = 200; y < 900; y += 13) for(let x = 520; x < 1000; x += 17){
@@ -68,8 +60,6 @@ export function driver(page){
     return null;
   });
 
-  // Centre of the first element matching selector that a reader can see (__seen) and that is
-  // actually on top where it is drawn.
   const visible = (selector, within) => fn((selector, within) => {
     for(const el of document.querySelectorAll(selector)){
       const r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + Math.min(r.height / 2, 12);
@@ -81,8 +71,6 @@ export function driver(page){
     return null;
   }, selector, within || null);
 
-  // Draws box id with its middle at the canvas's, at scale k (default: as it is), by setting the
-  // view directly: where a claim needs a box to start, not something the page does.
   const show = (id, k = null) => fn((id, k) => {
     const n = cur.byId[id], c = document.querySelector('#vp').getBoundingClientRect();
     if(k) view.k = k;
@@ -91,8 +79,6 @@ export function driver(page){
     applyView();
   }, id, k);
 
-  // Brings the most referenced collapsed box with a description to the middle of the screen at 1:1
-  // and returns a selector for it.
   async function centreBox(){
     const id = await fn(() => [...document.querySelectorAll('#world .n:not(.ex)')].filter(n => n.querySelector('.d'))
       .map(n => cur.byId[n.dataset.id]).sort((a, b) => b.inc.length - a.inc.length)[0].id);

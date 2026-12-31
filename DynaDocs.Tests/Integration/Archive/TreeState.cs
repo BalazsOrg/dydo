@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text;
 using DynaDocs.Services;
 
-/// <summary>
-/// A worktree as a user would compare it before and after a round trip: every entry outside
-/// <c>.git</c> with its kind, Unix mode and bytes or link text (empty folders included), and what
-/// git reports of it: HEAD, the branch, status with ignored and untracked files, and the staged and
-/// unstaged diffs.
-/// </summary>
 internal static class TreeState
 {
     public static string Of(string tree)
@@ -56,7 +50,6 @@ internal static class TreeState
             return "folder";
         if (OperatingSystem.IsWindows())
             return "file " + Convert.ToBase64String(File.ReadAllBytes(entry.FullName));
-        // Only a regular file is opened; its link count shows a hard link coming or going.
         var (type, links) = NativeFiles.Stat(entry.FullName);
         return type == 0x8000
             ? $"file links={links} " + Convert.ToBase64String(File.ReadAllBytes(entry.FullName))

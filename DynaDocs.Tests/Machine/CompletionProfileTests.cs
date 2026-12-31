@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Machine;
 using System.Text;
 using DynaDocs.Services;
 
-/// <summary>
-/// The completion line <c>dydo init</c> and <c>dydo init --join</c> append to the shell profile they
-/// detect, observed as the profile's bytes in a scratch <c>HOME</c>. The PowerShell profile is found
-/// only on Windows, in the real Documents folder, which no case may write; its rows hand the
-/// installer a scratch profile instead, the one seam this area uses.
-/// </summary>
 [Collection("Integration")]
 public sealed class CompletionProfileTests : IDisposable
 {
@@ -39,7 +33,7 @@ public sealed class CompletionProfileTests : IDisposable
         if (existing != null)
             File.WriteAllBytes(path, original);
         if (by == "--join")
-            Expect("init", "none"); // no shell detected yet, so only the join can write the line
+            Expect("init", "none");
         _machine.Set("SHELL", shell);
 
         Expect(by == "--join" ? new[] { "init", "none", "--join" } : new[] { "init", "none" });
@@ -81,7 +75,7 @@ public sealed class CompletionProfileTests : IDisposable
     public void Init_WithNoShellItDetects_WritesNoProfile(string? shell)
     {
         if (OperatingSystem.IsWindows() && shell == null)
-            return; // an unset SHELL is PowerShell on Windows, whose profile is the real Documents folder
+            return;
         _machine.Set("SHELL", shell);
 
         Expect("init", "none");

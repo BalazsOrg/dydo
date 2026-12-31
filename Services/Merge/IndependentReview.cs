@@ -2,43 +2,23 @@ namespace DynaDocs.Services.Merge;
 
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// The reviewer verdicts in a PR body's <c>## Independent review</c> section, where doctrine puts them
-/// verbatim, and in a Review ticket's comments. A PASS is read strictly: a line starting <c>PASS</c>, a hyphen, en dash
-/// or em dash, then <c>rubric/type:</c>, fenced, set as code or neither. Of the fields after the rubric only <c>candidate</c>,
-/// <c>base</c> and <c>review</c> are read, with an optional colon; any may be missing. The SHAs may be
-/// backticked. Every field counts, so a line can contradict itself. A review field is a ticket key or a link to the ticket.
-/// A FAIL is read coarsely, since one overlooked lands a rejected commit and one too many costs a fresh Review (DYD-4673): a line that
-/// opens with the word, behind any markup, rejects every commit it names, and so does a Review comment whose first line holds it.
-/// </summary>
 internal static partial class IndependentReview
 {
-    /// <summary>The line a writer puts in the section to open a PR before its review.</summary>
     public const string PendingLine = "Pending independent review.";
 
     public static bool HasSection(string body) => SectionRegex().IsMatch(body);
 
-    /// <summary>The body less every verdict line's review fields, whose keys name Reviews and not the PR's ticket.</summary>
     public static string WithoutReviewFields(string body) => VerdictRegex().Replace(body, line => ReviewRegex().Replace(line.Value, ""));
 
-    /// <summary>The PASS lines of the body's first review section, and the FAIL lines of every one.</summary>
     public static List<ReviewVerdict> Parse(string body)
     {
         var sections = SectionRegex().Matches(body).Select(section => section.Groups["section"].Value).ToList();
         return [.. sections.Take(1).SelectMany(Passes), .. sections.SelectMany(Fails)];
     }
 
-    /// <summary>The verdicts in a Review ticket's comment. A PASS line is read for no FAIL.</summary>
     public static List<ReviewVerdict> OfComment(string comment) =>
         [.. Passes(comment), .. Fails(VerdictRegex().Replace(comment.TrimStart(), line => line.Groups["verdict"].Value == "PASS" ? "" : line.Value))];
 
-    /// <summary>
-    /// Why <paramref name="body"/> is not one whose review is still pending, or null when it is. Lines are
-    /// compared as text, never as rendered Markdown: one section, ending the body, holding
-    /// <see cref="PendingLine"/>, the template's closing tag and at most a tool's attribution line. A
-    /// <c>rubric/type:</c> anywhere, which every verdict <see cref="Parse"/> reads must hold, is refused,
-    /// so no pending body can also be a reviewed one.
-    /// </summary>
     public static string? PendingProblem(string body)
     {
         if (body.Contains("rubric/type:", StringComparison.OrdinalIgnoreCase))
@@ -61,7 +41,6 @@ internal static partial class IndependentReview
                     + "each on its own line; only a '🤖 Generated with' line may follow";
     }
 
-    // A PASS that names two commits or two bases, whatever the case of the field's name, contradicts itself and counts for no commit.
     private static IEnumerable<ReviewVerdict> Passes(string text) =>
         VerdictRegex().Matches(text).Where(line => line.Groups["verdict"].Value == "PASS").Select(line =>
         {
@@ -76,8 +55,6 @@ internal static partial class IndependentReview
 
     private static List<string> Shas(MatchCollection fields) => [.. fields.Select(field => field.Groups["sha"].Value.ToLowerInvariant()).Distinct()];
 
-    // Each field is one of the exact forms people write: a key, a Linear link, or a Markdown link of either, in any case. Any other
-    // text, or two tickets in one link, makes the whole line unclear rather than being searched for a key.
     private static List<string>? Tickets(MatchCollection fields)
     {
         var named = fields.Select(field => TicketRegex().Match(field.Groups["review"].Value).Groups["key"].Captures
@@ -87,12 +64,10 @@ internal static partial class IndependentReview
         return named.All(keys => keys.Count == 1) ? [.. named.SelectMany(keys => keys).Distinct()] : [];
     }
 
-    // The section runs to the next level-one or level-two heading, as dydo pr-ready reads it.
     [GeneratedRegex(@"^##[ \t]+Independent review[ \t]*\r?$(?<section>[\s\S]*?)(?=^#{1,2}[ \t]|\z)",
         RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex SectionRegex();
 
-    // All of a comment whose first line holds the word, else each line that opens with it. A section's first line is always empty.
     [GeneratedRegex(@"\A[^\r\n]*(?<![A-Za-z0-9])FAIL(?![A-Za-z0-9])[\s\S]*"
         + @"|^[\W_-[\r\n]]*(?:\d+[.)][\W_-[\r\n]]*)?(?:(?i:verdict)[\W_-[\r\n]]*)?FAIL(?![A-Za-z0-9])[^\r\n]*", RegexOptions.Multiline)]
     private static partial Regex FailRegex();
@@ -100,12 +75,10 @@ internal static partial class IndependentReview
     [GeneratedRegex(@"(?<![A-Za-z0-9])(?<sha>[0-9A-Fa-f]{7,40})(?![A-Za-z0-9])")]
     private static partial Regex CommitRegex();
 
-    // The whole line may be set as code.
     [GeneratedRegex(@"^[ \t]*`?(?<verdict>PASS|FAIL)[ \t]*[-–—][ \t]*rubric/type:(?<rubric>[^;\r\n]*)(?<fields>;[^\r\n]*?)`?[ \t]*\r?$",
         RegexOptions.Multiline)]
     private static partial Regex VerdictRegex();
 
-    // A field starts after a semicolon, so prose in Checks naming a "candidate" is not one.
     [GeneratedRegex(@";[ \t]*candidate:?[ \t]+`?(?<sha>[0-9A-Fa-f]{7,40})\b")]
     private static partial Regex CandidateRegex();
 

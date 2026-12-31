@@ -4,12 +4,6 @@ using System.Net;
 using System.Text.Json;
 using static LinearJson;
 
-/// <summary>
-/// Saved maps: <c>GET /api/saved</c> answers the last successful map of a Project from the cache under
-/// <c>DYDO_MAP_CACHE_DIR</c>, never from Linear, and survives a restart; credentials, endpoints and
-/// Projects each have their own; unusable files are misses that never fail a fresh read
-/// (dydo-commands-linear.md dydo map; DR 052 amendment 2026-10-04).
-/// </summary>
 public sealed class MapMemoryTests : IDisposable
 {
     private const string OtherProjectId = "11111111-2222-3333-4444-555555555555";
@@ -25,7 +19,6 @@ public sealed class MapMemoryTests : IDisposable
     private void Titled(string title) =>
         Linear.Serve(call => IssuesPage(Node(Issue(1)), projectId: call.Var("projectId")!).Replace("Issue 1", title, StringComparison.Ordinal));
 
-    /// <summary>A graph with every part a saved map must keep: issues, an external far end, both relation kinds.</summary>
     internal static string Populated(LinearCall call, string title) => call.Operation == "MapLinkedIssues"
         ? LinkedPage(Issue(9, "completed", InOther))
         : IssuesPage(string.Join(",",
@@ -209,8 +202,6 @@ public sealed class MapMemoryTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, fresh!.Status);
         Assert.Equal("Fresh", fresh.Json.GetProperty("issues")[0].GetProperty("title").GetString());
 
-        // A failed commit leaves nothing behind. In the unreadable row the temporary file is written in
-        // full, then cannot replace the folder standing where the snapshot goes.
         Assert.DoesNotContain(Env.CacheFiles(), path => path.EndsWith(".tmp", StringComparison.Ordinal));
         if (damage == "unreadable")
             Assert.Equal([file], Directory.GetFileSystemEntries(Path.GetDirectoryName(file)!));

@@ -5,12 +5,6 @@ using System.Diagnostics;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// A command line with another word before the command reaches the command tree instead of the handling Program.cs
-/// gives it. Every name the tree does not run is tried that way through the built CLI: each
-/// <see cref="ForwardedCommand"/>, and any name left without an action. They are read from the tree, so one added
-/// later is tried too. <see cref="OwnNameProcessTests"/> holds a second <c>dydo</c>, which no command sees.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDisposable
 {
@@ -20,7 +14,7 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
     public void Dispose()
     {
         try { Directory.Delete(_folder, true); }
-        catch (IOException) { /* a temp directory another process still holds is left for the OS */ }
+        catch (IOException) { }
         _host.Dispose();
     }
 
@@ -50,10 +44,8 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
             ["run", .. words, .. required, "extra"],
             ["run", .. words],
         ];
-        // Program.cs hands these names' --help to the program they start, so the tree's help must not answer it.
         if (CodeCheckCommand.IsInvocation(words) || TestCommand.IsInvocation(words))
             ways.AddRange([["run", .. words, "--help"], ["run", .. words, "/?"]]);
-        // This one starts with the name, but Program.cs reads --help as the value of --out.
         if (spelled == "statechart")
             ways.Add(["statechart", "--out", "--help"]);
 
@@ -62,7 +54,6 @@ public sealed class ForwardedCommandProcessTests(EndToEndFixture fixture) : IDis
             var (code, stdout, stderr) = Run(way);
 
             var said = $"dydo {string.Join(' ', way)}: exit {code}\nstdout: {stdout}\nstderr: {stderr}";
-            // A group with no action of its own is refused by the tree itself, which asks for a subcommand.
             if (command is ForwardedCommand)
                 Assert.True(code == 2 && stdout.Length == 0 && stderr.Trim() == $"dydo {spelled}: nothing ran. dydo could not read the call.", said);
             else

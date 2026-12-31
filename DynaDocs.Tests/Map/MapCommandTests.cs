@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.Map;
 using System.Net;
 using DynaDocs.Services.Map;
 
-/// <summary>
-/// <c>dydo map</c> as a user starts it: the key check, the served URL, the browser, and the server's
-/// surface (dydo-commands-linear.md, DR 052 §2 §3). Every case runs against <see cref="FakeLinear"/>.
-/// Exit values are the spec's own: 0 for a served map stopped by Ctrl+C, 2 for a missing key.
-/// </summary>
 public sealed class MapCommandTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();
@@ -89,7 +84,6 @@ public sealed class MapCommandTests : IDisposable
         Answer? answer = null;
         await MapRun.Serve(async browser => answer = await browser.Send(new HttpMethod(method), path), "--no-browser");
 
-        // The reference says GET only and names no status, so any refusal (404 or 405) is the promise.
         Assert.Contains(answer!.Status, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
         Assert.Empty(Linear.Calls);
         Assert.Empty(Env.CacheFiles());
@@ -112,7 +106,6 @@ public sealed class MapCommandTests : IDisposable
     [Trait("Job", "contract: dydo-commands-linear.md dydo map (a dydo built without the viewer says so at / and in --help)")]
     public async Task TheRootPage_AndHelp_SayWhetherTheViewerWasBuilt()
     {
-        // Whether this dydo embeds the viewer is read from the assembly, not from the command's own words.
         var built = typeof(MapServer).Assembly.GetManifestResourceNames().Contains("viewer/dist/index.html");
         var (_, help) = DydoCli.RunCombined("map", "--help");
         Answer? root = null;
@@ -154,7 +147,6 @@ public sealed class MapCommandTests : IDisposable
         Assert.Equal(new Uri($"http://localhost:{free}/"), server.Start());
     }
 
-    /// <summary>The opener's whole line: its shell creates the file before it writes the line.</summary>
     internal static async Task<string?> OpenedLine(string record)
     {
         for (var waited = 0; waited < 200; waited++)

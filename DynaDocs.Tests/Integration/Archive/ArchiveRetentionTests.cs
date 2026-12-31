@@ -5,19 +5,6 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// The archive's listing and 30-day retention (dydo/reference/dydo-commands-worktrees.md, dydo
-/// archive and archive list): explicit UTC creation and expiry 30 calendar days apart; only a real
-/// <c>archive branch</c> or <c>archive worktree</c> run purges, and only complete entries strictly
-/// past expiry; list, restore, help, dry-run and a refused run never purge; malformed and incomplete
-/// entries are kept with a diagnostic; linked containers, corrupt or empty payloads and traversal
-/// paths fail closed.
-///
-/// The clock: <c>dydo archive</c> reads the time only through its dependencies' <c>Now</c>, which the
-/// root command sets to the system clock. A row that must create an entry in the past, or run exactly
-/// at an expiry, enters there: <see cref="ArchiveAtAsync"/>. Every other call is the root command at
-/// the real time, as a user meets it.
-/// </summary>
 [Collection("Integration")]
 public sealed class ArchiveRetentionTests : ArchiveCaseBase
 {
@@ -51,7 +38,6 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Branch("kept");
         Branch("probe");
 
-        // Each at the real time, long past the entry's expiry.
         (await DydoAsync("archive", "list")).AssertSuccess();
         (await DydoAsync("archive", "--help")).AssertSuccess();
         (await DydoAsync("archive", "branch", "probe", "--dry-run")).AssertSuccess();
@@ -140,7 +126,6 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         }
         Assert.Equal(before, Targets());
 
-        // A purging run: a linked root stops it; a linked entry is kept, named, and its run goes on.
         var purge = await DydoAsync("archive", "branch", "trigger");
 
         Assert.True(purge.ExitCode == (linked == "root" ? 2 : 0), $"archive with a linked {linked}: exit {purge.ExitCode}\n{purge.Stdout}");
@@ -205,11 +190,9 @@ public sealed class ArchiveRetentionTests : ArchiveCaseBase
         Assert.Contains(id, purge.Stdout);
     }
 
-    /// <summary><c>dydo archive branch &lt;name&gt;</c> with the command's clock at <paramref name="now"/>.</summary>
     private Task<CommandResult> ArchiveAtAsync(DateTimeOffset now, string branch) =>
         ArchiveWithAsync(new SafeDeleteDependencies { Now = () => now }, "branch", branch);
 
-    // The files git accepts as a bundle in an empty repository.
     private IEnumerable<string> Bundles(string entry)
     {
         var empty = Path.Combine(Host.Scratch, "empty-" + Guid.NewGuid().ToString("N")[..8]);

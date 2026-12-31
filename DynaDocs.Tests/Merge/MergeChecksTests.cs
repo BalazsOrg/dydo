@@ -6,12 +6,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// The checks rule of <c>dydo merge</c> (dydo/reference/dydo-commands-delivery.md, Checks; DR 061 §5),
-/// through its dry run, which checks like a merge: every check suite, latest check run and legacy
-/// status on the SHA, read to the last page, finished green; every required check present; the fixed
-/// <c>blacksmith-sh</c> inert-app exception, and no ignored suite hidden.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeChecksTests : IDisposable
 {
@@ -188,7 +182,6 @@ public sealed class MergeChecksTests : IDisposable
         AssertGreen();
     }
 
-    // bodnarbalazs/LC is private on GitHub's free plan: GitHub answers 403 asking for an upgrade, and no ruleset exists.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("LC merges refused on a private free-plan repository, whose rulesets read answers 403 Upgrade to GitHub")]
     [Trait("Job", "trap: LC merges refused on a private free-plan repository, whose rulesets read answers 403 Upgrade to GitHub")]
@@ -251,7 +244,6 @@ public sealed class MergeChecksTests : IDisposable
         Assert.Equal(dryRun ? 0 : 1, _s.GitHub.Writes.Count());
     }
 
-    // The write path judges the checks as the dry run does: a refusal on a real merge writes nothing.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a real merge whose checks are not green is refused, and nothing is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Checks (a real merge whose checks are not green is refused, and nothing is written)")]

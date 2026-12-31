@@ -3,18 +3,6 @@ namespace DynaDocs.Commands;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// The merge-route hard blocks (DYD-425, DR 061 decision 7): agents merge only through dydo merge, which
-/// judges itself what may land on the default branch; no other way there is an agent's. Every caller, top-level or
-/// sub-agent, is refused a raw PR merge (<see cref="PrCallScanner.FindMergeRoutes"/>; gh's base is not
-/// readable offline, so every base), a default-branch change, and a git push that updates
-/// <c>master</c>, <c>main</c> (any case) or the name the local <c>origin/HEAD</c> points at. A push
-/// names its branch, or HEAD (the current branch), or none (the current branch's upstream, else the
-/// current branch); git state is read offline in the call's directory, the PR check's, or the
-/// directory env -C or git -C names there, its ~, $HOME and $PWD expanded as the shell does. State git cannot read
-/// resolves nothing, so it never blocks on its own; a call directory where no git answers does
-/// (<see cref="NoGitAnswer"/>).
-/// </summary>
 public static partial class GuardCommand
 {
     private static readonly string[] DefaultBranchNames = ["master", "main"];
@@ -52,7 +40,6 @@ public static partial class GuardCommand
         return null;
     }
 
-    /// <summary>Why no git answers in the call's directory, and what to do about it, or null when one does.</summary>
     private static string? NoGitAnswer(string directory)
     {
         var git = GitRunner.Run(directory, "version");
@@ -63,11 +50,9 @@ public static partial class GuardCommand
             : $"  {git.Error}. Put git on the PATH of the program that runs the guard, then retry.";
     }
 
-    /// <summary>The directory a shell call runs in: the host's per-call cwd or workdir, else the session's, else the project root.</summary>
     private static string CallDirectory(string? cwd, GuardEnv env) =>
         Path.GetFullPath(cwd ?? env.ProjectRoot ?? Environment.CurrentDirectory);
 
-    // The branch name a push destination stands for in tree, or null when git cannot say.
     private static string? PushedBranch(string destination, string tree)
     {
         if (destination is not (MergeRoute.CurrentBranch or MergeRoute.Upstream))
@@ -79,7 +64,6 @@ public static partial class GuardCommand
         return upstream?.StartsWith("refs/heads/", StringComparison.Ordinal) == true ? upstream["refs/heads/".Length..] : current;
     }
 
-    // The default name branch is, or matches as a glob: master, main, or what origin/HEAD names in tree.
     private static string? DefaultBranchMatch(string branch, string tree)
     {
         var originHead = GitText(tree, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");

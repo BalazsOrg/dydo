@@ -32,7 +32,6 @@ public static class ConsoleOutput
 
         if (errors.Count > 0)
         {
-            // On stdout, like the files and lines under it: a saved report keeps them together.
             Console.ForegroundColor = ConsoleColor.Red;
             Console.WriteLine("ERRORS:");
             Console.ResetColor();

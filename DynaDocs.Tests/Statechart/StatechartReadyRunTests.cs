@@ -6,11 +6,6 @@ using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// A ready run and an approved resume, in a <see cref="StatechartReadyRig"/>. Expected values come from
-/// <c>dydo/reference/dydo-commands-utilities.md</c> (<c>dydo statechart</c>, <c>resume</c>) and DR 062 §1,
-/// §4, §5, its Consequences and its Clarification. Linux only, like the sandbox.
-/// </summary>
 [Collection("StatechartProcess")]
 public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
 {
@@ -82,7 +77,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.Equal(downloads, rig.Sandbox.Server.Requests.Count);
         Assert.Equal(store, rig.Sandbox.Snapshot(rig.Sandbox.ManagedRoot("deps")));
         Assert.Equal(saved, SavedRequests(rig.Sandbox));
-        // The resolver's probe and readiness's: no SANY or TLC on a ready run.
         Assert.Equal(["-version", "-version"], rig.JavaCalls[java..]);
         Assert.Equal(node + 1, rig.NodeCalls.Length);
         var run = rig.Runs[^1];
@@ -133,8 +127,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.Equal(2, rig.Runs.Count);
     }
 
-    // The receipts the holder wrote are this release's; a run that re-stamped from its pre-wait scan would prove the
-    // install again and rewrite them.
     [Fact]
     [Trait("Job", "trap: DYD-415 a run that waited on the install lock rescans before it re-stamps")]
     public async Task ARunThatWaitedOnTheInstallLock_FindsTheHoldersRestamp_AndDoesNothing()
@@ -150,8 +142,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         using (new FileStream(rig.Sandbox.Inside(parent, Rid + ".install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
             waiting = rig.StartAsync(TextWriter.Null, "--out", "waited");
-            // Its first Java probe comes after its store scan, so from here it has seen the stale receipts. Whether it
-            // already waits on the lock or reaches it later, it acquires the lock only after the holder re-stamps.
             while (!waiting.IsCompleted && rig.JavaCalls.Length < java + 1) await Task.Delay(20);
             foreach (var (path, text) in current) File.WriteAllText(path, text);
         }
@@ -230,7 +220,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.Empty(rig.Runs);
     }
 
-    // The receipt records the link as an earlier dydo might have; its target string alone cannot show where it leads.
     [Fact]
     [Trait("Job", "trap: an installed link whose followed path leaves the root must be rejected")]
     public async Task AManagedComponentWhoseLinkLeavesIt_IsPlannedForRepair()
@@ -256,7 +245,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.True(File.Exists(Path.Combine(component, "content", "package", "escape")));
     }
 
-    // Ordinary installed bytes changed under a receipt that is whole: only a content comparison can tell.
     [Fact]
     [Trait("Job", "contract: DR 062 Consequences installed content changed under a valid receipt is planned for repair and left in place until approved; the approved resume replaces only that component, verified")]
     public async Task ChangedInstalledContent_IsRepairedOnlyOnApproval_AndOnlyThatComponent()
@@ -284,7 +272,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.Equal(plan["request"]!.GetValue<string>(), rig.Runs[^1].Continues);
     }
 
-    // The spec changes after the resume's first input check, while it installs: only the check before continuing sees it.
     [Fact]
     [Trait("Job", "contract: dydo-commands-utilities.md resume + DR 062 §5 inputs that change while the resume installs stop it before the chart continues: no checker starts and the request is kept")]
     public async Task InputsChangedWhileTheResumeInstalls_StopItBeforeTheChartContinues()
@@ -301,7 +288,6 @@ public sealed class StatechartReadyRunTests(EndToEndFixture fixture)
         Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(request)!, "completed.json")));
     }
 
-    // Every extraction runs under the extract lock, so a staging folder the next run finds there was left by a crash.
     [Fact]
     [Trait("Job", "trap: DYD-415 an extraction a crash left behind is swept by the next run")]
     public async Task AnExtractionACrashLeftBehind_IsSweptByTheNextRun()

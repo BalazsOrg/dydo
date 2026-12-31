@@ -1,12 +1,7 @@
-// Criterion 11: with statistics open, the file panel keeps its normal width, narrowing only so the
-// canvas between the two panels stays CANVAS_MIN wide, and never under SIDE_MIN; so it narrows at
-// 1024px and not at 1200px or 1366px.
 import {settled} from './invariant.mjs';
 
 const CANVAS_MIN = 240, SIDE_MIN = 300;
 
-// At one window width: the file panel's width with statistics closed and open, and the canvas left
-// between the panels. A file panel no reader sees has no width.
 async function widths({d, fresh, setToggle, resize}, w){
   await resize(w, 768);
   await fresh();
@@ -31,8 +26,6 @@ export async function widthClaims(ctx){
     for(const w of [1024, 1200, 1366]) got[w] = await widths(ctx, w);
     await resize();
     const say = ([w, g]) => `${w}: ${Math.round(g.side)} of ${Math.round(g.normal)}px, ${Math.round(g.gap)}px between`;
-    // Right of the statistics panel lie the canvas between and the file panel; the panel takes its
-    // normal width, or what leaves CANVAS_MIN, but never under SIDE_MIN.
     const want = g => Math.min(g.normal, Math.max(SIDE_MIN, g.gap + g.side - CANVAS_MIN));
     const wrong = Object.entries(got).filter(([, g]) => g.normal < SIDE_MIN || Math.abs(g.side - want(g)) > .5);
     assert(!wrong.length, wrong.map(say).join('; '));

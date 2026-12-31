@@ -79,7 +79,6 @@ describe('RefreshLayers', () => {
   });
 
   it('drops the old look once it has faded, and only then', () => {
-    // jsdom has no AnimationEvent, so React listens for the prefixed name its style object offers.
     const animationEnd = (element: Element) => fireEvent(element, new Event('webkitAnimationEnd', { bubbles: true }));
     draw(node('issue'), { kind: 'changed', delay: 0, previous: previous('issue') });
     animationEnd(ghost()!.querySelector('.issue-card')!);

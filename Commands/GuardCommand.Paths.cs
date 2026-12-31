@@ -7,12 +7,6 @@ using DynaDocs.Utils;
 
 public static partial class GuardCommand
 {
-    /// <summary>
-    /// The host memory folders DR 055 closes to agent writes. Claude: projects/*/memory/ and
-    /// agent-memory*/ under every ~/.claude* profile and CLAUDE_CONFIG_DIR, any .claude/agent-memory*/
-    /// (the project's), and each autoMemoryDirectory the settings name. Codex: $CODEX_HOME/memories/.
-    /// Reads stay open; the guard stops accidents, so only plain paths are matched.
-    /// </summary>
     internal sealed record HostMemoryFolders(
         string Home, string? ClaudeConfigDir, string CodexHome, IReadOnlyList<string> AutoMemoryDirectories)
     {
@@ -59,8 +53,6 @@ public static partial class GuardCommand
                     && rest[2].Equals("memory", StringComparison.OrdinalIgnoreCase)));
         }
 
-        // The segments below each Claude config root the path sits under: a ~/.claude* profile, or
-        // CLAUDE_CONFIG_DIR.
         private IEnumerable<string[]> ClaudeRootRemainders(string normalized)
         {
             if (!string.IsNullOrEmpty(Home) && normalized.StartsWith(Home + "/", StringComparison.OrdinalIgnoreCase))
@@ -81,7 +73,6 @@ public static partial class GuardCommand
             path.Equals(folder, StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(folder + "/", StringComparison.OrdinalIgnoreCase);
 
-        // Forward slashes, '~' expanded, a Git Bash /c/ drive mount read as C:/, '..' collapsed.
         private static string Normalize(string path, string home)
         {
             var p = path.Trim().Replace('\\', '/');
@@ -103,16 +94,11 @@ public static partial class GuardCommand
             }
             catch (Exception)
             {
-                // A settings file the guard cannot read names no memory folder; Claude reports it.
                 return null;
             }
         }
     }
 
-    /// <summary>
-    /// Blocks a file-tool write (Write, Edit, NotebookEdit, apply_patch) whose target is a host
-    /// memory folder (DR 055). Reads fall through.
-    /// </summary>
     private static int? BlockIfHostMemoryWrite(GuardContext ctx, GuardEnv env)
     {
         var targets = IsMutatingCall(ctx.Action, ctx.ToolName) && !string.IsNullOrEmpty(ctx.FilePath)
@@ -129,17 +115,11 @@ public static partial class GuardCommand
         if (detected != null)
             Console.Error.WriteLine($"  Detected: {detected}");
         Console.Error.WriteLine("  Put the lesson in a skill, a Decision Record or a doc instead.");
-        // Projects carry no DR 055 of their own: cite the record at this CLI's release tag.
         Console.Error.WriteLine($"  See https://github.com/BalazsOrg/dydo/blob/v{DydoVersion.Current}" +
             "/dydo/project/decisions/055-native-agent-memory-off-and-guarded.md");
         return ExitCodes.ToolError;
     }
 
-    /// <summary>
-    /// Sub-agent tool calls (agent_id present). Bash runs the shared pipeline with the worker's
-    /// dydo-subcommand limit; direct file ops get the host-memory write block, then off-limits and
-    /// protected checks, host memory reads exempt from off-limits.
-    /// </summary>
     private static int HandleWorkerCall(
         GuardContext ctx, string? filePath, string? searchPath,
         OffLimitsService offLimitsService, IBashCommandAnalyzer bashAnalyzer,
@@ -174,11 +154,6 @@ public static partial class GuardCommand
         return CheckNewFileNudges(NewFileCandidates(ctx), ctx.Cwd, env) ?? ExitCodes.Success;
     }
 
-    /// <summary>
-    /// A Codex apply_patch carries no file_path, so the off-limits and protected tiers judge each
-    /// of its targets, Update File and Delete File included; every one writes or deletes. Targets
-    /// arrive resolved by <see cref="ResolvePatchTargets"/>.
-    /// </summary>
     private static int? BlockIfPatchTargetOffLimitsOrProtected(GuardContext ctx, OffLimitsService offLimitsService)
     {
         var directory = ExecutionDirectory(ctx);
@@ -192,12 +167,6 @@ public static partial class GuardCommand
         return null;
     }
 
-    /// <summary>
-    /// One resolver for every tier that judges a patch target (host memory, off-limits, protected),
-    /// so they cannot drift: a relative target resolves where Codex applies it, the hook cwd or,
-    /// without one, the process working directory, '..' collapsed. A '~' path stays as written for
-    /// host memory to expand. A Claude tool path is left to its own normalisation.
-    /// </summary>
     internal static IReadOnlyList<WriteTarget> ResolvePatchTargets(IReadOnlyList<WriteTarget> targets, string? cwd)
     {
         var baseDir = string.IsNullOrEmpty(cwd) ? Environment.CurrentDirectory : cwd;
@@ -208,14 +177,9 @@ public static partial class GuardCommand
             .ToList();
     }
 
-    // New-file nudges stay new-file by tier: only targets that can create a file, whatever is on disk.
     private static List<string> NewFileCandidates(GuardContext ctx) =>
         ctx.WriteTargets.Where(t => t.MayCreate).Select(t => t.Path).ToList();
 
-    /// <summary>
-    /// One copy for every lane so the block message cannot drift. A lift record's folder is
-    /// off-limits too (DR 075 §9), read from <paramref name="directory"/>, where the call runs.
-    /// </summary>
     internal static int? BlockIfPathOffLimits(string path, IOffLimitsService offLimitsService, string directory)
     {
         var offLimitsPattern = offLimitsService.IsPathOffLimits(path) ?? LiftRecordPattern(path, directory);
@@ -229,14 +193,6 @@ public static partial class GuardCommand
         return ExitCodes.ToolError;
     }
 
-    /// <summary>
-    /// Shared protected-tier check (DR 045 §10) for a path the caller is about to change.
-    /// Callers gate on the operation being a write or a delete; this one only decides whether
-    /// the path is protected and not lifted (DR 075 §9), and reports it. Every write route meets the
-    /// lift here: the tier matches the path as written, and the lift reads it from
-    /// <paramref name="directory"/>, where the call runs. <paramref name="detected"/> carries the bash
-    /// analyzer's op description so a shell block names what it saw.
-    /// </summary>
     internal static int? BlockIfPathProtected(
         string path, string directory, OffLimitsService offLimitsService, string? detected = null)
     {

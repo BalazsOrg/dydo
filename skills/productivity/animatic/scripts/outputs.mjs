@@ -102,8 +102,6 @@ class Outputs {
     const backup = fs.existsSync(file) ? path.join(dir, "previous", path.basename(file)) : null;
     if (backup) {
       fs.mkdirSync(path.dirname(backup), { recursive: true });
-      // Keep the live name in place until the replacement rename succeeds.
-      // An unwritable destination might also reject a rollback rename.
       try {
         fs.linkSync(file, backup);
       } catch {
@@ -157,7 +155,6 @@ class Outputs {
   }
 }
 
-// One command per CLI process. The exit handler also covers stages that call die().
 const outputs = new Outputs();
 process.once("exit", () => outputs.cleanup());
 
@@ -194,7 +191,6 @@ function planOutputs(sb, house) {
   }
   const voices = planMoments(sb, { rendering, voicing, stitching }, inputs, targets);
   inputs.push(...["rates.json", "rates"].map(name => path.join(HOME, name)).filter(file => fs.existsSync(file)));
-  // The file name alone would make two storyboards sharing a --to folder one.
   outputs.made = new Made(build, effective(path.resolve(storyboardArg)));
   const found = outputs.made.inTheWay(targets);
   if (!found.every(file => fs.lstatSync(file).isFile())) refuse(found);

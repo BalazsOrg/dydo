@@ -1,5 +1,3 @@
-// dydo's own proofs of the POSIX janitor that statechart.ts keeps (see PROVENANCE.md). They drive
-// the real CLI against the replayed corpus, like upstream's cli.test.ts, which stays vendored whole.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -228,7 +226,6 @@ await new Promise(() => {});
     if (!closed) {
       let cleanupError: unknown;
       try {
-        // Failed-case cancellation cannot satisfy the selected signal's assertions.
         if (!exited && child.pid)
           assert.ok(child.kill("SIGTERM"), "Failed-case cancellation was not sent");
       } catch (error) {

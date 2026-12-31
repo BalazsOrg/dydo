@@ -3,13 +3,6 @@ namespace DynaDocs.Tests.Integration.GuardCli;
 using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// <c>dydo guard</c>'s diagnostic argument mode, <c>--action</c>, <c>--path</c> and <c>--command</c>
-/// (dydo/reference/dydo-commands-guard.md, dydo guard): one call judged against the path tiers, the
-/// dangerous-command rules, the merge routes and the project's nudges. Exit 0 allows; exit 2 blocks,
-/// with <c>BLOCKED:</c> on stderr and no hook decision on stdout. An argument starting with '@' is
-/// text. Each case runs in a fresh <c>dydo init</c> project with scratch homes (<see cref="GuardHookCaseBase"/>).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardArgumentModeTests : GuardHookCaseBase
 {
@@ -74,8 +67,6 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
         AssertAllowed(await DiagnoseAsync("--command", command));
     }
 
-    // The diagnostic --command carries no tool name. Issue 0302: without one it never reached the
-    // shell analyzer, so every command passed.
     [Theory]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard, --command is judged as a shell command, and each rule refuses with exit 2: the path tiers, the dangerous-command rules, the merge routes and the shipped nudges; trap: issue 0302 each of these passed, since a --command carries no tool name and never reached the shell analyzer")]
     [InlineData("cat .env", "off-limits")]
@@ -102,8 +93,6 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
         AssertAllowed(await DiagnoseAsync("--command", "make test"));
     }
 
-    // Read as a response file, '@' text exited 1 ("Response file not found"), which a hook host may
-    // read as a non-blocking error, so a refused command would run.
     [Theory]
     [Trait("Job", "trap: DYD-675 an argument starting with @ was read as a response file and exited 1 instead of getting a verdict")]
     [InlineData(new[] { "--command", "@'\nWrite-Output hi\n'@" }, null)]
@@ -123,9 +112,6 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
         else AssertRefused(result, refusal);
     }
 
-    // Spliced into the arguments, each file turns the call into a refused one: the quoted line into
-    // --command "git push --force origin main", the option lines into --action write --path .env. As
-    // text, '@' and a path is a harmless word, so an allow proves the file was never opened.
     [Theory]
     [Trait("Job", "trap: DYD-675 an argument naming an existing file after @ had that file's lines spliced into the guard's own arguments")]
     [InlineData("--command", "\"git push --force origin main\"\n")]
@@ -145,7 +131,6 @@ public sealed class GuardArgumentModeTests : GuardHookCaseBase
 
     private Task<CommandResult> DiagnoseAsync(params string[] arguments) => RunAsync(GuardCommand.Create(), arguments);
 
-    // The diagnostic contract: exit 0 allows; exit 2 blocks with BLOCKED: on stderr.
     private static void AssertAllowed(CommandResult result) =>
         Assert.True(result.ExitCode == 0, $"expected an allow: exit {result.ExitCode}\nstdout: {result.Stdout}\nstderr: {result.Stderr}");
 

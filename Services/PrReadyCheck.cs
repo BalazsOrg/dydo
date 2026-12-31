@@ -3,20 +3,10 @@ namespace DynaDocs.Services;
 using System.Text;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo pr-ready</c>: a PR shows what its branch holds on the remote, so the tree must be clean and
-/// HEAD must equal its upstream before a PR is opened or readied. The comparison reads the local
-/// remote-tracking ref; nothing is fetched. The guard runs these tree checks on the
-/// PR-opening gh calls <see cref="PrCallScanner"/> finds.
-/// </summary>
 internal static class PrReadyCheck
 {
     private const int ListedPaths = 5;
 
-    /// <summary>
-    /// Every reason the tree at <paramref name="directory"/> is not ready, or null when it is not a git
-    /// work tree. A git that cannot start is a reason: nobody can tell what the tree holds.
-    /// </summary>
     public static List<string>? TreeProblems(string directory)
     {
         var inside = GitRunner.Run(directory, "rev-parse", "--is-inside-work-tree");
@@ -48,7 +38,6 @@ internal static class PrReadyCheck
             }
             if (x != ' ') staged.Add(path);
             if (y != ' ') unstaged.Add(path);
-            // A rename or copy carries its source path as the next entry.
             if (x is 'R' or 'C') i++;
         }
 
@@ -76,8 +65,6 @@ internal static class PrReadyCheck
             return $"HEAD cannot be compared with its upstream {name}: {compared.Error}";
         if (counts is ["0", "0", ..])
             return null;
-        // It holds no path, since the caller names the tree. A plain merge would replace an ignored file in
-        // its way, and one naming no upstream may take another target than the one compared here.
         var remedy = counts is ["0", ..]
             ? "if that tree is clean, run in it: git merge --ff-only --no-overwrite-ignore \"@{upstream}\""
             : "push or pull until they match";
@@ -95,8 +82,6 @@ internal static class PrReadyCheck
         if (!root.Ok) return [];
         var gitRoot = root.Text.Trim();
         string? prefix;
-        // The guard runs this check inside its fail-open decision, so a dydo.json it cannot read
-        // must come back as a problem, never as a throw.
         try { prefix = ChangelogPrefix(directory, gitRoot); }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -128,11 +113,9 @@ internal static class PrReadyCheck
     {
         var project = PathUtils.FindProjectRoot(directory);
         if (project == null) return "dydo/project/changelog/";
-        // A containing dydo project can belong to an enclosing repository instead.
         var owner = GitRunner.Run(project, "rev-parse", "--show-toplevel");
         if (!owner.Ok || owner.Text.Trim() != gitRoot) return "dydo/project/changelog/";
         var docs = DocsFolder.RootOf(project);
-        // Git resolves symlinked ancestors before reporting a repository-relative prefix.
         var location = GitRunner.Run(docs, "rev-parse", "--show-toplevel", "--show-prefix");
         var answer = location.Text.Replace("\r\n", "\n");
         var toplevel = gitRoot + "\n";

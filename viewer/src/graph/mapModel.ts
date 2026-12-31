@@ -9,34 +9,22 @@ export type MapNodeKind = 'issue' | 'plate' | 'external';
 
 export interface MapNode {
   id: string;
-  /** A plate is a ticket that holds sub-tickets: it has a map of its own. */
   kind: MapNodeKind;
-  /** Its state is the one the card shows: what moves inside a plate can say more than Linear does (`inside.state`). */
   issue: Issue;
-  /** The expanded plate holding this node, or null on the level itself. */
   parentId: string | null;
   pickable: boolean;
   closed: boolean;
-  /** What a plate holds; null for every other node. */
   inside: Inside | null;
-  /** Whether a plate shows its sub-tickets in place, or null where it cannot. */
   expanded: boolean | null;
-  /** Where an external ticket stands: in another ticket of the Project, or in another Project. */
   place: string | null;
-  /** Linear's name for the ticket's status where the card shows another, as work inside it moves. */
   linearState: string | null;
   signals: Signals;
 }
 
-/** What a card's chips warn of. */
 export interface Signals {
-  /** How many open shoulds sit under it, at any depth. */
   shoulds: number;
-  /** The open blockers no arrow comes from: outside the card that holds it, inside the ticket itself, or a ticket around it. */
   blockers: Issue[];
-  /** The open tickets around it that it blocks, to which no arrow goes either. */
   blocks: Issue[];
-  /** The ticket's own closed blockers that are not on this map. */
   passed: Part[];
 }
 
@@ -50,21 +38,18 @@ export interface MapEdge {
   muted: boolean;
 }
 
-/** The cards of the level itself, whose `plate` is null, or those in one expanded plate, in the order they are laid out. */
 export interface MapLevel {
   plate: string | null;
   order: MapOrder;
   links: LevelLink[];
 }
 
-/** An edge as seen on the innermost level that holds both its ends. A related one runs from its left card to its right one. */
 export interface LevelLink extends SiblingLink {
   edge: MapEdge;
   source: EdgeEnd;
   target: EdgeEnd;
 }
 
-/** One end of an edge, and the nodes that lead to it: the outermost card it is reached through first, its own node last. */
 export interface EdgeEnd {
   edge: string;
   side: 'source' | 'target';
@@ -72,22 +57,17 @@ export interface EdgeEnd {
 }
 
 export interface MapModel {
-  /** Parents precede their children, as React Flow requires. */
   nodes: MapNode[];
   edges: MapEdge[];
-  /** The level itself comes last, as an expanded plate has to be laid out before what stands around it. */
   levels: MapLevel[];
 }
 
 export interface ViewOptions {
-  /** The ticket whose own map this is, or null for the Project's. */
   at: string | null;
-  /** The plates of this level shown expanded; other ids mean nothing here. */
   expanded: ReadonlySet<string>;
   showRelated: boolean;
 }
 
-/** Turns a contract Graph into one level of the map: its cards, those in its expanded plates, their links and their order. */
 export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
   const whole = inOneOrder(answered);
   const { graph, passed } = withoutClosedOutside(levelOf(whole, view.at));
@@ -144,19 +124,16 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
   return { nodes, edges, levels: levelsOf(nodes, edges, cards) };
 }
 
-/** Where a ticket's card stands: null for the Project's map, or the ticket whose map it is on. */
 export function homeOf(graph: Graph, id: string): string | null {
   return new IssueTree(graph.issues).parentOf(id);
 }
 
-/** Every ticket that has a map of its own with something on it, by the ticket whose map its card stands on. */
 export function platesOn(graph: Graph, at: string | null): string[] {
   const tree = new IssueTree(graph.issues);
   const cards = at === null ? tree.roots() : tree.children(at);
   return cards.filter((issue) => tree.children(issue.id).length > 0).map((issue) => issue.id);
 }
 
-/** The open tickets this one waits for, inside it too, and those that hold up a ticket above it from outside that one, oldest first. */
 export function waitsFor(graph: Graph, at: string): Issue[] {
   const tree = new IssueTree(graph.issues);
   const frame = new Set(tree.path(at));
@@ -165,16 +142,11 @@ export function waitsFor(graph: Graph, at: string): Issue[] {
   return oldestFirst([...graph.issues, ...graph.external].filter((issue) => blockers.has(issue.id) && !isClosed(issue)));
 }
 
-/** The tickets from the Project down to this one, itself last; none for one that is not on the map. */
 export function pathTo(graph: Graph, at: string | null): Issue[] {
   const issues = new Map(graph.issues.map((issue) => [issue.id, issue]));
   return at === null || !issues.has(at) ? [] : new IssueTree(graph.issues).path(at).flatMap((id) => issues.get(id) ?? []);
 }
 
-/**
- * The graph with its tickets oldest first, and its relations by the tickets they join, so nothing drawn depends on the
- * order it came in. Tickets opened at one moment go by id, and one whose time cannot be read comes last.
- */
 function inOneOrder(graph: Graph): Graph {
   const [issues, external] = [oldestFirst(graph.issues), oldestFirst(graph.external)];
   const places = new Map([...issues, ...external].map((issue, place) => [issue.id, place]));
@@ -183,7 +155,6 @@ function inOneOrder(graph: Graph): Graph {
   return { ...graph, issues, external, relations };
 }
 
-/** A closed ticket outside the map is not drawn: each ticket it blocked only names it (`passed`). */
 function withoutClosedOutside(level: Graph): { graph: Graph; passed: Map<string, Part[]> } {
   const gone = new Map(level.external.filter(isClosed).map((issue) => [issue.id, issue]));
   const passed = new Map<string, Part[]>();
@@ -195,10 +166,6 @@ function withoutClosedOutside(level: Graph): { graph: Graph; passed: Map<string,
   return { graph: { ...level, external: level.external.filter((issue) => !gone.has(issue.id)), relations }, passed };
 }
 
-/**
- * One ticket's map as a graph of its own: what it holds is all there is, and every ticket elsewhere that one of those is
- * linked to stands outside. The ticket itself and those above it are the map's frame: `linksAround` names a link to them.
- */
 function levelOf(graph: Graph, at: string | null): Graph {
   if (at === null) return graph;
   const tree = new IssueTree(graph.issues);
@@ -216,7 +183,6 @@ function visibleEdges(graph: Graph, view: ViewOptions, cards: Cards): MapEdge[] 
   for (const relation of graph.relations) {
     if (relation.type === 'related' && !view.showRelated) continue;
     const [source, target] = [cards.cardOf(relation.from), cards.cardOf(relation.to)];
-    // Between a plate and what it holds there is no way for an arrow to go; `linksAround` names such a link instead.
     if (source === target || cards.plateOf(source) === target || cards.plateOf(target) === source) continue;
     const blocker = byId.get(relation.from);
     const muted = relation.type === 'blocks' && blocker !== undefined && isClosed(blocker);
@@ -231,7 +197,6 @@ export function edgeId(type: Relation['type'], source: string, target: string): 
   return `${type}:${source}->${target}`;
 }
 
-/** Each drawn card's open blockers from outside the plate it is in, by the card's id; those inside it are in its group. */
 function blockersElsewhere(graph: Graph, cards: Cards): Map<string, Issue[]> {
   const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
   const found = new Map<string, Issue[]>();
@@ -245,7 +210,6 @@ function blockersElsewhere(graph: Graph, cards: Cards): Map<string, Issue[]> {
   return found;
 }
 
-/** The open blocking links between a ticket and one around it, at any depth, by the cards here that have to name them. */
 function linksAround(whole: Graph, tree: IssueTree, cards: Cards): Record<'blockers' | 'blocks', Map<string, Issue[]>> {
   const open = new Map(whole.issues.filter((issue) => !isClosed(issue)).map((issue) => [issue.id, issue]));
   const found = { blockers: new Map<string, Issue[]>(), blocks: new Map<string, Issue[]>() };
@@ -262,7 +226,6 @@ function linksAround(whole: Graph, tree: IssueTree, cards: Cards): Record<'block
   return found;
 }
 
-/** The level itself and that of each expanded plate, all ordered by the same rule. */
 function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] {
   const ages = new Map(oldestFirst(nodes.map((node) => node.issue)).map(({ id }, age) => [id, age]));
   const ageOf = (id: string) => ages.get(id) ?? ages.size;
@@ -293,7 +256,6 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] 
   });
 }
 
-/** Within one day the order is by how much a ticket asks of the reader. */
 const FIRST: Stage[] = ['running', 'review', 'waiting', 'closed'];
 
 function oldestFirst(issues: Issue[]): Issue[] {
@@ -306,18 +268,15 @@ function oldestFirst(issues: Issue[]): Issue[] {
 
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
 
-/** The same link the other way round. */
 function turned({ from, to, source, target, ...link }: LevelLink): LevelLink {
   return { ...link, from: to, to: from, source: { ...target, side: 'source' }, target: { ...source, side: 'target' } };
 }
 
-/** The reader's own day a ticket was opened on, or null when its time cannot be read. */
 function dayOf(issue: Issue): string | null {
   const opened = new Date(issue.createdAt);
   return Number.isNaN(opened.getTime()) ? null : opened.toDateString();
 }
 
-/** The card each ticket is drawn as on one level: its own, or that of the ticket which holds it there. */
 class Cards {
   private readonly tree: IssueTree;
   private readonly expanded: ReadonlySet<string>;
@@ -332,7 +291,6 @@ class Cards {
     return this.expanded.has(top) ? held : top;
   }
 
-  /** The expanded plate a card stands in, or null for one on the level itself. */
   plateOf(card: string): string | null {
     return this.tree.parentOf(card);
   }

@@ -4,16 +4,10 @@ using System.Text.Json.Nodes;
 using DynaDocs.Utils;
 using static CommitSha;
 
-/// <summary>
-/// The route into the default branch without the user's click (4.0.0 spec R26, R27, R29). On top of every rule a
-/// feature merge meets, the PR is two-way by its own word and by the paths it changes, its head holds the target's tip,
-/// so the head's CI ran on the very tree that lands, and the landing moves the ref only from that tip.
-/// </summary>
 internal sealed partial class PullRequestMerge
 {
     private const string Click = "lands by the user's click";
 
-    // The refusal of every other default branch (DR 061 §2) stands.
     private static bool IsMaster(string name, string defaultBranch) => name is "master" or "main" && name == defaultBranch;
 
     private void CheckDoor(PullRequest pull)
@@ -45,7 +39,6 @@ internal sealed partial class PullRequestMerge
                 + $"{(touched.Count > 5 ? $" and {touched.Count - 5} more" : "")}), so it is one-way and {Click}");
     }
 
-    // Read from the target's own commit: a PR cannot take itself off the list.
     private IReadOnlyList<string> GuardPaths(string target)
     {
         List<string>? listed = null;
@@ -67,12 +60,9 @@ internal sealed partial class PullRequestMerge
             : listed;
     }
 
-    // dydo reads the nearest dydo.json above the folder it runs in, so one in any folder is a config. A file system that
-    // folds case reads a long s (U+017F) as s, and some skip invisible characters, none of which is ASCII.
     private static bool IsConfig(string path) => string.Concat(path[(path.LastIndexOf('/') + 1)..].Replace('\u017F', 's').Where(char.IsAscii))
         .Equals(ConfigFileLocator.FileName, StringComparison.OrdinalIgnoreCase);
 
-    // The entry itself, or anything below it. In a path from git a backslash is part of a name, and so is a line end.
     private static bool Covers(string entry, string path)
     {
         var glob = PathUtils.NormalizePath(entry).TrimEnd('/');
@@ -80,12 +70,8 @@ internal sealed partial class PullRequestMerge
         return GlobMatcher.IsMatch(plain, glob) || GlobMatcher.IsMatch(plain, glob + "/**");
     }
 
-    // The name without its disguises, an accented letter in one form. U+FFFE is no character, and .NET refuses to compose it.
     private static string Plain(string name) => Disguise.Undone(name).Replace('\uFFFE', '\uFFFD').Normalize();
 
-    // What lands is the head against the target's tip; what was reviewed is the commit against the base its PASS names. The
-    // two show the same only while that base holds all the commit holds of the target. With two merge bases, a diff from the
-    // merge base shows what the commit did to one of them alone.
     private void CheckReviewSaw(string reviewedBase, string commit, string target)
     {
         var shared = _commits.MergeBases(commit, _pin);

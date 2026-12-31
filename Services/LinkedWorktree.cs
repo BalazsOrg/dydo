@@ -2,24 +2,8 @@ namespace DynaDocs.Services;
 
 using DynaDocs.Utils;
 
-/// <summary>
-/// A linked worktree as it is now. A path read earlier proves nothing: the worktree can have been moved and a clone or
-/// another worktree put in its place (DYD-4847), or locked since (DYD-4848). So whatever removes one asks
-/// <see cref="Prove"/> right before, and removes what that proved. <see cref="Mark"/> tells the worktree a run began with
-/// from one added later under the same name.
-/// </summary>
 internal static class LinkedWorktree
 {
-    /// <summary>
-    /// Git's own folder for the worktree registered at <paramref name="path"/>, once it is certain that the folder there, if
-    /// any, is that worktree, that it is not locked and that no other worktree goes with it; otherwise why not.
-    /// </summary>
-    /// <param name="path">Where the worktree is registered.</param>
-    /// <param name="common">The repository's common git directory.</param>
-    /// <param name="askGit">
-    /// Whether git has to agree. False only for the last look before a removal: that one reads files alone and starts no
-    /// process, so a writer gets no more time after the contents were compared (DYD-4869).
-    /// </param>
     public static (string Record, string? Refusal) Prove(string path, string common, bool askGit = true)
     {
         try
@@ -46,7 +30,6 @@ internal static class LinkedWorktree
         }
     }
 
-    // What is at the path in the worktree's place, or null. A worktree and git's record of it name each other.
     private static string? Taken(string path, string common, List<string> records)
     {
         var there = Attributes(path);
@@ -65,7 +48,6 @@ internal static class LinkedWorktree
         return records is [var record] && PathContainment.Same(record, own) ? null : "another worktree of this repository is at its path";
     }
 
-    // Settings and a commondir file can point git elsewhere, and then it lists none of what is in this folder.
     private static bool GitAgrees(string path, string record, string common)
     {
         var folder = Directory.Exists(path);
@@ -74,15 +56,12 @@ internal static class LinkedWorktree
             && (!folder || Ask("--is-inside-work-tree") == "true" && Ask("--show-cdup").Length == 0);
     }
 
-    // Of the path itself, not of what a link there names; null when nothing is there.
     private static FileAttributes? Attributes(string path) =>
         new FileInfo(LinkSafeDelete.Extended(path)).Attributes is var attributes && (int)attributes == -1 ? null : attributes;
 
-    /// <summary>The folders git keeps for its linked worktrees.</summary>
     public static string[] Records(string common) =>
         Path.Combine(common, "worktrees") is var records && Directory.Exists(records) ? Directory.GetDirectories(records) : [];
 
-    /// <summary>The same folders, each with the real path of the worktree it is for; throws, naming it, when one cannot be read.</summary>
     public static IEnumerable<(string Record, string Folder)> Registered(string common)
     {
         foreach (var record in Records(common))
@@ -96,7 +75,6 @@ internal static class LinkedWorktree
         {
             var pointer = Path.Combine(record, "gitdir");
             var text = File.Exists(pointer) ? File.ReadAllText(pointer).TrimEnd('\r', '\n') : "";
-            // The .git file itself may be gone, or a link by now, so only its folder is resolved.
             return text.Length == 0 ? null : PathContainment.Real(Path.GetDirectoryName(text) ?? throw new InvalidDataException("it names no worktree"), record);
         }
         catch (Exception ex) when (ArchiveFailure.Expected(ex))
@@ -105,10 +83,6 @@ internal static class LinkedWorktree
         }
     }
 
-    /// <summary>
-    /// Puts an empty file into git's record of a worktree. One that is removed and added again gets a new record, often of the
-    /// same name, and that does not have it. Git takes the file away with the record; otherwise the caller does.
-    /// </summary>
     public static string Mark(string record)
     {
         var mark = Path.Combine(record, "dydo-" + Guid.NewGuid().ToString("N"));
@@ -116,7 +90,6 @@ internal static class LinkedWorktree
         return mark;
     }
 
-    /// <summary>Takes a <see cref="Mark"/> away again, if there is one. One that stays harms nothing: git does not read it.</summary>
     public static void Unmark(string? mark)
     {
         try
@@ -126,14 +99,9 @@ internal static class LinkedWorktree
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // It goes with the worktree.
         }
     }
 
-    /// <summary>
-    /// Removes the worktree <see cref="Prove"/> found at <paramref name="path"/>, folder and registration, or says what stopped
-    /// that. Git decides: when it refuses, everything stays.
-    /// </summary>
     public static string? Remove(string repository, string path, string record)
     {
         const string partly = "it could not be removed completely: ";
@@ -141,16 +109,13 @@ internal static class LinkedWorktree
         {
             var folder = Directory.Exists(path);
             var identity = folder && OperatingSystem.IsWindows() ? SafeDeleteWindowsMetadata.Identity(path) : null;
-            // Only on Windows can a recursive delete follow a link out. Elsewhere the links stay, in case git refuses.
             if (folder && OperatingSystem.IsWindows())
                 LinkSafeDelete.UnlinkAll(path);
             else if (folder)
                 LinkSafeDelete.OpenFolders(path);
             var removal = SafeDeleteGit.Read(repository, "worktree", "remove", "--force", "--", path);
-            // 128 is git refusing before it touches anything.
             if (removal.ExitCode == 128 || Directory.Exists(record))
                 return $"git did not remove it: {removal.ErrorLine}";
-            // After a success, whatever is at the path is new.
             if (removal.Ok || !Directory.Exists(path))
                 return null;
             // QUIRK(Git for Windows): by default it stops at a path past 260 characters, and by then the registration is gone.
@@ -165,10 +130,6 @@ internal static class LinkedWorktree
         }
     }
 
-    /// <summary>
-    /// Deletes <paramref name="branch"/> while it points at <paramref name="tip"/> and no worktree has it checked out, or says why it stays.
-    /// Git cannot check both at once, so a checkout that came in between gets its branch back.
-    /// </summary>
     public static string? DeleteBranch(string repository, string branch, string tip)
     {
         const string held = "another worktree has it checked out";

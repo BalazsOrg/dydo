@@ -4,14 +4,6 @@ using DynaDocs.Commands;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// Inputs that change after the run's first look (dydo archive in dydo/reference/dydo-commands-worktrees.md:
-/// the independent proof before publishing or deleting, every target rechecked before each destructive step;
-/// archive restore re-reading its repository inputs; DYD-1029's serialized operations on one common
-/// repository). Each row changes one input at one named step, where only the rule it names can catch it:
-/// the repository's shared exclude and attributes with the status unchanged, the archive's own payload after
-/// it was verified, the index or the per-worktree history alone, a target that became busy or checked out.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveLateInputTests : ArchiveCaseBase
@@ -281,7 +273,6 @@ public sealed class ArchiveLateInputTests : ArchiveCaseBase
             (await DydoInAsync(peer, "archive", "restore", id, "--branch", "second")).AssertSuccess();
     }
 
-    // A worktree on topic with an ignored file the shared exclude names and a text file the shared attributes govern.
     private string Prepared(bool exclude = true, bool attributes = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Exclude)!);

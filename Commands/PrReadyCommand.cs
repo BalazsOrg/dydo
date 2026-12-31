@@ -53,8 +53,6 @@ public static partial class PrReadyCommand
         else if (opening)
             problems = [.. problems, "--opening needs --body <file>, the PR body to check"];
 
-        // The explained-code scan and the token-limit gate read dydo.json, and the gate asks git; one they
-        // cannot read or parse, or a git that gives no answer, makes the tree not ready.
         try
         {
             foreach (var warning in ExplainsCheck.Warnings(directory, baseRef))
@@ -69,7 +67,6 @@ public static partial class PrReadyCommand
         }
         catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            // The tree check may already have reported the same dydo.json or git.
             problems = [.. problems.Union([ex.Message])];
         }
 
@@ -115,8 +112,6 @@ public static partial class PrReadyCommand
         return problems;
     }
 
-    // Merge takes a commit only when each usable PASS line for it names one Review ticket. It starts at the head, and goes on to an
-    // earlier commit only when no line names the head.
     private static string? PassProblem(string directory, List<ReviewVerdict> verdicts)
     {
         var passes = verdicts.Where(verdict => verdict is { Pass: true, Rubric: "code" or "docs" or "merge", Candidate: not null }).ToList();
@@ -129,7 +124,6 @@ public static partial class PrReadyCommand
         return refused == null ? null : $"the PASS for {refused.Candidate} does not name one Review ticket";
     }
 
-    // One SHA may be written shorter than the other.
     private static bool SameCommit(string one, string other) =>
         one.StartsWith(other, StringComparison.Ordinal) || other.StartsWith(one, StringComparison.Ordinal);
 

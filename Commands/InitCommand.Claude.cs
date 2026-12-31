@@ -8,9 +8,6 @@ using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// What init and --join do for Claude Code: its two settings files, and the CLAUDE.md files that hide AGENTS.md.
-/// </summary>
 public static partial class InitCommand
 {
     private const string ClaudeSettings = ".claude/settings.json";
@@ -46,7 +43,6 @@ public static partial class InitCommand
                 DescribeJson(depthNode));
         }
 
-        // DR 055: native memory is off; a user's true is overridden and reported, not refused.
         string? notice = null;
         var hasMemory = root.TryGetPropertyValue("autoMemoryEnabled", out var memoryNode);
         if (!hasMemory || memoryNode is not JsonValue memory || !memory.TryGetValue<bool>(out var on) || on)
@@ -56,7 +52,6 @@ public static partial class InitCommand
             root["autoMemoryEnabled"] = false;
         }
 
-        // The guard is project wiring every clone needs, so it rides the committed file.
         ConfigureGuardHook(root, GuardMatcher, ClaudeGuardHookCommand);
         ConfigureGuardHook(root, PostWriteMatcher, ClaudePostWriteHookCommand, "PostToolUse");
         RemoveDydoHooks(root, "Stop", DydoStopHookCommand);
@@ -87,9 +82,6 @@ public static partial class InitCommand
         "PowerShell(dydo merge:*)"
     };
 
-    // The Claude guard rides the committed .claude/settings.json (EditClaudeSettings). This
-    // machine's settings.local.json keeps its allow list and own hooks; a guard an older dydo wired here goes,
-    // or every tool call would run the guard twice.
     private static string? EditClaudeLocalSettings(JsonObject settings)
     {
         RemoveDydoHooks(settings, "PreToolUse", GuardHookCommand, ClaudeGuardHookCommand);
@@ -117,9 +109,6 @@ public static partial class InitCommand
         }
     }
 
-    // Claude Code reads AGENTS.md only when no CLAUDE.md, CLAUDE.local.md or .claude/CLAUDE.md
-    // is present. A CLAUDE.md that is dydo's own copy goes; anything the user wrote stays and warns,
-    // unless it already imports AGENTS.md first.
     private static void ReconcileClaudeEntryFiles(string projectRoot)
     {
         var claudeMd = Path.Combine(projectRoot, "CLAUDE.md");
@@ -134,9 +123,6 @@ public static partial class InitCommand
             ConsoleOutput.WriteWarning("  ! .claude/CLAUDE.md stops Claude Code reading AGENTS.md. Put @../AGENTS.md at its top.");
     }
 
-    // CLAUDE.md goes only while AGENTS.md is a file of its own. A linked AGENTS.md may lead back to
-    // CLAUDE.md, the only real file (DYD-4341), and comparing paths would not show it: the link may
-    // pass through a linked folder, or name the file in another letter case.
     private static void ReconcileClaudeMd(string claudeMd, string projectRoot)
     {
         var agentsMd = Path.Combine(projectRoot, "AGENTS.md");
@@ -163,11 +149,9 @@ public static partial class InitCommand
         content != null &&
         (content == NormalizeEntry(ScaffoldTree.EntryPoint(Path.GetFileName(projectRoot))) || ReleasedEntryPoints.Generated(content));
 
-    // Null for a file that is not text in its encoding: two such files that differ can read alike.
     private static string? EntryText(string path) =>
         CanOpen(path) && StoredText.Read(path) is { Exact: true } stored ? NormalizeEntry(stored.Text.TrimStart('\uFEFF')) : null;
 
-    // File.Exists is true for a link that leads nowhere, or in a circle.
     private static bool CanOpen(string path)
     {
         if (!File.Exists(path))
@@ -183,7 +167,6 @@ public static partial class InitCommand
         }
     }
 
-    // File.ReadLines drops a BOM; the first non-blank line, trimmed, must be the import.
     private static bool ImportsFirst(string path, string import) =>
         File.ReadLines(path).FirstOrDefault(line => !string.IsNullOrWhiteSpace(line))?.Trim() == import;
 

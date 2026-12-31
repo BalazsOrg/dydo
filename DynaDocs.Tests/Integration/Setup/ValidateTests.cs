@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// <c>dydo validate</c> as a user runs it (dydo-commands-utilities.md "dydo validate" and Exit Codes;
-/// configuration.md Nudges): errors exit 1, a missing Claude guard is one warning and exit 0.
-/// </summary>
 [Collection("Integration")]
 public sealed class ValidateTests : SetupCaseBase
 {
@@ -30,8 +26,6 @@ public sealed class ValidateTests : SetupCaseBase
         Assert.True(result.ExitCode == 0 && !result.Stderr.Contains("Errors") && !result.Stderr.Contains("Warnings"),
             $"exit {result.ExitCode}, expected a clean pass\n{result.Stdout}\n{result.Stderr}");
 
-    // The spec's warning: against .claude/settings.json, Claude agents run without the guard, and the
-    // fix is dydo init claude --join, after making the file readable or fixing its JSON where it says so.
     private static void AssertOneGuardWarning(CommandResult result, string? firstStep = null)
     {
         Assert.True(result.ExitCode == 0, $"exit {result.ExitCode}, expected 0: a warning alone keeps the exit code\n{result.Stderr}");
@@ -147,8 +141,6 @@ public sealed class ValidateTests : SetupCaseBase
         }
     }
 
-    // A file that exists and cannot be opened, for root too: off Windows a link to itself; on
-    // Windows a handle with no sharing, which the row that takes it releases.
     private static FileStream? MakeUnopenable(string path)
     {
         File.Delete(path);

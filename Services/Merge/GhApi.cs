@@ -8,11 +8,6 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using DynaDocs.Utils;
 
-/// <summary>
-/// GitHub's REST API through the installed gh CLI on one host. gh runs without a shell, with an explicit
-/// <c>--hostname</c> and without <c>GH_REPO</c> or <c>GH_HOST</c>, so it reads and writes only the
-/// path the caller names. A body goes on standard input, never on the command line.
-/// </summary>
 internal sealed partial class GhApi(string host, string executable = "gh") : IGitHubApi
 {
     private static readonly UTF8Encoding Utf8 = new(false);
@@ -59,11 +54,6 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         return start;
     }
 
-    /// <summary>
-    /// gh's <c>--include</c> output: the status line and headers, a blank line, then the body. Output
-    /// without a status line means gh never had an answer from GitHub. gh prints that line before it reads the
-    /// body, so a good status alone is no answer either: what was cut off may be what forbids the merge.
-    /// </summary>
     internal static GitHubReply Parse(string output, string error, int exitCode, bool graphQl)
     {
         var status = StatusLineRegex().Match(output);
@@ -100,7 +90,6 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         }
     }
 
-    // A gh that fails before it reads its input (no login, say) closes the pipe; its output says why.
     private static void WriteInput(Process process, JsonObject? body)
     {
         try
@@ -111,7 +100,6 @@ internal sealed partial class GhApi(string host, string executable = "gh") : IGi
         }
         catch (IOException)
         {
-            // The error is read from the process's own output.
         }
     }
 

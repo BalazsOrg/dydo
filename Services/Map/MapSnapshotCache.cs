@@ -6,7 +6,6 @@ using System.Text.Json;
 using DynaDocs.Serialization;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>Disposable, account-scoped snapshots. Cache failures are misses; only complete files are committed.</summary>
 internal sealed class MapSnapshotCache(Uri endpoint, string apiKey, string? root = null)
 {
     private const int Version = 5;

@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text;
 
-/// <summary>
-/// Reading <c>dydo.json</c> (configuration.md "dydo.json"): which files are malformed, which are
-/// not, and which file is read. Observed through <c>dydo validate</c> and <c>dydo check</c>, the two
-/// commands the spec names for a malformed file.
-/// </summary>
 [Collection("Integration")]
 public sealed class ConfigFileTests : SetupCaseBase
 {
@@ -127,7 +122,6 @@ public sealed class ConfigFileTests : SetupCaseBase
     public async Task AWorktreeInsideTheProject_ReadsItsOwnTree()
     {
         await InitAsync("none");
-        // Claude Code's worktree folder; under dydo/_system the main project's own off-limits rule would decide the row.
         const string Worktree = ".claude/worktrees/my-wt";
         WriteText($"{Worktree}/dydo.json", """{ "version": 1, "structure": { "root": "dydo" } }""");
         WriteText($"{Worktree}/dydo/files-off-limits.md", "# Files Off-Limits\n\n```\nworktree-only-secret/**\n```\n");

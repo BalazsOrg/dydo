@@ -1,10 +1,7 @@
 namespace DynaDocs.Tests;
 
-// GS-02 of the 3.6.0 session retro (DYD-406): literal data the guard misread as code, each command
-// copied byte for byte from its original transcript. The other items are in GuardRetroCommands.cs.
 public static partial class GuardRetroCommands
 {
-    // GS-02, Codex (PowerShell): Set-Content -LiteralPath with a literal here-string, round 1b evidence.
     public const string Gs02SetContentEvidence =
         "Set-Content -LiteralPath 'C:\\Users\\User\\AppData\\Local\\Temp\\dyd-385\\evidence-r1b-codex.txt' -Encoding utf8 -Value @'\n" +
         "DYD-385 docs review, round 1b\n" +
@@ -43,7 +40,6 @@ public static partial class GuardRetroCommands
         "Removed the detached worktree with git worktree remove, exit 0. No edit probes ran.\n" +
         "'@";
 
-    // GS-02, Codex (PowerShell): Set-Content -LiteralPath with a literal here-string, round 2 verdict.
     public const string Gs02SetContentVerdict =
         "Set-Content -LiteralPath 'C:\\Users\\User\\AppData\\Local\\Temp\\dyd-385\\verdict-r2-codex.md' -Encoding utf8 -Value @'\n" +
         "FAIL - rubric/type: docs; contract DYD-385 description as of 2026-10-26T12:52:32.544Z; candidate ef9779dd; base d55af133; reviewer/model: gpt-6.1-sol; gates 0/2 independently verified.\n" +
@@ -53,7 +49,6 @@ public static partial class GuardRetroCommands
         "Evidence: [round-2 brief](C:/Users/User/AppData/Local/Temp/dyd-385/brief-r2.md), [writer ledger](C:/Users/User/AppData/Local/Temp/dyd-385/ledger-r1.md), and direct reads of the ticket worktree's skill, metadata, catalogs, changelog, README, setup script, InitCommand, ScaffoldTree, and ShellCompletionInstaller. The source audit found no additional content defect: invocation controls and catalogs agree, the skill is 154 lines, required changelog bullets are present, and the readable changes address all six round-1 findings. This FAIL records incomplete verification, not a demonstrated candidate defect. Candidate files and Linear were untouched; no edit probes or review worktrees were created.\n" +
         "'@";
 
-    // GS-02, Claude Bash: a slot script written through cat and a quoted heredoc, then bash -n.
     public const string Gs02CatSlotScript =
         "cat > /c/Users/User/AppData/Local/Temp/p-lc-45-watch/slot-lc1270.sh <<'EOF'\n" +
         "#!/usr/bin/env bash\n" +
@@ -75,16 +70,13 @@ public static partial class GuardRetroCommands
         "EOF\n" +
         "bash -n /c/Users/User/AppData/Local/Temp/p-lc-45-watch/slot-lc1270.sh && echo ok";
 
-    // GS-02, Claude Bash: sed -i with backticks in single quotes, then a multi-line commit message.
     public const string Gs02SedBacktickCommit =
         "sed -i 's/periodic suite (a campaign `--stage` run, unfiltered/periodic suite (unfiltered/' skills/roles/officers/issue-captain/SKILL.md && git diff --stat && git commit -qam \"P-LC-31: drop the retired campaign --stage run from the issue-captain skill's periodic-suite list\n" +
         "\n" +
         "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git log -1 --format=%h";
 
-    // GS-02, Claude Bash, same session: single-line sed -i with backticks in single quotes.
     public const string Gs02SedBacktickSingleLine = "sed -i 's#repository path `tools/ci_runner/host/README.md` points#repository path `infra/ci/README.md` points#' dydo/guides/ripple-e1-activation.md; git diff dydo/guides/ripple-e1-activation.md | grep '^[+-]' ; git add infra/ci/README.md infra/ci/lc1108-linux-preflight.sh infra/ci/lc1108-windows-preparation.sh dydo/guides/ripple-e1-activation.md; git status --short | head";
 
-    // GS-02, Claude Bash: evidence appended through cat >> and a quoted heredoc holding backticks.
     public const string Gs02CatAppendEvidence =
         "cat >> C:/Users/User/.t3/worktrees/LC/LC.worktrees/LC-749-typed-admission/dydo/agents/workspace/LC-749/fix13/evidence.md << 'EOF'\n" +
         "\n" +

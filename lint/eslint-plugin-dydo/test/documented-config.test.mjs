@@ -27,7 +27,7 @@ const project = (t, config, files) => {
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   mkdirSync(join(folder, 'node_modules/@typescript-eslint'), { recursive: true });
   symlinkSync(plugin, join(folder, 'node_modules/eslint-plugin-dydo'), 'junction');
-  // The real folder: pnpm's own entry is a link, and Windows does not find the parser through two links.
+  // QUIRK(Node on Windows): with @typescript-eslint itself linked it did not find the parser, which pnpm links too; a link to the parser's real folder worked.
   symlinkSync(realpathSync(join(tools, '@typescript-eslint/parser')), join(folder, 'node_modules/@typescript-eslint/parser'), 'junction');
   for (const [name, text] of Object.entries({ 'package.json': '{"private":true,"type":"module"}', 'eslint.config.js': config, ...files }))
     writeFileSync(join(folder, name), text);

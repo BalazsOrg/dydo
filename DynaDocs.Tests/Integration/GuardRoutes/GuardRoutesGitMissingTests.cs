@@ -6,10 +6,6 @@ using DynaDocs.Tests.Integration.GuardHook;
 using Dytest.TestTags;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-/// <summary>
-/// The guard's git checks when git gives no answer (DYD-4236): the call is refused, and told why. Before,
-/// a git that could not start read as "not a repository", and a lookup that threw as an internal error; both let the call through.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesGitMissingTests : GuardHookCaseBase
 {
@@ -93,7 +89,6 @@ public sealed class GuardRoutesGitMissingTests : GuardHookCaseBase
         Assert.Contains(refusal, await Refusal(BrokenLink, command), StringComparison.Ordinal);
     }
 
-    // The guard lets a call through on an exception it does not expect, so none may leave the lookup.
     [Fact]
     [Feature("dydo"), UnitTest(needs: "a system on which looking for a file fails in a way the lookup does not foresee", notBuilt: "the failures it knows are the integration cases above; this is for the ones it does not"), Trap("a lookup that failed in a way nobody expected ended in the guard letting the call through")]
     [Trait("Job", "trap: DYD-4253 whatever fails while git is looked for, git gave no answer")]
@@ -121,7 +116,6 @@ public sealed class GuardRoutesGitMissingTests : GuardHookCaseBase
         Assert.Contains("is not an available work tree; run git worktree prune", result.Stderr, StringComparison.Ordinal);
     }
 
-    // The upstream's ref is there and its commit is not, as a broken fetch leaves it: git names the upstream and cannot compare.
     [Fact]
     [Feature("dydo"), IntegrationTest(typeof(GuardCommand)), Trap("an upstream git could not compare with threw, and the guard let a pull request open from a dirty tree")]
     [Trait("Job", "trap: DYD-4259 N2 a pull request call is refused when git cannot compare the branch with its upstream")]

@@ -3,10 +3,6 @@ namespace DynaDocs.Services;
 using DynaDocs.Models;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo archive branch</c> and <c>worktree</c>: archive, prove, then delete. Listing and restoring are in
-/// SafeDeleteService.Restore.cs, the proof and the space estimates in SafeDeleteService.Proof.cs.
-/// </summary>
 internal sealed partial class SafeDeleteService(string directory, SafeDeleteDependencies dependencies, TextWriter output)
 {
     private SafeDeleteGitHubTarget? _gitHubTarget;
@@ -57,7 +53,6 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
             if (fetched != null && fetched == remoteOid) SafeDeleteGit.Read(directory, "update-ref", "--no-deref", "-d", fetchedRef, remoteOid!);
             else if (fetched != null) output.WriteLine($"Temporary fetch ref {fetchedRef} changed; retained for inspection");
         }
-        // Last, so a run that refuses has removed nothing from the archive.
         ArchiveCleanup.Run(store, uncommitted, manifest.Created.UtcDateTime, false, output);
     });
 
@@ -177,7 +172,6 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
         {
             dependencies.Checkpoint("before-delete");
             Recheck(repository, manifest, tree, dependencies);
-            // Revalidate persisted bytes, not just the previously verified in-memory snapshot.
             _ = store.Load(manifest.Id);
             if (manifest.RemoteOid != null)
             {
@@ -197,7 +191,6 @@ internal sealed partial class SafeDeleteService(string directory, SafeDeleteDepe
                 RecheckRemote(repository, manifest);
                 Recheck(repository, manifest, tree, dependencies);
                 manifest.DeleteOutcome += "; worktree removal pending"; store.Save(entry, manifest);
-                // No fallback recursive deletion: Git must successfully unregister exactly this worktree.
                 LinkSafeDelete.OpenFolders(tree.Path);
                 SafeDeleteGit.Require(directory, "worktree", "remove", "--force", "--", tree.Path);
                 manifest.DeleteOutcome = "remote step complete; worktree removed; local branch retained"; store.Save(entry, manifest);

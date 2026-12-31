@@ -2,14 +2,9 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using DynaDocs.Commands;
 
-/// <summary>
-/// How the hook answers: a refusal is exit 0 with one deny object on stdout, outside PreToolUse it
-/// is exit 2 on stderr, and the tool-level refusals and notices (plan mode, the Agent tool).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookAnswerTests : GuardHookCaseBase
 {
-    // The non-ASCII path puts a character into the reason that PowerShell 5.1 would re-encode.
     [Fact]
     [Trait("Job", "contract: guard-system-hook.md a block is exit 0 with exactly one ASCII deny object carrying the stderr text; trap: LC-1021 a refusal at exit 2 reached Codex as exit 1 under PowerShell and the tool ran")]
     public async Task Refusal_IsExitZeroWithOneAsciiDenyObject_CarryingTheStderrText()

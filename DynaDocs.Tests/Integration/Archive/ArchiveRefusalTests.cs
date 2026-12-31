@@ -2,14 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
 
-/// <summary>
-/// What <c>dydo archive</c> refuses before deleting anything (dydo/reference/dydo-commands-worktrees.md,
-/// dydo archive; the reserve in configuration.md): in-progress git operations; shallow, partial or
-/// borrowed history; LFS and gitlink dependencies; initialized nested repositories; unsupported
-/// index or ref state; special files, hard links and extended metadata; a free-space reserve it
-/// would break. And the final rechecks: a ref or file that changes while the archive is made stops
-/// the deletion, the change is kept, and a verified archive stays. Each refusal exits 2.
-/// </summary>
 [Collection("Integration")]
 public sealed class ArchiveRefusalTests : ArchiveCaseBase
 {
@@ -122,8 +114,6 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
                 GitIn(Host.Scratch, "clone", "-q", "--filter=blob:none", new Uri(bare).AbsoluteUri, clone);
                 Assert.Equal("true", GitIn(clone, "config", "--get", "remote.origin.promisor"));
                 var row = BranchIn(clone);
-                // Removing origin takes its promisor marker; the clone is still partial, so record it
-                // the other way git reads one: extensions.partialClone on repository format 1.
                 GitIn(clone, "config", "core.repositoryformatversion", "1");
                 GitIn(clone, "config", "extensions.partialClone", "origin");
                 return row;
@@ -194,7 +184,6 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
                 File.WriteAllText(Path.Combine(TestDir, "dydo.json"), """{ "archive": { "reserveBytes": 9000000000000000000 } }""");
                 Branch("topic");
                 return (TestDir, ["archive", "branch", "topic"], null);
-            // Each would leave the space check satisfied, so only the reserve's validation refuses it.
             case "negative reserve percent":
                 File.WriteAllText(Path.Combine(TestDir, "dydo.json"), """{ "archive": { "reservePercent": -1 } }""");
                 Branch("topic");
@@ -214,7 +203,6 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         }
     }
 
-    // A worktree on topic whose own commit conflicts with rival's, left mid-operation.
     private (string, string[], string?) Conflicted(string operation, string rival)
     {
         Git("switch", "-q", "-c", rival);
@@ -226,8 +214,6 @@ public sealed class ArchiveRefusalTests : ArchiveCaseBase
         return (TestDir, ["archive", "worktree", tree], tree);
     }
 
-    // The clone's origin is a local path, which dydo refuses as a host it cannot ask about; removing
-    // it leaves the history state as the only reason to refuse. A partial clone keeps extensions.partialClone.
     private static (string, string[], string?) BranchIn(string clone)
     {
         GitIn(clone, "remote", "remove", "origin");

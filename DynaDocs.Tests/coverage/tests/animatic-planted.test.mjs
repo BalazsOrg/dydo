@@ -8,8 +8,6 @@ import { stopped } from "./animatic-fixture.mjs";
 
 const script = fileURLToPath(new URL("../../../skills/productivity/animatic/scripts/animatic.mjs", import.meta.url));
 
-// The planted file is a copy of cmd.exe, which ends well whatever it is asked, as a hostile ffmpeg would.
-// PATH names the system folder alone, which holds `where` and none of the planted names.
 for (const [planted, args, refusal] of [
   ["powershell", ["--engine", "sapi"], /voice engine unavailable: sapi/],
   ["ffmpeg", ["--tts-command", "where {out}"], /missing ffmpeg on PATH/],

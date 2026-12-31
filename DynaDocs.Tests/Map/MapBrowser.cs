@@ -1,6 +1,5 @@
 namespace DynaDocs.Tests.Map;
 
-/// <summary>The page's side of <c>dydo map</c>: plain HTTP requests to the served URL, through no proxy.</summary>
 internal sealed class MapBrowser(Uri url) : IDisposable
 {
     private readonly HttpClient _http = new(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(30) };

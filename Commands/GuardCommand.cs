@@ -8,38 +8,12 @@ using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// Security layers (checked in order):
-/// 1. Off-limits patterns (files-off-limits.md) - block every operation
-/// 1b. Protected patterns (files-off-limits.md) - block writes and deletes, allow reads
-/// 2. Dangerous shell-command patterns - always blocked
-/// 2b. Merge routes around dydo merge (GuardCommand.MergeRoutes.cs) - always blocked
-/// 3. Shell command analysis - extracts file operations and checks each
-///
-/// Input modes:
-/// 1. Stdin JSON (hook mode) - receives JSON from hook system
-/// 2. CLI arguments (manual testing) - --action and --path flags
-///
-/// Output:
-/// - Exit code 0, empty stdout = action allowed
-/// - Hook-mode refusal: exit code 0 with one PreToolUse deny-decision object on stdout
-///   (GuardCommand.Refusal.cs); the same text also goes to stderr
-/// - CLI-mode or other-event refusal: exit code 2, message on stderr
-/// - --post-write, or a PostToolUse payload: always exit code 0; at most one additionalContext
-///   object on stdout (GuardCommand.SkillComments.cs)
-/// </summary>
 public static partial class GuardCommand
 {
-    /// <summary>
-    /// MarkerDir holds the warn-nudge pass-through markers in dydo/_system/.local/, which is
-    /// gitignored and scan-excluded. ProjectRoot (the directory of the nearest dydo.json) anchors
-    /// new-file nudge paths.
-    /// </summary>
     internal sealed record GuardEnv(DydoConfig? Config, string MarkerDir, string? ProjectRoot = null)
     {
         private HostMemoryFolders? _memory;
 
-        // Loaded on first use: only a call that names a path pays for the settings reads.
         public HostMemoryFolders Memory => _memory ??= HostMemoryFolders.Load(ProjectRoot);
 
         public static GuardEnv Load(string? basePath = null)
@@ -93,8 +67,6 @@ public static partial class GuardCommand
             var cliPath = parseResult.GetValue(pathOption);
             var cliCommand = parseResult.GetValue(commandOption);
             var host = parseResult.GetValue(hostOption);
-            // The post-write lane is chosen by the hook's own argv, before the payload is read, so
-            // no payload can carry it into a refusal.
             return parseResult.GetValue(postWriteOption)
                 ? AfterWrite(() => ParseInput(cliAction, cliPath, cliCommand, host, PostWriteStdinWait))
                 : Execute(cliAction, cliPath, cliCommand, host);
@@ -109,15 +81,9 @@ public static partial class GuardCommand
     private static readonly HashSet<string> ShellTools = new(StringComparer.OrdinalIgnoreCase)
         { "bash", "powershell", "shell_command", "exec", "local_shell", "unified_exec" };
 
-    // Actions that mutate the file they name. The protected tier binds on these only, so an
-    // agent can still read its orientation files. The hook maps Edit/Write/NotebookEdit here,
-    // and the CLI lane carries the verb directly (arg mode has no tool name - issue 0302).
     private static readonly HashSet<string> MutatingActions =
         new(StringComparer.OrdinalIgnoreCase) { "write", "edit", "delete" };
 
-    // Codex delivers file edits as apply_patch, which HookInputExtensions maps to no action at
-    // all. It is in the Codex hook matcher precisely as the Codex form of Edit/Write, so it is
-    // named here too - otherwise the protected tier would bind on Claude's lane only.
     private static readonly HashSet<string> MutatingTools =
         new(StringComparer.OrdinalIgnoreCase) { "apply_patch" };
 
@@ -140,8 +106,6 @@ public static partial class GuardCommand
         string? Host, bool FromCodex, string? ToolCwd,
         IReadOnlyList<string>? CommandArgv, ShellDialect? EnvelopeDialect, bool InputTimedOut);
 
-    // --host is the hook's own marker, not a diagnostic argument: a call carrying only it still
-    // reads its payload from stdin and answers as a hook.
     private static GuardContext ParseInput(string? cliAction, string? cliPath, string? cliCommand, string? host,
         TimeSpan? stdinWait = null)
     {
@@ -168,7 +132,6 @@ public static partial class GuardCommand
                     filePath = hookInput.GetFilePath();
                     action = hookInput.GetAction();
                     toolName = hookInput.ToolName?.ToLowerInvariant();
-                    // A Codex shell envelope (["bash", "-lc", script]) reads as its script, in its shell.
                     var envelope = hookInput.ToolInput?.CommandArgv is { } argv ? CommandPosition.Envelope(argv) : null;
                     bashCommand = envelope?.Text ?? hookInput.GetCommand();
                     envelopeDialect = envelope?.Dialect;
@@ -184,14 +147,10 @@ public static partial class GuardCommand
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"WARNING: Failed to parse hook input: {ex.Message}");
-                // The event still decides the lane: a PostToolUse payload never meets a refusal.
                 hookEventName = EventNameOf(json);
             }
         }
 
-        // A CLI-provided --command is a shell command by definition, but arg mode has no hook
-        // tool_name - without one, ShouldRouteToShellHandler never fires and the documented
-        // manual-testing lane silently allows everything (issue 0302). Route it as bash.
         if (toolName == null && cliCommand != null)
             toolName = "bash";
 
@@ -203,7 +162,6 @@ public static partial class GuardCommand
             agentId, agentType, writeTargets, cwd, hookEventName, host, fromCodex, toolCwd, commandArgv, envelopeDialect, timedOut);
     }
 
-    // The top-level hook_event_name string of a payload whose typed reading failed; null when there is none.
     private static string? EventNameOf(string json)
     {
         try
@@ -221,11 +179,8 @@ public static partial class GuardCommand
         }
     }
 
-    // A blank directory is one the host did not send.
     private static string? Blank(string? directory) => string.IsNullOrWhiteSpace(directory) ? null : directory;
 
-    // A relative per-call directory names a directory under the session's cwd; under the
-    // process's only when the host sent no cwd.
     private static string? ToolDirectory(string? toolCwd, string? sessionCwd) =>
         toolCwd == null || sessionCwd == null || Path.IsPathRooted(toolCwd)
             ? toolCwd
@@ -233,8 +188,6 @@ public static partial class GuardCommand
 
     private static int Execute(string? cliAction, string? cliPath, string? cliCommand, string? host)
     {
-        // Everything the call writes to stderr is held, so a PreToolUse refusal can carry the
-        // whole text as its deny reason, then replayed to stderr unchanged.
         var stderr = Console.Error;
         var transcript = new StringWriter();
         Console.SetError(transcript);
@@ -243,7 +196,6 @@ public static partial class GuardCommand
         try
         {
             ctx = ParseInput(cliAction, cliPath, cliCommand, host);
-            // A PostToolUse payload reaching a hook without --post-write still never blocks.
             var parsed = ctx;
             exitCode = IsPostToolUseHook(ctx) ? AfterWrite(() => parsed) : Evaluate(ctx);
         }
@@ -272,9 +224,6 @@ public static partial class GuardCommand
             return ExitCodes.ToolError;
         }
 
-        // Init/config load fails CLOSED: a guard that can't load its own rules must not
-        // wave tool calls through. Loading off-limits patterns and the guard environment
-        // happens here, outside the fail-open boundary below.
         OffLimitsService offLimitsService;
         GuardEnv env;
         try
@@ -289,8 +238,6 @@ public static partial class GuardCommand
             return ExitCodes.ToolError;
         }
 
-        // Decision logic fails OPEN: an unexpected fault evaluating one call must not
-        // brick the agent on every subsequent tool. Deliberate blocks are returns, not throws.
         try
         {
             return Decide(ctx, offLimitsService, env);
@@ -322,8 +269,6 @@ public static partial class GuardCommand
         var filePath = normalized.FilePath;
         var searchPath = normalized.SearchPath;
 
-        // Calls carrying agent_id come from native in-process sub-agents (Decision 024); a T3
-        // delegate_task child carries none and reads as top-level (DYD-1072).
         if (!ctx.HasCliArgs && !string.IsNullOrEmpty(ctx.AgentId))
         {
             return HandleWorkerCall(normalized, filePath, searchPath, offLimitsService, bashAnalyzer, env);
@@ -332,7 +277,6 @@ public static partial class GuardCommand
         var memoryWrite = BlockIfHostMemoryWrite(normalized, env);
         if (memoryWrite != null) return memoryWrite.Value;
 
-        // Host memory sits outside the repo: reads skip the repo's off-limits patterns.
         if (!string.IsNullOrEmpty(filePath) && env.Memory.Contains(filePath))
             return ExitCodes.Success;
 
@@ -342,9 +286,6 @@ public static partial class GuardCommand
         return ExitCodes.Success;
     }
 
-    /// <summary>
-    /// Returns an exit code when the call was fully handled, null to fall through.
-    /// </summary>
     private static int? RouteToolLayers(GuardContext context, OffLimitsService offLimitsService,
         IBashCommandAnalyzer bashAnalyzer, GuardEnv env)
     {
@@ -364,7 +305,6 @@ public static partial class GuardCommand
         var patchBlock = BlockIfPatchTargetOffLimitsOrProtected(context, offLimitsService);
         if (patchBlock != null) return patchBlock.Value;
 
-        // New-file nudges come after off-limits / protected so a nudge never masks a block.
         var newFileNudge = CheckNewFileNudges(NewFileCandidates(context), context.Cwd, env);
         if (newFileNudge != null) return newFileNudge.Value;
 
@@ -428,14 +368,12 @@ public static partial class GuardCommand
 
             if (dydoRoot != null)
             {
-                // .local/ is absent in worktrees.
                 PathUtils.EnsureLocalDirExists(dydoRoot);
                 File.WriteAllText(timestampPath!, DateTime.UtcNow.ToString("O"));
             }
         }
         catch
         {
-            // Daily validation must never break the guard
         }
     }
 

@@ -1,7 +1,3 @@
-// A file reached from the statistics panel and then expanded shows whole across the free canvas, no
-// line of its prose under a panel: on every tab at 1024×768 and 1366×768, statistics open, each file
-// that Most referenced, Largest files and Top files by PageRank link to, expanded from its chevron and
-// again by a click on its header's title, and collapsed after each.
 import {proseClear, selectionClear, settled} from './invariant.mjs';
 
 const SIZES = [[1024, 768], [1366, 768]];
@@ -9,8 +5,6 @@ const LISTS = {'Most referenced': '#stats p.note a[data-go]:first-of-type', 'Lar
   'Top files by PageRank': '#stats [data-stat="top-pagerank"] a[data-go]'};
 const HOW = {chevron: '.cv', 'header title': '.t'};
 
-// Page-side: where a click lands on the i-th element matching selector, after scrolling it into its
-// panel's view, when a reader sees it on top there; {missing} past the last one.
 const point = (d, selector, i = 0) => d.fn((s, i) => {
   const el = document.querySelectorAll(s)[i];
   if(!el) return {missing: true};
@@ -22,8 +16,6 @@ const point = (d, selector, i = 0) => d.fn((s, i) => {
 
 const expandedNow = d => d.ev(`document.querySelector('#world .n.sel')?.classList.contains('ex')`);
 
-// Clicks a list's i-th link and returns what to call the file it selected; null, after noting why, when
-// it did not reach one collapsed. Past the last link there is nothing to note.
 async function reach(d, {list, selector, i}, bad){
   const link = await point(d, selector, i);
   if(link?.missing) return null;
@@ -36,8 +28,6 @@ async function reach(d, {list, selector, i}, bad){
   return at;
 }
 
-// One link's file reached, expanded from one control and collapsed from it again; false when a step
-// failed, so the link's next control is not tried.
 async function roundTrip(d, link, [how, part], tally){
   const at = await reach(d, link, tally.bad);
   if(!at) return false;
@@ -51,7 +41,6 @@ async function roundTrip(d, link, [how, part], tally){
   tally.runs++;
   note('expanded', [...await selectionClear(d), ...await proseClear(d)]);
   if(link.shot && how === 'chevron') await link.shot();
-  // Collapsed again from the same control, so the next link reaches a collapsed box.
   const back = await point(d, `#world .n.sel .hd ${part}`);
   if(back && !back.missing) await d.click(back);
   await settled(d);
@@ -59,7 +48,6 @@ async function roundTrip(d, link, [how, part], tally){
   return !(await expandedNow(d)) || fail(`the ${how} did not collapse it`);
 }
 
-// Every list's links on one tab: what breaks the invariant or hides prose, and how many expansions ran.
 async function sequence({d, open, press}, key, shot){
   await open(key);
   await press('#tStats');

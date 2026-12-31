@@ -6,12 +6,6 @@ using DynaDocs.Commands;
 using DynaDocs.Tests.Map;
 using static DynaDocs.Tests.Map.LinearJson;
 
-/// <summary>
-/// <c>dydo survey</c> as a caller runs it: which argument names a Project, the key check, the exit
-/// codes and messages, the digest's form, and that it only reads (dydo-commands-linear.md dydo survey,
-/// DR 063 §1 §2 §5). Every case runs against <see cref="FakeLinear"/>. Exit values are the spec's own:
-/// 0 for a successful read, 2 for a usage error, a missing key or a failure.
-/// </summary>
 public sealed partial class SurveyCommandTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();

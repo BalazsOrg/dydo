@@ -1,15 +1,8 @@
-// Navigation keeps its file in sight: at ordinary window sizes, a file reached from the statistics
-// panel or the file panel is selected, drawn at a readable scale and kept in the free canvas, as is a
-// file selected or focused on the canvas, or selected when a panel opens over it; Fit draws every box
-// clear of the panels.
 import {LEGIBLE, PANELS, proseClear, selectionClear, selectedScale} from './invariant.mjs';
 
 const SIZES = [[1024, 768], [1366, 768]];
 const READABLE = .6;
 
-// Clicks each link the selector finds, one at a time, with real input, and gathers what breaks the
-// invariant for the file each one selects, or draws it under the readable scale. before(i) runs ahead
-// of the i-th click, for links that a click replaces.
 async function follow(d, selector, before = async () => {}){
   const bad = [];
   let i = 0;
@@ -28,15 +21,12 @@ async function follow(d, selector, before = async () => {}){
     const sel = await d.ev('selected');
     if(sel !== at.id){ bad.push(`the click on ${at.id} selected ${sel}`); continue; }
     bad.push(...await selectionClear(d, READABLE), ...await proseClear(d, READABLE));
-    // Readable; or zoomed out just to fit across, its text no smaller than LEGIBLE; or, too wide even
-    // then, its text at LEGIBLE.
     const {k, text, across} = await selectedScale(d), legible = text >= LEGIBLE - 1e-6 && (across || text <= LEGIBLE + 1e-6);
     if(k < READABLE - 1e-6 && !legible) bad.push(`${at.id} is drawn at scale ${k.toFixed(2)}, its text at ${text.toFixed(2)}`);
   }
   return {bad, n: i};
 }
 
-// Puts the most referenced box, collapsed, with its middle at fx, fy of the window, at 1:1; its id.
 const placeHub = (d, fx, fy) => d.fn((fx, fy) => {
   const n = [...cur.nodes].filter(m => m.desc).sort((a, b) => b.inc.length - a.inc.length)[0];
   view = {k: 1, x: innerWidth * fx - (n.x + n.w / 2), y: innerHeight * fy - 48 - (n.y + n.h / 2)};
@@ -44,13 +34,11 @@ const placeHub = (d, fx, fy) => d.fn((fx, fy) => {
   return n.id;
 }, fx, fy);
 
-// The box id's description, where a click selects it.
 const description = (d, id) => d.fn(id => {
   const r = document.querySelector(`#world .n[data-id="${CSS.escape(id)}"] .d`).getBoundingClientRect();
   return {x: r.left + r.width / 2, y: r.top + r.height / 2};
 }, id);
 
-// Each whole box that a seen panel covers, or that leaves the canvas.
 const covered = d => d.fn(panels => {
   const c = document.querySelector('#vp').getBoundingClientRect(), bad = [];
   const open = panels.map(s => [s, document.querySelector(s)]).filter(([, el]) => __seen(el)).map(([s, el]) => [s, el.getBoundingClientRect()]);
@@ -63,7 +51,6 @@ const covered = d => d.fn(panels => {
   return bad;
 }, PANELS);
 
-// Selecting, focusing, opening a panel and Fit, on the canvas itself.
 async function canvasClaims({d, claim, assert, fresh, setToggle, press}, w, h){
   await claim(`navigate ${w}×${h}: a box clicked where the file panel opens stays in the free canvas`, async () => {
     await fresh();

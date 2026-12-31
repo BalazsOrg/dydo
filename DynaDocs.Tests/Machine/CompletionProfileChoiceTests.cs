@@ -2,12 +2,6 @@ namespace DynaDocs.Tests.Machine;
 
 using DynaDocs.Services;
 
-/// <summary>
-/// Which profile <c>dydo init</c> picks when the folder it belongs in is unusable. Seams: init in a
-/// scratch <c>HOME</c>, and the installer's own profile choice with synthetic folders, which alone
-/// reaches the Windows rows without a real Documents folder; it misses what Windows itself answers for
-/// those folders.
-/// </summary>
 [Collection("Integration")]
 public sealed class CompletionProfileChoiceTests : IDisposable
 {
@@ -28,7 +22,7 @@ public sealed class CompletionProfileChoiceTests : IDisposable
     public void Init_WithARelativeHome_WritesNoProfileInTheProject()
     {
         if (OperatingSystem.IsWindows())
-            return; // no variable moves the home folder there; the profile-choice rows cover it
+            return;
         _machine.Set("HOME", "relative-home");
         Directory.CreateDirectory("relative-home");
 

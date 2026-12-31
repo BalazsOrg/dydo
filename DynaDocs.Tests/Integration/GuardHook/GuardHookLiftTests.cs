@@ -4,17 +4,10 @@ using System.Text.Json.Nodes;
 using DynaDocs.Commands;
 using DynaDocs.Services;
 
-/// <summary>
-/// <c>dydo guard lift</c> at the hook (DR 075 §9, DYD-2255): a lift opens the protected tier, for one
-/// path or all of it, on every write route and in every worktree of the repository, until it expires
-/// on its own. It never opens off-limits or relaxes another layer. Who may lift, and the record's own
-/// protection, are <see cref="GuardHookLiftRecordTests"/>.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookLiftTests : GuardLiftCaseBase
 {
 
-    // {T} is the project. A row with an agent id runs in the worker lane; shell_command is Codex's.
     [Theory]
     [Trait("Job", "contract: DR 075 §9 and DYD-2255 item 3, while a lift holds every write route the protected tier blocks goes through for the lifted path: Edit, Write, NotebookEdit, apply_patch and shell writes, deletes, moves, copies and permission changes, in the agent and worker lanes")]
     [InlineData("Edit", "dydo.json", null)]
@@ -54,7 +47,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.StartsWith(ProtectedRefusal, (await GuardWithStdinAsync(Payload(tool, target, null))).AssertPreToolUseDenied());
     }
 
-    // A lift made 31 minutes ago for 30 has expired; one made 29 minutes ago still holds.
     [Theory]
     [Trait("Job", "contract: DR 075 §9 and DYD-2255 item 5, a lift expires on its own and nothing closes it: an expired lift restores the block")]
     [InlineData(31, "deny")]
@@ -80,7 +72,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         (await GuardWithStdinAsync(Payload(tool, target, null))).AssertPreToolUseAllowed();
     }
 
-    // {R} is the lift record.
     [Theory]
     [Trait("Job", "contract: DR 075 §9 and DYD-2255 item 2, a whole lift never opens off-limits: secrets, dydo/_system/** and the lift record stay closed")]
     [InlineData("Read", ".env")]
@@ -97,7 +88,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.Contains("off-limits", reason);
     }
 
-    // {H} is the user's home.
     [Theory]
     [Trait("Job", "contract: DYD-2255 item 2, a lift never relaxes another layer: dangerous commands, merge routes, the cd-chain refusal and host memory still bind")]
     [InlineData("Bash", "rm -rf /", "Dangerous command")]
@@ -124,7 +114,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.Contains("Mind the risk.", (await GuardWithStdinAsync(Bash("risky-command"))).AssertPreToolUseDenied());
     }
 
-    // A shell call's relative target is the file at its execution directory: Codex's workdir.
     [Fact]
     [Trait("Job", "trap: DYD-2265 blocker 2, a path lift opens its file when the shell names it from the file's own folder, and only that file")]
     public async Task PathLift_OpensItsFileNamedFromTheFilesFolder()
@@ -153,9 +142,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
             (await GuardWithStdinAsync(CodexShell("echo x > settings.json", other))).AssertPreToolUseDenied());
     }
 
-    // dydo/index.md is protected by a directory-qualified rule, which the tier matches as written. The
-    // lift reads the write where it runs, Codex's workdir in a sibling worktree, and names it from that
-    // worktree's root.
     [Fact]
     [Trait("Job", "trap: DYD-2266 blocker 2, a directory-qualified protected rule holds for a relative write in a sibling worktree until the repository's lift opens it there")]
     public async Task SiblingWorktree_DirectoryRuleHoldsUntilTheLiftOpensIt()
@@ -184,8 +170,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
             (await GuardWithStdinAsync(CodexShell("echo x > dydo/index.md", other))).AssertPreToolUseDenied());
     }
 
-    // Two names that differ only by case are two files on a case-sensitive filesystem (Linux) and
-    // one on a case-insensitive one (Windows, macOS): the lift opens exactly what the user named.
     [Fact]
     [Trait("Job", "trap: DYD-2265 blocker 3, a path lift opens the file the user named, by the filesystem's identity: a distinct file whose name differs only by case stays closed")]
     public async Task PathLift_ComparesByFilesystemIdentity()
@@ -221,8 +205,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.True(File.Exists(Record), "the lift is recorded in the git common dir");
     }
 
-    // dydo's own worktrees sit under the main checkout's dydo/_system/.local/worktrees; the hook runs in
-    // one, and the write names the worktree's own file. A null path is a whole lift.
     [Theory]
     [Trait("Job", "trap: DYD-2272 (round-4 blocker 1), a lift made in the main checkout opens a relative write in a worktree nested under its dydo/_system/.local/worktrees: the outer checkout's dydo/_system does not swallow the worktree's own files")]
     [InlineData("dydo.json")]
@@ -244,9 +226,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
     }
 
-    // A worktree nested in the main checkout at worktrees/release. Only the main checkout's
-    // files-off-limits.md may name the worktree's dydo.json, from the main checkout's root; the
-    // worktree's own revision names nothing. The hook runs in the worktree under a whole lift.
     [Theory]
     [Trait("Job", "trap: DYD-2277 (round-5 blocker 3), a lift never opens what an enclosing checkout's files-off-limits.md marks off-limits, named from that checkout's root: under a whole lift a relative write to a nested worktree's dydo.json stays refused when the main checkout marks worktrees/release/dydo.json, and opens when nothing marks it")]
     [InlineData("worktrees/release/dydo.json", "deny")]
@@ -265,10 +244,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
     }
 
-    // dydo's own worktree at the main checkout's dydo/_system/.local/worktrees/release. The main
-    // checkout's built-in dydo/_system rule does not hold the worktree's files, but its explicit
-    // files-off-limits.md rule, named from the main checkout's root, still does. The hook runs in the
-    // worktree under a whole lift.
     [Theory]
     [Trait("Job", "trap: DYD-2278 (round-6 blocker), an enclosing checkout's explicit files-off-limits.md rule still judges a path under its dydo/_system: under a whole lift a relative write to a worktree nested at dydo/_system/.local/worktrees/release stays refused when the main checkout marks its dydo.json, and opens when the rule names another worktree")]
     [InlineData("dydo/_system/.local/worktrees/release/dydo.json", "deny")]
@@ -287,9 +262,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(Bash("echo x > dydo/_system/types.json"))).AssertPreToolUseDenied());
     }
 
-    // Two projects whose names differ only by case are two folders on Linux and one on Windows and
-    // macOS. The hook runs in App, which lifts; both copy the case's dydo.json. Each write is Codex's,
-    // relative, run in one project.
     [Fact]
     [Trait("Job", "trap: DYD-2272 (round-4 blocker 4), outside git a whole lift opens its own project only, told apart as the filesystem tells folders apart: on a case-sensitive filesystem a project whose name differs only by case stays closed")]
     public async Task OutsideGit_WholeLiftLeavesAProjectNamedInAnotherCaseClosed()
@@ -317,13 +289,9 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         Assert.Equal(oneFolder ? "allow" : "deny", Decision(await GuardWithStdinAsync(other)));
     }
 
-    // ---- Fixture ----
-
-    /// <summary>Puts <paramref name="name"/> in the protected tier as a bare name, which matches it in any folder.</summary>
     private void ProtectEverywhere(string name) =>
         WriteFile("dydo/files-off-limits.md", ReadFile("dydo/files-off-limits.md") + $"\n## Protected Patterns\n```\n{name}\n```\n");
 
-    /// <summary>A second repository beside the project, outside it and outside any other repository.</summary>
     private string OtherRepository()
     {
         var other = Path.Combine(HostScratch, "other");
@@ -333,7 +301,6 @@ public sealed class GuardHookLiftTests : GuardLiftCaseBase
         return other;
     }
 
-    /// <summary>A linked worktree of the project beside it, outside it and outside any other repository.</summary>
     private string SiblingWorktree()
     {
         Assert.True(GuardLift.FindGitCommonDir(HostScratch) == null, "a repository encloses the scratch folder; this case would write in it");

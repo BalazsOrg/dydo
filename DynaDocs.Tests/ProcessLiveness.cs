@@ -21,7 +21,6 @@ internal static class ProcessLiveness
 
     internal static bool HasTerminatedOnLinux(int pid, Func<string, string> readStat)
     {
-        // A missing proc mount must not make every PID look terminated.
         _ = readStat("/proc/self/stat");
         var stat = ReadLinuxStat(pid, readStat);
         return stat is null || IsTerminatedLinuxState(pid, stat.Value.State);
@@ -36,7 +35,6 @@ internal static class ProcessLiveness
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
-        // A process reaped after the open makes the read fail with ESRCH; .NET carries errno in HResult on Unix.
         catch (IOException e) when (e.HResult == Esrch) { return null; }
 
         var end = stat.LastIndexOf(')');
@@ -51,7 +49,6 @@ internal static class ProcessLiveness
 
     internal static bool IsTerminatedLinuxState(int pid, string state)
     {
-        // A zombie cannot run or hold pipes; only its adopting parent can reap it.
         return state switch
         {
             "Z" => true,

@@ -24,7 +24,6 @@ function scratch(context: TestContext) {
   return root;
 }
 
-// The request dydo saves for one corpus model, with the model's view when it has one.
 function request(root: string, name = "Login") {
   const model = path.join(corpus, name);
   const view = path.join(model, "view.mjs");
@@ -47,7 +46,6 @@ function collect(child: ReturnType<typeof spawn>) {
   return streams;
 }
 
-// dydo's bootstrap protocol: READY on stdout, GO on stdin, and stdin held open until the entry exits.
 async function gated(root: string, configuration: object) {
   const file = path.join(root, "stage", "node.json");
   fs.writeFileSync(file, JSON.stringify(configuration));
@@ -64,7 +62,6 @@ async function gated(root: string, configuration: object) {
   return { code, stderr };
 }
 
-// dydo's POSIX owner: it answers each control frame on the inherited channel, as PosixStatechartOwner does.
 async function owned(root: string, configuration: object, handoff = ["3", nonce, "1"]) {
   const file = path.join(root, "stage", "posix-cli.json");
   fs.writeFileSync(file, JSON.stringify(configuration));
@@ -86,7 +83,6 @@ async function owned(root: string, configuration: object, handoff = ["3", nonce,
   return { code, frames: frames.map((frame) => frame.replace(/^(attach:\w+):\d+$/, "$1:PID")), ...streams };
 }
 
-// The POSIX child dydo would start joins the owned group first; the shell stands in for that step.
 const ownedCheck = (root: string, completedRequest: string | null, name = "Login") => ({
   ...native(root, "check", pele, name),
   nativeExecutable: "/bin/sh",
@@ -111,7 +107,6 @@ test("a gated entry refuses a renderer that is not an absolute managed module", 
   assert.match(stderr, /absolute verified managed module/);
 });
 
-// A renderer module standing in for Pele, written where the entry can import it by absolute path.
 function renderer(root: string, body: string) {
   const file = path.join(root, "renderer.mjs");
   fs.writeFileSync(file, body);

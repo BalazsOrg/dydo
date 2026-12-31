@@ -5,10 +5,6 @@ using DynaDocs.Utils;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// Which changes <c>dydo merge</c> takes to be covered by DYTEST: a project without it still merges, an uncovered PR is
-/// told so, and a PR cannot take its own change out of what DYTEST checks (DYD-3496, as decided on 24 December).
-/// </summary>
 [Collection("Integration")]
 public sealed class DytestScopeTests : DytestCase
 {
@@ -141,7 +137,6 @@ public sealed class DytestScopeTests : DytestCase
         AssertStops(1, $"the PR changes source DYTEST covers (Source/part{type})");
     }
 
-    // The answers are Python's own: fnmatch.fnmatchcase(path, pattern).
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a pattern means to dydo what it means to DYTEST, sets of characters included")]
     [Trait("Job", "contract: DYTEST 0.2.0 gate/config.py (patterns are matched by Python's fnmatchcase)")]
@@ -218,7 +213,6 @@ public sealed class DytestScopeTests : DytestCase
         AssertStops(1, $"refused: the PR takes away {Listed}, which DYTEST checked, and adds Other/Widget.cs, ");
     }
 
-    // Both ways through that the refusal names.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("source listed in the PR that adds it needs a green like any other, whatever the PR takes away")]
     [Trait("Job", "contract: dydo-merge-dytest.md (the refusal's first way through works)")]
@@ -316,7 +310,6 @@ public sealed class DytestScopeTests : DytestCase
         AssertStops(1, $"refused: the PR changes {Listed}, and dytest.profile.json on the target cannot be read, so whether DYTEST checked it there is unknown: it is not JSON: ");
     }
 
-    // A git that hands every question to the real one but the one the case is about.
     [SkippableTheory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("a git that cannot show the change is a tool error, never a PR that changes nothing")]
     [Trait("Job", "edge: DYD-4230 A07, A08 (a failed git read stops the merge)")]

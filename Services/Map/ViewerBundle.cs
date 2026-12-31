@@ -2,11 +2,6 @@ namespace DynaDocs.Services.Map;
 
 using System.Text;
 
-/// <summary>
-/// The viewer's built files. `DynaDocs.csproj` embeds `viewer/dist/**` under its repository-relative
-/// path when `viewer/dist/index.html` existed at build time; without it, `/` serves a short page
-/// saying the viewer was not built.
-/// </summary>
 internal sealed class ViewerBundle(Func<string, byte[]?> read)
 {
     private const string Html = "text/html; charset=utf-8";
@@ -35,7 +30,6 @@ internal sealed class ViewerBundle(Func<string, byte[]?> read)
 
     public bool IsBuilt => read("index.html") != null;
 
-    /// <summary>The file for a request path, `/` meaning `index.html`; null when there is none.</summary>
     public (string ContentType, byte[] Body)? Find(string urlPath)
     {
         var name = urlPath == "/" ? "index.html" : urlPath.TrimStart('/');

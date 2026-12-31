@@ -1,22 +1,5 @@
 namespace DynaDocs.Utils;
 
-/// <summary>
-/// Whether one filesystem path is, or lies inside, another.
-/// <para>
-/// <see cref="Same"/> and <see cref="Within"/> compare by the platform default,
-/// <see cref="Comparison"/>: ignore case on Windows, exact elsewhere. Safe-delete uses them.
-/// </para>
-/// <para>
-/// <see cref="ScopeWithin"/> and <see cref="ScopeSame"/> are how check and fix select docs for a
-/// path the user named. Each keeps the case-insensitive match check and fix used before
-/// (<see cref="ScopeWithin"/>: <see cref="string.ToLowerInvariant()"/> per segment, as directory
-/// scopes did; <see cref="ScopeSame"/>: <see cref="StringComparison.OrdinalIgnoreCase"/>, as
-/// single-file selection did), so an alternate spelling on a case-folding volume still names its
-/// place, except that two names one directory lists side by side are two places
-/// (<c>docs/guides</c> and <c>docs/Guides</c> on Linux). Where the directory cannot be listed,
-/// the names match.
-/// </para>
-/// </summary>
 internal static class PathContainment
 {
     internal static StringComparison Comparison =>
@@ -27,16 +10,11 @@ internal static class PathContainment
 
     internal static bool Within(string path, string root)
     {
-        // A volume root such as "/" or "C:\" already ends in its separator; never double it.
         var parent = Path.GetFullPath(root);
         if (!Path.EndsInDirectorySeparator(parent)) parent += Path.DirectorySeparatorChar;
         return Same(path, root) || Path.GetFullPath(path).StartsWith(parent, Comparison);
     }
 
-    /// <summary>
-    /// <paramref name="path"/>, from <paramref name="from"/> when it is relative, as the system walks it: name by name, every link
-    /// followed, and <c>..</c> the parent of where that has led. Not all of it has to exist. Throws on a loop.
-    /// </summary>
     internal static string Real(string path, string? from = null)
     {
         var whole = from == null ? Path.GetFullPath(path) : Path.Combine(from, path);
@@ -63,10 +41,6 @@ internal static class PathContainment
     private static string[] Names(string path) => path[Path.GetPathRoot(path)!.Length..]
         .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>
-    /// Whether two paths that differ only in letter case name one existing directory: where they differ, the
-    /// folder holding them finds <paramref name="given"/>'s spelling without listing it as an entry of its own.
-    /// </summary>
     internal static bool OneDirectory(string given, string registered)
     {
         var x = Segments(given);

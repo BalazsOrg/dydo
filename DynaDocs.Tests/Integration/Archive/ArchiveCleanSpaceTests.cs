@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using DynaDocs.Services;
 
-/// <summary>
-/// The room <c>dydo archive clean</c> needs for its copy (dydo-commands-archive-clean.md, Room), read through the command's
-/// <see cref="SafeDeleteDependencies.Space"/> seam.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveCleanSpaceTests : ArchiveCaseBase

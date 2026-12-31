@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 using DynaDocs.Services;
 using static CleanCase;
 
-/// <summary>
-/// What a user of the former <c>dydo clean</c> keeps: the old command name, and every entry it archived, listed,
-/// restored and expired by the one archive (DYD-1261; spec N10; dydo-commands-archive-clean.md, dydo clean).
-/// </summary>
 [Collection("Integration")]
 public sealed class FormerCleanTests : IDisposable
 {
@@ -45,7 +41,6 @@ public sealed class FormerCleanTests : IDisposable
         Assert.Equal(before, Files(entry));
     }
 
-    // What dydo clean could archive but a plain git apply on HEAD does not bring back.
     [Theory]
     [InlineData("new file staged")]
     [InlineData("new file intended to add")]
@@ -108,9 +103,7 @@ public sealed class FormerCleanTests : IDisposable
         File.Delete(Path.Combine(tree, "notes", "todo.txt"));
         File.Delete(Path.Combine(tree, "dydo", "agents", "Ada", "state.md"));
         Assert.Equal(before, Files(tree));
-        // The entry does not say what was staged, so what it holds comes back staged.
         Assert.Equal("", Git(tree, "diff", "--name-only").Text);
-        // Put back in the tree after staging, so the old patch never had it: the restore says so.
         var lost = work switch
         {
             "staged and put back, so the patch is empty" => "readme.md",
@@ -261,7 +254,6 @@ public sealed class FormerCleanTests : IDisposable
         Assert.Equal("", Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
     }
 
-    /// <summary>A worktree the former <c>dydo clean</c> archived and removed, by the git commands and the manifest it used; returns the entry.</summary>
     private string FormerEntry(string tree, string? branch, bool links, string? head = null, Action<string>? work = null)
     {
         if (branch == null)
@@ -315,7 +307,6 @@ public sealed class FormerCleanTests : IDisposable
         return (code, stdout + stderr);
     }
 
-    // Every file by its contents, outside git's own bookkeeping, the archive's folders included.
     private static string Files(string folder) => string.Join("\n", Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
         .Select(file => Path.GetRelativePath(folder, file)).Where(file => !file.Contains("/.git/", StringComparison.Ordinal) && !file.StartsWith("origin.git", StringComparison.Ordinal))
         .Order(StringComparer.Ordinal).Select(file => $"{file} {Convert.ToBase64String(File.ReadAllBytes(Path.Combine(folder, file)))}"));

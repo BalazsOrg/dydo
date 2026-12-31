@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.GuardShell;
 
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// A Python program read from stdin, whose file operations the command text never shows
-/// (dydo/understand/guard-system-bash.md Layer 2 part 1; guard-system-paths.md, "A shell command
-/// is checked by the file operations its text names"; dydo/files-off-limits.md).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
 {
@@ -68,8 +63,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 
-    // Python counts only as the command's program or the program a run subcommand starts, so a
-    // python - that another command prints is no program (DYD-3462 round 1 counterexample).
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 1 Python is read at command position or as the program a runner's run subcommand starts, so a python - that is another command's argument passes")]
     [InlineData("echo example python -")]
@@ -81,8 +74,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 
-    // An install names Python but runs none. The install nudge may warn on the first try; the
-    // identical retry passes, so no hard refusal met it.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md an install (uv pip install ...) runs no Python program and meets no hard refusal; an install nudge may warn once")]
     [InlineData("uv pip install python-dotenv")]
@@ -216,8 +207,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     public async Task PythonARunSubcommandStartsBehindAWrapper_IsRefused(string command) =>
         await AssertStdinRefusal(Bash(command));
 
-    // The reading cannot finish (a shell fed from a pipe, an encoded command string), so the
-    // line keeps the verdict its python - text gives.
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-05, a line no shell reading can finish still refuses the python - its text names")]
     [InlineData("echo 'python - <<EOF' | bash")]
@@ -232,8 +221,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
     public async Task PythonDashPwshRuns_IsRefused(string command) =>
         await AssertStdinRefusal(Hook("PowerShell", new { command }));
 
-    // Refused on the first try and the identical retry, by the stdin rule's own refusal: the
-    // file tools or a script file, and a protected change goes to the user (bash part 1).
     private async Task AssertStdinRefusal(string payload)
     {
         await InitProjectAsync();
@@ -248,7 +235,6 @@ public sealed class GuardShellPythonStdinTests : GuardHookCaseBase
         }
     }
 
-    // A warn may meet the first try; the identical retry passes, so no hard refusal did.
     private async Task AssertNoHardRefusal(string command)
     {
         await InitProjectAsync();

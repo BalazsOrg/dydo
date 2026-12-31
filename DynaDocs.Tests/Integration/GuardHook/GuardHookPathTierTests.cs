@@ -2,16 +2,9 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// The two path tiers of dydo/files-off-limits.md, the code whose file operations the guard cannot
-/// see, and the host memory folders (dydo/understand/guard-system-paths.md, DR 045 §10, DR 055).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookPathTierTests : GuardHookCaseBase
 {
-    // ---- Off-limits ----
-
-    // A row with an agent id runs in the worker lane (a native sub-agent); the tiers bind there too.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [InlineData("Read", ".env")]
@@ -37,8 +30,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Contains("off-limits", reason);
     }
 
-    // A project's off-limits file that lists nothing still leaves dydo's machine state closed. A
-    // path through '..' names the same file, in either lane.
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md the hardcoded dydo/_system/** is off-limits whatever the file lists; guard-system-hook.md the path tiers apply to every caller")]
     [InlineData("Read", "dydo/_system/.local/last-validation")]
@@ -94,15 +85,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Equal(refused ? "deny" : "allow", Decision(await GuardWithStdinAsync(FileTool("Read", target))));
     }
 
-    // The project keeps its docs, and its off-limits file, under structure.root "docs", so the
-    // default root holds no off-limits file. A dydo.json the guard cannot parse must not send it to
-    // that default root, where .env is open: it refuses the call and names dydo.json. An explicit
-    // null is malformed too: a null root picked the default root, and a null nudge list or nudge
-    // threw inside the call's decision, which lets a call through. So is a root that cannot name a
-    // folder, a NUL in it or a name over the filesystem's limit, or that runs through a file: the
-    // lookup of its off-limits file failed and read as no file. A dydo.json whose bytes are not
-    // valid in its encoding (UTF-8, or the UTF-16 or UTF-32 its byte-order mark names) is
-    // malformed too: decoded with replacement characters, its root named another folder.
     [Theory]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent sent the guard to the default root's off-limits file, so a project with a custom root lost its off-limits; an explicit null member did the same, or threw where the guard allows; a root that cannot name a folder, or runs through a file, failed the off-limits lookup, which read as no file; a dydo.json not in UTF-8 decoded to another root")]
     [InlineData("a valid config", "Read")]
@@ -147,7 +129,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         };
         if (state.StartsWith("a config with") || state == "a config in a legacy encoding")
         {
-            // Saved in Windows-1252, the root's é is the lone byte E9, behind a UTF-8 BOM or none.
             Directory.Move(Path.Combine(TestDir, "docs"), Path.Combine(TestDir, "café"));
             byte[] bom = state.Contains("BOM") ? [0xEF, 0xBB, 0xBF] : [];
             File.WriteAllBytes(Path.Combine(TestDir, "dydo.json"),
@@ -163,9 +144,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         else Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
     }
 
-    // The must-allow twin of the rows above: an empty root is a valid config, and the root check
-    // must not mistake it for a malformed one. It means the default root, as it does for docs
-    // discovery and the PR check (configuration.md), so dydo/'s off-limits file binds.
     [Fact]
     [Trait("Job", "trap: DYD-1743 the root check threw on an empty structure.root, so the guard refused every call in a valid project; the guard read an empty root as the project folder while docs discovery read it as dydo/")]
     public async Task EmptyRoot_IsAValidConfigMeaningTheDefaultRoot()
@@ -182,8 +160,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.False(offLimits.IsPreToolUseAllowed, $"dydo/'s off-limits file did not bind. Stderr: {offLimits.Stderr}");
         Assert.StartsWith(OffLimitsRefusal, offLimits.AssertPreToolUseDenied());
     }
-
-    // ---- Protected ----
 
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md protected files are readable by every agent (DR 045 §10)")]
@@ -248,8 +224,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 
-    // ---- Code whose file operations the command text does not show ----
-
     [Theory]
     [Trait("Job", "contract: guard-system-paths.md inline interpreter code is refused whatever it touches")]
     [InlineData("python -c \"open('notes.md','w').write('x')\"")]
@@ -275,7 +249,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.Equal(refused ? "deny" : "allow", Decision(await GuardWithStdinAsync(Bash(command))));
     }
 
-    // The path a command after a cd names depends on that cd; dydo's own commands skip the refusal.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md a cd chained with another command is refused, since it breaks path analysis; skipped for dydo's own commands")]
     [InlineData("cd /tmp && ls", "deny")]
@@ -292,14 +265,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         if (decision == "deny") Assert.StartsWith("BLOCKED: Don't chain cd", result.Stderr);
     }
 
-    // ---- Host memory (DR 055) ----
-
-    // {H} is the user's home. In the case's scratch folder: {X} is CODEX_HOME, {C} is
-    // CLAUDE_CONFIG_DIR, and {U}, {P} and {A} the autoMemoryDirectory the user settings in {C}, the
-    // project's committed settings and its local settings name. A patch applies from the project, or
-    // from the cwd a row names; "apply_patch" updates the target, "apply_patch CRLF" too with the
-    // line ends Codex uses on Windows, and Add, Delete and Move name it in that header. A row with an
-    // agent id runs in the worker lane.
     [Theory]
     [Trait("Job", "contract: DR 055 every agent write to a host memory folder is refused, sub-agents' too: projects/*/memory and agent-memory* under any ~/.claude* profile and CLAUDE_CONFIG_DIR, the autoMemoryDirectory the user, project or local settings set, the project's .claude/agent-memory*, $CODEX_HOME/memories; a file beside one is not")]
     [InlineData("Write", "{H}/.claude/projects/my-proj/memory/MEMORY.md", null, true)]
@@ -363,9 +328,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.StartsWith("BLOCKED: Agents do not write host memory (DR 055).", reason);
     }
 
-    // The guard reads autoMemoryDirectory from the Claude settings. A project settings file it
-    // cannot read names no extra folder and opens none, whichever way the read fails: it does not
-    // parse, a lone surrogate escape throws once its name is read, or the file cannot be opened.
     [Theory]
     [Trait("Job", "contract: DR 055 a write to a host memory folder is refused whatever state the Claude settings are in")]
     [InlineData("malformed settings")]
@@ -403,7 +365,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         (await GuardWithStdinAsync(tool == "Bash" ? Bash(path, agentId) : FileTool(tool, path, agentId))).AssertPreToolUseAllowed();
     }
 
-    // {H} is the home the guard reads, the case's scratch home off Windows (HostIsolation).
     private string Expand(string template) => template
         .Replace("{H}", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile).Replace('\\', '/'))
         .Replace("{A}", $"{HostScratch}/notes-memory")
@@ -412,7 +373,6 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         .Replace("{C}", ClaudeConfigDir)
         .Replace("{X}", CodexHome);
 
-    // Serialized, not interpolated: a temp folder may hold any character a path can, a quote too.
     private string MemorySettings(string folder) =>
         new JsonObject { ["autoMemoryDirectory"] = Expand(folder) }.ToJsonString();
 }

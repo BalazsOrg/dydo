@@ -6,14 +6,9 @@ using System.Text.RegularExpressions;
 /// <summary>The files a command's redirections read and write.</summary>
 public partial class BashCommandAnalyzer
 {
-    // Every output redirection, with or without an fd number (DYD-640): > >> >| &> &>> N> N>> N>| and
-    // >&word. The fd is a whole word of digits; a word ending in digits runs into the operator
-    // (word2>file), which bash reads as the word and a plain >file, a write to the target either way.
-    // The atomic digit run is tried only where a word starts, so a long run is scanned once.
     [GeneratedRegex(@"(?<fd>(?<![^\s;&|()`])(?>[0-9]+)|&)?(?<op>>>?[|&]?)\s*(?<target>[^\s|;&><]+)")]
     private static partial Regex OutputRedirectRegex();
 
-    // The target after a backslash-newline continuation (or several) that follows the operator.
     [GeneratedRegex(@"\G(?:\r?\n[ \t]*\\)*\r?\n[ \t]*(?<target>[^\s|;&><]+)")]
     private static partial Regex ContinuedTargetRegex();
 
@@ -23,10 +18,6 @@ public partial class BashCommandAnalyzer
     [GeneratedRegex(@"<\s*([^\s|;&><]+)")]
     private static partial Regex InputRedirectRegex();
 
-    // fd duplication or close (>&2, 2>&1, 3>&1-, 2>&-) names a descriptor, not a file; >&$fd is a write,
-    // since bash writes a file when the expanded word is no number. A redirection read only since DYD-640
-    // (a digit before the operator, >| or >&) into a sink writes no file either: as a write it would
-    // refuse a stderr silencer beside a $ word. A plain Bash > to literal /dev/null discards stdout too.
     private static bool WritesNoFile(bool newlyRead, string op, string target, bool powerShell)
     {
         var word = ShellEndedWord(target, powerShell);
@@ -37,10 +28,6 @@ public partial class BashCommandAnalyzer
                     && word.Equals("$null", StringComparison.OrdinalIgnoreCase))));
     }
 
-    // The word a redirection target names where the shell ends it, read once left to right: quotes
-    // removed, and ended at the first unquoted ) or ` that closes the substitution or subshell around
-    // the redirection, text after it included. In PowerShell } closes a script block and ends it too;
-    // bash ends no word at }, so 2>/dev/null} writes the file /dev/null}.
     private static string ShellEndedWord(string target, bool powerShell)
     {
         var ends = powerShell ? ")`}" : ")`";
@@ -63,9 +50,6 @@ public partial class BashCommandAnalyzer
         return word.ToString();
     }
 
-    // Escape pairs cannot become quote boundaries or closing delimiters. Keep their spelling so
-    // classification grants no new sink exemption by decoding an escaped filename. PowerShell also
-    // doubles a quoted delimiter; the resulting literal quote is part of the filename.
     private static bool PreserveTargetEscape(string target, ref int i, char? quote, bool powerShell, StringBuilder word)
     {
         if (i + 1 == target.Length)

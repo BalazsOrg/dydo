@@ -1,11 +1,5 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// Which matches of a command nudge count on a shell line (dydo/understand/guard-system-nudges.md,
-/// Command nudges): unquoted words and unknown quoted operands count, four recorded data forms and
-/// comments and data bodies earn relief, known command strings are read recursively. Also the
-/// shipped indirect-dydo nudges as a command line meets them, and a match that runs out of time.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
 {
@@ -41,7 +35,6 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     public async Task RecordedDataOperand_Passes(string tool, string command) =>
         Assert.Equal("passed", await MeetZap(tool, command));
 
-    // The must-warn twins: the same text in any operand or option form the four do not record.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md other operands, option forms and quoted text do not inherit the relief; interpolation and concatenation earn no exemption")]
     [InlineData("Bash", "grep 'zap-it' notes.md")]
@@ -81,8 +74,6 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
     public async Task CodeTheShellRuns_Warns(string command) =>
         Assert.Equal("warned", await MeetZap("Bash", command));
 
-    // The inner text is a recorded data operand, but the command string reaches it only by closing
-    // and reopening quotes, or with no quotes at all.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md closing and reopening a Bash quote cannot acquire relief from a harmless inner body; guard-system-nudges.md every unquoted match counts, and concatenation earns no exemption")]
     [InlineData("bash -c 'rg -n '\"'\"'zap-it'\"'\"' docs'")]
@@ -103,9 +94,6 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.DoesNotContain("Installing example", reason);
     }
 
-    // ---- Shipped indirect-dydo nudges ----
-
-    // Refused on the first try and the identical retry: a block, never a warn.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md the shipped indirect-dydo nudges block dydo run through npx, dotnet, python or a shell (bash, sh, pwsh, powershell), however the line spells the wrapper")]
     [InlineData("Bash", "npx dydo check")]
@@ -133,7 +121,6 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("refused", await Meet(Shell(tool, command), ZapWarning));
     }
 
-    // The must-pass twins: the same wrappers running something else, or a word that only starts with dydo.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else nor dydo from PATH")]
     [InlineData("dydo check")]
@@ -150,10 +137,6 @@ public sealed class GuardShellNudgeReadingTests : ShellNudgeCaseBase
         Assert.Equal("passed", await Meet(Bash(command), ZapWarning));
     }
 
-    // ---- A match that runs out of time ----
-
-    // ^(a+)+$ backtracks exponentially on a run of a's that ends in another character. The long
-    // run times the match out; the short one finishes and does not match, so it passes.
     [Theory]
     [Trait("Job", "trap: DYD-610 a nudge match that times out is refused, not waved through")]
     [InlineData("block", "command")]

@@ -1,9 +1,3 @@
-// The skill canvas's acceptance check: the built page in headless Chrome, driven by real mouse and
-// keyboard input, asserting drag release, text selection, the box header, the root context file,
-// the layout tree, the three toggles, the statistics panel against an independent count, PageRank sizing, and
-// overlays that never overlap; then the fixture page's edge cases. Prints PASS/FAIL per claim, exits 1 on any failure.
-//
-//   node browser-check.mjs <page.html> <fixture.html> <screenshot dir>
 import {mkdirSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -48,7 +42,6 @@ try {
   await page.send('Page.enable');
   await page.send('Runtime.enable');
   await installSeen(page);
-  // The window's size; every claim but the navigation claims runs at W × H.
   const resize = (width = W, height = H) => page.send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
   await resize();
   await page.send('Emulation.setEmulatedMedia', {features: [
@@ -56,13 +49,10 @@ try {
   let loads = 0;
   async function load(path, hash = ''){
     const loaded = page.once('Page.loadEventFired');
-    // A new query string makes each load a real navigation, never a same-document hash change.
     await page.send('Page.navigate', {url: `${pathToFileURL(path).href}?load=${++loads}${hash}`});
     await loaded;
   }
-  // A newly loaded page on a tab.
   const open = key => load(pagePath, `#${key}`);
-  // A newly loaded page on the dydo tab, read at 1:1 around its most referenced file.
   async function fresh(){
     await open('dydo');
     await d.show(await d.ev(`[...cur.nodes].sort((a, b) => b.inc.length - a.inc.length)[0].id`), 1);
@@ -71,7 +61,6 @@ try {
     const el = document.querySelector(s), r = el.getBoundingClientRect();
     return {x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left, top: r.top, seen: __seen(el)};
   }, selector);
-  // Clicks an element with real input at its centre, which must show it (__seen) on top.
   async function press(selector){
     const p = await d.fn(s => {
       const el = document.querySelector(s), r = el?.getBoundingClientRect();
@@ -84,13 +73,11 @@ try {
     return true;
   }
   const openTab = key => press(`.tab[data-k="${key}"]`);
-  // Presses a toggle until it shows the wanted state.
   async function setToggle(selector, on){
     if(await d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector) !== String(on)) await press(selector);
   }
   const shot = name => { const p = join(shotDir, name); console.log(`screenshot ${p}`); return d.screenshot(p); };
   const ctx = {d, claim, assert, shot, open, fresh, centre, press, openTab, setToggle, resize};
-  // A group whose own setup fails, outside any claim, fails as a claim of its own; the rest still run.
   const group = (name, f) => f().catch(async e => { await resize(); await claim(`${name} could run`, () => { throw e; }); });
   await group('drag claims', () => dragClaims(ctx));
   await group('selection claims', () => selectionClaims(ctx));
@@ -106,7 +93,6 @@ try {
   await group('overlay claims', () => overlayClaims(ctx));
   await group('invariant claims', () => invariantClaims(ctx));
   await group('fixture claims', () => fixtureClaims({...ctx, load: () => load(fixturePath)}));
-  // The fixture's libraries too, whose hostile names and empty library reach the legend.
   await group('fixture overlay claims', async () => {
     await load(fixturePath);
     await overlayClaims({...ctx, shot: null, open: key => load(fixturePath, `#${key}`)}, [[1024, 768]]);

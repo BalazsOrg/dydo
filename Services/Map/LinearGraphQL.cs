@@ -6,11 +6,6 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using DynaDocs.Serialization;
 
-/// <summary>
-/// One read-only GraphQL call to Linear, with Linear's failures classified into the map API's error
-/// codes. Linear reports errors in `errors[]` even on HTTP 200, and rate limiting as HTTP 400 with
-/// `extensions.code == "RATELIMITED"`, so the body is classified before the status.
-/// </summary>
 internal sealed class LinearGraphQL(HttpClient http, Uri endpoint, string apiKey)
 {
     public async Task<JsonElement> QueryAsync(

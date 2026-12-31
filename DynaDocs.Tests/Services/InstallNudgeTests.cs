@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Services;
 
 using DynaDocs.Tests.Integration;
 
-/// <summary>
-/// DYD-499: the default library-install warn nudge, at the hook. An install or add meets it once and
-/// the identical retry passes; restoring locked dependencies, and everything else, never meets it.
-/// A chain after cd is the cd-chain coaching's, so no row starts with cd.
-/// </summary>
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-499 installing a library or tool needs the user's permission")]
 public class InstallNudgeTests : GuardHookTestBase
@@ -31,26 +26,22 @@ public class InstallNudgeTests : GuardHookTestBase
         "dotnet package add Newtonsoft.Json", "git pull && dotnet package add Newtonsoft.Json",
         "(cd src && dotnet package add Newtonsoft.Json)", "dotnet package update Newtonsoft.Json",
         "dotnet tool exec dotnetsay", "dnx dotnetsay", "dnx --yes dotnetsay",
-        // DYD-2091: read from the command's words alone; it holds no text the nudge's pattern needs.
         "dnx cowsay",
         "dotnet new install Foo.Templates", "apt install x", "apt-get install x", "sudo apt install x",
         "snap install x", "flatpak install x", "cargo install ripgrep", "go install example.com/x@latest",
         "gem install rails", "brew install jq", "env FOO=1 pip install x", "FOO=1 pip install x",
         "git pull | pnpm add x", "PNPM ADD x",
-        // DYD-3270: each allow-listed restore form, plus a package, bare or quoted.
         "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/s left-pad",
         "pnpm install --frozen-lockfile --store-dir=/tmp/s \"left-pad\"",
         "pnpm install --frozen-lockfile --store-dir '/tmp/my store' left-pad",
         "pnpm -C \"my viewer\" install --frozen-lockfile 'left-pad'", "pnpm install --frozen-lockfile 'left-pad'",
         "npm ci left-pad", "npm ci \"left-pad\"", "npm ci --cache /tmp/c left-pad", "npm ci --cache=/tmp/c 'left-pad'",
         "npm ci 2>/dev/null left-pad", "dotnet restore DynaDocs.sln left-pad", "dotnet restore \"my app.sln\" 'left-pad'",
-        // DYD-3270: options outside the allow-list, and quoted paths before the verb (DYD-3277).
         "npm install --cache-min=9999 left-pad", "npm install --cache-max=0 left-pad",
         "pnpm --store-dir \"/tmp/my store\" add left-pad", "pnpm --store-dir='/tmp/my store' update left-pad",
         "npm --cache='/tmp/my cache' install \"left-pad\"", "npm --cache \"/tmp/my cache\" install left-pad",
         "pnpm install --store-dir /tmp/s left-pad", "npm install --cache /tmp/c \"left-pad\"",
         "pnpm install --store-dir=/tmp/s 'left-pad'", "npm install -g typescript", "pnpm add -g x",
-        // DYD-3270: a hook can't read a requirements file, so a pip restore stays the user's call.
         "pip install -r requirements.lock requests", "pip install -U requests", "python -m pip install -e .",
         "pip install -r DynaDocs.Tests/coverage/requirements.lock",
         "python -m pip install --require-hashes -r DynaDocs.Tests/coverage/requirements.lock",
@@ -77,7 +68,6 @@ public class InstallNudgeTests : GuardHookTestBase
         "dotnet test", "dotnet list package", "dotnet package list", "dotnet package search json",
         "dotnet package remove Newtonsoft.Json", "dotnet tool list", "dnx --help", "apt list --installed", "brew list", "cargo build", "go build ./...",
         "git commit -m 'pip install x'", "echo pnpm add x", "grep -r \"pip install\" docs",
-        // DYD-3270: the allow-listed locked restores, with a temp or worktree-local store, cache or path.
         "pnpm -C viewer install --frozen-lockfile --store-dir /tmp/dyd-3270-store",
         "pnpm install --frozen-lockfile --store-dir=/tmp/s", "pnpm install --frozen-lockfile --store-dir=.pnpm-store",
         "pnpm -C \"my viewer\" install --frozen-lockfile --store-dir \"/tmp/my store\"",

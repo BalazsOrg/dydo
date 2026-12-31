@@ -6,7 +6,6 @@ import { test as nativeTest } from "node:test";
 import { checkerJar, pinnedTlc, prepareChecker } from "../checker.ts";
 import { skip } from "./tlc.ts";
 
-// Real pinned checker DATA, never a JVM. No synthetic hash replaces the product pin.
 const input = skip ? "" : pinnedTlc(path.resolve(process.env.TLA2TOOLS!));
 const test: typeof nativeTest = skip ? ((name: string) => nativeTest(name, { skip }, () => {})) as typeof nativeTest : nativeTest;
 function fixture() {

@@ -6,10 +6,6 @@ using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// What <c>dydo merge</c> asks DYTEST and what it takes for a green: no answer that falls short of a green for the very
-/// tree and target lets a covered change land (DYD-3496, as decided on 24 December).
-/// </summary>
 [Collection("Integration")]
 public sealed class DytestGreenTests : DytestCase
 {

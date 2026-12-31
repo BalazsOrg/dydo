@@ -2,13 +2,6 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-/// <summary>
-/// The guard beside <c>dydo merge</c>'s route into the default branch (dydo/understand/guard-system-enforcement.md,
-/// Merge-route blocks; DR 061 decision 7): the allowed command in front of a raw merge or push does not carry it
-/// through. <see cref="GuardRoutesMergeTests"/> holds the raw routes on their own, and that <c>dydo merge</c> passes.
-/// The guard cannot read a PR, so <c>dydo merge</c> itself refuses a one-way one. Open among others, which the page lists
-/// or a ticket holds: a push after a checkout on the same line (DYD-887) and five raw API writes to a branch (DYD-4024).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
 {
@@ -31,7 +24,6 @@ public sealed class GuardRoutesBesideDydoMergeTests : GuardRoutesL6CaseBase
             Assert.Contains("dydo merge", (await Shell(lane, command, agent)).AssertPreToolUseDenied());
     }
 
-    // The refusal is where an agent learns what to do next: a PR that only lacks evidence is its officer's to finish.
     [Fact]
     [Trait("Job", "contract: DYD-1207 (the refusal names dydo merge's route into the default branch, what waits for the user's click there and what does not)")]
     public async Task ARefusedMerge_NamesTheRouteIntoTheDefaultBranch()

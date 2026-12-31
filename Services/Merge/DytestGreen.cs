@@ -5,22 +5,14 @@ using System.Text.Json.Nodes;
 using static CommitSha;
 using static GitHubJson;
 
-/// <summary>
-/// DYTEST's word on the combined tree (4.0.0 spec R23). A PR that changes source its profile lists needs a green for the
-/// tree that lands, on the pinned target; any other PR is said to be not covered, never green. dydo only asks: the gate
-/// runs beforehand, in the checkout <c>dydo merge</c> runs in, since DYTEST's evidence holds for one folder and one tree.
-/// </summary>
 internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<string>, DytestReply?> dytest, string pin, string sha, string tree)
 {
     private const string NotCovered = "not covered by DYTEST";
     private const int Named = 5;
     private const string TestsFailed = "selected native tests failed";
 
-    // dytest.gate-receipt/v1's answers, each with the one exit code DYTEST gives it.
     private static readonly Dictionary<string, int> Exits = new() { ["green"] = 0, ["red"] = 1, ["missing"] = 2, ["error"] = 4 };
 
-    /// <summary>What to tell the caller: that DYTEST is green, or that it does not cover the PR.</summary>
-    /// <exception cref="MergeStop">The PR changes covered source and DYTEST has no green for it.</exception>
     public string Check()
     {
         var scope = DytestScope.Of(commits.Merged(pin, sha), commits.File(pin, DytestCoverage.ProfileName));
@@ -33,7 +25,6 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
             + (scope.Others == 0 ? "" : $"; {NotCovered}: the PR's other changed files ({scope.Others})");
     }
 
-    /// <returns>The DYTEST run the green comes from, and how many tests it ran: DYTEST 0.2.0 leaves out one that names no feature, unsaid.</returns>
     private (string Run, int Tests) RequireGreen(string covered, DytestScope scope)
     {
         var features = scope.Coverage.OwnersOf(scope.Covered);
@@ -59,7 +50,6 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
         }
     }
 
-    // The answer must be the one asked for: its status and exit code agree, and it names the tree.
     private JsonNode? Answer(DytestReply reply)
     {
         try
@@ -76,7 +66,6 @@ internal sealed class DytestGreen(ICommitGraph commits, Func<IReadOnlyList<strin
         }
     }
 
-    // A branch DYTEST ran on before keeps its own features, and they win over the ones asked for.
     private (string Run, int Tests) GreenRun(JsonNode answer, IReadOnlyList<string> features, DytestScope scope)
     {
         if (Text(answer, "gate", "status") != "passed" || Text(answer, "gate", "pinned", "target") != pin || Text(answer, "receipt", "run_id") is not { Length: > 0 } run

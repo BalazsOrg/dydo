@@ -3,14 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// The targets <c>dydo archive</c> protects (dydo/reference/dydo-commands-worktrees.md, dydo
-/// archive): the main, current, locked, missing and in-use worktrees, a branch checked out
-/// elsewhere, the authoritative local default, and any worktree while T3's settings are unreadable. Each
-/// refusal exits 2 and leaves every ref, registration and file as it was, with nothing published. A T3
-/// worktree (under <c>/.t3/worktrees/</c>, the settings' current and previous roots, or T3CODE_HOME) is
-/// left alone too, with an answer instead of a refusal.
-/// </summary>
 [Collection("Integration")]
 public sealed class ArchiveProtectionTests : ArchiveCaseBase
 {
@@ -49,7 +41,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
-    // Agents mostly run this from inside their own T3 worktree, and T3 names its folder in four ways.
     [SkippableTheory]
     [Trait("Job", "contract: DYD-1216 owner decision of 24 December 2026 (every archive command that removes worktrees answers that T3 cleans its own up, so no agent asks the user to delete one; it succeeds, changes nothing and says so)")]
     [InlineData("archive worktree", "a .t3/worktrees folder")]
@@ -105,7 +96,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
-    // The main checkout is on another branch, so nothing but these rules stands between the default branch and its deletion.
     [SkippableTheory]
     [Trait("Job", "trap: DYD-1261 archive branch and archive worktree deleted master in a repository with no remote whenever the main checkout stood on another branch")]
     [InlineData("master", null, null, "protected")]
@@ -147,7 +137,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Empty(ArchiveIds());
     }
 
-    // Upstream is the selected remote in every row; only what origin answers, or that it does not, tells about trunk.
     [SkippableTheory]
     [InlineData("origin/HEAD is unset", "it is the default branch of origin")]
     [InlineData("origin/HEAD is out of date", "it is the default branch of origin")]
@@ -194,7 +183,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.Equal(before, Targets());
     }
 
-    // origin's default moved from main to trunk and kept main, which is ordinary now, but origin/HEAD here still says main.
     [SkippableFact]
     [Trait("Job", "trap: DYD-3837 the refusal of a branch an old origin/HEAD names told to set init.defaultBranch, after which it came back word for word")]
     public async Task TheAdviceOnAFormerDefault_Works()
@@ -214,7 +202,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         Assert.DoesNotContain("default", after.Stdout);
     }
 
-    // Only one branch of upstream was fetched, so its default was never known here, and it is away.
     [SkippableFact]
     [Trait("Job", "trap: DYD-4683 while a remote whose default was never known did not answer, every branch was refused, and nothing said how to settle that without it")]
     public async Task TheAdviceOnARemoteThatIsAway_Works()
@@ -291,7 +278,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         switch (target)
         {
             case "main worktree":
-                // Detached: its branch would be the authoritative default, which a rule of its own protects.
                 Git("switch", "-q", "--detach");
                 return (Worktree("other"), ["archive", "worktree", TestDir], TestDir);
             case "branch of the main worktree":
@@ -372,7 +358,6 @@ public sealed class ArchiveProtectionTests : ArchiveCaseBase
         File.WriteAllText(Path.Combine(folder, "settings.json"), text);
     }
 
-    // A process whose working folder is inside the worktree, as a shell or editor left there would be.
     private static Process Busy(string tree)
     {
         var start = new ProcessStartInfo("/bin/sleep", "120") { WorkingDirectory = tree, UseShellExecute = false };

@@ -1,10 +1,6 @@
-// Criteria 5 and 7: the three toggles, and PageRank sizing of collapsed and expanded boxes alike.
-
 const shown = (d, selector) => d.fn(s => __seen(document.querySelector(s)), selector);
 const pressed = (d, selector) => d.fn(s => document.querySelector(s).getAttribute('aria-pressed'), selector);
 
-// Every box as drawn: rank, size, whether expanded, the first pair of boxes that overlap, and the
-// boxes no reader sees (__seen) wherever the view puts them.
 export const boxes = d => d.fn(() => {
   const all = [...document.querySelectorAll('#world .n')], unseen = all.filter(n => !__seen(n)).map(n => n.dataset.id);
   const bs = all.map(n => ({id: n.dataset.id, rank: +n.dataset.rank,
@@ -17,14 +13,11 @@ export const boxes = d => d.fn(() => {
   return {bs, overlap, unseen};
 });
 
-// Every box is seen and none overlaps another.
 export function drawn({overlap, unseen}, assert, when){
   assert(!unseen.length, `${when}: ${unseen.length} boxes are not seen, e.g. ${unseen[0]}`);
   assert(!overlap, `${when}: boxes overlap: ${overlap}`);
 }
 
-// Within each kind of box, collapsed or expanded, a higher rank never draws narrower or shorter,
-// and the sizes are not all one; every box is seen and none overlaps.
 function rankSized(b, assert, when){
   drawn(b, assert, when);
   const {bs} = b;
@@ -71,9 +64,6 @@ export async function rankClaims({d, claim, assert, shot, press, openTab, setTog
     assert(sums.every(s => Math.abs(s - 1) < 1e-9), `sums ${sums}`);
   });
   await claim('PageRank: matches a hand-checked graph', async () => {
-    // A→B, A→C, B→C, C dangling, d = 0.85. Spreading C's rank evenly gives
-    //   rA = .05 + .85·rC/3,  rB = .05 + .85·(rA/2 + rC/3),  rC = .05 + .85·(rA/2 + rB + rC/3),
-    // whose solution is 800/4049, 1140/4049, 2109/4049. A 3-cycle and an edgeless graph are uniform.
     const [abc, cycle, none] = await d.ev(`[pagerank(3, [[0,1],[0,2],[1,2]]), pagerank(3, [[0,1],[1,2],[2,0]]), pagerank(4, [])]`);
     const near = (xs, ys) => xs.length === ys.length && xs.every((x, i) => Math.abs(x - ys[i]) < 1e-9);
     assert(near(abc, [800 / 4049, 1140 / 4049, 2109 / 4049]), `A→B,A→C,B→C gave ${abc}`);
@@ -89,7 +79,6 @@ export async function rankClaims({d, claim, assert, shot, press, openTab, setTog
         await d.show(await d.ev(`[...cur.nodes].sort((a, b) => b.rank - a.rank)[0].id`), .5);
         await shot('pagerank-on.png');
       }
-      // The three highest and three lowest ranked files, expanded from their headers.
       const ids = await d.ev(`(() => { const r = [...cur.nodes].sort((a, b) => b.rank - a.rank); return [...r.slice(0, 3), ...r.slice(-3)].map(n => n.id); })()`);
       for(const id of ids){
         await d.show(id, .5);

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { setTimeout } from "node:timers/promises";
 
 const [worker, stage, scratch] = process.argv.slice(2);
-for await (const _ of process.stdin) { /* EOF follows normal close or parent death. */ }
+for await (const _ of process.stdin) { }
 for (let attempt = 0; attempt < 100; attempt++) {
   try {
     process.kill(Number(worker), 0);

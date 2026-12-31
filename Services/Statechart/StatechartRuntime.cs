@@ -14,7 +14,6 @@ internal static partial class StatechartRuntime
     private static bool RunsOnGlibc() => OperatingSystem.IsLinux() && NativeLibrary.TryLoad("libc.so.6", out var libc) &&
         NativeLibrary.TryGetExport(libc, "gnu_get_libc_version", out _);
 
-    // Everything before the architecture, unless the name itself is portable or musl's: linux-x64, linux-musl-x64, alpine.3.24-x64.
     [GeneratedRegex(@"\A(?!(linux|alpine)\b).+-(?=[^-]+\z)")]
     private static partial Regex Distribution();
 }

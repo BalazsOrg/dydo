@@ -10,8 +10,6 @@ import { prepareModel } from "./model-repair.mjs";
 import { checkMedia, checkConversion, launchForThisRun } from "./media.mjs";
 import { fillCommand, onPath, program } from "./programs.mjs";
 
-// Resolve the existing part without creating a cache on first check. Keep this
-// same physical path for module resolution, approval and the installer cwd.
 function effectiveHome(dir) {
   const absent = [];
   while (!fs.lstatSync(dir, { throwIfNoEntry: false })) {
@@ -39,8 +37,6 @@ process.on("uncaughtException", error => {
   die([error, error?.errors ?? []].flat().map(cause => cause?.message ?? String(cause)).join("\n"));
 });
 
-// ---------------------------------------------------------------- arguments
-
 const [verb, ...rest] = process.argv.slice(2);
 const flags = Object.create(null);
 let storyboardArg;
@@ -57,7 +53,6 @@ for (let i = 0; i < rest.length; i++) {
 
 const sha = (s) => createHash("sha1").update(s).digest("hex").slice(0, 16);
 
-// The machine's own voice first; Kokoro only where there is none.
 const isWSL = () => process.platform === "linux" && /microsoft/i.test(fs.readFileSync("/proc/version", "utf8"));
 
 const detectEngine = () => {
@@ -134,7 +129,6 @@ function checkCommand(command) {
   const words = typeof command === "string" ? shellWords(command) : [];
   const bin = words.find(word => !word.assignment)?.value;
   if (!bin) die("missing --tts-command");
-  // Filled with nothing, a placeholder that would not be held is refused before anything is voiced.
   try {
     fillCommand(command, { out: "", text: "" });
   } catch (error) {
@@ -161,7 +155,6 @@ function checkNativeVoice(engine) {
 }
 
 function checkSapi(shell) {
-  // Pass the name as data, including when WSL starts Windows PowerShell.
   const env = { ...process.env, ANIMATIC_SAPI_VOICE: String(flags.voice ?? "") };
   if (isWSL()) env.WSLENV = [env.WSLENV, "ANIMATIC_SAPI_VOICE"].filter(Boolean).join(":");
   const script = [
@@ -239,8 +232,6 @@ function requireApproval(step, problem, change, inputs = []) {
   die(`${problem}. ${change}. ${instruction}`);
 }
 
-// npm writes nested content, index and log paths. Stop before setup if any
-// part of this dedicated cache redirects those writes outside the project.
 function checkNpmCache(cache) {
   const stat = fs.lstatSync(cache, { throwIfNoEntry: false });
   if (!stat) return;
@@ -256,8 +247,6 @@ function checkNpmCache(cache) {
   }
 }
 
-// Keep both generations of the ONNX Runtime installer on the CPU path, even
-// when a caller changes its npm settings between check and setup.
 function cpuInstallEnv() {
   const env = { ...process.env, PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" };
   for (const key of Object.keys(env)) {
@@ -287,13 +276,9 @@ async function installPackages(wanted, missing) {
     `npm will install ${wanted.join(", ")} and their dependencies in a new project at ${destination}. Existing package trees will stay in place. Package lifecycle scripts are disabled. CPU setup will skip ONNX Runtime CUDA downloads. npm will cache downloads in ${cache} and write logs in ${logs}. A Playwright update may require a separate Chromium install`, inputs);
   if (effectiveHome(HOME) !== HOME) die("npm destination changed. Run check again.");
   fs.mkdirSync(HOME, { recursive: true });
-  // Exclusive creation prevents a different manifest or lockfile from entering
-  // the approved install, including when another setup claims the same name.
   fs.mkdirSync(destination);
   fs.writeFileSync(path.join(destination, "package.json"), '{"name":"animatic-deps","private":true}', { flag: "wx" });
   const env = cpuInstallEnv();
-  // Pin the child's defaults too. CLI options take precedence over npmrc
-  // and resolve from this project without shell interpolation on Windows.
   env.npm_config_ignore_scripts = "true";
   env.npm_config_cache = cache;
   env.npm_config_logs_dir = logs;
@@ -317,8 +302,6 @@ async function launchBrowser() {
   }
 }
 
-// Playwright puts Chromium and the supporting revisions under one registry
-// directory. Derive it from the selected executable, including local installs.
 function browserDestination(executable) {
   if (!path.isAbsolute(executable)) throw Error("expected an absolute executable");
   let bundle = path.dirname(executable);

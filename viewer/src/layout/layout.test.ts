@@ -3,7 +3,6 @@ import { blocks, makeGraph, makeIssue, related } from '../graph/testIssues';
 import { createElk } from './layout';
 import { drawn, opened, type Point } from './testMap';
 
-/** The same tickets on the Project's map, in a card expanded on it, and on the map of a ticket two levels down. */
 const levels = [
   { level: "on the Project's map", parent: null, above: [], map: null },
   { level: 'inside an expanded card', parent: 'outer', above: [opened('outer', 1)], map: null },
@@ -12,7 +11,6 @@ const levels = [
 
 describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above, map }) => {
   it('puts a blocker left of what it blocks, and unconnected groups oldest left', async () => {
-    // Opened on days 2 to 6, handed over newest first: C blocks B, though B is the older one.
     const { at } = await drawn(makeGraph([...above, opened('E', 6, parent), opened('D', 5, parent), opened('A', 4, parent)]), false, map);
     expect([at('A').right < at('D').x, at('D').right < at('E').x]).toEqual([true, true]);
     expect([at('A').y, at('D').y, at('E').y]).toEqual([at('A').y, at('A').y, at('A').y]);
@@ -22,7 +20,6 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above,
   });
 
   it('ages a group by its first ticket, not by its blocker', async () => {
-    // The mainline is M1-M2-M3. Below it, X-Y starts with Y on day 2, so it stands left of Z from day 3, though X is from day 9.
     const graph = makeGraph(
       [...above, ...['M1', 'M2', 'M3'].map((id) => opened(id, 10, parent)), opened('X', 9, parent), opened('Z', 3, parent), opened('Y', 2, parent)],
       [blocks('M1', 'M2'), blocks('M2', 'M3'), blocks('X', 'Y')],
@@ -33,8 +30,6 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above,
   });
 
   it('gives the longest chain the top row, in its group and over the older and bigger groups', async () => {
-    // A-B-C-D is the longest chain. S blocks C beside it and twelve more block D, which must not pull D down among them.
-    // The older star of H1 is bigger but only two long.
     const beside = ['S', ...Array.from({ length: 12 }, (_, index) => `T${String(index)}`)];
     const star = Array.from({ length: 20 }, (_, index) => `H${String(index + 1)}`);
     const graph = makeGraph(
@@ -68,32 +63,25 @@ describe.each(levels)('the map order $level (dydo 4.0.0 S20)', ({ parent, above,
     const { at } = await drawn(makeGraph([...above, ...days.map((day) => opened(`d${String(day)}`, day, parent))]), false, map);
     const xs = days.map((day) => at(`d${String(day)}`).x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    // Rows and columns, not one column or one endless row.
     expect(new Set(xs).size).toBeGreaterThan(3);
     expect(new Set(xs).size).toBeLessThan(28);
   });
 });
 
-// P holds A, B and the plate Q, which holds C. X blocks C from outside, C blocks Y, and A blocks B beside them.
 const nested = makeGraph(
   [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('Q', 5, 'P'), opened('C', 6, 'Q'), opened('Y', 7)],
   [blocks('X', 'C'), blocks('C', 'Y'), blocks('A', 'B')],
 );
 
-// In P, A blocks B and N, and B blocks C, so N sits below B in one column, though ELK does not line their sides up. N
-// blocks Y and is blocked by X, both outside P. In the second graph a card with a bar stands in B's place.
 const besideTheChain = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('N', 6, 'P'), opened('Y', 7)];
 const past = [blocks('A', 'B'), blocks('B', 'C'), blocks('A', 'N'), blocks('N', 'Y'), blocks('X', 'N')];
 const wide = [opened('W1', 8, 'B'), opened('W2', 9, 'B'), opened('W3', 10, 'B')];
 
-// A blocks C and B blocks D, each pair across two cards. A blocks E too, so A's own lines may run together.
 const sideBySide = [opened('P', 1), opened('A', 2, 'P'), opened('B', 3, 'P'), opened('S', 4), opened('C', 5, 'S'), opened('D', 6, 'S'), opened('E', 7)];
 
-// P holds A, B, C and D. A and B both block D, and A blocks C too; X and Y are outside P.
 const trunk = [opened('X', 1), opened('P', 2), opened('A', 3, 'P'), opened('B', 4, 'P'), opened('C', 5, 'P'), opened('D', 6, 'P'), opened('Y', 7)];
 const shared = [blocks('A', 'D'), blocks('B', 'D'), blocks('A', 'C')];
 
-// In P, A blocks B and others, and more block B: many lines on facing sides of two cards of the chain.
 const fan = (blocked: number, blockers: number) => {
   const [xs, ys] = [Array.from({ length: blocked }, (_, index) => `X${String(index)}`), Array.from({ length: blockers }, (_, index) => `Y${String(index)}`)];
   return makeGraph(
@@ -104,13 +92,11 @@ const fan = (blocked: number, blockers: number) => {
 
 const work = { now: [{ identifier: 'T-1', title: 'Build it' }], closedBlockers: [{ identifier: 'T-2', title: 'Clear the way' }] };
 
-/** Whether two routes turn at one point, where a reader cannot tell which way each goes on. */
 function meet(one: Point[], two: Point[]): boolean {
   const turns = (points: Point[]) => points.slice(1, -1).map(({ x, y }) => `${String(Math.round(x))},${String(Math.round(y))}`);
   return turns(one).some((turn) => turns(two).includes(turn));
 }
 
-/** Whether two routes run so close that a reader cannot tell their strokes apart, for more than a rounded corner. */
 function shareAStretch(one: Point[], two: Point[]): boolean {
   const runs = (points: Point[]) => points.slice(1).map((to, index) => ({ from: points[index] ?? to, to }));
   return runs(one).some((a) => runs(two).some((b) => (['x', 'y'] as const).some((along) => {
@@ -128,7 +114,6 @@ describe('layoutMap', () => {
   });
 
   it('contract: dydo 4.0.0 C11 (the order comes from relations and createdAt only, never from the order Linear answers in) | draws the same graph alike in whatever order its tickets and relations come, ties included', async () => {
-    // All opened at one moment. R starts two chains of the same length, on the top level and inside P, and X1 and X2 block across.
     const chains = (at: string, parentId: string | null) => ({
       issues: ['R', 'a1', 'a2', 'b1', 'b2', 'lone'].map((id) => makeIssue(at + id, { parentId })),
       links: [['R', 'a1'], ['a1', 'a2'], ['R', 'b1'], ['b1', 'b2']].map(([from, to]) => blocks(`${at}${String(from)}`, `${at}${String(to)}`)),
@@ -183,7 +168,6 @@ describe('layoutMap', () => {
       points.slice(1).forEach((point, index) => {
         const from = points[index] ?? point;
         expect(point.x === from.x || point.y === from.y).toBe(true);
-        // An edge runs through the cards that hold its ends, and no other.
         const holds = (id: string, end: string): boolean => {
           const plate = flow.nodes.find((node) => node.id === end)?.parentId;
           return plate !== undefined && (plate === id || holds(id, plate));

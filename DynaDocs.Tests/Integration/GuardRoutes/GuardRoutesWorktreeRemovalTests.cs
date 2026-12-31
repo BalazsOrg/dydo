@@ -1,19 +1,8 @@
 namespace DynaDocs.Tests.Integration.GuardRoutes;
 
-/// <summary>
-/// Raw worktree removal (dydo/understand/guard-system-bash.md §1): every <c>git worktree remove</c>
-/// form and a recursive delete of a worktree itself are refused on every try, at the top level and
-/// from a sub-agent, with the refusal naming <c>dydo archive worktree</c>; a delete inside a tree,
-/// <c>dydo clean</c> and <c>dydo archive</c> pass. The archive rebuild's <c>ArchiveGuardTests</c>
-/// already refuses plain, <c>-f</c> and <c>--force</c> removal once each and passes <c>dydo archive</c>
-/// in the worker lane; these rows cover what it leaves: the repeated force flag, the quoted
-/// <c>git -C</c>, the recursive deletes, the T3 depth, the retry, and <c>dydo clean</c>.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
 {
-    // The refusal's words, as the spec gives them: run, from outside the tree, dydo archive worktree
-    // <path> (--dry-run first).
     private const string ArchiveHint = "dydo archive worktree <path> (--dry-run first)";
 
     private static readonly string[] BashReadLanes = ["claude-bash", "codex-shell", "codex-exec", "codex-argv"];
@@ -61,8 +50,6 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
             }
     }
 
-    // The plain forms the spec names: refused even outside a worktrees folder, also after a quoted
-    // git -C, for every caller on every try, with the wording the forced forms get.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md §1 plain git worktree remove is refused on every try, even outside a worktrees folder and after a quoted git -C, saying to run dydo archive worktree from outside the tree; trap: DYD-3493 plain git worktree remove got the destructive-Git text, not bash §1's")]
     [InlineData("claude-bash", "git worktree remove ../wt")]
@@ -80,8 +67,6 @@ public sealed class GuardRoutesWorktreeRemovalTests : GuardRoutesL6CaseBase
             }
     }
 
-    // A dydo.json from an older dydo can still carry the shipped text naming a command dydo no longer has.
-    // The guard knows that text by its words and drops it, so nobody is sent to "dydo worktree cleanup".
     [Fact]
     [Trait("Job", "trap: DYD-1261 rewording the stale text in the guard's own list would make the guard print it again from such a dydo.json")]
     public async Task TheShippedWorktreeCleanupText_IsDropped()

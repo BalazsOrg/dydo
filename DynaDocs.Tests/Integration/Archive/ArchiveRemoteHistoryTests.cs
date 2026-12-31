@@ -1,12 +1,5 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
-/// <summary>
-/// The remote's history in the archive and back on the remote (dydo/reference/dydo-commands-worktrees.md,
-/// dydo archive and archive restore): "Remote history is fetched into a temporary ref before an
-/// eligible real archive"; "The primary branch uses the original local tip (or remote-only tip)";
-/// and "Explicit --remote republishes the original same-name remote tip, even when it diverged from
-/// the local tip, using a create-only lease; an existing remote ref refuses."
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
@@ -149,7 +142,6 @@ public sealed class ArchiveRemoteHistoryTests : LiveGitHubCaseBase
         LiveTopic();
         (await DydoAsync("archive", "branch", "topic")).AssertSuccess();
         var id = Assert.Single(ArchiveIds());
-        // An ancestor of the archived tip, so only the lease, not a fast-forward rule, can keep it.
         var rival = Git("rev-parse", "main");
         File.WriteAllText(Host.RivalPush, $"refs/heads/topic {rival}\n");
 

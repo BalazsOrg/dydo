@@ -20,7 +20,6 @@ const guide = fs.readFileSync(path.join(here, "../../references/render.md"), "ut
 const css = guide.match(/```css\n([\s\S]*?)```/);
 assert.ok(css, "references/render.md has no css block");
 const theme = css[1];
-// Pele is the managed module dydo verifies; Mermaid and jsdom are restored from this package's lock.
 const pele = process.env.STATECHART_PELE;
 const locked = createRequire(path.join(here, "../package.json"));
 const missing = (() => {

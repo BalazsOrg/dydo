@@ -3,11 +3,6 @@ namespace DynaDocs.Services.Merge;
 using System.Text.Json;
 using DynaDocs.Services.Map;
 
-/// <summary>
-/// Review tickets read from Linear with <c>LINEAR_API_KEY</c>, read-only. The endpoint is fixed: the
-/// <c>DYDO_LINEAR_ENDPOINT</c> seam of <c>dydo map</c> does not reach the merge's evidence. Without a key, or without a
-/// whole answer, the merge is refused with the reason.
-/// </summary>
 internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? handler = null) : IReviewTickets
 {
     private const string Query = """
@@ -43,7 +38,6 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
         {
             throw Unreadable(key, ex.Message);
         }
-        // An answer of another shape than the query asks for is no evidence.
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
         {
             throw Unreadable(key, "its answer is incomplete");
@@ -78,7 +72,6 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
         }
     }
 
-    // Every field and label is read, whichever of them decides, so an answer broken anywhere counts as none.
     private static ReviewTicket Ticket(JsonElement issue)
     {
         var state = issue.GetProperty("state");
@@ -87,7 +80,6 @@ internal sealed class LinearReviewTickets(string? apiKey, HttpMessageHandler? ha
             labels.Contains(("Type", "Review")), Trashed(issue.GetProperty("trashed")), []);
     }
 
-    // Null on a ticket that was never deleted; anything but a boolean says nothing.
     private static bool Trashed(JsonElement flag) => flag.ValueKind != JsonValueKind.Null && flag.GetBoolean();
 
     private static (string? Group, string Name) Label(JsonElement label)

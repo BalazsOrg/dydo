@@ -5,8 +5,6 @@ import { pcm, SR, wavArgs, withScratch } from "./media.mjs";
 import { checkPathArgument, fillCommand, program, shellOptions } from "./programs.mjs";
 import { die, verb, flags, HOME, sha, isWSL, ENGINES, engineName, ttsKey, KOKORO_VOICE, kokoro, checkVoiceData } from "./toolchain.mjs";
 
-// Older writers could cache a playable fragment after a failed command.
-// Leave those files intact and share only takes from the checked writer.
 const numbered = (base, n, extension) => base + (n > 1 ? "-" + n : "") + extension;
 
 const voiceFile = (build, m, key) => {
@@ -21,8 +19,6 @@ const voiceFile = (build, m, key) => {
   }
 };
 
-// A voice command writes its stderr to a file, not a pipe: a program it leaves running can go on writing there, and
-// the line does not wait for that program. What comes into these files is shown as it comes.
 const logs = new Map();
 const written = (file, from, most = Infinity) => {
   if (!fs.existsSync(file)) return Buffer.alloc(0);
@@ -47,14 +43,12 @@ const show = () => {
 const follow = file => {
   if (!logs.size) {
     setInterval(show, 100).unref();
-    // Before the exit listeners that remove the takes' folders, where these files are.
     process.prependOnceListener("exit", show);
   }
   if (!logs.has(file)) logs.set(file, 0);
   return fs.openSync(file, "a");
 };
 
-// With `log`, a shell command whose stderr goes to that file. `name` is what an error calls the program.
 const run = (cmd, args, { input, shell = false, log, name = cmd } = {}) =>
   new Promise((resolve, reject) => {
     const to = log ? follow(log) : "pipe";
@@ -63,14 +57,12 @@ const run = (cmd, args, { input, shell = false, log, name = cmd } = {}) =>
     if (log) fs.closeSync(to);
     let err = "";
     p.stderr?.on("data", (d) => (err += d));
-    // A program may end before it reads its input. How it ended says whether it failed.
     p.stdin.on("error", () => {});
     p.stdin.end(input ?? "");
     p.on("error", reject);
     p.on("close", (code) => {
       show();
       if (code === 0) return resolve();
-      // A shell pipeline's own error comes last.
       reject(new Error(`${name} exited ${code}: ${log ? written(log, from, 2000).toString().trim().slice(-400) : err.slice(0, 400)}`));
     });
   });
@@ -84,8 +76,6 @@ const pool = async (items, size, fn) => {
 
 const toWav = (raw, wav) => run("ffmpeg", wavArgs(raw, wav));
 
-// Windows' voice: every line in one PowerShell, straight to 48kHz mono WAV.
-// Starting PowerShell costs more than speaking a line, so it starts once.
 const speakSapi = async (jobs, dir) => {
   const win = (p) => (isWSL() ? execFileSync("wslpath", ["-w", p]).toString().trim() : p);
   const list = path.join(dir, "jobs.json");
@@ -102,7 +92,6 @@ const speakSapi = async (jobs, dir) => {
   await run(process.platform === "win32" ? "powershell" : "powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
 };
 
-// One line through say or espeak: text in a file, audio out, then WAV.
 const speakOne = async (engine, text, wav, base) => {
   const voice = flags.voice === undefined ? [] : ["-v", String(flags.voice)];
   const txt = `${base}.txt`;
@@ -113,13 +102,9 @@ const speakOne = async (engine, text, wav, base) => {
   await toWav(raw, wav);
 };
 
-// Any engine: the line arrives on stdin and as {text}. {out} is a path with
-// no extension: the command writes {out}.wav, {out}.mp3, whatever its tool
-// produces, and it is converted to WAV here.
 const speakCommand = async (command, text, wav, base) => {
   const cmd = fillCommand(command, { out: base, text });
   const takes = () => fs.readdirSync(path.dirname(base)).filter((f) => f.startsWith(path.basename(base))).map((f) => path.join(path.dirname(base), f));
-  // Beside the take, not beside {out}: that folder goes with the attempt, and a helper may write on.
   await run(cmd, [], { shell: true, input: text, log: wav + ".log", name: command });
   const raw = takes().find((f) => fs.statSync(f).size > 0);
   if (!raw) throw new Error(`the command wrote nothing (or an empty file) at ${base}.*`);
@@ -134,7 +119,6 @@ const speakKokoro = async (text, wav, base) => {
   await toWav(tmp, wav);
 };
 
-// Generated takes must be complete PCM. A partial file can still have a duration.
 const voiced = (wav) => {
   try {
     return pcm(wav)?.length > 0;
@@ -181,8 +165,6 @@ async function synthBatch(todo, errors) {
 
 const RETRIES = 3;
 
-// The voices that get the takes' folder as an argument. The project chooses that path, so it is looked at once,
-// before any of them runs.
 const checkTakesFolder = dir => {
   const command = flags["tts-command"];
   if (command ? !command.includes("{out}") : !engineName().startsWith("espeak")) return;
@@ -193,10 +175,6 @@ const checkTakesFolder = dir => {
   }
 };
 
-// Lines -> WAVs, through whichever voice is in force: built-in voices in
-// parallel (SAPI in one batch), Kokoro in turn. Online voices drop lines now
-// and then (edge-tts: "No audio received"), so a line that fails or comes back
-// empty is retried, with a short backoff, before the run stops.
 const synthAll = async (jobs) => {
   if (!jobs.length) return;
   checkTakesFolder(path.dirname(jobs[0].wav));
@@ -221,7 +199,6 @@ const synthAll = async (jobs) => {
   }
 };
 
-// The voice by name, as the user would recognise it.
 const voiceLabel = () => {
   if (flags["tts-command"]) return `your command (${flags["tts-command"]})`;
   const engine = engineName();
@@ -236,8 +213,6 @@ const voiceLabel = () => {
   return `${ENGINES[engine]}, ${name ? `voice "${name}"` : "its default voice"}`;
 };
 
-// Speaking rate per voice, in words per second, so `estimate` predicts the
-// voice actually in use. stitch learns it from longer narrations.
 const LEGACY_RATES = path.join(HOME, "rates.json");
 const DEFAULT_RATE = 2.3;
 const rateFiles = key => [1, 2, 3, 4, 5, 6, 7, 8].map(n => path.join(HOME, "rates", numbered(sha(key), n, ".json")));

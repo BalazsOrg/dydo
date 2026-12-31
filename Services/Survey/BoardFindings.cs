@@ -3,10 +3,6 @@ namespace DynaDocs.Services.Survey;
 using DynaDocs.Services.Map;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>
-/// What on the board asks for an officer's look (dydo 4.0.0 S23, S24): quiet work, shoulds left under a Done
-/// parent, one thread recorded on two lanes, and a landed Project's leftover spec.
-/// </summary>
 internal sealed class BoardFindings
 {
     public const int DefaultShouldDays = 7;
@@ -34,10 +30,8 @@ internal sealed class BoardFindings
             .Select(issue => issue.Id)];
     }
 
-    /// <summary>The mark on a quiet ticket's row, or nothing.</summary>
     public string QuietMark(MapIssue issue) => _work.IsQuiet(issue) ? $" | quiet {Span(_work.QuietFor(issue))}" : "";
 
-    /// <summary>The mark on a should past the threshold under a Done parent, or nothing.</summary>
     public string ShouldMark(MapIssue issue) => _agedShoulds.Contains(issue.Id) ? " | parent Done" : "";
 
     public IEnumerable<string> Lines()
@@ -60,8 +54,6 @@ internal sealed class BoardFindings
                 yield return $"spec-left {spec.Title} {spec.Url}: the Project is completed";
     }
 
-    // Per thread, the innermost open tickets its link is recorded on. A ticket and its parts are one lane, and each
-    // lane has its own innermost ticket, so two of them are two tickets of which neither is part of the other.
     private IEnumerable<(string Thread, List<string> Keys)> SharedThreads() =>
         _open.Select(issue => (Issue: issue, Thread: SurveyBoard.RecordedHolder(_details[issue.Id])))
             .Where(held => held.Thread is not null).GroupBy(held => held.Thread!, held => held.Issue)

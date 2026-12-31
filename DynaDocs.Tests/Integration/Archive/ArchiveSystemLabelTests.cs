@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text;
 using DynaDocs.Services;
 
-/// <summary>
-/// The extended attributes <c>dydo archive worktree</c> refuses a file for (dydo-commands-worktrees.md, dydo archive). Only root,
-/// or a system with SELinux, can put a security.* name on a file, so the names come in here as <c>llistxattr</c> gives them; that
-/// a file with a user.* name is refused is a row of <see cref="ArchiveRefusalTests"/>.
-/// </summary>
 public sealed class ArchiveSystemLabelTests
 {
     [Theory]

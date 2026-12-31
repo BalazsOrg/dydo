@@ -2,16 +2,9 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// Who calls and what rides along: the sub-agent's worker lane, the daily validation the hook
-/// carries, and calls whose reading once crashed the guard into allowing them
-/// (dydo/understand/guard-system-hook.md).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookCallerTests : GuardHookCaseBase
 {
-    // ---- Worker lane: a call carrying agent_id ----
-
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md a sub-agent may run the dydo gate and read-only commands its work needs")]
     [InlineData("dydo check")]
@@ -25,7 +18,6 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
         (await GuardWithStdinAsync(Bash(command, agentId: "wkr-1"))).AssertPreToolUseAllowed();
     }
 
-    // The same command passes a top-level call: the caller kind decides, not the command.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md setup, generation and hook commands stay with the top-level session")]
     [InlineData("dydo init claude")]
@@ -42,8 +34,6 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
         topLevel.AssertPreToolUseAllowed();
     }
 
-    // A line the 3.3.0 pattern does not match passes as before; a matched one passes only when
-    // every dydo token followed by a word is followed by an allowed one.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md every dydo token in a matched line is checked, after continuations are joined and quotes removed")]
     [InlineData("dydo check && dydo init", "deny")]
@@ -59,14 +49,8 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
         Assert.Equal(decision, Decision(await GuardWithStdinAsync(Bash(command, agentId: "wkr-1"))));
     }
 
-    // ---- Daily validation ----
-
     private string ClaudeRead => Hook("Read", new { file_path = "src/app.cs" });
 
-    // Each way the settings read can fail is one row: a parse error, a lone surrogate escape (it
-    // parses, then throws once its string is read), and a file that exists but cannot be opened,
-    // whose warning says so. No row rests on a POSIX mode or lock: root reads a mode-000 file, and
-    // DOTNET_SYSTEM_IO_DISABLEFILELOCKING lifts a lock.
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md the daily validation is report-only and never blocks; dydo-commands-utilities.md it prints validate's warning when the settings are missing, cannot be read, do not run the guard or are not valid settings JSON; trap: DYD-501 a Claude project ran without its guard hook")]
     [InlineData("hooks removed")]
@@ -115,8 +99,6 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
         Assert.Equal("", second.Stderr);
     }
 
-    // Run from a nested directory: the validation writes under the project's dydo root, never a
-    // dydo folder where it runs, and outside a project, or with a dydo.json it cannot read, none.
     [Theory]
     [Trait("Job", "trap: DYD-39 the daily validation created dydo state outside the dydo root")]
     [InlineData("nested directory of a project")]
@@ -137,10 +119,6 @@ public sealed class GuardHookCallerTests : GuardHookCaseBase
         Assert.Equal(rootDydoBefore, Directory.Exists(DydoDir));
     }
 
-    // ---- Calls that once failed the guard open ----
-
-    // Each line made the shell reader throw; the guard's catch-all then allowed the call, and bash
-    // runs the backtick substitution, deleting dydo.json.
     [Theory]
     [Trait("Job", "trap: DYD-431 A-02/A-02b a here-string backtick crashed the shell reader and the catch-all allowed a protected delete")]
     [InlineData("<<<`rm dydo.json`")]

@@ -6,27 +6,16 @@ using DynaDocs.Tests.Integration.GuardHook;
 using static DynaDocs.Tests.Integration.PushedRepository;
 using static FakeGitHub;
 
-/// <summary>
-/// A dydo project checkout whose origin is <c>github.com/acme/widgets</c>, and a fake GitHub where
-/// PR #7 into <c>feature/x</c>, head <see cref="Sha"/>, holds a code PASS for that head and green CI;
-/// <c>feature/x</c>'s ref, its PR metadata and the default pin all name <see cref="Tip"/>, and a merge
-/// GitHub writes has <see cref="Tip"/> as its first parent. A test changes the one answer it is about,
-/// then runs <c>dydo merge</c>.
-/// </summary>
 internal sealed class MergeScenario : IDisposable
 {
     public const string Sha = "0123456789abcdef0123456789abcdef01234567";
     public const string Tip = "1111111111111111111111111111111111111111";
     public const string ReviewBase = "2222222222222222222222222222222222222222";
     public const string MergeSha = "3333333333333333333333333333333333333333";
-    /// <summary>The tree of the head, and of its merge into the target.</summary>
     public const string Tree = "4444444444444444444444444444444444444444";
-    /// <summary>A target tip from before the ref advanced, such as a PR's stale <c>base.sha</c>.</summary>
     public const string Stale = "6666666666666666666666666666666666666666";
-    /// <summary>A target tip another merge moved the ref to during the run.</summary>
     public const string Moved = "7777777777777777777777777777777777777777";
     public const string Repo = "repos/acme/widgets";
-    /// <summary>The repository's GraphQL node id, as <c>GET repos/acme/widgets</c> names it.</summary>
     public const string RepositoryId = "R_kgDOAcmeWidgets";
     public const string Target = "feature/x";
     public const int Number = 7;
@@ -45,9 +34,6 @@ internal sealed class MergeScenario : IDisposable
 
     public MergeScenario(string origin = "https://github.com/acme/widgets.git")
     {
-        // The root refuses a temp folder below a dydo.json; the scratch homes keep the user's git config,
-        // XDG_CONFIG_HOME and every GIT_* variable from deciding a row. The Integration collection runs
-        // serially, so the process-wide values are the case's alone until Dispose restores them.
         _host = new HostIsolation(FixtureRoot.Path);
         Root = FixtureRoot.CreateFolder(_host.Scratch, "checkout-");
         foreach (var (name, value) in _host.Variables)
@@ -88,18 +74,14 @@ internal sealed class MergeScenario : IDisposable
 
     public FakeGitHub GitHub { get; } = new();
 
-    /// <summary>The commits the fake SHAs name, which git does not have.</summary>
     public FakeCommits Commits { get; } = new();
 
-    /// <summary>Linear, holding the Review ticket the PR's PASS names.</summary>
     public FakeReviews Reviews { get; }
 
-    /// <summary>The open PR's first answer; a test edits it before <see cref="Merge"/>.</summary>
     public JsonObject PullJson { get; }
 
     public JsonObject BranchJson { get; } = BranchAt(Tip);
 
-    /// <summary>What <c>dydo merge</c> reads instead of GitHub, git and Linear.</summary>
     public MergeSources Sources => new(host =>
     {
         Host = host;
@@ -116,15 +98,12 @@ internal sealed class MergeScenario : IDisposable
         Wait = Waits.Add
     };
 
-    /// <summary>Answers for <c>dytest</c>; null, as here unless a test says otherwise, when it is not installed.</summary>
     public Func<IReadOnlyList<string>, DytestReply?> Dytest { get; set; } = _ => null;
 
     public List<IReadOnlyList<string>> DytestCalls { get; } = [];
 
-    /// <summary>The line each passing run prints on what DYTEST covers. It is kept here and out of stdout, since only <see cref="DytestGreenTests"/> is about it.</summary>
     public string? DytestNote { get; private set; }
 
-    /// <summary>Runs the command and captures what it prints, less <see cref="DytestNote"/>.</summary>
     public (int Exit, string Stdout, string Stderr) Capture(Func<int> command)
     {
         var (exit, stdout, stderr) = ConsoleCapture.All(command);
@@ -132,10 +111,8 @@ internal sealed class MergeScenario : IDisposable
         return (exit, DytestNote == null ? stdout : stdout.Replace(DytestNote + "\n", ""), stderr);
     }
 
-    /// <summary>The host <c>dydo merge</c> asked to talk to.</summary>
     public string? Host { get; private set; }
 
-    /// <summary>The pauses <c>dydo merge</c> asked for between rereads; no test waits for real.</summary>
     public List<TimeSpan> Waits { get; } = [];
 
     public void Dispose()
@@ -145,20 +122,14 @@ internal sealed class MergeScenario : IDisposable
         _host.Dispose();
     }
 
-    /// <summary>A scratch folder beside the checkout, removed with the scenario's homes.</summary>
     public string Scratch(string name) => Directory.CreateDirectory(Path.Combine(_host.Scratch, name)).FullName;
 
-    /// <summary>
-    /// The pin is an ancestor of the SHA, so GitHub would fast-forward: <c>dydo merge</c> writes the
-    /// two-parent commit itself and moves the ref through <see cref="TargetBranch"/>.
-    /// </summary>
     public TargetBranch FastForwardEligible(Dictionary<string, string[]>? parents = null, string? landsMeanwhile = null)
     {
         GitHub.On("GET", Compare(Tip, Sha), Reply(200, """{ "status": "ahead" }"""));
         return new TargetBranch(GitHub, parents ?? new() { [Sha] = [Tip] }, landsMeanwhile);
     }
 
-    /// <summary>Each line <c>dydo merge</c> printed, without line ends.</summary>
     public static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.TrimEnd('\r')).ToArray();
 
     public (int Exit, string Stdout, string Stderr) Merge(string? sha = Sha, bool dryRun = false, string? directory = null, string? pin = Tip, bool realGit = false) =>
@@ -166,7 +137,6 @@ internal sealed class MergeScenario : IDisposable
 
     public static string Compare(string baseRef, string head) => $"{Repo}/compare/{baseRef}...{head}?per_page=1";
 
-    /// <summary><c>GET branches/feature/x</c>'s answer while the ref is at <paramref name="tip"/>.</summary>
     public static JsonObject BranchAt(string tip) => JsonNode.Parse($$"""
         {
           "name": "feature/x",
@@ -176,7 +146,6 @@ internal sealed class MergeScenario : IDisposable
         }
         """)!.AsObject();
 
-    /// <summary>The merge commit GitHub wrote, onto <paramref name="firstParent"/>.</summary>
     public static JsonObject MergeCommitJson(string firstParent) => JsonNode.Parse($$"""
         { "sha": "{{MergeSha}}", "tree": { "sha": "{{Tree}}" }, "parents": [ { "sha": "{{firstParent}}" }, { "sha": "{{Sha}}" } ] }
         """)!.AsObject();

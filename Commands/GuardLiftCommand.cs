@@ -5,11 +5,6 @@ using DynaDocs.Models;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo guard lift &lt;minutes&gt; [path]</c> (DR 075 §9): the user opens the protected tier for
-/// writing, for one path or the whole tier, for a limited time. Off-limits paths never open. The guard
-/// refuses this command in every agent tool call, so only the user, in their own terminal, runs it.
-/// </summary>
 public static class GuardLiftCommand
 {
     public static Command Create(TimeProvider? clock = null)
@@ -45,7 +40,6 @@ public static class GuardLiftCommand
 
         var cwd = Environment.CurrentDirectory;
         var configService = new ConfigService();
-        // An absolute path is judged by the tiers of the project that holds it, a worktree's included.
         var projectRoot = (path != null && Path.IsPathRooted(path)
             ? configService.GetProjectRoot(Path.GetDirectoryName(Path.GetFullPath(path)))
             : null) ?? configService.GetProjectRoot(cwd);
@@ -55,7 +49,6 @@ public static class GuardLiftCommand
             return ExitCodes.ToolError;
         }
 
-        // A relative path is the project root's; '..' that leaves the project leaves an absolute key.
         var target = path == null ? null : Path.GetFullPath(path, projectRoot);
         var tiers = new OffLimitsService(configService);
         tiers.LoadPatterns(projectRoot);
@@ -66,7 +59,6 @@ public static class GuardLiftCommand
             return ExitCodes.ToolError;
         }
 
-        // A path is lifted in the repository that holds it, whose guard asks that record.
         if (target != null)
             lift = lift.Of(target);
         var entry = lift.Open(target, minutes, clock.GetUtcNow(), cwd);

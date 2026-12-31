@@ -7,10 +7,6 @@ using DynaDocs.Services;
 using Microsoft.Win32.SafeHandles;
 using static CleanCase;
 
-/// <summary>
-/// The archive's retention, listing and size cap, and what a dry run leaves alone
-/// (dydo-commands-worktrees.md, dydo archive, retention; dydo-commands-archive-clean.md, --dry-run, Busy worktrees; configuration.md, clean).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanRetentionTests : IDisposable
 {
@@ -84,7 +80,6 @@ public sealed class CleanRetentionTests : IDisposable
     private static extern bool DeviceIoControl(SafeFileHandle file, uint code, nint input, uint inputSize,
         nint output, uint outputSize, out uint bytesReturned, nint overlapped);
 
-    // The archive holds one old entry; the first worktree does not fit, the second does, and the third has nothing to copy.
     [Fact]
     [Trait("Job", "trap: DYD-3831 one entry past the size cap pushed out every other copy and then went itself; the worktree stays instead, and its line says what is large and how to go on")]
     public void AWorktreeWhoseWorkWouldPassTheCap_Stays_AndTheRestOfTheRunGoesOn()
@@ -136,7 +131,6 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.Equal((false, true), (Directory.Exists(trees[0]), Directory.Exists(trees[1])));
     }
 
-    // A deleted file has no size, but the patch that brings it back does.
     [Fact]
     [Trait("Job", "contract: DYD-3831 the finished copy is measured too, before it becomes an entry; past the cap nothing is archived and nothing is removed")]
     public void ACopyThatTurnsOutLarger_IsNotKept_AndTheWorktreeStays()
@@ -281,8 +275,6 @@ public sealed class CleanRetentionTests : IDisposable
         }
     }
 
-    // A process on Windows holds the folder, so the rename probe cannot move it back. That input
-    // exists only on Windows; the probe's move is the one seam this rebuild keeps.
     [Fact]
     [Trait("Job", "trap: DYD-362 a busy probe that could not move the tree back stranded it; that tree fails naming where it is, is locked against prune, and the run goes on")]
     public void ABusyProbeThatCannotMoveTheTreeBack_FailsThatTree_LocksIt_AndTheRunGoesOn()
@@ -308,7 +300,6 @@ public sealed class CleanRetentionTests : IDisposable
         Assert.True(File.Exists(Path.Combine(probe, "readme.md")));
     }
 
-    // An indexer or a virus scanner can hold the folder for a moment: the first move back fails, the retry succeeds.
     [Fact]
     [Trait("Job", "trap: DYD-362 a move back that failed once stranded the tree; the probe retries it, and the tree, back in place and not busy, is removed")]
     public void ABusyProbeWhoseMoveBackFailsOnce_RetriesIt_AndTheTreeIsRemoved()
@@ -324,7 +315,7 @@ public sealed class CleanRetentionTests : IDisposable
 
         var (code, stdout, _) = CleanWithProbe(path => WorktreeProcessProbe.RenameProbe(path, MoveBackFailsOnce, TimeSpan.Zero), "feature");
 
-        Assert.Equal(2, failures); // one failed move back, then the retry
+        Assert.Equal(2, failures);
         Assert.Equal(0, code);
         Assert.StartsWith($"removed {tree}; ", LineFor(stdout, tree));
         Assert.False(Directory.Exists(tree));

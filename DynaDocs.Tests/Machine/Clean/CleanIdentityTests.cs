@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// <c>dydo archive clean</c> removes only the worktree it was asked for, unlocked and this repository's own: not whatever took
-/// its place at the path, and not one that changed hands while the run was busy (dydo-commands-archive-clean.md, dydo archive clean).
-/// The undoing of a refused restore keeps to the same rule: <see cref="RestoreIdentityTests"/>.
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanIdentityTests : IDisposable
 {
@@ -14,7 +9,6 @@ public sealed class CleanIdentityTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // The worktree was moved by hand, so git still has it registered at the path something else now has.
     [Theory]
     [InlineData("a clean clone")]
     [InlineData("a clone with changes")]
@@ -43,7 +37,6 @@ public sealed class CleanIdentityTests : IDisposable
 
         Assert.All(new[] { dry, named, branch, former }, run => Assert.True(run.Code == 2, $"exit {run.Code}, expected 2\n{run.Stdout}{run.Stderr}"));
         Assert.Equal((0, 0), (dryAll.Code, all.Code));
-        // Another worktree there has a line of its own under --all.
         var line = named.Stdout.Split('\n')[0].TrimEnd();
         Assert.StartsWith($"skipped {tree}: ", line);
         Assert.Contains("git worktree repair", line);
@@ -71,7 +64,6 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Equal(clone, Files(tree));
     }
 
-    // Git then lists the other folder's files, or asks the other repository, and says nothing of what is really there.
     [Theory]
     [InlineData("core.worktree")]
     [InlineData("commondir")]
@@ -99,7 +91,6 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Contains("branch refs/heads/topic", Git(_case.Main, "worktree", "list", "--porcelain").Text);
     }
 
-    // As in a hook git runs in the main checkout, which has a file of the same name.
     [Theory]
     [InlineData("GIT_DIR", ".git")]
     [InlineData("GIT_INDEX_FILE", ".git/index")]
@@ -118,8 +109,6 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Equal("only here\n", File.ReadAllText(Path.Combine(Assert.Single(_case.ArchiveEntries()), "untracked", "important.txt")));
     }
 
-    // The folder that holds the worktree was moved and linked back, so git has it under a name that goes through a link.
-    // The second link's ".." is the parent of where the first one leads, not of the first one.
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -158,7 +147,6 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Single(_case.ArchiveEntries());
     }
 
-    // The first worktree's checkpoint stands for its fetch and the rest of its work, which can take minutes.
     [Theory]
     [InlineData("locked", "it is locked")]
     [InlineData("replaced by a clone", "git worktree repair")]
@@ -215,7 +203,6 @@ public sealed class CleanIdentityTests : IDisposable
         Assert.Equal(state, _case.State(tree));
     }
 
-    // The second time, once the work is archived. Remotes can take minutes to answer.
     [SkippableTheory]
     [InlineData("a file in the clone")]
     [InlineData("another clone, in a folder git ignores")]

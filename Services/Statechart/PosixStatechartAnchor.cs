@@ -41,7 +41,6 @@ internal sealed class PosixStatechartAnchor : IAsyncDisposable
         }
     }
 
-    // Stops what this anchor owns: its confirmed group, or only the spawned child when no group was confirmed.
     public async Task<bool> DrainAsync()
     {
         if (_stopped) return _drained;
@@ -70,7 +69,7 @@ internal sealed class PosixStatechartAnchor : IAsyncDisposable
         {
             using var channel = await PosixStatechartChannel.ConnectAsync(name);
             await channel.SendAsync("anchor:1:" + nonce + ":" + Environment.ProcessId);
-            await channel.ReadAsync(); // Any data or EOF stops this still-owned group.
+            await channel.ReadAsync();
         }
         finally { PosixStatechartProcess.StopCurrentGroup(); }
         return 2;

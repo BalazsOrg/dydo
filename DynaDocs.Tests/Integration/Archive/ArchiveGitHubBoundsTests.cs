@@ -4,13 +4,6 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// The lookup's bounds (dydo/reference/dydo-commands-worktrees.md, dydo archive): queries are
-/// bounded to 30 seconds, 8 MiB of response data and 100 pages per connection, and exhaustion
-/// refuses. Each bound has a row past it, which refuses and keeps the target, and a row within it,
-/// which is answered. The fake gh is held on a FIFO for the time rows: the case's PATH has no
-/// sleep. A response's size is JSON whitespace, printed with shell builtins.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
@@ -90,7 +83,6 @@ public sealed class ArchiveGitHubBoundsTests : GitHubCaseBase
         Assert.Contains(GitHub.Calls(), call => call.Contains($"endCursor=c{Math.Min(pages, 100) - 1}"));
     }
 
-    /// <summary>An own-listing answer followed by JSON whitespace until it is at least <paramref name="size"/> bytes.</summary>
     private void Padded(string kind, string at, string tip, JsonObject page, int size)
     {
         var text = new StringBuilder(FakeGitHub.Listing(RepoId, Slug, "topic", tip, kind == "heads", page).ToJsonString()).Append('\n');

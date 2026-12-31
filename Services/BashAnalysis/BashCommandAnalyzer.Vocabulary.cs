@@ -5,7 +5,6 @@ public partial class BashCommandAnalyzer
 {
     private static readonly Dictionary<string, FileOperationType> ReadCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Unix/Linux/macOS
         ["cat"] = FileOperationType.Read,
         ["head"] = FileOperationType.Read,
         ["tail"] = FileOperationType.Read,
@@ -14,8 +13,8 @@ public partial class BashCommandAnalyzer
         ["grep"] = FileOperationType.Read,
         ["egrep"] = FileOperationType.Read,
         ["fgrep"] = FileOperationType.Read,
-        ["rg"] = FileOperationType.Read,         // ripgrep
-        ["ag"] = FileOperationType.Read,         // silver searcher
+        ["rg"] = FileOperationType.Read,
+        ["ag"] = FileOperationType.Read,
         ["ack"] = FileOperationType.Read,
         ["strings"] = FileOperationType.Read,
         ["xxd"] = FileOperationType.Read,
@@ -24,16 +23,14 @@ public partial class BashCommandAnalyzer
         ["file"] = FileOperationType.Read,
         ["wc"] = FileOperationType.Read,
         ["source"] = FileOperationType.Read,
-        ["."] = FileOperationType.Read,          // dot command
+        ["."] = FileOperationType.Read,
 
-        // Windows cmd
         ["type"] = FileOperationType.Read,
-        ["find"] = FileOperationType.Read,       // Windows find
+        ["find"] = FileOperationType.Read,
         ["findstr"] = FileOperationType.Read,
 
-        // PowerShell
         ["get-content"] = FileOperationType.Read,
-        ["gc"] = FileOperationType.Read,         // Alias
+        ["gc"] = FileOperationType.Read,
         ["select-string"] = FileOperationType.Read,
         ["import-csv"] = FileOperationType.Read,
         ["import-clixml"] = FileOperationType.Read,
@@ -42,7 +39,6 @@ public partial class BashCommandAnalyzer
 
     private static readonly Dictionary<string, FileOperationType> WriteCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Unix/Linux/macOS
         ["tee"] = FileOperationType.Write,
         ["dd"] = FileOperationType.Write,
         ["install"] = FileOperationType.Write,
@@ -54,7 +50,6 @@ public partial class BashCommandAnalyzer
         ["split"] = FileOperationType.Write,
         ["csplit"] = FileOperationType.Write,
 
-        // Windows cmd
         ["copy"] = FileOperationType.Copy,
         ["xcopy"] = FileOperationType.Copy,
         ["robocopy"] = FileOperationType.Copy,
@@ -62,18 +57,17 @@ public partial class BashCommandAnalyzer
         ["ren"] = FileOperationType.Move,
         ["rename"] = FileOperationType.Move,
 
-        // PowerShell
         ["set-content"] = FileOperationType.Write,
         ["out-file"] = FileOperationType.Write,
         ["add-content"] = FileOperationType.Write,
-        ["ac"] = FileOperationType.Write,        // Alias
+        ["ac"] = FileOperationType.Write,
         ["new-item"] = FileOperationType.Write,
-        ["ni"] = FileOperationType.Write,        // Alias
+        ["ni"] = FileOperationType.Write,
         ["copy-item"] = FileOperationType.Copy,
-        ["ci"] = FileOperationType.Copy,         // Alias
-        ["cpi"] = FileOperationType.Copy,        // Alias
+        ["ci"] = FileOperationType.Copy,
+        ["cpi"] = FileOperationType.Copy,
         ["move-item"] = FileOperationType.Move,
-        ["mi"] = FileOperationType.Move,         // Alias
+        ["mi"] = FileOperationType.Move,
         ["export-csv"] = FileOperationType.Write,
         ["export-clixml"] = FileOperationType.Write,
         ["convertto-json"] = FileOperationType.Write,
@@ -81,26 +75,22 @@ public partial class BashCommandAnalyzer
 
     private static readonly Dictionary<string, FileOperationType> DeleteCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Unix/Linux/macOS
         ["rm"] = FileOperationType.Delete,
         ["rmdir"] = FileOperationType.Delete,
         ["unlink"] = FileOperationType.Delete,
         ["shred"] = FileOperationType.Delete,
 
-        // Windows cmd
         ["del"] = FileOperationType.Delete,
         ["erase"] = FileOperationType.Delete,
         ["rd"] = FileOperationType.Delete,
 
-        // PowerShell
         ["remove-item"] = FileOperationType.Delete,
-        ["ri"] = FileOperationType.Delete,       // Alias
-        ["clear-content"] = FileOperationType.Write, // Clears but doesn't delete
+        ["ri"] = FileOperationType.Delete,
+        ["clear-content"] = FileOperationType.Write,
     };
 
     private static readonly Dictionary<string, FileOperationType> PermissionCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Unix
         ["chmod"] = FileOperationType.PermissionChange,
         ["chown"] = FileOperationType.PermissionChange,
         ["chgrp"] = FileOperationType.PermissionChange,
@@ -108,13 +98,11 @@ public partial class BashCommandAnalyzer
         ["chattr"] = FileOperationType.PermissionChange,
         ["lsattr"] = FileOperationType.Read,
 
-        // Windows
         ["icacls"] = FileOperationType.PermissionChange,
         ["cacls"] = FileOperationType.PermissionChange,
         ["takeown"] = FileOperationType.PermissionChange,
         ["attrib"] = FileOperationType.PermissionChange,
 
-        // PowerShell
         ["set-acl"] = FileOperationType.PermissionChange,
         ["get-acl"] = FileOperationType.Read,
     };
@@ -123,7 +111,7 @@ public partial class BashCommandAnalyzer
     {
         ["cp"] = FileOperationType.Copy,
         ["mv"] = FileOperationType.Move,
-        ["ln"] = FileOperationType.Write,        // Creating links
+        ["ln"] = FileOperationType.Write,
         ["rsync"] = FileOperationType.Copy,
         ["scp"] = FileOperationType.Copy,
     };

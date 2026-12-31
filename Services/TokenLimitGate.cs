@@ -3,13 +3,6 @@ namespace DynaDocs.Services;
 using DynaDocs.Models;
 using DynaDocs.Utils;
 
-/// <summary>
-/// The token-limit rule of DR 069. Against a merge target it gates every file the branch adds or
-/// changes, type changes included, committed, uncommitted or untracked; a file the change does not
-/// touch is not gated (DR 068 rule 5), nor is one a project holds as dydo ships it. A target that is missing, invalid or shares no history is a
-/// failure with guidance, never a silent pass. The whole-tree run only reports. <c>dydo pr-ready</c>
-/// and <c>dydo token-limit</c>, which the static gate runs, share it.
-/// </summary>
 internal static class TokenLimitGate
 {
     private const string DefaultBase = "origin/HEAD";

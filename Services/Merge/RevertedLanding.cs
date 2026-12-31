@@ -3,13 +3,6 @@ namespace DynaDocs.Services.Merge;
 using System.Text.RegularExpressions;
 using static CommitSha;
 
-/// <summary>
-/// Work that landed, was reverted on the target and now comes again (4.0.0 spec R22, DR 065 §14). git counts the
-/// reverted commits as merged, so a clean merge leaves them out and says nothing. Each of the branch's own commits the
-/// target holds is asked whether a revert of it, or of a merge that carried it, still stands; a restore is asked the
-/// same. What a commit changes decides; a message that claims a revert can only refuse, since a claimed restore may
-/// restore nothing.
-/// </summary>
 internal sealed partial class RevertedLanding
 {
     private const int Shown = 10;
@@ -29,7 +22,6 @@ internal sealed partial class RevertedLanding
         _claims = [.. history.Commits.Where(commit => commit.Parents.Count == 1).SelectMany(Claims)];
     }
 
-    /// <param name="shared">The branch gathers other PRs, so a restore reaches it by a PR and not by a push.</param>
     public static void Refuse(ICommitGraph commits, string target, string branch, bool shared, string pin, string head)
     {
         commits.Require(pin, head);
@@ -45,17 +37,12 @@ internal sealed partial class RevertedLanding
             [.. history.Commits.Where(commit => standing.Contains(commit.Sha)).Select(commit => (commit, check.UndoneFrom(commit)))]);
     }
 
-    // A revert among the branch's own commits is its own choice, which its Review saw. One that landed together with what it
-    // reverts took nothing from the target, which never held that work.
     private HashSet<string> RevertsOnTheTarget(string own) =>
         StandingOf(ClaimedAgainst(own).Concat(UndoingTheLandingOf(own))
             .Where(revert => _history.InTarget.Contains(revert) && !_history.Own.Contains(revert) && _history.LandingOf(revert) != _history.LandingOf(own)));
 
     private HashSet<string> StandingOf(IEnumerable<string> reverts) => [.. reverts.Distinct().SelectMany(Standing)];
 
-    // What keeps a reverted commit out: the revert itself while nothing exactly undid it, or else whatever took any such
-    // restore out again, since the last of several may be the one that is gone. A revert of the merge that carried the
-    // revert is no restore: what it brings back need not include this. Every step looks at newer commits, so it ends.
     private HashSet<string> Standing(string revert)
     {
         if (_standing.TryGetValue(revert, out var known))
@@ -65,19 +52,14 @@ internal sealed partial class RevertedLanding
             ClaimedAgainst(restore).Concat(ExactlyUndoing(restore)).Concat(UndoingTheLandingOf(restore))));
     }
 
-    // Where to undo a revert: on the merge that brought it into the target, so that no other work of its branch comes along,
-    // or on the revert itself, where that is always clean, when the merge changed the same lines or already lacks it.
     private string UndoneFrom(LoggedCommit revert) =>
         _history.LandingOf(revert.Sha) is { } landing && _commits.Undone(revert, [landing]) is [{ } tree] && tree != _history[landing].Tree ? landing : revert.Sha;
 
     private IEnumerable<string> ClaimedAgainst(string commit) => _claims.Where(claim => claim.Out.Contains(commit)).Select(claim => claim.Revert);
 
-    // A landing whose other work changed nothing on the target looks the same undone as one commit of it does, so a revert
-    // that names what it reverts, and exactly undoes that, took out no more.
     private IEnumerable<string> UndoingTheLandingOf(string commit) => _history.LandingOf(commit) is not { } landing ? []
         : ExactlyUndoing(landing).Where(revert => !_claims.Any(claim => claim.Revert == revert && !claim.Out.Contains(commit) && ExactlyUndoing(claim.Reverted).Contains(revert)));
 
-    // The later commits that change exactly what a clean git revert of the commit would. One that changes nothing undoes nothing.
     private IReadOnlyList<string> ExactlyUndoing(string commit)
     {
         if (_exact.TryGetValue(commit, out var known))
@@ -87,8 +69,6 @@ internal sealed partial class RevertedLanding
         return _exact[commit] = [.. later.Zip(undone).Where(pair => pair.First.Tree == pair.Second).Select(pair => pair.First.Sha)];
     }
 
-    // The later commits that change a file the commit changed, or one its content may have moved to: a commit that deletes
-    // a file may have renamed it to any it adds. Only these can undo the commit, and git tests each of them.
     private IEnumerable<LoggedCommit> Touching(string commit)
     {
         var paths = _history.TakenOutWith(commit).SelectMany(ChangesOf).Select(change => change.Path).ToHashSet();
@@ -113,7 +93,6 @@ internal sealed partial class RevertedLanding
 
     private static MergeStop Refusal(string target, string branch, bool shared, List<LoggedCommit> leftOut, List<(LoggedCommit Commit, string From)> reverts)
     {
-        // A branch name may hold characters a shell acts on; such a name is not printed into a command.
         var ticket = PlainNameRegex().IsMatch(branch) ? branch : "<ticket branch>";
         return MergeStop.Refused($"{target} reverted commits this branch builds on, and nothing exactly undoes that; git counts them as merged, so this merge would not bring them back",
         [
@@ -131,7 +110,6 @@ internal sealed partial class RevertedLanding
         ]);
     }
 
-    // Each revert is undone on a branch of its own, where that is clean; the older restores are merged in.
     private static IEnumerable<string> Restore(LoggedCommit revert, string from, LoggedCommit? older)
     {
         yield return $"  git switch -c restore-{Short(revert.Sha)} {Short(from)}";
@@ -142,13 +120,11 @@ internal sealed partial class RevertedLanding
 
     private static string Line(LoggedCommit commit) => $"{Short(commit.Sha)} {commit.Subject}";
 
-    // git's own wording, with a full or, under revert.reference, an abbreviated SHA.
     [GeneratedRegex(@"\breverts commit (?<sha>[0-9a-f]{7,64})\b", RegexOptions.IgnoreCase)]
     private static partial Regex RevertsRegex();
 
     [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._/-]*\z")]
     private static partial Regex PlainNameRegex();
 
-    /// <summary>A commit whose message says it reverts another, and all that a revert of that one takes out.</summary>
     private sealed record Claim(string Revert, string Reverted, IReadOnlySet<string> Out);
 }

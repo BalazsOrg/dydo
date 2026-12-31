@@ -3,7 +3,6 @@ using Mono.Cecil;
 
 namespace GateMetrics;
 
-/// <summary>A structural metadata identity shared by semantic and emitted methods.</summary>
 public static class MethodIdentity
 {
     public static string Key(IMethodSymbol method) =>

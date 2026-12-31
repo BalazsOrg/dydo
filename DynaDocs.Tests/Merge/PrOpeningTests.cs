@@ -4,17 +4,10 @@ using DynaDocs.Commands;
 using DynaDocs.Tests.Integration.GuardRoutes;
 using Dytest.TestTags;
 
-/// <summary>
-/// <c>dydo pr-ready --opening --body</c> (dydo/reference/dydo-commands-pr-ready.md, Opening before
-/// review; DYD-2536): the writer opens a PR whose review is still pending. The command runs parsed, on
-/// a clean, pushed checkout of its own; the same body then meets <c>dydo merge</c> on the offline
-/// fixture, so a pending body is shown never to pass as a reviewed one.
-/// </summary>
 [Collection("Integration")]
 public sealed class PrOpeningTests
 {
     private const string Pending = "Pending independent review.";
-    // Stands for the emoji in a case's arguments: DYTEST cannot match a test whose name holds one (DYD-4222).
     private const string Robot = "{robot}";
     private const string Verdict = "PASS - rubric/type: code; candidate " + MergeScenario.Sha + "; base " + MergeScenario.ReviewBase;
 
@@ -88,7 +81,6 @@ public sealed class PrOpeningTests
     public void AMissingOrSecondSection_IsRefused(string original, string replacement, string named) =>
         AssertOpeningRefused(Body.Replace(original, replacement), named);
 
-    // Wherever it stands and however it is wrapped: the check never decides whether Markdown shows it.
     [Theory]
     [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Contract("a body that carries a verdict is not pending"), Trap("a quoted or nested verdict opened beside the pending line")]
     [Trait("Job", "contract: DYD-2536 a body that carries a verdict is not pending; trap: DYD-2554, DYD-2570 a quoted or nested verdict opened beside the pending line")]

@@ -1,7 +1,3 @@
-// Edge cases on the page fixture_page.py builds: library text that would end or reshape the data's
-// script element, an empty library, a cycle whose ends do not link directly, and two root context
-// files referencing the same files; in the roots library AGENTS.md references a skill, so its
-// arrows are claimed there whatever dydo's AGENTS.md references.
 import {layoutClaim} from './claims-layout.mjs';
 import {rootLayoutClaim, rootArrowsClaim} from './claims-root.mjs';
 

@@ -4,11 +4,6 @@ using DynaDocs.Commands;
 using DynaDocs.Utils;
 using Dytest.TestTags;
 
-/// <summary>
-/// <c>dydo test</c> inside the test process, with a stand-in <c>dytest</c> that writes down its arguments. The process
-/// tests beside the built CLI prove what the caller sees; these also reach the code under mutation, which never
-/// leaves the test process. Linux only (DYD-3245).
-/// </summary>
 [Collection("Integration")]
 public sealed class TestCommandTests : IDisposable
 {

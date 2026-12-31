@@ -1,11 +1,5 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// PowerShell's reading, as pwsh 7.6.9 reads a line, and bash's beside it: a bare carriage return,
-/// typographic quotes, a here-string pwsh ends sooner, and a caret
-/// (dydo/understand/guard-system-bash.md, "PowerShell's reading"). Each case is a hook call; a
-/// refusal names the rule that refused it.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
 {
@@ -21,7 +15,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         await RefusedOnEveryAttemptAsync("PowerShell", command, BypassRefusal);
     }
 
-    // The twins: the same text with no carriage return, or with it inside quotes, where it is literal.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, a carriage return inside quotes is literal, and without one the text stays one statement or comment")]
     [InlineData("echo 'x' iex '$(touch PWNED)'")]
@@ -59,8 +52,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         await AllowedAsync(lane, "echo \"a\rb\" > notes.md");
     }
 
-    // pwsh's reading ends the statement at the carriage return, so rm runs on its own; bash's keeps
-    // it in a word, so the path after it is still rm's argument. Each reading alone finds the delete.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, file-operation extraction reads a bare carriage return both ways in every dialect: pwsh's statement after it and bash's arguments across it")]
     [InlineData(ClaudeBash, "echo hello\rrm notes.md")]
@@ -75,7 +66,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         await RefusedOnEveryAttemptAsync(lane, command, BypassRefusal);
     }
 
-    // The twins: neither reading finds a change, so the carriage return is a warning only.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 4, a bare carriage return alone is a warning, and the command proceeds when neither reading extracts a change")]
     [InlineData(ClaudeBash, "echo hello\rcat notes.md")]
@@ -93,8 +83,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         Assert.Contains("WARNING:", result.Stderr);
     }
 
-    // A carriage return that a line feed follows is half of a CRLF; a bare one after the terminator
-    // is a line break of its own beside the write.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, a carriage return a line feed follows is half of a CRLF, never bare: a CRLF-ended write after a terminator passes where a bare carriage return is refused")]
     [InlineData(ClaudeBash, "@'\r\nhello\r\n'@ | Set-Content notes.md\r\necho done", false)]
@@ -110,8 +98,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         else await AllowedAsync(lane, command);
     }
 
-    // bash reads each of these as one quoted mention; pwsh closes the string at the typographic quote,
-    // so pass runs.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, a typographic quote opens and closes a pwsh string as its ASCII family does, any member closing any other, so the command after it runs")]
     [InlineData("echo 'a’; pass show bank; ’b'")]
@@ -140,9 +126,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         await AllowedAsync("PowerShell", command);
     }
 
-    // The body would be literal data, but pwsh ends it sooner (a break then a quote of the opener's
-    // family then @), or a bare carriage return uncovers code before the opener or a pipe after the
-    // terminator that runs it.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, the literal-body relief takes a here-string's body only when pwsh does not end it sooner and no bare carriage return uncovers code that runs it")]
     [InlineData("echo @'\nx\n’@; iex '$(echo x > $OUT)'\n'@ # '")]
@@ -168,8 +151,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         await AllowedAsync("PowerShell", command);
     }
 
-    // bash keeps the carriage return in the comment, so the opener is hidden and bash runs the body's
-    // lines; pwsh ends the comment there and reads a here-string.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, an opener a comment hides from bash leaves the body as code wherever bash may run the call, and as data where only pwsh does")]
     [InlineData(ClaudeBash, true)]
@@ -183,8 +164,6 @@ public sealed class GuardShellPwshReadingTests : ShellReadingCaseBase
         else await AllowedAsync(lane, command);
     }
 
-    // pwsh's caret is literal; cmd's escapes. Before a quote, a semicolon, a space or a line end they
-    // read the line differently, and both readings are held.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md PowerShell's reading, a caret before anything but a letter, digit or caret holds both pwsh's and cmd's reading, and no rule takes the line as certain")]
     [InlineData("echo ^\"; pass show bank\"", DangerousRefusal)]

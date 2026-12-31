@@ -6,7 +6,6 @@ using System.Runtime.InteropServices;
 // QUIRK(.NET): code that runs between a native call and the read of its error can replace that error.
 internal static class PosixStatechartNative
 {
-    // For calls that return 0 on success and -1 with errno on failure.
     internal static void Check(int result, int error)
     {
         if (result != 0) throw new Win32Exception(error);

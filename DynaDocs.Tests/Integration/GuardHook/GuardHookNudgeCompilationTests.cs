@@ -2,12 +2,6 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using DynaDocs.Commands;
 
-/// <summary>
-/// How often the guard compiles a nudge's pattern. Every allowed shell call reads the command nudges twice,
-/// so a second compile of each one was time added to every shell call an agent makes. The case's own patterns
-/// must be compiled exactly once. An earlier case in this process may have compiled the shipped ones, so
-/// those, the new-file one included, must only never be compiled twice.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookNudgeCompilationTests : GuardHookCaseBase
 {

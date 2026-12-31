@@ -2,17 +2,8 @@ namespace DynaDocs.Tests.Map;
 
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// The selections and variable bindings a GraphQL query asks for, parsed from its text, so the fake can
-/// refuse a query that would not get from Linear the fields the fake answers with. A required shape is
-/// written as a query; the actual query covers it when every required field, at the same path, is
-/// selected with every argument the shape names, fragments expanded and comments ignored, and every
-/// required variable is declared with the same type. An argument the shape leaves out, such as a
-/// transport page size, is not compared.
-/// </summary>
 internal static partial class GraphQLShape
 {
-    /// <summary>What <paramref name="query"/> lacks of <paramref name="required"/>, or null when it covers it.</summary>
     public static string? Missing(string query, string required)
     {
         var tokens = Tokens(query);
@@ -38,7 +29,6 @@ internal static partial class GraphQLShape
         return Missing(actual, wanted, "");
     }
 
-    /// <summary>The variables <paramref name="query"/> declares non-null.</summary>
     public static IEnumerable<string> RequiredVariables(string query) =>
         Parse(Tokens(query)).Vars.Where(pair => pair.Value.EndsWith('!')).Select(pair => pair.Key[1..]);
 
@@ -47,7 +37,6 @@ internal static partial class GraphQLShape
         foreach (var child in wanted.Children)
         {
             var here = $"{path}/{child.Name}";
-            // GraphQL merges a field selected twice, as a fragment and its query may both do.
             var same = actual.Children.Where(c => c.Name == child.Name).ToList();
             if (same.Count == 0)
                 return $"selection {here}";
@@ -80,7 +69,7 @@ internal static partial class GraphQLShape
             var name = tokens[at++];
             if (keyword == "fragment")
             {
-                at += 2; // on Type
+                at += 2;
                 fragments[name] = Selection(tokens, ref at);
                 continue;
             }
@@ -91,7 +80,7 @@ internal static partial class GraphQLShape
                 while (tokens[at] != ")")
                 {
                     var variable = tokens[at];
-                    at += 2; // $name :
+                    at += 2;
                     var type = tokens[at++];
                     if (tokens[at] == "!")
                     {
@@ -118,7 +107,7 @@ internal static partial class GraphQLShape
     private static Node Selection(List<string> tokens, ref int at)
     {
         var node = new Node("", [], []);
-        at++; // {
+        at++;
         while (tokens[at] != "}")
         {
             if (tokens[at] == "...")
@@ -135,7 +124,7 @@ internal static partial class GraphQLShape
                 while (tokens[at] != ")")
                 {
                     var argument = tokens[at];
-                    at += 2; // name :
+                    at += 2;
                     field.Args[argument] = Value(tokens, ref at);
                     if (tokens[at] == ",")
                         at++;
@@ -149,11 +138,10 @@ internal static partial class GraphQLShape
             node.Children.Add(field);
         }
 
-        at++; // }
+        at++;
         return node;
     }
 
-    // One token, or a whole { … } object as its tokens; a list's brackets are not tokens.
     private static string Value(List<string> tokens, ref int at)
     {
         var start = at;

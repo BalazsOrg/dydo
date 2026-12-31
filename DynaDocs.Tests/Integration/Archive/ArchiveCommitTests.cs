@@ -1,11 +1,5 @@
 namespace DynaDocs.Tests.Integration.Archive;
 
-/// <summary>
-/// <c>archive branch</c> and <c>archive worktree</c> keep every commit that anything they delete names
-/// (dydo/reference/dydo-commands-worktrees.md, dydo archive): the branch, the worktree's HEAD and private refs, and the
-/// copy of the remote branch that git deletes here with it, each with its log. The origin is a local bare repository behind
-/// the suite's fake ssh and GitHub; each row lets git collect what nothing names before it restores.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveCommitTests : LiveGitHubCaseBase

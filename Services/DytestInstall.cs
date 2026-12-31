@@ -1,6 +1,5 @@
 namespace DynaDocs.Services;
 
-/// <summary>dydo's DYTEST pin: the full tag URL DYTEST's install guide asks consumers to keep (DYD-3494).</summary>
 internal static class DytestInstall
 {
     public const string Missing =

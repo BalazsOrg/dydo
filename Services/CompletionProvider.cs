@@ -13,7 +13,6 @@ public static class CompletionProvider
 
     private static readonly string[] GuardActions = ["edit", "write", "delete", "read"];
 
-    // Position 2: command → list of subcommands
     private static readonly Dictionary<string, string[]> SubcommandLists = new()
     {
         ["init"] = ["claude", "codex", "all", "none"],

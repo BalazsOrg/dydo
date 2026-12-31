@@ -68,8 +68,6 @@ function decorated(parameter) {
     parameter.left?.decorators?.length;
 }
 
-// Perfectionist repeats one merged edit on every report. Validate it once, before
-// any report can offer a partial or conflicting fix.
 function checkedFix(context, body, reports) {
   let checked;
   return fixer => {
@@ -93,7 +91,6 @@ function preservesOrder(context, body, edit) {
   const [start, end] = edit.range;
   const [open, close] = body.range;
   if (start <= open || end >= close || start >= end) return false;
-  // Parse the complete edited body, including untouched members outside the fix range.
   const source = context.sourceCode.text;
   const header = body.parent.superClass ? 'class Candidate extends Base ' : 'class Candidate ';
   const proposed = header + source.slice(open, start) + edit.text + source.slice(end, close);
@@ -117,7 +114,6 @@ function preservesOrder(context, body, edit) {
 }
 
 function sameSequences(originals, replacements) {
-  // Each sequence must visit the original members in increasing source order.
   const last = new Map();
   for (const [text, replacement] of replacements) {
     const member = originals.get(text);
@@ -138,7 +134,6 @@ function memberTexts(body, source, originals) {
   for (const member of body.body) {
     const [start, end] = member.range;
     let text = source.slice(start, end);
-    // Perfectionist may terminate a field moved onto the same line as another member.
     const field = member.type === 'PropertyDefinition' || member.type === 'AccessorProperty';
     if (originals && field && text.endsWith(';') && !originals.has(text)) text = text.slice(0, -1);
     if (members.has(text) || source.slice(cursor, start).trim()) return null;

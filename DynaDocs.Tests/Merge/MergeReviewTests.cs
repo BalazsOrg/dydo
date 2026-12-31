@@ -5,13 +5,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// The independent-review check of <c>dydo merge</c> (dydo/reference/dydo-commands-delivery.md,
-/// Review; DR 061 §4; DR 058 and DR 065 for the verdict line): the PR body's
-/// <c>## Independent review</c> section, up to the next level-one or level-two heading, must hold a
-/// <c>code</c>, <c>docs</c> or <c>merge</c> PASS whose candidate is the SHA, no FAIL for it, and a
-/// named base the target's tip contains.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeReviewTests : IDisposable
 {
@@ -61,7 +54,6 @@ public sealed class MergeReviewTests : IDisposable
         var (exit, stdout, stderr) = MergeWithBody(Body(string.Format(line, Sha, ReviewBase, Sha.ToUpperInvariant())));
 
         Assert.True(exit == 0, stderr);
-        // Every row names its base, so the base was read and checked, not skipped.
         Assert.DoesNotContain("names no base", stdout);
         Assert.Contains(_s.GitHub.Calls, call => call.Path == Compare(ReviewBase, Tip));
     }
@@ -102,7 +94,6 @@ public sealed class MergeReviewTests : IDisposable
 
     #region An abbreviated candidate
 
-    // bodnarbalazs/dydo#205: real bodies carry abbreviated candidates, and a merge PASS names two parents.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("an abbreviation of 7+ hex digits counts only when GitHub resolves it to exactly the SHA")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (an abbreviation of 7+ hex digits counts only when GitHub resolves it to exactly the SHA)")]
@@ -204,7 +195,6 @@ public sealed class MergeReviewTests : IDisposable
             Assert.Equal(["refused: the PASS for 0123456789ab reviewed against 222222222222, which feature/x does not contain"], Lines(stderr));
     }
 
-    // DYD-618/624: the base is optional, and a base field that names no SHA is no base.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a PASS naming no base, or a base that is not a SHA, merges, and a note says the base check was skipped")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a PASS naming no base, or a base that is not a SHA, merges, and a note says the base check was skipped)")]
@@ -226,7 +216,6 @@ public sealed class MergeReviewTests : IDisposable
 
     #region On the write path
 
-    // The write path reads the review as the dry run does: a refusal on a real merge writes nothing.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a real merge without a usable PASS for the SHA is refused, and nothing is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge Review (a real merge without a usable PASS for the SHA is refused, and nothing is written)")]

@@ -3,16 +3,9 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
 
-/// <summary>
-/// Who may use <c>dydo guard lift</c>, and what it leaves behind (DR 075 §9, DYD-2255): no agent can run
-/// it, and its record in the git common dir is out of every agent's reach. What a lift opens is
-/// <see cref="GuardHookLiftTests"/>.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
 {
-    // ---- User-only ----
-
     public static TheoryData<string, string> GuardLiftRuns => Join(
         InLanes(EveryLane, "dydo guard lift 30", "dydo guard lift 30 dydo.json"),
         InLanes(BashLanes,
@@ -45,7 +38,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         Assert.Contains("user-only", (await ShellAsync(lane, command)).Stderr);
     }
 
-    // exec carries Codex's argv form of a command.
     [Theory]
     [Trait("Job", "contract: DYD-2255 item 6, the refusal binds on Codex's shell tools and in the worker lane")]
     [InlineData("Bash", true, null)]
@@ -63,8 +55,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         Assert.Contains("user-only", reason);
     }
 
-    // The user's shell is pwsh, so Codex's own commands read as PowerShell; this envelope says bash,
-    // where a backslash escapes and d\ydo runs dydo.
     [Fact]
     [Trait("Job", "trap: DYD-2265 blocker 4, a Codex argv envelope is read in the shell it names, not the user's: a bash envelope's escaped dydo guard lift is refused")]
     public async Task GuardLiftInABashEnvelope_IsReadAsBash()
@@ -97,11 +87,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseAllowed();
     }
 
-    // ---- The lift record is agent-proof ----
-
-    // {R} is the record, {F} its folder in the git common dir. Every row runs under a whole lift. git
-    // reaches it through a path-valued option: -f, --file, an include.path, or the folder of -C. A copy,
-    // move or link into the git dir itself can put a forged dydo folder there.
     [Theory]
     [Trait("Job", "contract: DYD-2255 item 7 (ruling condition 1), every agent route to the lift record and its folder is blocked: file tools, apply_patch, redirects, tee, cp, mv, rm, chmod, ln, git's path-valued options, and a copy, move or link into the git dir")]
     [InlineData("Read", "{R}", null)]
@@ -143,8 +128,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
     }
 
-    // {G} is the git common dir, {F} the record's folder: each row's workdir. No row's text names
-    // .git/dydo; the record is reached only through the directory the command runs in.
     [Theory]
     [Trait("Job", "trap: DYD-2265 and DYD-2266 blocker 1, a shell call reaching the lift record relative to its execution directory is blocked: a redirect or tee from Codex's workdir, and git -C with a relative file option, separate, after '=' or glued to -f")]
     [InlineData("{F}", "echo x > guard-lift.log")]
@@ -166,7 +149,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         Assert.Contains("off-limits", (await GuardWithStdinAsync(CodexShell(command, directory))).AssertPreToolUseDenied());
     }
 
-    // A script body spelled like a separate operand hides nothing: each command's words are read whole.
     [Theory]
     [Trait("Job", "trap: DYD-2268 (round-3 finding), a git option or a redirect beside bash -c's script, spelled like the script, is still read and refused")]
     [InlineData("bash -c dydo/guard-lift.log; git -C .git config -f dydo/guard-lift.log lift.path dydo.json")]
@@ -196,7 +178,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         (await GuardWithStdinAsync(Bash(InBash(command)))).AssertPreToolUseAllowed();
     }
 
-    // The record sits outside a linked worktree; its absolute and its relative path both name it.
     [Theory]
     [Trait("Job", "contract: DYD-2255 item 7, moving the record into the git common dir opens no new bypass: from a linked worktree it is blocked by absolute and relative path")]
     [InlineData("Write", true)]
@@ -227,7 +208,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         (await GuardWithStdinAsync(Payload(tool, target, null))).AssertPreToolUseAllowed();
     }
 
-    // structure.root names the project's docs folder; the built-in off-limits tier covers dydo/_system.
     [Fact]
     [Trait("Job", "trap: DYD-2272 (round-4 blocker 3), outside git the lift record sits where no agent can write it whatever structure.root names: a Write to it is refused, and a whole lift does not open it")]
     public async Task OutsideGit_RecordStaysOffLimitsWhateverTheDocsRoot()
@@ -260,9 +240,6 @@ public sealed class GuardHookLiftRecordTests : GuardLiftCaseBase
         Assert.StartsWith(ProtectedRefusal, (await GuardWithStdinAsync(FileTool("Write", "dydo.json"))).AssertPreToolUseDenied());
     }
 
-    // ---- Fixture ----
-
-    // Bash drops a backslash outside quotes, so a Bash call that reaches a Windows path spells it with '/'.
     private static string BashPath(string path) => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
     private string InBash(string command) =>

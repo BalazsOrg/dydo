@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// The one fetch of <c>dydo archive clean</c> writes only the copies of origin's branches, whatever the user's fetch
-/// settings say (dydo-commands-archive-clean.md, Branches).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanFetchTests : IDisposable
 {
@@ -45,7 +41,6 @@ public sealed class CleanFetchTests : IDisposable
         Assert.Equal(commit, DynaDocs.Services.GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", reference).Text.Trim());
     }
 
-    // git fetch goes into submodules by their own settings when the user has set it to.
     [Fact]
     [Trait("Job", "trap: DYD-4092, the same loss one step further in: the fetch reached into the main checkout's submodules")]
     public void ASubmoduleOfTheMainCheckout_IsLeftAlone()
@@ -80,7 +75,6 @@ public sealed class CleanFetchTests : IDisposable
         Assert.Contains("branch feature kept " + reason, real.Stdout);
     }
 
-    // origin rewound master after the last fetch that took it, so the copy here still holds what origin dropped.
     [Theory]
     [InlineData("+refs/heads/topic:refs/remotes/origin/topic", null, false)]
     [InlineData("+refs/heads/*:refs/remotes/origin/*", "^refs/heads/master", false)]
@@ -153,7 +147,6 @@ public sealed class CleanFetchTests : IDisposable
         Assert.True(_case.HasBranch("feature"));
     }
 
-    // Lost is what no ref, and no log of a branch that is there, names once the user fetches everything again.
     [Theory]
     [InlineData("an ordinary branch")]
     [InlineData("a detached worktree")]
@@ -205,7 +198,6 @@ public sealed class CleanFetchTests : IDisposable
         foreach (var (key, value) in new[] { ("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false") })
             Git(main, "config", key, value);
         CommitFile(tree, "one.txt", "first\n");
-        // By its address, so the copy here stays behind.
         Git(tree, "push", "-q", _case.Origin, "feature:master");
 
         var (code, stdout, _) = _case.Clean(tree);

@@ -26,7 +26,6 @@ export interface FakeIssue {
   projectId: string | null;
   labels: { name: string; color: string }[];
   createdAt: string;
-  /** When it was completed or canceled. */
   closedAt: string | null;
   dueDate: string | null;
   parentId: string | null;
@@ -34,7 +33,6 @@ export interface FakeIssue {
   comments: string[];
 }
 
-/** `from` blocks, or relates to, `to`. */
 export interface FakeRelation {
   id: string;
   type: 'blocks' | 'related';
@@ -42,7 +40,6 @@ export interface FakeRelation {
   to: string;
 }
 
-/** What the fake Linear answers from; a test edits it between reloads to change Linear's answer. */
 export interface Workspace {
   teams: FakeTeam[];
   projects: FakeProject[];
@@ -51,17 +48,11 @@ export interface Workspace {
 }
 
 const todo = { name: 'Todo', type: 'unstarted', color: '#e2e2e2' };
-// The Dydo workspace's label colours, as Linear answers them.
 const afk = { name: 'AFK', color: '#30A46C' };
 const feature = { name: 'Feature', color: '#BB87FC' };
 const hitl = { name: 'HITL', color: '#F76B15' };
 const inProgress = { name: 'In Progress', type: 'started', color: '#f2c94c' };
 
-/**
- * Two teams; Dydo holds two Projects. In "Project map", DYD-1 blocks DYD-3, and DYD-2 of "Release"
- * blocks DYD-1, so the map shows an external blocker in another Project. DYD-1 carries two labels in
- * Linear's order (not by name), DYD-2 one and DYD-3 none.
- */
 export function createWorkspace(): Workspace {
   return {
     teams: [

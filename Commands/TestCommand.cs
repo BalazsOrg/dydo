@@ -6,15 +6,6 @@ using System.Diagnostics;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo test</c>, <c>dydo test gate</c> and <c>dydo test dashboard</c>: hand the caller's arguments to
-/// <c>dytest run</c>, <c>dytest gate</c> and <c>dytest dashboard</c>. The child inherits the console, so its
-/// stdout and stderr reach the caller unchanged, and its exit code is dydo's. dydo adds no gate
-/// configuration and no fallback runner: without <c>dytest</c> on PATH it prints one line and exits 2
-/// (DYD-3245). Program.cs runs it before the command tree parses, so every argument, <c>--help</c>
-/// included, belongs to dytest; the tree registers the three names as <see cref="ForwardedCommand"/>, for
-/// help, completion and the worker lane.
-/// </summary>
 public static class TestCommand
 {
     internal const string NotInstalled = $"dydo test: {DytestInstall.Missing}";
@@ -27,10 +18,8 @@ public static class TestCommand
         return command;
     }
 
-    /// <summary>dydo's whole command line is a <c>dydo test</c> call, which Program.cs hands over unparsed.</summary>
     internal static bool IsInvocation(string[] args) => args.Length > 0 && args[0] == "test";
 
-    /// <param name="arguments">Everything after <c>dydo test</c>.</param>
     internal static async Task<int> ExecuteAsync(IReadOnlyList<string> arguments)
     {
         if (InstalledProgram.Find("dytest") is not { } dytest)
@@ -57,7 +46,6 @@ public static class TestCommand
             return ExitCodes.ToolError;
         }
 
-        // Ctrl+C reaches dytest itself, in the same process group; dydo stays to return its exit code.
         ConsoleCancelEventHandler stay = (_, eventArgs) => eventArgs.Cancel = true;
         Console.CancelKeyPress += stay;
         using (process)

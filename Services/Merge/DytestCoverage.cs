@@ -4,22 +4,15 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using static GitHubJson;
 
-/// <summary>
-/// Which source files a commit's <c>dytest.profile.json</c> has DYTEST check, read as DYTEST 0.2.0 reads it: the files
-/// <c>gate.sources</c> lists and <c>gate.exclusions</c> does not, of the types it measures.
-/// </summary>
 internal sealed class DytestCoverage
 {
     public const string ProfileName = "dytest.profile.json";
 
-    /// <summary>A key given twice is an error, never one of its two values: DYTEST and dydo could pick different ones.</summary>
     public static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false };
 
-    // The types DYTEST's producers measure. A listed file of another type can never get a green.
     private static readonly HashSet<string> Measured =
         new([".py", ".cs", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"], StringComparer.Ordinal);
 
-    // The kinds of source DYTEST lets a profile leave out; it refuses a profile that names another.
     private static readonly HashSet<string> Excludable = new(["generated", "vendor", "minified"], StringComparer.Ordinal);
 
     private readonly Dictionary<string, string?> _parents = [];
@@ -29,11 +22,8 @@ internal sealed class DytestCoverage
 
     private DytestCoverage(string? nothing) => Nothing = nothing;
 
-    /// <summary>Why the profile covers no file at all; null when it lists some.</summary>
     public string? Nothing { get; }
 
-    /// <param name="text">The profile's text; null when there is none.</param>
-    /// <exception cref="InvalidDataException">The profile cannot be read, so what it covers is unknown.</exception>
     public static DytestCoverage Read(string? text)
     {
         if (text == null)
@@ -44,13 +34,10 @@ internal sealed class DytestCoverage
         }
         catch (InvalidOperationException)
         {
-            // .NET's word for half of a character that JSON writes as two.
             throw new InvalidDataException("it holds text that is not Unicode");
         }
     }
 
-    // While the gate is on, a mistake found here is an error: read as "covers nothing", it would let listed source pass unasked. DYTEST
-    // refuses more than this looks for, such as a gate field it does not know.
     private static DytestCoverage Read(JsonObject profile)
     {
         if (!profile.ContainsKey("gate"))
@@ -72,23 +59,18 @@ internal sealed class DytestCoverage
         return coverage._sources.Count > 0 ? coverage : new DytestCoverage($"the gate in {ProfileName} lists no source");
     }
 
-    /// <summary>Covers nothing, for this reason: a profile that could not be read, where that decides nothing.</summary>
     public static DytestCoverage Unread(string why) => new(why);
 
-    /// <summary>Whether DYTEST can check files of this type at all.</summary>
     public static bool Measures(string path) => Measured.Contains(Path.GetExtension(path));
 
     public bool Covers(string path) =>
         Measures(path) && Matching(path).Any() && !_excluded.Exists(pattern => PythonGlob.IsMatch(path, pattern));
 
-    /// <summary>Whether the file is one of the tests DYTEST runs, which it judges by their tags and not as source.</summary>
     public bool IsTest(string path) => _testRoots.Exists(folder => folder == "." || path == folder || path.StartsWith(folder.TrimEnd('/') + "/", StringComparison.Ordinal));
 
-    /// <summary>The features that own the files, which DYTEST takes as the ones to run.</summary>
     public IReadOnlyList<string> OwnersOf(IEnumerable<string> paths) =>
         [.. paths.SelectMany(Matching).SelectMany(source => source.Owners).Distinct().Order(StringComparer.Ordinal)];
 
-    /// <summary>The feature at the top of the registry above this one: DYTEST runs, and names, whole families.</summary>
     public string Family(string feature)
     {
         for (var steps = 0; steps < _parents.Count; steps++)

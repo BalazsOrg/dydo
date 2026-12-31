@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 
 const command = fileURLToPath(new URL('../eslint-plugin-dydo/bin/dydo-check-structure.mjs', import.meta.url));
 
-// The host's own Git configuration and GIT_* variables reach neither the command nor a fixture repository.
 const env = {
   PATH: process.env.PATH, SystemRoot: process.env.SystemRoot,
   GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',

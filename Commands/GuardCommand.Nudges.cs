@@ -9,9 +9,6 @@ using DynaDocs.Utils;
 
 public static partial class GuardCommand
 {
-    /// <summary>
-    /// The command nudges that are not warns: a notice prints and passes, a block refuses.
-    /// </summary>
     internal static int? CheckBlockNudges(string command, GuardEnv env, ShellDialect shell = ShellDialect.Unknown,
         Func<int, string?>? prBodyAt = null, NudgeMatching? matching = null)
     {
@@ -23,7 +20,6 @@ public static partial class GuardCommand
                 if (IsWarn(nudge)) continue;
                 var verdict = EnforceNudge(nudge, match);
                 if (verdict == null) continue;
-                // A message that repeats the agent's words holds only the matched part (DYD-4422).
                 if (match.Index > 0 && nudge.Message.Contains('$'))
                     Console.Error.WriteLine("  Change only that part of your command. What stands before it, such as a cd, still belongs to it.");
                 return verdict;
@@ -36,11 +32,6 @@ public static partial class GuardCommand
         }
     }
 
-    /// <summary>
-    /// The command warn nudges, and the mode-set reminder when <paramref name="modeSet"/>, as one
-    /// once-only step (<see cref="EnforceWarns"/>). <paramref name="prBodyAt"/> gives the text of the
-    /// body file a <c>gh pr create</c> launched at an index reads (<see cref="PrBodyAt"/>).
-    /// </summary>
     internal static int? CheckWarnNudges(string command, GuardEnv env, bool modeSet = false, ShellDialect shell = ShellDialect.Unknown,
         Func<int, string?>? prBodyAt = null, NudgeMatching? matching = null)
     {
@@ -68,8 +59,6 @@ public static partial class GuardCommand
         return ExitCodes.ToolError;
     }
 
-    // The review-block nudge, shipped or a dydo.json copy (a pre-DYD-736 one refreshed by
-    // MergeSystemNudges), also reads the body file of a gh pr create that is the line's only command (DYD-639).
     private static IEnumerable<(NudgeConfig Nudge, Match Match)> MatchingCommandNudges(string command, GuardEnv env,
         Func<int, string?>? prBodyAt, NudgeMatching matching)
     {
@@ -93,8 +82,6 @@ public static partial class GuardCommand
     private static Match? FirstRunningMatch(Regex pattern, string command, NudgeMatching matching) =>
         RunningMatches(pattern, command, matching).FirstOrDefault().Match;
 
-    // The warning also reads the command's words, which quotes can keep out of the raw text, so only
-    // its pattern is skipped for a command that lacks what the pattern needs.
     private static Match? FirstInstallMatch(string command, ShellDialect shell, NudgeMatching matching)
     {
         var installs = InstallCommandAnalysis.Read(command, shell);
@@ -111,24 +98,12 @@ public static partial class GuardCommand
     [GeneratedRegex(@"([\s\S]+)")]
     private static partial Regex InstallCapture();
 
-    // The first running match that its call's own body file does not clear. A call's body file is
-    // its body as an inline one is, after its launch words: the pattern re-read on those words and
-    // that body alone decides, so no other call's text clears it (DYD-639). A call behind an
-    // assignment or env is no lone call, so its file is never read: the prefix can redirect what gh
-    // opens (DYD-731 Option A, DYD-736).
     private static Match? FirstUnclearedMatch(Regex pattern, string command, NudgeMatching matching, Func<int, string?> bodyAt) =>
         RunningMatches(pattern, command, matching)
             .FirstOrDefault(running => bodyAt(running.Launch) is not { } body
                 || matching.Match(pattern, running.Match.Value + "\n" + body) is { Success: true, Index: 0 })
             .Match;
 
-    /// <summary>
-    /// Each match of <paramref name="pattern"/> whose launch word, the text past any space or
-    /// separator the match opens with, sits where a command runs (<see cref="BashCommandAnalyzer.NudgeClassifier"/>),
-    /// excluding only recognized quoted data operands, comments and data bodies, with that launch
-    /// word's index. Unquoted and ambiguous quoted operands count. Each later try starts past the
-    /// last launch word.
-    /// </summary>
     private static IEnumerable<(Match Match, int Launch)> RunningMatches(Regex pattern, string command, NudgeMatching matching)
     {
         var match = matching.Match(pattern, command);
@@ -148,13 +123,10 @@ public static partial class GuardCommand
 
     private static readonly TimeSpan NudgeMatchTimeout = TimeSpan.FromMilliseconds(250);
 
-    // A pattern's text alone decides how it compiles, so no change to dydo.json makes an entry stale (DYD-1215).
     private static readonly ConcurrentDictionary<string, Regex?> CompiledNudges = new(StringComparer.Ordinal);
 
-    /// <summary>Told each nudge pattern as it is compiled, so a test can count them; unset outside tests.</summary>
     internal static Action<string>? NudgeCompiling { get; set; }
 
-    // Only a shipped pattern says what it needs; any other, such as a project's own, always runs.
     private static bool MayMatchNudge(string pattern, string command) =>
         RequiredText.MayMatch(command, ConfigFactory.DefaultNudges.Find(nudge => nudge.Pattern == pattern)?.Required ?? []);
 
@@ -165,12 +137,10 @@ public static partial class GuardCommand
         NudgeCompiling?.Invoke(pattern);
         try
         {
-            // NonBacktracking throws on a lookaround, and a native process's first throw costs about 35 ms
-            // (DYD-2091), so a pattern with one goes straight to the bounded backtracking matcher.
             if (ConfigFactory.DefaultNudges.Any(nudge => nudge.Pattern == pattern) && !LookaroundRegex().IsMatch(pattern))
             {
                 try { return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.NonBacktracking, NudgeMatchTimeout); }
-                catch (NotSupportedException) { /* Anything else it cannot build, such as a backreference, gets the bounded matcher too. */ }
+                catch (NotSupportedException) { }
             }
             return new Regex(pattern, RegexOptions.IgnoreCase, NudgeMatchTimeout);
         }
@@ -180,8 +150,6 @@ public static partial class GuardCommand
     [GeneratedRegex(@"\(\?<?[=!]")]
     private static partial Regex LookaroundRegex();
 
-    // One invocation shares its classification and its cumulative matching budget across patterns,
-    // block checks, body-file checks and warn checks. A timeout cannot become a warn retry.
     internal sealed class NudgeMatching(string command, ShellDialect shell)
     {
         private Func<int, bool>? _counts;
@@ -220,10 +188,6 @@ public static partial class GuardCommand
         }
     }
 
-    /// <summary>
-    /// Applies a matched notice or block nudge. Returns an exit code when the call is blocked, null
-    /// to continue with the next nudge.
-    /// </summary>
     private static int? EnforceNudge(NudgeConfig nudge, Match match)
     {
         var message = ExpandNudgeMessage(nudge, match);
@@ -245,19 +209,8 @@ public static partial class GuardCommand
         return message;
     }
 
-    /// <summary>
-    /// A matched warn nudge. <see cref="MarkerName"/> names its pass-through marker, so each nudge
-    /// lane keys its own.
-    /// </summary>
     private readonly record struct WarnStep(NudgeConfig Nudge, Match Match, string MarkerName, string RetryHint);
 
-    /// <summary>
-    /// Warns block once and pass the rerun, all of a call's warns together: while any has no marker,
-    /// each unmarked one gets its marker and its message and the call is blocked; once all are
-    /// marked, the call spends every marker and passes. The marker is global, not per-agent (DR-041);
-    /// a command warn's also names the command (<see cref="CommandWarnMarkerName"/>).
-    /// Callers run this only after every hard block on the call has passed (DYD-386).
-    /// </summary>
     private static int? EnforceWarns(IReadOnlyList<WarnStep> warns, GuardEnv env)
     {
         if (warns.Count == 0)
@@ -288,11 +241,6 @@ public static partial class GuardCommand
         return Convert.ToHexString(bytes)[..8].ToLowerInvariant();
     }
 
-    /// <summary>
-    /// A command warn's pass-through marker, keyed by its nudge and by the command with whitespace
-    /// runs collapsed, so only the same command retried passes (DYD-503). Still global: no agent or
-    /// session in the key (DR-041).
-    /// </summary>
     internal static string CommandWarnMarkerName(string pattern, string command)
     {
         var normalised = Regex.Replace(command, "[ \t\r\n]+", " ").Trim(' ');
@@ -300,12 +248,6 @@ public static partial class GuardCommand
         return $".nudge-{ComputeNudgeHash(pattern)}-{Convert.ToHexString(bytes)[..16].ToLowerInvariant()}";
     }
 
-    /// <summary>
-    /// Shipped default texts that a dydo.json can still carry; nothing rewrites dydo.json nudges
-    /// (init --join included), so the guard refreshes a match to the current default for its
-    /// pattern, or drops it when none remains. A message the user edited matches nothing here and
-    /// stays.
-    /// </summary>
     private static readonly HashSet<string> StaleNudgeMessages =
     [
         "Open-ended Bash poll-loop detected. Prefer a bounded for i in {1..30}; do ...; sleep 1; done, or `gh run watch`, or `dydo wait` for dydo-native waits. Open-ended polls have caused agent crashes (issue 0177).",
@@ -315,14 +257,6 @@ public static partial class GuardCommand
         "Tier-1 agents are managers (Decision 026): delegate implementation to a run-sprint workflow unless this change is trivial. Rule of thumb: if it needs a reviewer, it needs a workflow.",
     ];
 
-    /// <summary>
-    /// A nudge's identity is its match form and pattern: a new-file entry never satisfies,
-    /// replaces, or is rebuilt by a command default, whatever its pattern. Only the block-severity
-    /// system nudges (H19 indirect invocation, all command nudges) are forced: they cannot be
-    /// removed or downgraded via dydo.json, and a weakened severity is forced back to block without
-    /// clobbering a customized message. Non-block defaults, the new-file notice included, are never
-    /// added back here.
-    /// </summary>
     internal static List<NudgeConfig> MergeSystemNudges(List<NudgeConfig>? configNudges)
     {
         var nudges = configNudges?.ToList() ?? [];
@@ -367,12 +301,6 @@ public static partial class GuardCommand
         return nudges;
     }
 
-    /// <summary>
-    /// A dydo.json copy of the review-block nudge keeps the pattern it was written with, and the
-    /// pre-DYD-736 one misses a <c>gh pr create</c> behind assignments or <c>env</c>. The guard gives
-    /// such a copy the current pattern and keeps its message, severity and audience. Beside a current
-    /// copy only the stricter of the two stays, the current one on a tie.
-    /// </summary>
     private static void RefreshPreDyd736ReviewBlockCopies(List<NudgeConfig> nudges)
     {
         for (var i = nudges.Count - 1; i >= 0; i--)
@@ -400,7 +328,6 @@ public static partial class GuardCommand
         }
     }
 
-    // A severity other than notice or warn enforces as a block (EnforceNudge).
     private static int Strictness(NudgeConfig nudge) => nudge.Severity?.ToLowerInvariant() switch
     {
         "notice" => 0,

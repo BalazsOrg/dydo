@@ -3,11 +3,6 @@ namespace DynaDocs.Services.Map;
 using System.Text.RegularExpressions;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>
-/// Which Reviews judge which ticket, and the verdict of each ticket's newest completed one, all by ticket id.
-/// It repeats what the Review tickets say and proves none of it: a round whose ticket or verdict is
-/// not plain reads as <c>unknown</c>, and never leaves an older verdict standing.
-/// </summary>
 internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILookup<string, MapIssue> Closed, IReadOnlyDictionary<string, string> Verdicts)
 {
     private const string Unknown = "unknown";
@@ -25,7 +20,6 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
         foreach (var review in reviews)
         {
             var details = read.Details[review.Id];
-            // A Review under a Review is one seat of it: it hands in findings and gives no verdict.
             if (details.Parent?.Labels.Any(IssueRules.IsReviewLabel) == true)
                 continue;
             var judged = Judged(review, read.Issues, [.. links[review.Id]]);
@@ -39,8 +33,6 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
                 .ToDictionary(group => group.Key, Latest));
     }
 
-    // The tickets the title names, else the parent, else the one linked ticket. A link never outranks the
-    // parent: the tickets linked beside a Review are the blockers and shoulds it filed, or the fixes it checked.
     private static (IEnumerable<string> Ids, bool Certain) Judged(MapIssue review, IEnumerable<MapIssue> issues, List<string> linked)
     {
         var title = new ReviewTitle(review.Identifier, review.Title);
@@ -73,9 +65,6 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
 
     private const string Separator = @"(?:[-–—·:,.;(]|with\b)";
 
-    // A line that opens with the verdict: "PASS - rubric/type: …", "## FAIL — 1 blocker", "**PASS** · …",
-    // "## Round 1 · PASS with one should". "PASS would need …" is discussion.
-    // The verdict word or the whole declaration may be set as code, with or without a heading.
     [GeneratedRegex(@"^[#*_ \t]*(?:Verdict(?:[*_ \t]*[-–—·:,])?[*_ \t]*)?(?:[Rr]ound \d+[*_ \t]*[-–—·:,][*_ \t]*)?" +
         @"(?:(?:(?<verdict>PASS|FAIL)\b|`(?<verdict>PASS|FAIL)`)[*_]*[ \t]*(?:\r?$|" + Separator + @")|" +
         @"`(?<verdict>PASS|FAIL)\b[ \t]*(?:" + Separator + @"[^`\r\n]*)?`[ \t]*\r?$)", RegexOptions.Multiline)]

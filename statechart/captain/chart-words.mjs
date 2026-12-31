@@ -1,17 +1,7 @@
-// Written by hand. Reads the words of chart.mmd strictly: each state's label, and each arrow as
-// "From --> To" with its words. chart.mmd holds the only copy of the captain's words; view.mjs and
-// check-chart.mjs both read them through this module.
-//
-// Every line must be one this reader knows: the frontmatter, the diagram header, a comment, a blank
-// line, a state with its words, the one start arrow, or an arrow between two states with its words.
-// Anything else is a problem, so no Mermaid edge in the file goes unread. It also returns the visible
-// text: every line Mermaid renders, trimmed, in file order; that is every line but blanks and "%%"
-// comments.
 import { readFileSync } from "node:fs";
 
 const plain = (text) => text.replace(/#(\d+);/g, (...match) => String.fromCodePoint(Number(match[1]))).trim();
 
-// The number of lines the frontmatter takes, its closing "---" included; 0 when there is none.
 function frontmatterEnd(lines) {
   if (lines[0]?.trim() !== "---") return 0;
   const close = lines.findIndex((line, i) => i > 0 && line.trim() === "---");
@@ -43,7 +33,6 @@ function readLine(line, chart, problem) {
   else chart.states[state[1]] = plain(state[2]);
 }
 
-// What only the whole chart shows: an arrow or a start whose state nothing declares, and no start.
 function checkEnds({ states, arrows, start, problems }) {
   for (const ends of Object.keys(arrows))
     for (const end of ends.split(" --> "))

@@ -4,9 +4,7 @@ import { asksFor } from './filter';
 import { createWorkspace, type FakeIssue, type Workspace } from './workspace';
 
 export interface FakeLinear {
-  /** The GraphQL endpoint to hand `dydo map` as `DYDO_LINEAR_ENDPOINT`. */
   url: string;
-  /** Read on every request, so an edit changes the next answer. */
   workspace: Workspace;
   close(): Promise<void>;
 }
@@ -16,7 +14,6 @@ interface GraphQLRequest {
   variables: Record<string, string | null>;
 }
 
-/** A Linear GraphQL API on a free loopback port that accepts only `apiKey`, sent bare. */
 export async function startFakeLinear(apiKey: string): Promise<FakeLinear> {
   const server = createServer((request, response) => {
     void (async () => {
@@ -49,7 +46,6 @@ function reply(response: ServerResponse, status: number, body: unknown) {
   response.end(JSON.stringify(body));
 }
 
-/** Linear's `data` for the queries `dydo map` sends, keyed by their operation names. */
 function answer(workspace: Workspace, { query, variables }: GraphQLRequest): unknown {
   const operation = /query (\w+)/.exec(query)?.[1];
   switch (operation) {
@@ -103,7 +99,6 @@ function projectIssue(workspace: Workspace, issue: FakeIssue) {
   };
 }
 
-/** The connection shape of every list `dydo map` reads: one page, nothing after it. */
 function connection<T>(nodes: T[]) {
   return { nodes, pageInfo: { hasNextPage: false, endCursor: null } };
 }

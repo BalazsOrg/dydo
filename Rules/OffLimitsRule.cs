@@ -20,7 +20,6 @@ public class OffLimitsRule : RuleBase
 
     public override IEnumerable<Violation> ValidateFolder(string folderPath, List<DocFile> allDocs, string basePath)
     {
-        // Only validate at the dydo root level (not in subfolders)
         var dydoRoot = _configService.GetDydoRoot(basePath);
 
         var normalizedFolderPath = Path.GetFullPath(folderPath).TrimEnd(Path.DirectorySeparatorChar);

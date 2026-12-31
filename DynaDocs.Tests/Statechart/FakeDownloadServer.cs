@@ -5,13 +5,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-/// <summary>
-/// A download server on the loopback address only, for statechart rows that must never reach the
-/// network. It serves the bytes a row registers, by path, and answers everything else with 404. It
-/// is also the proxy every spawned dydo is given (<see cref="StatechartSandbox"/>): a plain request
-/// in absolute form is served like any other, and an HTTPS tunnel (<c>CONNECT</c>) is refused. Every
-/// request is logged, so a row can assert that dydo asked for nothing, or for exactly what it locked.
-/// </summary>
 internal sealed class FakeDownloadServer : IDisposable
 {
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
@@ -30,13 +23,10 @@ internal sealed class FakeDownloadServer : IDisposable
 
     public int Port { get; }
 
-    /// <summary>The server's address, with no trailing slash: <c>http://127.0.0.1:PORT</c>.</summary>
     public string Address => $"http://127.0.0.1:{Port}";
 
-    /// <summary>Each request line received, in order: <c>METHOD TARGET</c>.</summary>
     public IReadOnlyList<string> Requests => _requests.ToArray();
 
-    /// <summary>Serves <paramref name="bytes"/> at <paramref name="path"/>; returns the URL that fetches them.</summary>
     public string Serve(string path, byte[] bytes)
     {
         if (!path.StartsWith('/')) path = "/" + path;
@@ -44,10 +34,6 @@ internal sealed class FakeDownloadServer : IDisposable
         return Address + path;
     }
 
-    /// <summary>
-    /// Like <see cref="Serve"/>, but the response declares no length: the body runs until the connection
-    /// closes, so only a bound applied while reading can stop it.
-    /// </summary>
     public string ServeUndeclared(string path, byte[] bytes)
     {
         var url = Serve(path, bytes);
@@ -60,7 +46,7 @@ internal sealed class FakeDownloadServer : IDisposable
         _stop.Cancel();
         _listener.Stop();
         try { _loop.Wait(TimeSpan.FromSeconds(10)); }
-        catch (AggregateException) { /* the accept loop ends with the listener */ }
+        catch (AggregateException) { }
         _stop.Dispose();
     }
 
@@ -98,7 +84,6 @@ internal sealed class FakeDownloadServer : IDisposable
         }
     }
 
-    // The request line of a request whose head ends at its first blank line; any body is ignored.
     private static async Task<string?> ReadHeadAsync(NetworkStream stream)
     {
         var head = new List<byte>();

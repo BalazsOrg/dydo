@@ -5,12 +5,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// GitHub answers a comparison with 404 when it does not know both commits or finds no history they share. That does not say
-/// whether the target holds the head, so it stops the merge, and after an attempt it never reads as nothing merged (DYD-4802).
-/// Two answers stay known: a SHA GitHub never saw is not the PR's head, and a reviewed base it never saw is not in the target
-/// (<see cref="MergeReviewTests.APassNamingABase_NeedsItInTheTarget"/>).
-/// </summary>
 [Collection("Integration")]
 public sealed class UnknownComparisonTests : IDisposable
 {
@@ -20,7 +14,6 @@ public sealed class UnknownComparisonTests : IDisposable
 
     public void Dispose() => _s.Dispose();
 
-    // As gh prints it: a whole 404, and exit 1.
     private static GitHubReply NotFound() => Gh(404, """{ "message": "Not Found" }""", exit: 1, error: "gh: Not Found (HTTP 404)");
 
     private static GitHubReply Relation(string? status) => status == null ? NotFound() : Gh(200, $$"""{ "status": "{{status}}" }""");
@@ -59,7 +52,6 @@ public sealed class UnknownComparisonTests : IDisposable
         Assert.Empty(_s.GitHub.Writes);
     }
 
-    // GitHub did move the ref and a later merge landed on top; only the answer was lost.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a merge that landed was reported as nothing merged, because its answer was lost and GitHub could not compare the new tip")]
     [Trait("Job", "trap: DYD-4802 (a merge that landed was reported as nothing merged, because its answer was lost and GitHub could not compare the new tip)")]
@@ -102,7 +94,6 @@ public sealed class UnknownComparisonTests : IDisposable
         _s.GitHub.On("GET", Compare(Sha, Moved), Relation(withTheHead));
     }
 
-    // GitHub says there is nothing to merge, or that the PR is merged; the comparison that would show it does not come.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a target GitHub could not compare was said not to hold the head")]
     [Trait("Job", "trap: DYD-4802 (a target GitHub could not compare was said not to hold the head)")]

@@ -5,11 +5,6 @@ using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-/// <summary>
-/// What the PR-ready check's refusal tells an agent whose PR branch sits in a checkout other than the
-/// call's (dydo/understand/guard-system-enforcement.md, Also Enforced, the PR-ready check): <c>wt</c>
-/// is a linked worktree holding the pushed branch <c>topic</c>, and the call runs in the project.
-/// </summary>
 [Collection("Integration")]
 public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
 {
@@ -30,7 +25,6 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
         Commit(tree, name);
     }
 
-    /// <summary>The branch moves on at the remote, and the worktree holding it stays one commit back.</summary>
     private void FallBehind()
     {
         CommitFile(Wt, "later.txt");
@@ -40,7 +34,6 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
 
     private Task<CommandResult> Call(string command) => GuardWithStdinAsync(Hook("Bash", new { command }, cwd: TestDir));
 
-    // The call's own checkout is on a branch it never pushed, as an agent's T3 worktree is.
     [Fact]
     [Trait("Job", "trap: DYD-2274 the refusal of gh pr ready NUMBER did not say that naming the branch checks the worktree holding it, so agents in another checkout stopped there")]
     public async Task ReadyByNumberFromAnotherCheckout_IsToldTheFormThatPasses()
@@ -68,7 +61,6 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
 
         Assert.True(Decision(refused) == "deny", refused.Stderr);
         Assert.Contains($"Checked: {Wt}", refused.Stderr);
-        // Git then merges only what the command names, so it must name the upstream the check compared.
         Git(Wt, "config", "merge.defaultToUpstream", "false");
         var merged = RunOffered(refused.Stderr);
         Assert.True(merged.Ok, merged.Error);
@@ -77,7 +69,6 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
         Assert.True(retried.IsPreToolUseAllowed, retried.Stderr);
     }
 
-    // git status calls the tree clean, and a plain fast-forward would replace the ignored file.
     [Fact]
     [Trait("Job", "trap: DYD-3736 the offered fast-forward silently replaced an ignored local file with the incoming one")]
     public async Task TheOfferedFastForward_KeepsAnIgnoredFileInTheWay()
@@ -113,10 +104,6 @@ public sealed partial class GuardRoutesPrOtherCheckoutTests : GuardHookCaseBase
         Assert.DoesNotContain("--ff-only", refused.Stderr);
     }
 
-    /// <summary>
-    /// Runs the refusal's command in the worktree its Checked line names. It is the same text every time,
-    /// and its one quoted word expands in no shell, so dropping the quotes leaves the words git is passed.
-    /// </summary>
     private GitResult RunOffered(string refusal)
     {
         var offered = FastForward().Match(refusal);

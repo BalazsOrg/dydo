@@ -2,11 +2,6 @@ namespace DynaDocs.Services.Merge;
 
 using static CommitSha;
 
-/// <summary>
-/// The tree a PR's merge must land: git's automatic merge of the pinned target and the head (4.0.0 spec R19, R23), so
-/// nobody shapes the merge into the target by hand. Merges among the PR's own commits, resolved by hand or
-/// not, are the ticket's work, and the PASS on the head covers them: their parents cannot show on which branch they were made.
-/// </summary>
 internal static class CombinedTree
 {
     public static string Of(ICommitGraph commits, string target, string pin, string head)

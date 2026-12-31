@@ -3,13 +3,6 @@ namespace DynaDocs.Tests.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// Cancelling <c>dydo statechart</c> and <c>resume</c> through the built CLI, the way the statechart skill's
-/// npm entry does: with <c>DYDO_STATECHART_NPM_LIFETIME=1</c>, dydo treats the end of its standard input as
-/// cancellation. Expected values come from <c>dydo/reference/dydo-commands-utilities.md</c> and DR 062 §5:
-/// cancellation is non-success, plans and publishes nothing, and keeps a pending request. Each row holds
-/// the payload's extraction lock, so the run is still waiting when its input ends.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartCancellationTests : IDisposable
 {
@@ -55,7 +48,6 @@ public sealed class StatechartCancellationTests : IDisposable
         Assert.Empty(_sandbox.Server.Requests);
     }
 
-    // Holds the extraction lock dydo takes first, starts dydo, ends its input, then lets the lock go.
     private (int ExitCode, string Stdout, string Stderr) CancelledWhileWaiting(string[] arguments)
     {
         var release = Directory.CreateDirectory(_sandbox.Inside(_sandbox.ManagedRoot("assets"), Assets.Release)).FullName;

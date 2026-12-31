@@ -5,16 +5,9 @@ using DynaDocs.Commands;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// <c>dydo guard lift &lt;minutes&gt; [path]</c> as the user runs it (dydo/reference/dydo-commands-guard.md,
-/// dydo guard lift; DR 075 §9): what it accepts and refuses, the record line it appends and where,
-/// what it prints, and what it opens, read back through the diagnostic <c>dydo guard --action write</c>.
-/// The hook's write routes under a lift are the guard-hook area's (<c>GuardHookLiftTests</c>).
-/// </summary>
 [Collection("Integration")]
 public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
 {
-    // 2026-12-08 16:30 UTC; the user's zone is UTC+1.
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 16, 30, 0, TimeSpan.Zero);
 
     private string Record => Path.Combine(TestDir, ".git", "dydo", "guard-lift.log");
@@ -36,7 +29,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         Assert.False(File.Exists(Record), "a refused lift records nothing");
     }
 
-    // {T} is the project. A row with a folder runs the lift from that subfolder.
     [Theory]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, a path relative to the project root or absolute opens that one file: a diagnosed write to it passes where it was refused before, and the rest of the tier stays refused")]
     [InlineData("dydo.json", null)]
@@ -69,7 +61,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         AssertRefused(await WriteAsync("dydo/_system/types.json"), OffLimitsRefusal);
     }
 
-    // {R} is the lift record.
     [Theory]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, a lift never opens off-limits: naming an off-limits path, dydo/_system or the lift record exits 2 and records nothing")]
     [InlineData(".env")]
@@ -109,9 +100,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         AssertTimesAndDirectory(whole, Now, Now.AddMinutes(5), src);
     }
 
-    // The clock time each zone label names on the line that gives both, in either order and wording:
-    // the line splits into clauses at ',' or ';', and a clause's label is "UTC" or "local", its time
-    // the first hh:mm not part of a +hh:mm offset.
     private static Dictionary<string, string> ExpiryByLabel(string stdout)
     {
         var line = stdout.Split('\n').Single(l => l.Contains("UTC", StringComparison.Ordinal) && l.Contains("local", StringComparison.OrdinalIgnoreCase));
@@ -133,7 +121,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         return clause.Contains("local", StringComparison.OrdinalIgnoreCase) ? "local" : null;
     }
 
-    // The fields by meaning, in any order: the lift time and expiry as UTC instants, and the directory.
     private static void AssertTimesAndDirectory(JsonObject line, DateTimeOffset lifted, DateTimeOffset expires, string cwd)
     {
         Assert.Equal(lifted.UtcDateTime, Utc(line["lifted"]));
@@ -141,7 +128,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         Assert.Equal(cwd, (string?)line["cwd"]);
     }
 
-    // A UTC timestamp in either zero-offset spelling, Z or ±00:00; an absent or nonzero offset fails.
     private static DateTime Utc(JsonNode? value)
     {
         var text = (string)value!;
@@ -162,19 +148,16 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         result.AssertSuccess();
         foreach (var name in opened)
             result.AssertStdoutContains(name);
-        // The expiry, 17:00 UTC, is 18:00 in the user's UTC+1 zone.
         Assert.Equal(new Dictionary<string, string> { ["local"] = "18:00", ["UTC"] = "17:00" }, ExpiryByLabel(result.Stdout));
         result.AssertStdoutContains("every worktree");
     }
 
-    // {T} is the project; {N} its folder's name. The second path leaves the repository through '..'.
     [Theory]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, a path may lie outside the protected tier and is lifted as named from the checkout's root; one outside the repository is named absolutely")]
     [InlineData("src/.eslintrc.json", "src/.eslintrc.json")]
     [InlineData("../{N}-lint.json", "{T}-lint.json")]
     public async Task PathOutsideTheTier_IsRecorded(string path, string recorded)
     {
-        // A path outside the project is lifted in the repository holding it: none may hold the temp folder.
         Assert.True(GuardLift.FindGitCommonDir(Path.GetDirectoryName(TestDir)!) == null, "a repository encloses the temp folder; this case would lift in it");
         await InitRepoAsync();
 
@@ -184,8 +167,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         Assert.Equal(SameFile(recorded.Replace("{T}", TestDir)), SameFile((string?)JsonNode.Parse(line)!["path"]));
     }
 
-    // One file's name as the platform compares it: Windows reads '\' and '/' alike and ignores case;
-    // elsewhere a '\' is a filename character and case counts. A relative name stays relative.
     private static string? SameFile(string? path) =>
         path == null || !OperatingSystem.IsWindows() ? path : path.Replace('\\', '/').ToUpperInvariant();
 
@@ -206,8 +187,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         AssertAllowed(await WriteAsync("dydo.json"));
     }
 
-    // keys.txt is protected in every folder, committed, so the sibling worktree holds the rule too. A
-    // row then marks vendor/keys.txt off-limits, uncommitted, in one checkout's files-off-limits.md.
     [Theory]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, under a whole lift made in the main checkout a diagnosed write into a sibling worktree's protected file opens unless, named from the root of the checkout holding it, the file is off-limits to the project asking (trap: DYD-2272), under that checkout's files-off-limits.md (trap: DYD-2268 round-3 blocker 4) or in its dydo/_system (trap: DYD-2266 blocker 6); then it stays refused")]
     [InlineData("vendor/keys.txt", "main", 2)]
@@ -235,7 +214,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         else AssertRefused(result, "BLOCKED:");
     }
 
-    // structure.root names the docs folder; dydo/_system/** is built-in off-limits under the project root.
     [Theory]
     [Trait("Job", "contract: dydo-commands-guard.md dydo guard lift, outside git the record sits in dydo/_system/.local/guard-lift/ under the project root whatever structure.root names, the command says the lift covers this checkout only, and a whole lift opens the tier but never the record; the handbook row is trap: DYD-2272 (round-4 blocker 3) the record followed structure.root out of the off-limits tier")]
     [InlineData(null)]
@@ -261,7 +239,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         AssertRefused(await WriteAsync("dydo/_system/.local/guard-lift/guard-lift.log"), OffLimitsRefusal);
     }
 
-    // Lifted ten minutes ahead of the clock the diagnosed write runs on.
     [Fact]
     [Trait("Job", "trap: DYD-2261 a lift held before the moment the user made it")]
     public async Task Lift_DoesNotHoldBeforeItWasMade()
@@ -273,7 +250,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         AssertRefused(await WriteAsync("dydo.json"), ProtectedRefusal);
     }
 
-    // A stray empty /tmp/.git on a shared machine once took a test's record (DYD-2255 hop 1).
     [Fact]
     [Trait("Job", "trap: DYD-2255 a .git folder with no HEAD, which git does not read as a repository, took the lift record")]
     public async Task DotGitWithoutHead_IsNoRepository()
@@ -290,9 +266,6 @@ public sealed partial class GuardLiftCommandTests : GuardHookCaseBase
         Assert.False(Directory.Exists(Path.Combine(inner, ".git", "dydo")), "the empty .git took the record");
     }
 
-    // dydo's own worktree at the main checkout's dydo/_system/.local/worktrees/release. Only the main
-    // checkout's files-off-limits.md names a worktree's dydo.json, from the main checkout's root. The
-    // user lifts the release worktree's dydo.json from the main checkout, or from inside that worktree.
     [Theory]
     [Trait("Job", "trap: DYD-2278 (round-6 blocker), a path lift is refused with exit 2 when an enclosing checkout's explicit files-off-limits.md rule marks the path under that checkout's dydo/_system, however the user names it; a rule naming another worktree leaves it open")]
     [InlineData("dydo/_system/.local/worktrees/release/dydo.json", false, 2)]

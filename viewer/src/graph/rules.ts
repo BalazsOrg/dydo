@@ -2,7 +2,6 @@ import type { Graph, Issue } from '../api/types';
 
 const CLOSED_TYPES: ReadonlySet<string> = new Set(['completed', 'canceled', 'duplicate']);
 
-/** The Project's issues that are `unstarted`, unassigned and have no open blocker (plan §3 "Pickable"). */
 export function pickableIds(graph: Graph): Set<string> {
   const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
   const blocked = new Set(

@@ -10,7 +10,6 @@ const repository = path.resolve(__dirname, '..', '..', '..');
 const shipped = path.join(repository, 'setup-skills.mjs');
 const HOSTS = ['.claude/skills', '.agents/skills'];
 
-// The temp folder's real path, refused when it resolves to the filesystem root, before anything is allocated.
 function scratchRoot() {
   const real = fs.realpathSync(os.tmpdir());
   if (path.dirname(real) === real) throw new Error(`the temp folder resolves to the filesystem root ${real}; run the tests with a TMPDIR that is a real folder`);
@@ -23,7 +22,6 @@ function scratch(t, prefix) {
   return folder;
 }
 
-// An adopter's project: the script copied into its root beside `skills/`, as the README's archive step leaves it.
 function project(t) {
   const root = path.join(scratch(t, 'dydo-setup-skills-'), 'project');
   fs.mkdirSync(root);
@@ -39,9 +37,6 @@ function realFolder(folder) {
   }
 }
 
-// Node copies NODE_V8_COVERAGE into a child's environment unless the key is given. A coverage campaign's existing
-// dump folder whose real path lies inside the facade's real artifact root is kept, as that real path; any other,
-// a link out of the artifact root included, becomes the fixture's own scratch folder.
 function coverageDumps(root) {
   const artifacts = realFolder(path.join(repository, 'DynaDocs.Tests', 'coverage', 'results'));
   const inherited = process.env.NODE_V8_COVERAGE && realFolder(process.env.NODE_V8_COVERAGE);
@@ -56,7 +51,6 @@ function skill(root, folder) {
   return source;
 }
 
-// `node setup-skills.mjs` from the project root, with nothing of the caller's environment.
 function setup(root) {
   const env = { NODE_V8_COVERAGE: coverageDumps(root) };
   if (process.platform === 'win32') env.SystemRoot = process.env.SystemRoot;
@@ -69,13 +63,11 @@ function linked(root, host, name) {
   return fs.realpathSync(entry);
 }
 
-// Every entry under the project, links unfollowed: a file's bytes, a link's text and inode, a folder's kind.
 function snapshot(root) {
   const entries = {};
   const visit = (folder) => {
     for (const name of fs.readdirSync(folder).sort()) {
       const entry = path.join(folder, name);
-      // A link deleted and made again can reuse its inode number at once, never its change time.
       const stats = fs.lstatSync(entry, { bigint: true });
       const key = path.relative(root, entry);
       if (stats.isSymbolicLink()) entries[key] = `link ${fs.readlinkSync(entry)} ${stats.ino} ${stats.ctimeNs}`;
@@ -132,8 +124,6 @@ test('contract: README "Adopting the skills", the script is safe to rerun | a re
   assert.deepEqual(snapshot(root), before);
 });
 
-// Each collision takes only the fixture inputs it needs; the link out of the project points at a sibling of the
-// project inside the same scratch folder, so nothing is allocated beside it.
 const collisions = [
   ['a folder of the human\'s', ({ target }) => {
     fs.mkdirSync(target, { recursive: true });

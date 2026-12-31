@@ -2,7 +2,6 @@ namespace DynaDocs.Tests.Statechart;
 
 using System.Runtime.Versioning;
 
-// The folders a run cannot use as its temporary directory, each made below a row's own folder.
 [UnsupportedOSPlatform("windows")]
 internal static class StatechartBadFolder
 {

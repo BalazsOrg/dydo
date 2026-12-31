@@ -3,10 +3,6 @@ namespace DynaDocs.Services.Map;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// The tickets of its own team that a Review's title says it judges. A title that opens with a ticket names them from
-/// there to where its explanation begins, and every ticket in that part counts, whatever words join them.
-/// </summary>
 internal sealed partial class ReviewTitle
 {
     private const string Key = @"[A-Z][A-Z0-9]*-[0-9]+\b";
@@ -47,21 +43,17 @@ internal sealed partial class ReviewTitle
 
     private static long Number(Capture digits) => long.Parse(digits.Value, NumberStyles.None, CultureInfo.InvariantCulture);
 
-    // "Review DYD-1 …", "Review r6: DYD-1 …", "Review of DYD-1 …".
     [GeneratedRegex($@"^\s*(?i:review)\b\s*(?:(?:r|(?i:round)\s+)\d+\s*)?(?:[:·–—-]|(?:of|for)\b)?\s*(?={Key})")]
     private static partial Regex Opening();
 
     [GeneratedRegex(@"\([^()]*\)")]
     private static partial Regex Aside();
 
-    // A separator, a word that sets the work against something else, or one that ties it to a ticket: "on DYD-3's branch".
     [GeneratedRegex($@"[:;·(]|\s[–—-]\s+(?!{Key})"
         + @"|\b(?:after|since|before|until|against|without|except|excluding|not|instead|despite|because|following|replacing|superseding|reverting|which|that|while|when|if)\b"
         + $@"|\b(?:of|for|from|on|onto|in|into|over|under|by|via|per|than|vs|versus|(?<!\bwell\s)as|(?<![0-9]\s)to)\s+(?:(?:the|its|their|an?)\s+)?{Key}")]
     private static partial Regex Explanation();
 
-    // One ticket, a range ("DYD-1–DYD-3", "DYD-1 to DYD-3", "DYD-1–3"), then numbers without the team: "DYD-1, 2 and 3".
-    // "DYD-1, 3 shoulds" counts shoulds.
     [GeneratedRegex(@"(?<![\w-])(?<team>[A-Z][A-Z0-9]*-)(?<first>[0-9]{1,18})\b"
         + @"(?:\s*(?:[–—-]|through\b|to\b)\s*\k<team>(?<last>[0-9]{1,18})\b|–(?<last>[0-9]{1,18})\b)?"
         + @"(?:(?:,\s+(?:and\s+)?|\s+and\s+|\s+&\s+)(?<also>[0-9]{1,18})(?![\w-]|\.[0-9]|\s+(?!(?:and|with|plus|at|round|part)\b)\w))*")]

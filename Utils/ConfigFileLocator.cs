@@ -29,10 +29,6 @@ internal static class ConfigFileLocator
         return config == null ? null : Path.GetDirectoryName(config);
     }
 
-    /// <summary>
-    /// The file standing where <paramref name="folder"/> or a folder above it should be: the
-    /// nearest existing one of them, when it is a file. Lookups through it fail as missing.
-    /// </summary>
     internal static string? FileInTheWay(string folder)
     {
         for (var path = folder; !string.IsNullOrEmpty(path); path = Path.GetDirectoryName(path))
@@ -43,6 +39,5 @@ internal static class ConfigFileLocator
         return null;
     }
 
-    /// <summary>The folder a <c>structure.root</c> names: an empty root means the default.</summary>
     internal static string RootFolder(string root) => root is { Length: > 0 } ? root : DefaultRoot;
 }

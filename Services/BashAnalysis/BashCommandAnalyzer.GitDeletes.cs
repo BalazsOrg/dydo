@@ -9,17 +9,11 @@ public partial class BashCommandAnalyzer
         "Raw worktree removal can lose uncommitted work or follow a link out of the tree. "
         + "From outside the tree run dydo archive worktree <path> (--dry-run first); use dydo archive list and restore to recover work";
 
-    // One git -C/-c value: double- or single-quoted (spaces allowed), or a bare word.
     private const string GitOptionValue = @"(?:""[^""\r\n]*""|'[^'\r\n]*'|[^\s;&|'""]+)";
 
-    // git worktree remove with a force flag (-f, git's repeated -ff, --force), after any git -C/-c
-    // options, quoted or not. Plain removal is also refused by RunsDestructiveGit.
     [GeneratedRegex(LinearCommandStart + @"git(?:\s+-[cC]\s+" + GitOptionValue + @")*\s+worktree\s+remove\b[^;&|\r\n]*\s(?:-f+|--force)" + LinearCommandEnd, LinearIgnoreCase, DangerousPatternTimeoutMs)]
     internal static partial Regex ForcedWorktreeRemoveRegex();
 
-    // A worktree path argument: an optional prefix ending in a separator, then a worktrees folder, one
-    // entry in it, or T3's .t3/worktrees/<project>/<thread>, then optional trailing separators and the
-    // character that ends the argument.
     private const string BareWorktreeArgument =
         @"\s(?:[^\s'""`;&|]*[/\\])?(?:worktrees(?:[/\\]+[^\s/\\'""`;&|]+)?|\.t3[/\\]+worktrees(?:[/\\]+[^\s/\\'""`;&|]+){2})[/\\]*(?:[\s'""`);&|]|$)";
 
@@ -29,22 +23,11 @@ public partial class BashCommandAnalyzer
     private const string SingleQuotedWorktreeArgument =
         @"'(?:[^'\r\n]*[/\\])?(?:worktrees(?:[/\\]+[^/\\'\r\n]+)?|\.t3[/\\]+worktrees(?:[/\\]+[^/\\'\r\n]+){2})[/\\]*'";
 
-    // A recursive delete of a worktree itself: the argument is a worktrees folder or one entry in it
-    // (T3's .t3/worktrees/<project>/<thread> counts two deep), so a delete inside a tree, such as its
-    // bin or obj, stays allowed. Recursive means rm -r/-R/--recursive (flag clusters of rm's own
-    // letters, so -f alone and PowerShell's -Force do not count), PowerShell -Recurse and its prefixes,
-    // and cmd's rd /s. The argument is bare (a name ends at whitespace) or quoted (a name may hold
-    // spaces and ends at the closing quote). An accident guard, not a shell parser: a worktree outside
-    // a worktrees folder is not recognised.
-    // NonBacktracking has no lookaheads, so the delete word is found first, then the flag and the
-    // argument are two matches from the whitespace after it, each before the next separator (DYD-610).
     private const string RecursiveDeleteWord = CommandPath + @"(?:rm|rmdir|rd|del|erase|ri|Remove-Item)\s";
 
     [GeneratedRegex(@"(?:^|[\s;&|(){}`!\\])" + RecursiveDeleteWord, LinearIgnoreCase, DangerousPatternTimeoutMs)]
     private static partial Regex RecursiveDeleteWordRegex();
 
-    // The quote-opening contexts are searched apart: ssh's can span delete words the search above must
-    // still find one by one.
     [GeneratedRegex(@"(?:\s-[a-zA-Z]*c\s*['""]|\bssh\s[^;&|'""]*['""])" + RecursiveDeleteWord, LinearIgnoreCase, DangerousPatternTimeoutMs)]
     private static partial Regex QuotedRecursiveDeleteWordRegex();
 
@@ -57,8 +40,6 @@ public partial class BashCommandAnalyzer
     internal static bool IsRecursiveWorktreeDelete(string command) =>
         DeletesAWorktree(command, RecursiveDeleteWordRegex()) || DeletesAWorktree(command, QuotedRecursiveDeleteWordRegex());
 
-    // Each delete word in turn. A later word before the separator that ends the earlier one's text sees
-    // only part of that text, so it cannot match where the earlier one did not, and is skipped.
     private static bool DeletesAWorktree(string command, Regex deleteWord)
     {
         var seenUntil = -1;
