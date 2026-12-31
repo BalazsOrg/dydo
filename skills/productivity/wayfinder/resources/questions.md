@@ -1,7 +1,7 @@
 # Question stages
 
 Apply “Holds”, “Who decides” and “One dispatcher” in `/wayfinder` before each action.
-At level 0, open no tickets and dispatch no subcaptains. Use Ask in `/ticket-captain`.
+At level 0, dispatch no subcaptains. Pass Questions to your officer by Ask in `/ticket-captain`.
 Recover an existing council by “As council chair”. Never dispatch a separate chair.
 
 ## Before Wait or Ask

@@ -24,7 +24,7 @@ The user can make the call from one short read:
 **The verdict**
 
 - The judges agree the call should not be made, or is framed too narrowly: take that to whoever gave you the work.
-- Every judge recommends the same option and names no serious downside, the call is yours, and it can be undone: it is decided, as [Decide](decide.md) says.
+- For a reversible call of yours, follow [Decide](decide.md) only if every judge names the same option as the only good answer and sees no serious downside.
 - Every other call goes to the user, by the route that sent you here. An option leaves the read only when every judge found it untenable; name it in one line, with the reason. Your own recommendation goes apart, marked as yours.
 
 **After the user answers**

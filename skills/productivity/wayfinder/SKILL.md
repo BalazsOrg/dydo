@@ -68,8 +68,8 @@ for re-cut. If that's the coordinator, it opens a Wayfinding ticket for a fresh 
 by “Too big for one agent” in `/coordinator`, even during vacancy. Route effects on other outcomes,
 shared Project contracts, spec or map through the coordinator to the holder. At level 0 use Ask instead.
 
-**Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
-by Ask in `/ticket-captain`. Link the keys your officer returns.
+**Level 0.** Open no tickets for wayfinding and dispatch no subcaptains. Pass needs to your officer
+by Ask in `/ticket-captain`. Link the keys your officer returns. As root reviewer, still file blockers and shoulds as Bugs.
 
 ## Tickets
 

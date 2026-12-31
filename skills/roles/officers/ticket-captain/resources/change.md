@@ -30,7 +30,7 @@ On a mismatch, change nothing. Record it on your ticket and end with `handed bac
 1. Bring your branch up to date with the target your brief names, and resolve any conflict by `/implement`'s Conflict.
 2. Run the gates your brief names.
    **For wiring**, return the proved head to your officer with `ready <KEY>: <head SHA>`. Leave the ticket open and stop.
-3. Otherwise, open a PR. Put the ticket key in the title and use `/pr` for the body.
+3. Otherwise, open a PR. Put the ticket key in the title and use `/pr` for the body. Attach the PR link to your ticket.
 4. Keep your ticket In Progress, and end with `ready <KEY>: <head SHA>`. Your officer opens the review and oversees the merge.
 
 **When the change comes back**

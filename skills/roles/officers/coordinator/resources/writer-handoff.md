@@ -26,7 +26,7 @@ Follow active work and completed results. Stop on uncertainty. Resume at the fir
    | A whole integrating parts | `Ticket review` | 0 |
    | One agent's leaf change | `Leaf evidence check` | 0 |
 
-3. Open a fresh Review each round beside the change, under the same parent.
+3. Open a fresh Review each round beside the change, under the same parent. Start its title with `Review <change key>:`.
    Set one Scope label. Record the judged ticket, round, Scope, level, target, head and base in the assignment.
    Dispatch a fresh independent reviewer. Choose its model family by “Reviews” in
    `skills/roles/officers/ticket-captain/resources/roster.md` from the repository root.
@@ -52,7 +52,7 @@ Only the current PASS starts “Land and close”. Skip actions already taken.
 ## Settle every finding
 
 Before landing, list every finding on this change, including those on the PR and any filed since the PASS.
-Open a rulings-only Review with a fresh independent reviewer for findings no reviewer has ruled on.
+For unruled findings, open `Review <change key>: rulings only` with a fresh independent reviewer.
 Wait for every ruling.
 
 - **A blocker.** That Review ends as a FAIL. Follow “After a FAIL”.

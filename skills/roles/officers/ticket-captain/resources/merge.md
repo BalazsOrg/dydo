@@ -4,7 +4,7 @@ The writer returned `ready` for a separate PR. The part stays In Progress during
 
 **Review it**
 
-Open each Review beside the part. [Brief](brief.md) a fresh independent reviewer.
+Open each Review beside the part. Start its title with `Review <part key>:`. [Brief](brief.md) a fresh independent reviewer.
 
 - Choose Scope by [Verdict](verdict.md). After a fix, keep Scope and level.
 - Conflict resolution takes `Leaf evidence check` if small, `Ticket review` if changes need judging together.
@@ -27,7 +27,7 @@ Start a fresh Review once any escalation is resolved, all blockers are fixed and
 
 **Before merging**
 
-- Record outstanding findings, including those on the PR. Open a rulings-only Review for unassigned findings. Wait for every ruling. Any blocker means FAIL.
+- Record outstanding findings, including those on the PR. Open `Review <part key>: rulings only` for unassigned findings. Wait for every ruling. Any blocker means FAIL.
 - Follow the PR’s PASS to the completed root Review. Verify independence from dispatch and authorship records. Match ticket, contract, round, Scope, rubric, reviewed commit and base. The PR head is that commit, or a later one that adds only clean syncs. The target must contain that base.
 - Require one current PASS, zero blockers and complete, consistent evidence. A matching FAIL or superseding round blocks the merge, even if the round is pending.
 

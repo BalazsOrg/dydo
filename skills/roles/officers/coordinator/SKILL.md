@@ -53,7 +53,11 @@ Resources:
 
 ## 3. Watch
 
-1. Each tick, read `dydo survey board <project>`, the board and the liveness findings, and act on every finding.
+1. Each tick, read `dydo survey board <project>`. Handle each finding, including those from the chief of staff.
+   - `liveness` — [Recover a ticket](resources/recover-a-ticket.md).
+   - `old-should` — Keep its parent and consider it for pickup by “2. Keep the lanes full”.
+   - `shared-thread` — Match each ticket to its dispatch and live holder by “One dispatcher” in `/wayfinder`. A link may be history. Keep uncertain assignments pending.
+   - `spec-left` — Check acceptance and the transfer of lasting knowledge. Follow “5. Pace merges and the landing” for any unfinished work before retiring the spec.
 1. An empty tick ends in one line.
 1. Keep a T3 `schedule_task` check-in every 20 minutes on your own thread while work is in flight or pickable; delete it when only his word is awaited.
 1. Send a CI finding for an open ticket to that ticket's officer; for a ticket closed more than 14 days ago, open a new ticket, and for one closed more recently, open it as a child of the closed ticket.
@@ -66,7 +70,6 @@ Resources:
 1. Route an out-of-scope report to the owner's ticket or a new Bug.
 1. When every delivery ticket is merged into the feature branch, start the landing.
 1. When the Project's Linear status is Paused, it is idle: stop until he or the chief of staff wakes you.
-1. For each finding, including one from the chief of staff, follow [Recover a ticket](resources/recover-a-ticket.md).
 
 ## 4. Route out every judgement
 
@@ -110,7 +113,7 @@ Resources:
 1. The Project lands only after an inquisition round that finds no blocker and no should.
 1. If mutation testing ran, post the per-feature totals of approved equivalent mutants on your HITL queue as an FYI for him, riding in the next envoy.
 1. Pin the landing candidate's SHA and tree for merge review. This is the feature branch with the current default branch merged in, the exact tree to land.
-1. Once every should is closed, open the landing merge review as a Merge-confidence `/council`. Mutation testing is optional.
+1. Once every should is closed, open the landing merge Review at `Ticket review` scope as a Merge-confidence `/council`. Mutation testing is optional.
 1. Only after PASS for that candidate, [prepare the existing landing Walkthrough](resources/landing-walkthrough.md), including after restart or an interrupted tour. Queue it by “4. Route out every judgement” only when eligible.
 1. Before dispatch and immediately before merging, verify the reviewed head is current and the proposed merge still yields the reviewed tree. On drift, stop and put the new candidate through review, Walkthrough and acceptance again.
 1. Route a landing merge-review blocker by kind: each is a Bug with Severity `blocker` under the ticket judged; broken, against the spec or a security hole, the Bugs are fixed, and the next round opens once every blocker Bug of the round is Done and proof ran on the fixed head, with every lens checking the security fix first; fundamental or a new requirement to a Wayfinding ticket you open for a fresh captain to re-plan; one that needs him up the chain at once.

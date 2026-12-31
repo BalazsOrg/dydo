@@ -10,7 +10,7 @@ Your ticket needs more than one agent. Cut it into sub-tickets, one for each par
 - A part waits only on what it really needs. Everything else runs at once.
 - Each part costs. Another agent must understand it, receive a brief and return its result. Work that fits one agent stays whole, unless something waits on it and the parts share little.
 - For a call outside your authority, follow [Ask](ask.md). Use an existing answer or open a Question. If only the user can decide, raise the Question first so nobody builds on a guess.
-- If other parts will build on a result, you can have it checked first. Open the Review beside the part and name its Scope by [Verdict](verdict.md).
+- If other parts will build on a result, you can have it checked first. Open the Review beside the part. Start its title with `Review <part key>:` and name its Scope by [Verdict](verdict.md).
 - If you cannot yet see a part to build, open a Question, Prototype or Wayfinding ticket to find the next step.
 
 **Write each sub-ticket**

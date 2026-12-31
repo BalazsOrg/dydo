@@ -12,9 +12,9 @@ Everything [Prepare](prepare.md) asks of a judge. Where the facts settle the cal
 
 **The verdict**
 
-- Every judge names the same option and no serious downside, and the call can be undone: it is decided. Write the option and the judges' reasons on your ticket, and act on it. It stands until something disproves it.
+- Decide a reversible call of yours only if every judge names the same option as the only good answer and sees no serious downside. Record it and the judges' reasons on your ticket and act on it. It stands until disproved. If it proves wrong, investigate why the council chose it and act to prevent a repeat.
 - The call cannot be undone, is the user's by record, or is one the user needs to know about, such as a new library: go on by [Prepare](prepare.md).
-- A serious downside named, a split, or precedent that points both ways: the call has more than one good answer. Go on by [Prepare](prepare.md).
+- For several good answers, a serious downside, a split or conflicting precedents, [Prepare](prepare.md) the call for the user, even if every judge prefers the same option.
 - A split on a fact that can be checked: check it once, add the result to the case file, and start again with fresh judges.
 
 Going on by Prepare uses the positions and the debate you have; it convenes no second council.

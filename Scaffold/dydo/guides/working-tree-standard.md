@@ -9,10 +9,10 @@ type: guide
 
 ## Invariants
 
-- No self-review. An agent never reviews its own work or rules on findings about it: its own context biases it, and a fresh context catches what it can't. A leaf's evidence check is a fresh seat the officer sends. Each level checks for itself, never taking a lower level's verdict as its proof. A captain authors only a change too small to need its own review; the review above covers it.
+- No self-review. An agent never reviews its own work or rules on findings about it: its own context biases it, and a fresh context catches what it can't. A leaf's evidence check is a fresh seat the officer sends. Each level checks for itself, never taking a lower level's verdict as its proof. A captain that splits only orchestrates.
 - One writer per worktree, and commits touch owned paths only.
 - Every commit a writer makes on a ticket branch is named `<KEY>: <what>`, a fix commit carrying the key of the Bug it fixes, and is kept unsquashed; a merge commit keeps the subject `dydo merge` or Git gives it. Merges are merge commits only, never squash or rebase.
-- A ticket branch is `<KEY>-<slug>` off its feature branch, or off the default branch for an atomic ticket, so Linear attaches the branch and PR; its branch, base SHA and worktree path are on the ticket before the first edit.
+- Keep the assigned branch. Otherwise start `<KEY>-<slug>` off the feature branch or, for an atomic ticket, the default branch. Record the branch, base SHA and worktree path on the ticket before editing. The captain attaches the PR link to the ticket.
 
 ## Branches
 
@@ -57,5 +57,5 @@ type: guide
 
 - After a merge, the captain archives only [eligible branches and worktrees](../reference/dydo-commands-worktrees.md#dydo-archive) it created. Use `dydo archive worktree <path>` for a linked worktree and its attached branch, or `dydo archive branch <name>` for a branch that is not checked out. Both commands can delete the same-name branch on the selected remote.
 - Never ask the user to delete a worktree. T3 cleans up the ones in its own folder: the archive commands leave them alone and say so, and there is nothing for you to do. Leave any other refused target in place.
-- T3 deletes ignored files with the worktree, `dydo/agents/` included. Put evidence on the ticket or commit it before you finish.
+- T3 deletes ignored files with the worktree, `dydo/agents/` included. Summarise results on the ticket before cleanup. Keep generated output in scratch or CI artifacts.
 - Find the archive ID with `dydo archive list`. Use `dydo archive restore <id>` to restore locally. `archive branch` and `archive worktree` entries expire after 30 calendar days, uncommitted-work entries after 90. Only a later `archive branch`, `archive worktree` or `archive clean` run without `--dry-run` purges complete entries past expiry.
