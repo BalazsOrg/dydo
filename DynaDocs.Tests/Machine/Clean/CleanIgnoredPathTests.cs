@@ -53,6 +53,31 @@ public sealed class CleanIgnoredPathTests : IDisposable
         Assert.True(blocked.Code == 2 && blocked.Stdout.Contains("bin/tool/inside/", StringComparison.Ordinal), blocked.Stdout);
     }
 
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A clone in place of a tracked file hid unpushed commits")]
+    [Trait("Job", "trap: DYD-5515 a clone replacing a tracked file disappeared with its unpushed work while clean said it was archived")]
+    public void ACloneInPlaceOfATrackedFile_KeepsTheTreeUntilPushed()
+    {
+        var tree = _case.AddWorktree("feature");
+        var clone = Path.Combine(tree, "readme.md");
+        File.Delete(clone);
+        Git(tree, "clone", "-q", _case.Origin, clone);
+        Git(clone, "config", "user.name", "Test");
+        Git(clone, "config", "user.email", "test@example.com");
+        CommitFile(clone, "only", "unpublished\n");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && run.Stdout.Contains("readme.md/", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.Equal("unpublished\n", Git(clone, "show", "HEAD:only").Text);
+        Git(clone, "push", "-q", "origin", "HEAD:refs/heads/saved");
+        Git(clone, "fetch", "-q", "origin");
+        var removed = _case.Clean(tree);
+        Assert.True(removed.Code == 0 && removed.Stderr.Contains("NOT KEPT   readme.md/", StringComparison.Ordinal), removed.Stdout + removed.Stderr);
+        Assert.False(Directory.Exists(tree));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("bin/")]

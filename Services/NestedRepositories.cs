@@ -76,8 +76,7 @@ internal static class NestedRepositories
                 yield return found;
         }
 
-        var others = GitRunner.Run(repository, "ls-files", "--others", "--exclude-standard", "-z");
-        var folders = Listed(others).Concat(Listed(ArchivePlan.IgnoredTops(repository))).Where(path => path.EndsWith('/'));
+        var folders = Listed(ArchivePlan.UntrackedIn(repository)).Concat(Listed(ArchivePlan.IgnoredTops(repository))).Where(path => path.EndsWith('/'));
         foreach (var path in folders.Union(TrackedFoldersWithAGitOfTheirOwn(repository), StringComparer.Ordinal))
             foreach (var found in Under(new DirectoryInfo(Path.Combine(repository, path)), prefix + path))
                 yield return found;
