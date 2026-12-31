@@ -41,6 +41,54 @@ public sealed class MarkdownCheckTests
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-5503 single-token footnotes became links to the text of the note")]
+    public void Footnotes_AreNotReferencesToFiles()
+    {
+        using var docs = new DocsCase();
+        var page = docs.Write("guides/page.md", Guide + "One.[^1] Two.[^2] Three.[^3] Four.[^4] Five.[^5]\n\n"
+            + "[^1]: Services/Foo.cs:33\n[^2]: [Spec](https://example.com/spec)\n[^3]: Ibid.\n"
+            + "[^4]: `Foo.Bar`\n[^5]: A longer note.\n");
+        docs.Expect(0, "check");
+
+        File.AppendAllText(page, "\n[read][ref] [^label](./inline.md)\n\n[^6]: Ibid.\n[ref]: ./missing.md\n");
+        var (_, output) = docs.Expect(1, "check");
+        Assert.Contains("Found 2 errors", output);
+        Assert.Contains("Broken link: ./missing.md", output);
+        Assert.Contains("Broken link: ./inline.md", output);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5503 a shortcut definition for x turned a task checkbox into a broken link")]
+    public void TheCheckbox_IsNotAUseOfTheShortcut()
+    {
+        using var docs = new DocsCase();
+        const string definitions = "\n\n[x]: ./missing.md\n[unused]: ./other.md\n";
+        const string tasks = "- [x] Done\n  - [X] Also done\n- [ ] Later\n\n`[x]`\n\n~~~\n[x]\n~~~\n";
+        var page = docs.Write("guides/page.md", Guide + tasks + definitions);
+        docs.Expect(0, "check");
+
+        File.WriteAllText(page, Guide + "- [x] Done [x]\n- [x](./inline.md)" + definitions);
+        var (_, output) = docs.Expect(1, "check");
+        Assert.Contains("Found 2 errors", output);
+        Assert.Contains("Line 8: Broken link: ./missing.md", output);
+        Assert.Contains("Line 9: Broken link: ./inline.md", output);
+    }
+
+    [Fact]
+    [Trait("Job", "trap: DYD-5503 the graph counted a footnote and a task checkbox as incoming links")]
+    public void TheGraph_CountsTheReferenceButNotTheMarkers()
+    {
+        using var docs = new DocsCase();
+        var target = docs.Write("guides/target.md", Guide);
+        docs.Write("guides/source.md", Guide + "Text.[^1]\n\n- [x] Done\n\nRead [x].\n\n"
+            + "[^1]: ./target.md\n[x]: ./target.md\n");
+        var (_, output) = docs.Expect(0, "graph", target, "--incoming");
+        Assert.Contains("guides/source.md:12", output);
+        Assert.DoesNotContain("guides/source.md:8", output);
+        Assert.DoesNotContain("guides/source.md:10", output);
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-4410 graph omitted incoming links written as references")]
     public void Graph_CountsTheReferenceAtThePointOfUse()
     {

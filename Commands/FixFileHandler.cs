@@ -110,7 +110,7 @@ internal static class FixFileHandler
 
     private static List<LinkInfo> ReadLinks(string file)
     {
-        try { return LinkExtractor.Extract(File.ReadAllText(file), includeTitle: true); }
+        try { return LinkExtractor.Extract(File.ReadAllText(file), forRename: true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             ConsoleOutput.WriteWarning($"Could not check incoming links in {file}: {ex.Message}");

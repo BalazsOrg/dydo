@@ -11,7 +11,7 @@ internal static partial class LinkExtractor
 {
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePreciseSourceLocation().Build();
 
-    public static List<LinkInfo> Extract(string content, bool includeTitle = false)
+    public static List<LinkInfo> Extract(string content, bool forRename = false)
     {
         var links = new List<LinkInfo>();
         var body = FrontmatterExtractor.MarkdownBody(content);
@@ -34,15 +34,28 @@ internal static partial class LinkExtractor
             var lineStart = nextLineStart;
             nextLineStart += line.Length + 1;
 
-            if (!includeTitle && TitleLineRegex().IsMatch(line)) continue;
+            if (!forRename && TitleLineRegex().IsMatch(line)) continue;
 
             foreach (var link in destinations[i])
-                AddMarkdownLink(links, markdown, link, lineNumber);
+                if (forRename || !IsFootnoteOrCheckbox(link, markdown))
+                    AddMarkdownLink(links, markdown, link, lineNumber);
             if (syntax != null && !codeLines.Contains(i))
                 AddWikilinks(links, line, lineNumber, bodyOffset + lineStart, syntax.AsSpan(lineStart, line.Length));
         }
 
         return links;
+    }
+
+    // CommonMark can resolve a footnote marker or a task checkbox as a shortcut reference.
+    // Keep possible incoming links when deciding whether it is safe to rename a file.
+    private static bool IsFootnoteOrCheckbox(LinkInline link, string markdown)
+    {
+        if (!link.IsShortcut || link.IsImage) return false;
+        if (link.Label?.StartsWith('^') == true) return true;
+        return link.Label is "x" or "X"
+            && link.Parent?.ParentBlock is ParagraphBlock { Parent: ListItemBlock item } paragraph
+            && item[0] == paragraph && paragraph.Inline?.FirstChild == link
+            && (link.Span.End + 1 == markdown.Length || char.IsWhiteSpace(markdown[link.Span.End + 1]));
     }
 
     internal static void EscapeImagePrefix(System.Text.StringBuilder rewritten, string source, int start)

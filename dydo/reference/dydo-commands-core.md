@@ -191,8 +191,8 @@ nothing, and none of them turns to another folder. A missing `index.md` alone is
 require an explicit `structure.root`. A component folder cannot shadow the project's docs.
 With neither a `dydo.json` nor an indexed docs folder, `check` exits `2`. If a configuration names
 no root and no docs folder is found, `check` warns that it checked no documents. It still checks the configuration.
-Both `check` and `graph` follow reference-style Markdown links. Heading anchors include the words in
-inline code, emphasis and link labels.
+Both `check` and `graph` follow reference-style Markdown links. Footnote markers and task checkboxes
+do not count as links. Heading anchors include the words in inline code, emphasis and link labels.
 Relative links can point to evidence files such as `run.log` and to Markdown pages elsewhere in the
 project, such as a package README. Missing files and missing Markdown headings still fail.
 Empty code fences leave the links after them visible. A title needs a nonempty `#` heading outside
