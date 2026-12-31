@@ -60,6 +60,11 @@ before it writes anything. This includes JSON with comments or trailing commas. 
 turn native memory off even if set to `true` for either host. They also add a `dydo completions`
 line to the detected shell profile.
 
+Before the first write, init and `--join` recheck `dydo.json`, `.gitignore` and the selected
+hosts' settings, hooks and rules. `dydo adopt` rechecks `dydo.json`. If a file changed,
+dydo names it and stops with exit code 2. Review the change and run the same command again.
+Avoid editing these files during setup. An edit between the last check and a write can still be lost.
+
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
 writes the selected hosts' rows above and a missing entry point linking to the configured docs
 root's `index.md`, without re-scaffolding
@@ -69,7 +74,7 @@ records it.
 
 Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way. With `claude` or
 `all`, init and `--join` therefore remove a `CLAUDE.md` that is dydo's own generated copy (equal to
-`AGENTS.md` or the template). A `CLAUDE.md` you wrote is kept, with a warning that it hides
+`AGENTS.md` or the template), unless `AGENTS.md` is a link, which may lead back to it. A `CLAUDE.md` you wrote is kept, with a warning that it hides
 `AGENTS.md`; move its content into `AGENTS.md`, or put `@AGENTS.md` at its top. `CLAUDE.local.md` and `.claude/CLAUDE.md` are never removed, and each gets its own warning:
 `CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.

@@ -11,6 +11,10 @@ date: 2026-12-23
 Earlier versions lost work in the cases below, and mostly said nothing. These are cured. If one of them may have happened to
 you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-still-lose) is at the end.
 
+- **Two writers.** Joining could undo an adoption, or adoption could drop a newly added host.
+  Init and join now recheck the project config, ignore file and host settings before the first
+  write. Adoption rechecks the config. If dydo reports a change, review the named file and
+  retry. An edit between the last check and a write can still be lost.
 - **Hook settings.** Init and `--join` used to drop settings such as `timeout` when refreshing
   a dydo hook. They keep those fields now. Check the file's Git history for lost settings.
 - **`dydo init` and a linked `CLAUDE.md`.** Where `AGENTS.md` was a link to `CLAUDE.md`,

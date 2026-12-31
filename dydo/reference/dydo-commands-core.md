@@ -82,6 +82,11 @@ before it writes anything. This includes JSON with comments or trailing commas. 
 turn native memory off even if set to `true` for either host. They also add a `dydo completions`
 line to the detected shell profile.
 
+Before the first write, init and `--join` recheck `dydo.json`, `.gitignore` and the selected
+hosts' settings, hooks and rules. `dydo adopt` rechecks `dydo.json`. If a file changed,
+dydo names it and stops with exit code 2. Review the change and run the same command again.
+Avoid editing these files during setup. An edit between the last check and a write can still be lost.
+
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
 writes the selected hosts' rows above and a missing entry point linking to the configured docs
 root's `index.md`, without re-scaffolding
