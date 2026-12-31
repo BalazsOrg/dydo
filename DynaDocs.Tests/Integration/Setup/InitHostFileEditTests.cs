@@ -40,6 +40,60 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [InlineData(".claude/settings.json", "dydo guard --host claude")]
+    [InlineData(".codex/hooks.json", "dydo guard")]
+    [Trait("Job", "trap: DYD-4524: replacing a managed hook dropped the user's timeout and other settings")]
+    public async Task RewiringKeepsTheProjectsHookSettings(string file, string command)
+    {
+        WriteText(file, """
+            {"hooks":{
+              "PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"dydo guard","timeout":30},{"command":"./mine.sh"}]}],
+              "PostToolUse":[{"matcher":"Edit","note":"ours","hooks":[{"command":"dydo guard --post-write","extra":{"enabled":true}}]}]
+            }}
+            """.ReplaceLineEndings("\r\n"));
+
+        await InitAsync("all");
+        var installed = Bytes(file);
+        await InitAsync("all", "--join");
+
+        Assert.Equal(installed, Bytes(file));
+        var hooks = Json(file)["hooks"]!;
+        var before = hooks["PreToolUse"]!;
+        Assert.Equal(command, (string?)before[0]?["hooks"]?[0]?["command"]);
+        Assert.Equal(30, (int?)before[0]?["hooks"]?[0]?["timeout"]);
+        Assert.Equal("./mine.sh", (string?)before[1]?["hooks"]?[0]?["command"]);
+        Assert.Null(before[1]?["hooks"]?[0]?["timeout"]);
+        var after = hooks["PostToolUse"]?[0];
+        Assert.Equal("ours", (string?)after?["note"]);
+        Assert.Equal(command + " --post-write", (string?)after?["hooks"]?[0]?["command"]);
+        Assert.True((bool?)after?["hooks"]?[0]?["extra"]?["enabled"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "trap: DYD-5402: fresh init suggested --join after a shared settings file stopped it before dydo.json existed")]
+    public async Task AfterSeparatingHostFiles_RepeatTheOriginalCommand(bool join)
+    {
+        if (join) await InitAsync("none");
+        WriteText(".claude/settings.json", "{}");
+        Directory.CreateDirectory(PathOf(".codex"));
+        var link = PathOf(".codex/hooks.json");
+        File.CreateSymbolicLink(link, Path.Combine("..", ".claude", "settings.json"));
+        string[] options = join ? ["--join"] : [];
+
+        var result = await DydoAsync(["init", "all", .. options]);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("same command", result.Stderr);
+        Assert.Equal(join, Exists("dydo.json"));
+        File.Delete(link);
+        WriteText(".codex/hooks.json", "{}");
+        await InitAsync("all", options);
+        AssertFileExists("dydo.json");
+    }
+
+    [Theory]
     [InlineData("claude", "codex")]
     [InlineData("codex", "claude")]
     [InlineData("none", "all")]

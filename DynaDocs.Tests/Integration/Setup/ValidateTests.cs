@@ -52,6 +52,27 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4372: init and validate silently passed when Git would omit both hosts' hooks from a clone")]
+    public async Task IgnoredHooksWarnUntilTracked()
+    {
+        PushedRepository.Git(TestDir, "init");
+        WriteText(".gitignore", ".claude/\r\n.codex/\r\n");
+        const string Codex = ".codex/hooks.json";
+
+        var init = await InitAsync("all");
+        var validation = await DydoAsync("validate", "--root", PathOf("dydo"));
+
+        validation.AssertSuccess();
+        foreach (var output in new[] { init.Stdout, validation.Stderr })
+            foreach (var file in new[] { Settings, Codex })
+                Assert.Contains(output.Split('\n'), line => line.Contains(file) &&
+                    line.Contains("ignor", StringComparison.OrdinalIgnoreCase) && line.Contains("clone"));
+
+        PushedRepository.Git(TestDir, "add", "-f", "--", Settings, Codex);
+        AssertPasses(await DydoAsync("validate"));
+    }
+
+    [Fact]
     [Trait("Job", "contract: dydo-commands-utilities.md dydo validate and Exit Codes: validate checks dydo.json; without one it is an error, exit 1")]
     public async Task WithoutADydoJson_ValidateReportsAnError()
     {
