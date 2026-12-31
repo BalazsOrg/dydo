@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { approval, fixture, stopped, succeeds } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 const outputs = ["animatic.mp4", "sheet.png", "build/01.png", "build/frames.json", "build/timeline.json"];
 const env = { EXPECT_FRAMES: "30" };
@@ -118,7 +118,7 @@ test("contract: a warning still delivers the movie, and a cached render still re
 
 test("trap: a failed speech conversion used to unlink the caller's sample. | preserve sample on failed synthesis and replace on success", t => {
   const f = scene(t);
-  const prior = f.earlierSample();
+  const prior = earlierSample(f);
   const flags = ["--engine", "espeak"];
   const result = f.run("say", flags, { FAIL_SAMPLE: "1" });
   preserved(f, []);

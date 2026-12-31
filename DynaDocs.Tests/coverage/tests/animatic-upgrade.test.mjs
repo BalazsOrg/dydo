@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { test } from "node:test";
 import { approval, fixture, model, stopped, succeeds, weights } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 const command = ["--tts-command", "synthesize {out}", "--target", "0"];
 const noTarget = ["--target", "0"];
@@ -166,7 +166,7 @@ for (const verb of ["build", "stitch"]) {
 for (const verb of ["say", "stitch"]) {
   test("trap: DYD-2934, decoding can return a complete short prefix after an error. | upgrade decoding error in " + verb, t => {
     const f = decoding(t, [{ audio: "source.mp3" }]);
-    const prior = f.earlierSample();
+    const prior = earlierSample(f);
     stopped(f.run(verb, command, { DECODE: "1" }), /ffmpeg|failed/i);
     preserved(f);
     assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);

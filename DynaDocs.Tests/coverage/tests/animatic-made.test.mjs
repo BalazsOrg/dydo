@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fixture, stopped, succeeds } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 const env = { SYNTH_OK: "1", WPS: "20", EXPECT_FRAMES: "39" };
 const outputs = ["animatic.mp4", "sheet.png", "build/01.png", "build/frames.json", "build/timeline.json"];
@@ -39,7 +39,7 @@ test("trap: DYD-4432, say must still replace an unchanged sample but keep edits 
         return start(...args);
       };
     }`);
-  const before = f.earlierSample();
+  const before = earlierSample(f);
   succeeds(f.run("say", [], { ...env, WPS: "40" }), /sample.wav/);
   assert.notDeepEqual(fs.readFileSync(f.file("sample.wav")), before);
   stopped(f.run("say", [], { ...env, EDIT: "1" }), /sample.wav/);

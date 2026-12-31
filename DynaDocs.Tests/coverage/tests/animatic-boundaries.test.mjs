@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fixture, approval, succeeds, stopped } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 function isolated(t, extra = "") {
   const f = fixture(t);
@@ -133,7 +133,7 @@ function custom(t) {
 for (const mode of ["failure", "empty", "success"]) {
   test("trap: DYD-2612, failed commands can leave a decodable but incomplete recording. | command status and retry " + mode, t => {
     const f = custom(t);
-    const prior = f.earlierSample();
+    const prior = earlierSample(f);
     const result = f.run("say", ["--tts-command", "synthesize {out}"], { RETRY: mode });
     if (mode === "success") {
       succeeds(result, /sample.wav/);
