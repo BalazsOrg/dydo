@@ -54,7 +54,8 @@ public static class CheckCommand
                 ConsoleOutput.WriteError(problem);
 
             var projectErrors = configErrors + evidenceProblems.Count;
-            var docsOutcome = ValidateDocs(path, projectRoot, baseRef, configService, projectErrors);
+            var directory = File.Exists(root) ? Path.GetDirectoryName(Path.GetFullPath(root))! : root ?? projectRoot;
+            var docsOutcome = ValidateDocs(path, projectRoot, directory, baseRef, configService, projectErrors);
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
@@ -83,7 +84,7 @@ public static class CheckCommand
 
     private record DocsOutcome(bool IsToolError, bool HasErrors, bool HasWarnings);
 
-    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config, int projectErrors)
+    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string directory, string? baseRef, IConfigService config, int projectErrors)
     {
         if (DocsFolder.Problem(projectRoot, "no document was checked") is { } problem)
         {
@@ -111,13 +112,19 @@ public static class CheckCommand
         }
         if (basePath == null)
         {
-            Console.WriteLine("No docs folder found.");
-            return new DocsOutcome(false, false, false);
+            const string message = "No docs folder found. No documents were checked.";
+            if (config.FindConfigFile(projectRoot) == null)
+            {
+                ConsoleOutput.WriteError(message);
+                return new DocsOutcome(true, false, false);
+            }
+            ConsoleOutput.WriteWarning(message);
+            return new DocsOutcome(false, false, true);
         }
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
-        var result = CheckDocValidator.Validate(basePath, config, reportScope, baseRef);
+        var result = CheckDocValidator.Validate(basePath, config, directory, reportScope, baseRef);
         ConsoleOutput.WriteViolations(result, projectErrors);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }

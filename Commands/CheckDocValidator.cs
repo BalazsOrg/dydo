@@ -7,7 +7,7 @@ using DynaDocs.Utils;
 
 internal static class CheckDocValidator
 {
-    public static ValidationResult Validate(string basePath, IConfigService config, string? reportScope = null, string? baseRef = null)
+    public static ValidationResult Validate(string basePath, IConfigService config, string directory, string? reportScope, string? baseRef)
     {
         var parser = new MarkdownParser();
         var scanner = new DocScanner(parser, config);
@@ -26,12 +26,12 @@ internal static class CheckDocValidator
             foldersToValidate = allFolders.Where(selection.Contains).ToList();
         }
 
-        var rules = CreateRules(linkResolver, typesService, config);
+        var rules = CreateRules(linkResolver, typesService, config, DocsFolder.ProjectDirectory(directory));
         var result = new ValidationResult { TotalFilesChecked = docsToValidate.Count };
         result.AddRange(ExplainsCheck.Validate(docsToValidate, basePath));
         result.AddRange(DecisionCitationCheck.Validate(docsToValidate, allDocs, basePath, config));
         if (baseRef != null)
-            result.AddRange(ExplainsCheck.Warnings(docsToValidate, basePath, baseRef)
+            result.AddRange(ExplainsCheck.Warnings(docsToValidate, basePath, directory, baseRef)
                 .Select(message => new Violation("explains", "Explains", message, ViolationSeverity.Warning)));
 
         foreach (var doc in docsToValidate)
@@ -56,7 +56,8 @@ internal static class CheckDocValidator
     private static List<IRule> CreateRules(
         ILinkResolver linkResolver,
         IFrontmatterTypesService typesService,
-        IConfigService config)
+        IConfigService config,
+        string projectRoot)
     {
         return
         [
@@ -65,7 +66,7 @@ internal static class CheckDocValidator
             new FrontmatterRule(typesService),
             new FutureFeatureRule(),
             new TitleRule(),
-            new BrokenLinksRule(linkResolver),
+            new BrokenLinksRule(linkResolver, projectRoot),
             new OffLimitsRule(config: config),
             new UncustomizedDocsRule()
         ];

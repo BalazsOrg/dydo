@@ -63,12 +63,11 @@ public static class FixCommand
 
             Console.WriteLine("FIXED:");
 
-            var renamedFilePath = scope.FilePath == null ? null : GetKebabDestination(scope.FilePath);
             var (renamed, nameConflicts) = FixFileHandler.FixNaming(docs, scope.CorpusRoot, scanner);
-            var fixedCount = renamed;
+            var fixedCount = renamed.Count;
 
-            if (renamedFilePath != null && renamed == 1)
-                scope = scope with { FilePath = renamedFilePath };
+            if (scope.FilePath != null && renamed.Count == 1)
+                scope = scope with { FilePath = renamed[0] };
 
             resolutionCorpus = scanner.ScanDirectory(scope.CorpusRoot);
             docs = SelectDocs(scope, resolutionCorpus);
@@ -167,12 +166,6 @@ public static class FixCommand
 
         ConsoleOutput.WriteError($"Could not find exactly one selected file '{scope.FilePath}' in corpus '{scope.CorpusRoot}'.");
         return null;
-    }
-
-    private static string GetKebabDestination(string filePath)
-    {
-        var fileName = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(filePath)) + ".md";
-        return Path.Combine(Path.GetDirectoryName(filePath)!, fileName);
     }
 
     private sealed record FixScope(string CorpusRoot, string? FilePath, string? DirectoryPath);

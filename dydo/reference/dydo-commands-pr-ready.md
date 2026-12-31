@@ -20,6 +20,7 @@ dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR 
 dydo pr-ready --opening --body <file>  # check a body whose review is still pending
 ```
 
+When a linked worktree inherits its docs from the parent, the comparison uses the linked worktree's branch.
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
 whose explanatory doc was not updated, and for the token-limit gate. Pass the PR's target branch,
 such as `--base origin/feature/<project>`. It defaults to local `origin/HEAD`, the default branch;

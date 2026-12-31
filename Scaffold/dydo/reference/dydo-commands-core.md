@@ -205,7 +205,15 @@ it was given, says which folder or file is missing and exits `1`. `fix`, `index`
 nothing, and none of them turns to another folder. A missing `index.md` alone is what `dydo index` writes. When no root is named, dydo looks for the project's
 `dydo/index.md`, then `docs/index.md`, then a single indexed child of `docs/`. Multiple candidates at that last step
 require an explicit `structure.root`. A component folder cannot shadow the project's docs.
-Relative links to evidence files such as `run.log` pass when the file exists. Missing targets still fail.
+With neither a `dydo.json` nor an indexed docs folder, `check` exits `2`. If a configuration names
+no root and no docs folder is found, `check` warns that it checked no documents. It still checks the configuration.
+`check` skips reference-style Markdown links and `graph` does not count them.
+Heading anchors include the words in inline code, emphasis and link labels.
+Relative links can point to evidence files such as `run.log` and to Markdown pages elsewhere in the
+project, such as a package README. Missing files and missing Markdown headings still fail.
+Empty code fences leave the links after them visible. A title needs a nonempty `#` heading outside
+examples and comments. A repeated `applies:` or `weighed:` key gets a warning on the duplicate line.
+Findings about `files-off-limits.md` name the configured docs folder.
 
 ```bash
 dydo check
@@ -231,6 +239,7 @@ says why dydo cannot be sure. In the index, dydo reads `## ` groups that hold no
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
 and paths and do not change the exit code.
+If a linked worktree inherits its docs from the parent, the comparison uses the linked worktree's branch.
 
 Exit `0` means no errors, `1` validation errors and `2` a tool error, such as a `<path>` outside
 the docs tree or a `--root` in no dydo project.
@@ -250,7 +259,11 @@ At the project root, `dydo fix .` selects all docs. Other project folders contai
 A named file outside the docs, an unrelated folder or an excluded path is refused (exit 2). The scanner skips symbolic links.
 Fix warns when a project file or folder cannot be checked for incoming links. Review those paths before committing a rename.
 Required exclusions apply even when missing from `dydo.json`. Ask the owner to add entries reported by `check` or `fix`.
-Fix and index leave undecodable files alone. Review the Git diff afterward.
+Fix keeps the initial underscore of navigation pages. If it cannot suggest a valid filename, it leaves
+the file for you to rename. A wikilink to a heading becomes a link to its anchor only if that anchor exists.
+Fix and index leave undecodable files alone. Make a backup copy and save the page as UTF-8 in place.
+Moving an index away can change which folder dydo finds. Repeat the original command from the same
+directory with the same arguments. Review the Git diff afterward.
 
 ### dydo index
 

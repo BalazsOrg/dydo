@@ -13,8 +13,10 @@ public class NamingRule : RuleBase
     {
         if (!PathUtils.IsKebabCase(doc.FileName))
         {
-            var suggested = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(doc.FileName)) + ".md";
-            yield return CreateError(doc, $"Filename should be kebab-case: {suggested}", suggestedFix: suggested);
+            var suggested = PathUtils.SuggestFileName(doc.FileName);
+            var message = "Filename should be kebab-case";
+            if (suggested != null) message += $": {suggested}";
+            yield return CreateError(doc, message, suggestedFix: suggested);
         }
 
         var pathParts = doc.RelativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);

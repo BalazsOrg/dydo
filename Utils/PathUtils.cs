@@ -15,6 +15,15 @@ public static partial class PathUtils
         return KebabCaseRegex().IsMatch(name);
     }
 
+    internal static string? SuggestFileName(string name)
+    {
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var converted = ToKebabCase(stem.Replace('&', '-')).Replace(".-", "-");
+        var candidate = (stem.StartsWith('_') ? "_" : "") + converted + ".md";
+        return candidate.Length <= 255 && IsKebabCase(candidate) && !WindowsDeviceRegex().IsMatch(candidate)
+            ? candidate : null;
+    }
+
     public static string ToKebabCase(string input)
     {
         var result = input.Replace(' ', '-');
@@ -154,6 +163,9 @@ public static partial class PathUtils
 
     [GeneratedRegex(@"^[a-z0-9]+([.\-][a-z0-9]+)*$")]
     private static partial Regex KebabCaseRegex();
+
+    [GeneratedRegex(@"^(con|prn|aux|nul|com[1-9]|lpt[1-9])\.")]
+    private static partial Regex WindowsDeviceRegex();
 
     [GeneratedRegex(@"([a-z])([A-Z])")]
     private static partial Regex PascalCaseRegex();

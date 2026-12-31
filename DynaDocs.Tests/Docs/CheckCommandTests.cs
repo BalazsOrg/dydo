@@ -11,6 +11,22 @@ public sealed class CheckCommandTests
         """{"version":1,"structure":{"root":"knowledge"},"scanExclude":["_system/.local/","agents/"]}""";
     private const string UnknownType = "---\narea: guides\ntype: runbok\n---\n" + Body;
 
+    [Theory]
+    [Trait("Job", "trap: DYD-4368 check reported success outside any project, and claimed it checked documents even when none were found")]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)]
+    public void WithoutADocsFolder_CheckSaysNothingWasChecked(bool configured, int exit)
+    {
+        using var docs = new DocsCase("""{"version":1,"scanExclude":["_system/.local/","agents/"]}""");
+        Directory.Delete(docs.Docs, recursive: true);
+        if (!configured) File.Delete(docs.At("dydo.json"));
+
+        var (_, output) = docs.Expect(exit, "check");
+
+        Assert.Contains("No docs folder found.", output);
+        Assert.DoesNotContain("All checks passed", output);
+    }
+
     [Fact]
     [Trait("Job", "contract: dydo-commands-core.md dydo check exit 0 (a project dydo init scaffolds has no errors)")]
     public void AFreshlyInitialisedProject_PassesCheck()

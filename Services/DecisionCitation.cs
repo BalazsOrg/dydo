@@ -3,7 +3,7 @@ namespace DynaDocs.Services;
 using System.Text.RegularExpressions;
 using DynaDocs.Utils;
 
-internal sealed partial record DecisionCitation(int Line, string Field, string? Slug, bool TimedOut = false)
+internal sealed partial record DecisionCitation(int Line, string Field, string? Slug, bool TimedOut = false, bool Duplicate = false)
 {
     private const int MatchTimeoutMs = 1000;
     private const int LinesBeforeFields = 2;
@@ -18,7 +18,12 @@ internal sealed partial record DecisionCitation(int Line, string Field, string? 
         {
             var name = field.Groups["name"].Value;
             var line = lines.Before(field.Index) + LinesBeforeFields;
-            foreach (var citation in seen.Add(name) ? ReadField(name, field.Groups["value"].Value, line) : [new(line, name, null)])
+            if (!seen.Add(name))
+            {
+                yield return new(line, name, null, Duplicate: true);
+                continue;
+            }
+            foreach (var citation in ReadField(name, field.Groups["value"].Value, line))
                 yield return citation;
         }
     }
