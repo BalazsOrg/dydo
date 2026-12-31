@@ -24,7 +24,8 @@ When `dydo.json` records `integrations.claude: true`, validate also checks that 
 `dydo guard --host claude`, the one [`dydo init`](./dydo-commands-core.md#dydo-init) writes, whatever its matcher. A guard
 only in `.claude/settings.local.json`, or a bare `dydo guard`, does not count. When the file is
 missing, cannot be read, does not run the guard, or is not valid settings JSON, validate prints one
-warning against `.claude/settings.json`: Claude agents run without the dydo guard. The fix is
+warning against `.claude/settings.json`. That file can't confirm the guard for a fresh clone.
+The check says nothing about local settings. The fix is
 `dydo init claude --join`. Make an unreadable file readable first. Fix the JSON first when the file
 is not valid JSON, is not an object, or has a `hooks` that is not an object or a
 `hooks.PreToolUse` that is not an array, because `dydo init claude --join` refuses such a file.

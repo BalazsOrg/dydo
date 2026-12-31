@@ -29,7 +29,7 @@ The runtime modes add, per selected host:
 | Host | Files | What they carry |
 |---|---|---|
 | `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment and token-limit nudges, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
-| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
+| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo archive clean:*)`, `PowerShell(dydo archive clean:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
 | `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment and token-limit nudges |
 | `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join`, and first copies text it did not write to `dydo.rules.bak` |
@@ -43,8 +43,15 @@ trust the new or changed hooks before the guard runs. The Claude allow list stay
 
 Init keeps one dydo guard entry where the first stood, including your extra settings such as
 `timeout`. It removes duplicate dydo guard entries, a Stop entry running `dydo guard --stop`
-and dydo hooks in `settings.local.json`. Other hooks stay. If the hosts share a file, make
-the paths separate files and repeat the same command.
+and dydo hooks in `settings.local.json`. Other hooks stay. Claude's two settings files must
+be separate from each other and from Codex's hooks. If two paths point to one file,
+separate them and repeat the same command.
+
+Keep your own Codex rules in a separate file such as `.codex/rules/project.rules`.
+Codex's current thread limit takes precedence over the old `max_threads`. Init keeps
+either setting at 16 or higher and stops on a lower effective limit. If init cannot edit
+a dotted, inline or quoted memory setting, use a plain `[features]` table with an unquoted
+`memories` key.
 
 A JSON file init or `adopt` edits keeps its text. Unchanged values keep their bytes, key order and
 unknown keys. The file keeps its BOM, line endings and trailing newline. A file with nothing to
@@ -54,7 +61,8 @@ turn native memory off even if set to `true` for either host. They also add a `d
 line to the detected shell profile.
 
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
-writes the selected hosts' rows above, and the entry point when it is missing, without re-scaffolding
+writes the selected hosts' rows above and a missing entry point linking to the configured docs
+root's `index.md`, without re-scaffolding
 or overwriting the tree, and records the integration in `dydo.json`. It leaves `dydoVersion` alone and
 never adds it: a teammate's newer CLI has not adopted that release's skills and documents. `dydo adopt`
 records it.

@@ -186,7 +186,10 @@ remote too:** `dydo archive branch` and `dydo archive worktree` do that once the
 - The setup pages and updater install `statechart` with its receipt on Windows and Linux.
   If you copied it without one, keep the whole folder outside `skills/` before reinstalling.
 - `node setup-skills.mjs` links the new skills and removes the links of retired ones.
-- `dydo adopt 4.0.0` records the version.
+- Join links a new entry to the configured docs root. Init keeps CRLF in `.gitignore` and checks
+  whole lines. Claude's local rules also allow `dydo archive clean`.
+- After `dydo adopt 4.0.0`, the updater checks the staged version. Refresh the main checkout
+  after the update lands.
 
 ## What the guard still misses
 

@@ -134,12 +134,12 @@ Commit the guard hooks that `dydo init` and `--join` wire for your hosts. Claude
 ([DR 056](../project/decisions/056-claude-guard-in-committed-settings.md)). If Git ignores one,
 new clones miss that hook. Each Codex user must open or reopen the project, review the new
 or changed hooks and trust them before the guard runs.
-Both also get narrow allow rules for `dydo clean` and `dydo merge`:
-`Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and
-`PowerShell(dydo merge:*)` in the `permissions.allow` of Claude Code's gitignored
-`.claude/settings.local.json`, and one `prefix_rule` each in `.codex/rules/dydo.rules` for Codex,
-the merge rule matching `[["dydo", "dydo.exe"], "merge"]` because a Windows session may write
-either. Each command refuses in code what it must not do, so the narrow rule is safe, and both hosts
+Claude Code's gitignored `.claude/settings.local.json` gets narrow Bash and PowerShell entries
+for `dydo archive clean`, its old name `dydo clean`, and `dydo merge`. For example, setup writes
+`Bash(dydo archive clean:*)` and `PowerShell(dydo archive clean:*)`. Keep that file separate
+from the committed settings. Codex's `.codex/rules/dydo.rules` covers the same commands with
+prefix rules for `archive`, `clean` and `merge`. Keep project rules in a separate file such as
+`.codex/rules/project.rules` because init and join rewrite `dydo.rules`. Both hosts
 must reach the same allow or block outcome. The parity gate, both hosts in bash on Linux, passed in the
 dydo repository on 2026-11-05 (DYD-426); writing allow rules or shipping guard blocks does not establish
 parity. The merge-route hard blocks shipped in DYD-425; see [Guard System](./../understand/guard-system-enforcement.md#also-enforced)
