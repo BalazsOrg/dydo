@@ -42,10 +42,11 @@ public static class HelpCommand
         Console.WriteLine("                         Open one protected path, or the protected tier, for writing until it expires (user only)");
         Console.WriteLine("  mode show              List this machine's mode flags (overnight)");
         Console.WriteLine("  mode set <flag> <val>  Set a mode flag, e.g. mode set overnight on");
-        Console.WriteLine("  archive clean <w>...  Remove linked worktrees; archives uncommitted work, keeps unmerged branches");
+        Console.WriteLine("  archive clean <w>...  Remove linked worktrees, keep uncommitted work for 90 days and leave unmerged branches");
         Console.WriteLine("  archive clean --all   Every linked worktree (--dry-run first)");
-        Console.WriteLine("  archive branch <name> Archive verified history, then delete the local and same-name remote branch");
-        Console.WriteLine("  archive worktree <p>  Archive every file and index, then remove a linked worktree and its branch");
+        Console.WriteLine("  archive branch <name> Delete the local and same-name remote branch and keep a 30-day archive");
+        Console.WriteLine("  archive worktree <p>  Archive files and index for 30 days and remove the linked worktree");
+        Console.WriteLine("                        This can delete its local and same-name remote branch even without --remote");
         Console.WriteLine("  archive list          List every archive entry and recovery ref; --dry-run on deletion changes nothing");
         Console.WriteLine("  archive restore <id>  Restore locally; --branch/--path choose new names; --remote creates absent original ref");
         Console.WriteLine("  clean                  Former name of archive clean; still works");

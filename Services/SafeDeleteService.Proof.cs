@@ -46,7 +46,7 @@ internal sealed partial class SafeDeleteService
         if (!SafeDeleteFiles.RootMatches(path, manifest) || !SafeDeleteFiles.Capture(path).SequenceEqual(manifest.Files) || SafeDeleteGit.Status(path) != manifest.Status
             || SafeDeleteHistory.IndexListing(path, "--stage") != manifest.IndexEntries
             || SafeDeleteHistory.IndexListing(path, "--resolve-undo") != manifest.ResolveUndoEntries)
-            throw new InvalidDataException("Reconstructed file/index/status snapshot differs");
+            throw new InvalidDataException("Reconstructed file/index/status snapshot differs; check for changes to your global Git ignore rules");
     }
 
     private static string ChangedSettings(string cwd, SafeDeleteManifest manifest, bool storedOnly)

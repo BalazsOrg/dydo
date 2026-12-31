@@ -104,6 +104,8 @@ public sealed class CleanRetentionTests : IDisposable
             Assert.Contains("weights.bin 2.0 MB", line);
             Assert.Contains("raise clean.archiveSizeCapMb in dydo.json", line);
             Assert.Contains("Commit or move", line);
+            Assert.Contains("30 days", line);
+            Assert.Contains("delete the branch on the remote", line);
             Assert.DoesNotContain("dydo archive worktree", line);
             Assert.EndsWith("branch big kept (worktree not removed)", line);
         });
@@ -144,10 +146,12 @@ public sealed class CleanRetentionTests : IDisposable
         Commit(tree, "large");
         File.Delete(Path.Combine(tree, "large.bin"));
 
-        var (code, stdout, _) = _case.Clean(tree);
+        var (code, stdout, stderr) = _case.Clean(tree);
 
         Assert.Equal(2, code);
         Assert.StartsWith($"failed {tree}: archiving its work failed, so nothing was removed: its uncommitted work takes 2.", LineFor(stdout, tree));
+        Assert.DoesNotContain("Archive:", stderr);
+        Assert.DoesNotContain("Restore:", stderr);
         Assert.True(Directory.Exists(tree));
         Assert.Empty(Directory.Exists(_case.ArchiveRoot) ? Directory.GetFileSystemEntries(_case.ArchiveRoot) : []);
         Assert.Empty(Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);

@@ -34,6 +34,8 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         var restore = await DydoAsync("archive", "restore", id);
 
         restore.AssertExitCode(2);
+        if (existing == "branch")
+            Assert.Contains("--branch <new-name>", restore.Stdout + restore.Stderr);
         Assert.Equal(before, Targets());
         if (files != null)
             Assert.Equal(files, Files(tree));
@@ -71,11 +73,13 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         Assert.Equal([id], ArchiveIds());
     }
 
-    [SkippableFact]
-    [Trait("Job", "trap: DYD-1133, the old ChangedRestoreInputs rows (a changed repository exclude refuses the restore before any ref, and is not rewritten)")]
-    public async Task ChangedRepositoryExclude_RefusesTheRestore_BeforeAnyRef()
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Job", "trap: DYD-1133 and DYD-4454 a restore refused after ignore rules changed must preserve the rules and refs and say where to find the work")]
+    public async Task ChangedIgnoreRules_RefuseTheRestore_BeforeAnyRef(bool global)
     {
-        var exclude = Path.Combine(TestDir, ".git", "info", "exclude");
+        var exclude = global ? Path.Combine(Host.Home, ".config", "git", "ignore") : Path.Combine(TestDir, ".git", "info", "exclude");
         Directory.CreateDirectory(Path.GetDirectoryName(exclude)!);
         File.WriteAllText(exclude, "local-only.log\n");
         var tree = Worktree("topic");
@@ -84,12 +88,19 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
         File.WriteAllText(exclude, "something-else.log\n");
         var before = Targets();
 
-        var restore = await DydoAsync("archive", "restore", ArchiveIds().Single());
+        var id = ArchiveIds().Single();
+        var restore = await DydoAsync("archive", "restore", id);
 
         restore.AssertExitCode(2);
+        Assert.Contains(global ? "global Git ignore" : "info/exclude", restore.Stdout + restore.Stderr);
+        Assert.Contains(Path.Combine(ArchiveRoot, id, "files"), restore.Stdout + restore.Stderr);
         Assert.Equal(before, Targets());
         Assert.Equal("something-else.log\n", File.ReadAllText(exclude));
         Assert.False(Directory.Exists(tree), "the refused restore rebuilt the worktree");
+
+        File.WriteAllText(exclude, "local-only.log\n");
+        (await DydoAsync("archive", "restore", id)).AssertSuccess();
+        Assert.Equal("ignored by the repository's exclude\n", File.ReadAllText(Path.Combine(tree, "local-only.log")));
     }
 
     [SkippableFact]
@@ -106,7 +117,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
-    [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (a worktree at its saved HEAD, detached unless --branch attaches it)")]
+    [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (an originally detached worktree stays detached unless --branch attaches it)")]
     [InlineData(null)]
     [InlineData("attached")]
     public async Task DetachedWorktree_StaysDetached_UnlessBranchAttachesIt(string? branch)

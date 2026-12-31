@@ -125,6 +125,8 @@ public sealed class CleanContentsTests : IDisposable
         {
             Assert.Contains("NOT KEPT   keep/", warning);
             Assert.Contains("copy it out first", warning);
+            Assert.Contains("30 days", warning);
+            Assert.Contains("delete the branch on the remote", warning);
             Assert.DoesNotContain("dydo archive worktree", warning);
             Assert.DoesNotContain("bin/", warning);
         });

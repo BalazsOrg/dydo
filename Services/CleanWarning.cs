@@ -2,6 +2,8 @@ namespace DynaDocs.Services;
 
 internal sealed class CleanWarning(TextWriter warnings)
 {
+    public const string WorktreeCaution = "The separate 'archive worktree' command keeps its archive for 30 days and can delete the branch on the remote too.";
+
     public void Print(WorktreeWork work, string? entry, bool dryRun)
     {
         var (path, plan) = (WorktreeEntry.OneLine(work.Tree.Path), work.Plan);
@@ -18,7 +20,7 @@ internal sealed class CleanWarning(TextWriter warnings)
         if (plan.SkippedBuildOutput > 0)
             warnings.WriteLine($"  {UnderAgents(plan)}");
         if (plan.LeftOut.Count > 0)
-            warnings.WriteLine("  To keep any of these, copy it out first.");
+            warnings.WriteLine($"  To keep any of these, copy it out first. {WorktreeCaution}");
         if (entry == null)
             return;
         warnings.WriteLine($"  Archive: {entry}");

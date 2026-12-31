@@ -25,6 +25,7 @@ dydo archive restore <id> [--branch <new-name>] [--path <new-path>] [--remote]
 
 `branch` and `worktree` keep everything for 30 days and delete the branch too, locally and on the remote. `clean` removes
 worktrees in bulk, keeps their uncommitted work for 90 days, keeps unmerged branches and never changes a remote.
+Even `clean --dry-run` can contact `origin` to ask which branch is its default.
 It names ignored files and folders it leaves out of clones and submodules. An unpushed annotated tag or local Git LFS
 objects that would go with one of those repositories keep the worktree. When `clean` keeps the worktree's branch,
 it leaves commits named in that branch's reflog to Git. To keep an earlier version of an amended commit, give it a branch
@@ -34,7 +35,7 @@ The rest of this section is about `branch` and `worktree`.
 The selected upstream chooses only the remote. Only the local branch's **same-name** remote ref is
 targeted; a differently named integration upstream is reported as kept. With no upstream, select
 origin, the sole remote, or require `--remote` when ambiguous. Local repositories need no remote.
-With a remote, **`branch` and `worktree` require github.com**, even for a branch you have never pushed.
+With a remote, **`branch` and `worktree` require github.com** for an attached branch, even one you have never pushed.
 A local path, GitLab, Gitea, Bitbucket or a GitHub Enterprise Server on another host will be refused.
 You can still use `dydo archive clean` for worktrees. It leaves unmerged branches for you to handle.
 The remote's live default, `feature/*` branches and open PR heads/bases are protected. The accepted
@@ -77,6 +78,10 @@ Saved Git file-mode, case, symlink and line-ending settings are installed in the
 repository and, where enabled, the restored worktree's `config.worktree`. Verification uses Git
 status without configuration overrides. Restore never changes shared or global Git settings; if
 worktree configuration is disabled and inherited settings differ, restore refuses and names the setting that changed.
+Restoring a `worktree` entry also requires the same shared Git `info/exclude` and `info/attributes` files.
+Compare the file named in the refusal with its saved copy under `<entry>/git-inputs/`. A file absent at archive
+time has no copy. A change to your global Git ignore rules can also change the reconstructed status.
+Save your current rules before putting the old ones back to retry. You can copy individual files from `<entry>/files/`.
 
 Deletion uses an expected-OID remote lease, then removes the worktree, then deletes its local branch
 with compare-and-swap. Final snapshot/ref/activity rechecks detect concurrent changes. Busy probes
@@ -117,8 +122,10 @@ T3 does this only while its own cleanup is on: T3 **Settings → Worktrees → C
 branch and a worktree with uncommitted changes, and deletes ignored files without a copy. It never removes a folder that no T3 thread uses.
 
 Restore is local by default and never overwrites a branch, path or conflicting recovery ref.
-The primary branch uses the original local tip (or remote-only tip); a worktree uses its saved HEAD
-and stays detached unless `--branch` attaches it. Every captured tip is restored under
+The primary branch uses the original local tip (or remote-only tip). A worktree comes back at its saved HEAD,
+on its saved branch if it had one. An originally detached worktree stays detached unless `--branch` attaches it.
+If the branch of a `worktree` entry already exists, use `--branch <new-name>` even when its tip is unchanged.
+Every captured tip is restored under
 `refs/dydo-restored/<archive-id>/<tip-id>` and is listed with its bundle/ref mapping. Identical
 existing recovery refs are accepted. `--branch` renames only the primary branch. Explicit `--remote`
 republishes the original same-name remote tip, even when it diverged from the local tip, using a
@@ -127,14 +134,18 @@ A refused restore leaves nothing behind: whatever it had created, a branch, reco
 A worktree that somebody locked or replaced meanwhile stays, with its branch, and so does one that holds a file the restore did not write, or a branch another worktree has checked out by then; the output names each.
 Do not let anything else write into the worktree while it is being restored: if the restore is then refused, what was written can go with it.
 
-Retention is 30 calendar days for `branch` and `worktree` entries, with explicit UTC creation/expiry timestamps, and 90 days for
-uncommitted-work entries. There is one cleanup: every actual `archive branch`, `archive worktree` or `archive clean` run removes
-complete entries strictly past expiry, and nothing else. Uncommitted-work entries together hold at most `clean.archiveSizeCapMb` of `dydo.json` (default 1024):
+Retention is 30 calendar days for `branch` and `worktree` entries, with explicit UTC creation and expiry timestamps.
+Cleanup removes complete entries of those kinds strictly past expiry and retains unreadable or incomplete ones with diagnostics.
+For uncommitted work, cleanup uses the UTC timestamp in the folder name, including in the former `clean-archive` folder.
+**After 90 days even a damaged dated entry can be deleted.** Copy out anything you can recover before running cleanup.
+Separate `.incomplete-*` folders stay.
+
+Uncommitted-work entries together hold at most `clean.archiveSizeCapMb` of `dydo.json` (default 1024):
 work that would pass it is not taken, and its worktree stays. The cleanup runs last: a `branch` or `worktree` run that
 refuses has cleaned nothing, and a `clean` run cleans whatever became of its worktrees.
 List, restore, help, dry-run, a refused `branch` or `worktree` run, a run that meets only T3 worktrees and inactivity never purge. `branch` and `worktree` entries have no size cap, and no background job exists.
 One run holds the archive at a time; a second one changes nothing, says so and exits 2.
-Malformed/incomplete entries are retained with diagnostics. Linked containers, corrupt/empty
+For `branch` and `worktree` entries, linked containers, corrupt/empty
 payloads and traversal paths fail closed. Space requirements and defaults are documented in
 [configuration](./configuration.md#fields).
 
@@ -150,8 +161,9 @@ Archive and delete the named local branch and its selected same-name remote ref.
 
 ### dydo archive worktree
 
-Archive every file and index version before removing one registered linked worktree and its branch.
-Requires Linux or Windows and either no remote or a selected remote on github.com.
+Archive every file and index version before removing one registered linked worktree. The archive lasts 30 days.
+For an attached branch this also deletes the local branch and its same-name remote branch, even without `--remote`.
+Requires Linux or Windows. With an attached branch, the selected remote, if any, must be on github.com.
 The path must be the registered one. A path that differs from it only in letter case counts when the file system says both are one
 directory; otherwise the run refuses and names both.
 

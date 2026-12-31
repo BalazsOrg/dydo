@@ -11,9 +11,10 @@ type: reference
 
 ### dydo archive clean
 
-Remove linked worktrees and archive only the work Git does not already hold. To keep every file and delete the branch too,
-see [dydo archive worktree](./dydo-commands-worktrees.md#dydo-archive-worktree). That command requires Linux or Windows and
-either no remote or a selected remote on github.com. A local path counts as a remote.
+Remove linked worktrees and archive only the work Git does not already hold. To keep extra files, copy them out first.
+The separate [dydo archive worktree](./dydo-commands-worktrees.md#dydo-archive-worktree) command keeps an archive for 30 days
+and can delete both the local and same-name remote branch. It requires Linux or Windows. For an attached branch, the selected
+remote, if any, must be on github.com. A local path counts as a remote.
 
 ```bash
 dydo archive clean --dry-run <worktree>...   # what would happen; changes nothing
@@ -21,7 +22,8 @@ dydo archive clean <worktree>...             # remove the named worktrees, by pa
 dydo archive clean --all                     # every linked worktree it may remove
 ```
 
-Run it from outside the worktrees, with `--dry-run` first. Naming none, or naming some with
+Run it from outside the worktrees, with `--dry-run` first. Even a dry run can ask `origin` which branch is its default.
+Naming none, or naming some with
 `--all`, is a usage error with exit `2`. `--all` also reaches other
 sessions' worktrees, so first confirm no session is live. Each worktree
 gets one line: removed, archived and removed (with the archive entry), skipped (with the reason) or
@@ -44,7 +46,7 @@ failed worktree always keeps its branch, and its line says so.
 - **T3 worktrees:** left to T3, with an answer that says so in place of the line above; `--all` gives only their number. See
   [dydo archive](./dydo-commands-worktrees.md#dydo-archive).
 - **Submodules and clones:** the archive reads only the worktree itself, so a Git repository inside keeps the worktree when it holds
-  work its remotes lack, and the reason names it. That goes for submodules, untracked and ignored clones, in build output too, a repository
+  work its remotes lack, and the reason names it. That goes for submodules, untracked and ignored clones, even in build output or in place of a tracked file, a repository
   begun in a tracked folder, and every one of these inside another. Work is a staged, unstaged, hidden or
   untracked change, or a commit that a HEAD or any ref names, except `refs/remotes/` and `refs/prefetch/`, which only copy what a remote held.
   It is also a commit in a submodule that is not checked out now: Git keeps those in its own record of the worktree.
@@ -52,13 +54,17 @@ failed worktree always keeps its branch, and its line says so.
   So is a linked worktree that such a repository has outside this one, which would lose its repository. A locked worktree of another repository keeps the worktree too.
   Files in the folder of a submodule that is not set up keep the worktree too, and so does anything named `.git` that is no repository; Git lists none of what is in them.
   The same goes for a repository inside that is set to read its files from another place (`core.worktree`, `core.bare`, `commondir`).
-  If Git lists a path that isn't valid UTF-8, or a folder cannot be opened to check it, cleanup fails for that worktree and leaves it in place.
+  Cleanup leaves the worktree in place if a folder cannot be opened or a path it needs to check isn't valid UTF-8.
+  An ordinary, unchanged tracked file can keep its old name. A folder, a change, a filter or a hidden edit can require
+  you to give the path a UTF-8 name first.
 - **Annotated tags and Git LFS:** a pushed commit alone does not save the message on a tag or the contents of a Git LFS file.
   A real run keeps the worktree if no outside remote advertises the annotated tag object itself. A dry run checks commits against
   remote-tracking refs and can say `would remove` where a real run will stop for a tag.
   Both runs keep the worktree when removing a clone or submodule would delete local Git LFS objects, even if you have uploaded them.
   dydo cannot verify the upload. It checks the default store and `lfs.storage` without requiring Git LFS.
-  If the only copy is the checked-out file, the worktree stays too.
+  If the only copy is the checked-out file, the worktree stays too. Save it first. To keep the objects, move the LFS
+  `objects` folder into a new directory outside the worktree and its Git record. In the clone or submodule, set
+  `git config lfs.storage <absolute-path-to-that-directory>`. The store must hold the object for each checked-out file.
 - **Asking the remotes:** a real run asks the remotes of each repository inside what their branches and tags reach, which takes a connection to them;
   one that does not answer [in time](./dydo-commands-worktrees.md#dydo-archive) keeps the worktree. A remote that is itself inside the worktree does not count. The repository's own refs stay as they are. A dry run goes by the remote-tracking refs.
 - **What is archived:** the working and the staged version of every tracked file that differs from HEAD, byte for byte, edits
@@ -86,7 +92,7 @@ failed worktree always keeps its branch, and its line says so.
 - **Room:** the entries together may hold `clean.archiveSizeCapMb` (default 1024). A worktree whose work would pass that stays, and its line says how much it takes, what is large and how to go on; the rest of
   the run goes on. So does one whose work is larger than what the disk has free. No entry is ever removed to make room: it goes only when its 90 days are over. A worktree that has nothing but commits to archive always fits.
 - **The warning:** a `WARNING:` on stderr, in a dry run too, lists the work to archive and the items marked `NOT KEPT` above.
-  When there is an archive, it gives the path and the restore command.
+  A dry run shows the proposed archive path and restore command. A real run prints them only after the copy succeeds.
 - **The entry:** `<git common dir>/dydo/safe-delete-archive/.uncommitted/<UTC timestamp>-<branch>/` with
   `tracked.patch` and `staged.patch` (HEAD to the working and to the staged version), `working/` (the changed tracked files as they were), `untracked/`,
   `evidence/`, `ignored/` and `manifest.json`

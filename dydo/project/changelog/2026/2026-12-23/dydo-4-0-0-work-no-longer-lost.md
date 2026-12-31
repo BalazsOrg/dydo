@@ -48,7 +48,8 @@ you, the entry says where to look. [What 4.0.0 can still lose](#what-400-can-sti
   `git rebase --autostash` or `git am` holds in a submodule or clone inside the worktree. `dydo archive clean` compares the
   bytes, archives what Git would not write again, and keeps the worktree where such work sits in a repository inside it.
 - **`dydo clean` and repositories inside a worktree.** A clone below a folder whose name wasn't valid UTF-8 could go
-  with all its unpushed work. Cleanup now stops when it cannot read the name. A pushed commit in a clone or submodule
+  with all its unpushed work. Cleanup now stops when it cannot read the folder name. It also checks a clone that has
+  taken the place of a tracked file, whether Git ignores it or not. A pushed commit in a clone or submodule
   could also cost you an unpushed tag message or a Git LFS file that was never uploaded. A real run now checks for the
   tag object on the remote. Local Git LFS objects that would be deleted keep the worktree even after an upload,
   since dydo cannot verify it.
@@ -72,8 +73,8 @@ If you need it, find it with `git reflog show <branch>` and give it a branch or 
 or `dydo archive restore` runs, the last writes can still go with the worktree, including when a restore is refused.
 
 **Run `dydo archive clean --dry-run <worktree>` first** and copy out what you need. `dydo archive worktree <path>` keeps every
-file, but it refuses a worktree with a submodule or clone set up inside. It requires Linux or Windows and either no remote
-or a selected remote on github.com.
+file, but it refuses a worktree with a submodule or clone set up inside. It keeps the archive for 30 days and can delete
+the branch on the remote too. It requires Linux or Windows and, for an attached branch, either no remote or a selected remote on github.com.
 
 ## Related
 

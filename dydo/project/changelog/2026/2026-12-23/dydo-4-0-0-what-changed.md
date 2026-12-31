@@ -54,8 +54,9 @@ What is different once you run 4.0.0. The steps to get there are in the
   - Those two refuse a remote that isn't on github.com. There, `archive clean` still removes worktrees and
     the branches that are merged. Any other branch you delete yourself, because the guard stops agents
     from doing it.
-  - **It never waits long and asks nothing.** A question to a remote ends after 30 seconds, a fetch after 10 minutes. What it
-    could not check stays, with the reason. Over SSH it can't ask for a passphrase, so load the key into an ssh agent.
+  - A question to a remote ends after 30 seconds, a fetch after 10 minutes. What dydo could not check stays, with the reason.
+    **A push to delete or restore a remote branch has no time limit.** A credential helper can still prompt you.
+    Load a passphrase-protected SSH key into an agent before starting an unattended run.
   - `archive clean` says before it starts when the disk has no room for its copy, also in a dry run.
   - In a shallow clone it now recognises squash-merged branches. This needs Git 2.40.
   - Those two also need free space: 10% of the disk, and at least 5 GiB, has to stay free. Change that
