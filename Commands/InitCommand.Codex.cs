@@ -21,7 +21,7 @@ public static partial class InitCommand
         return null;
     }
 
-    private static void WriteCodexRules(string projectRoot)
+    private static void WriteCodexRules(string projectRoot, Action<string>? beforeWrite)
     {
         const string relativePath = ".codex/rules/dydo.rules";
         var path = Path.Combine(projectRoot, relativePath);
@@ -33,6 +33,7 @@ public static partial class InitCommand
 
         if (!string.IsNullOrWhiteSpace(text) && !ReleasedRulesHashes.Contains(Sha256(text)))
             ConsoleOutput.WriteWarning($"  ! {relativePath} held rules dydo did not write. dydo rewrites that file, so they are kept in .codex/rules/{KeepCopy(path)}. Move them to another .rules file there.");
+        beforeWrite?.Invoke(path);
         File.WriteAllText(path, existing.Contains("\r\n", StringComparison.Ordinal) ? CodexRules.ReplaceLineEndings("\r\n") : CodexRules);
     }
 

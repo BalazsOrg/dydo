@@ -29,6 +29,34 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [InlineData(".gitignore", "# My new rule\r\nprivate/\r\n")]
+    [InlineData(".claude/settings.local.json", "{ \"mine\": true }")]
+    [InlineData(".claude/settings.json", "{ \"mine\": true }")]
+    [InlineData(".codex/config.toml", "model = 'my-model'\r\n")]
+    [InlineData(".codex/hooks.json", "{ \"mine\": true }")]
+    [InlineData(".codex/rules/dydo.rules", "# My latest rules\r\n")]
+    [Trait("Job", "trap: DYD-5483: a completed edit to a host file or .gitignore was overwritten by a pending join")]
+    public void ConcurrentSettingsEdit_LeavesTheOtherWritersFile(string file, string edit)
+    {
+        WriteText("dydo.json", """{"integrations":{"claude":true,"codex":true}}""");
+        if (file.EndsWith(".json", StringComparison.Ordinal))
+            WriteText(file, "{}");
+        void OtherWriter(string path)
+        {
+            if (Path.GetRelativePath(TestDir, path).Replace('\\', '/') == file)
+                WriteText(file, edit);
+        }
+
+        var result = ConsoleCapture.All(() => InitCommand.ExecuteJoin("all", beforeWrite: OtherWriter));
+
+        Assert.Equal(edit, ReadFile(file));
+        Assert.Equal(2, result.exitCode);
+        Assert.Contains(Path.GetFileName(file), result.stderr);
+        Assert.Contains("changed", result.stderr);
+        Assert.Contains("again", result.stderr);
+    }
+
+    [Theory]
     [InlineData("claude", ".claude/settings.json", "claude")]
     [InlineData("codex", ".codex/hooks.json", "codex")]
     [InlineData("all", ".codex/config.toml", "codex")]

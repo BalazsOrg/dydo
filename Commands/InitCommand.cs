@@ -129,7 +129,7 @@ public static partial class InitCommand
             Console.WriteLine($"  {completionResult}");
     }
 
-    internal static int ExecuteJoin(string integration, Action? beforeConfigCommit = null)
+    internal static int ExecuteJoin(string integration, Action? beforeConfigCommit = null, Action<string>? beforeWrite = null)
     {
         if (!IsValidIntegration(integration))
             return IntegrationError(integration);
@@ -161,7 +161,7 @@ public static partial class InitCommand
             if (integrations.Contains("claude"))
                 ReconcileClaudeEntryFiles(projectRoot);
 
-            UpdateGitignore(projectRoot, docsRoot, integrations);
+            UpdateGitignore(projectRoot, docsRoot, integrations, beforeWrite);
 
             var pendingConfig = config != null && integrations.Any(name => !config.Integrations.GetValueOrDefault(name))
                 ? config
@@ -186,7 +186,7 @@ public static partial class InitCommand
                 configService.SaveConfig(pendingConfig, configPath);
             }
 
-            WriteHostSettings(hostSettings, projectRoot, integrations);
+            WriteHostSettings(hostSettings, projectRoot, integrations, beforeWrite);
 
             return ExitCodes.Success;
         }
@@ -236,12 +236,14 @@ public static partial class InitCommand
         return edits;
     }
 
-    private static void WriteHostSettings(List<Func<HostSetting?>> edits, string projectRoot, string[] integrations)
+    private static void WriteHostSettings(List<Func<HostSetting?>> edits, string projectRoot, string[] integrations,
+        Action<string>? beforeWrite = null)
     {
         foreach (var edit in edits)
         {
             if (edit() is not { } setting)
                 continue;
+            beforeWrite?.Invoke(setting.Path);
             WriteHostSetting(setting, projectRoot);
             if (setting.Notice != null)
                 Console.WriteLine(setting.Notice);
@@ -250,7 +252,7 @@ public static partial class InitCommand
             Console.WriteLine("  ✓ Claude Code hooks configured");
         if (integrations.Contains("codex"))
         {
-            WriteCodexRules(projectRoot);
+            WriteCodexRules(projectRoot, beforeWrite);
             Console.WriteLine("  ✓ Codex hooks configured");
         }
         foreach (var warning in ValidationService.IgnoredHooks(projectRoot, integrations))
@@ -296,7 +298,8 @@ public static partial class InitCommand
     private const string ClaudeSkillsEntry = "/.claude/skills/";
     private const string CodexSkillsEntry = "/.agents/skills/";
 
-    private static void UpdateGitignore(string projectRoot, string dydoRoot, string[] integrations)
+    private static void UpdateGitignore(string projectRoot, string dydoRoot, string[] integrations,
+        Action<string>? beforeWrite = null)
     {
         var gitignorePath = Path.Combine(projectRoot, ".gitignore");
         var root = PathUtils.CollapseRelativeSegments(dydoRoot);
@@ -331,6 +334,7 @@ public static partial class InitCommand
 
         if (content == stored)
             return;
+        beforeWrite?.Invoke(gitignorePath);
         // QUIRK(Git): it reads an ignore file as UTF-8, whatever its byte order mark says.
         if (original is { Exact: true, Encoding: not UTF8Encoding })
             File.WriteAllText(gitignorePath, content.TrimStart('\uFEFF'));
