@@ -20,8 +20,8 @@ independently.
 
 A **Question Ticket** (Linear Type `Question`, body under `## Question`) is an open question that
 blocks planning or implementation and is too big or too uncertain to settle inline. The rule is *fog →
-discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Decision index, the
-Project spec, any applicable feature spec, the ticket's own links, the glossaries (the root, then
+discovery → Question Ticket*: an agent in fog first runs a bounded discovery - the Project spec,
+any applicable feature spec, the Decision index, the ticket's own links, the glossaries (the root, then
 the area glossaries the work touches), the code - and only when that comes up empty does
 the question become a ticket that records what was searched and blocks every named plan or
 implementation ticket awaiting its answer. A captain opens the Question under its ticket.
@@ -69,8 +69,7 @@ scenario changes only through a fresh author's fix. Every commit SHA handed on i
 ## Reviewed, then merged
 
 The [Work Model](./work-model.md#review-and-inquisition) holds review, merges, the inquisition and
-the landing; the review block's one-line form is locked in the
-[Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence).
+the landing. The [glossary](../reference/dydo-glossary.md#execution-and-proof) defines the review block.
 In short:
 
 - A fresh reviewer judges the wired parent once, before it merges, and the verdict goes on its
@@ -90,16 +89,11 @@ In short:
 ## Raising a hand
 
 The ladder runs sub-captain → its officer → commissioning officers → user. A top-level captain
-reaches the coordinator (H12). See Ask in `/ticket-captain` for the one-line exception. Agents
-settle operational conflicts themselves by precedence. The user's live instruction comes first,
-followed by the Decision Record. Next, consult the Project spec and any applicable feature spec
-together. Then come the ticket contract, the principles skills and existing code, in that order.
-The contract keeps a frozen quote from each applicable spec section and links to that section.
-If the specs disagree or the contract conflicts with a governing spec, hold the affected work and
-return the conflict to the captain or map holder for
-[reconciliation](../guides/troubleshooting.md#reviewed-intent-failures). The user
-is reached only for a conflict with a Decision Record - is it truth, or is it obsolete? - for live
-external state agents cannot coordinate, or for authority the contract cannot supply.
+reaches the coordinator (H12). See Ask in `/ticket-captain` for the one-line exception.
+Settle operational conflicts by the [order of authority](../reference/feature-spec-convention.md#changes-and-evidence).
+Return conflicting specs or contracts for [reconciliation](../guides/troubleshooting.md#reviewed-intent-failures).
+Reach the user only for a Decision Record conflict the sources leave open, live external state
+agents cannot coordinate, or authority the contract cannot supply.
 
 A sub-captain raises its hand by returning to its officer; a comment on the ticket and, when
 the work is blocked, a Question Ticket wired as a blocker are the captain's rungs. The writer captain's

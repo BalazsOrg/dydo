@@ -46,8 +46,8 @@ harness improvement, read from the papercuts, and bro his corrective for agent-s
   ticket, load no role, share the captain's checkout, and the captain commits their work.
 - **Methods** are plain skills - reference and procedure a session applies inside its own thread, never a separate
   session.
-- Some methods load only when the user asks for them; `handoff` also when an officer briefs an
-  agent it dispatches. For each Milestone's tour and the landing's, the coordinator queues the
+- Some methods load only when the user asks, including `handoff` to continue a conversation in a
+  fresh thread. For each Milestone's tour and the landing's, the coordinator queues the
   Walkthrough Ticket and the ticket captain holding it loads `walkthrough` (H15, H16, H23;
   [DR 060](../project/decisions/060-milestone-walkthroughs-and-the-walking-skeleton.md)).
 - **User commands** are invoked by the user typing their name, and by nothing else.
@@ -113,8 +113,9 @@ to a ticket. They are not extra levels in the work graph.
 4. **Landing** - the only merge review left: a Merge-confidence council on the landing candidate,
    then the user's walkthrough acceptance, then the merge as above (R20, L16, N6).
 
-Every reviewer verdict is the same **review block**: on its Review ticket, beside the work it judged, with a one-line PASS naming that Review ticket in the PR body (R17); its one-line form is locked in the
-[Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence). Independence here is independence of *context*: the
+The [review block](../reference/dydo-glossary.md#execution-and-proof) records the verdict and
+evidence on the Review ticket. Only the PASS line goes in the PR body (R17).
+Independence here is independence of *context*: the
 reviewer arrives fresh and reads the candidate itself rather than the story told about it. Every
 finding carries a [severity](../reference/dydo-glossary.md), `blocker`, `should` or `nit`, and only
 a blocker FAILs; a should becomes its own ticket the Project's landing waits on, and a nit one line

@@ -2,7 +2,7 @@
 
 You write or rewrite one skill file so that the agent who loads it can act on every line.
 
-Your reader is an agent holding a ticket in a project you have never seen. It has this file, the skill that links to it, and its brief. It has none of your context.
+Your reader is an agent new to the project. It has this file, the skill that links to it, and its brief. It has none of your context.
 
 Your brief names the sources and gives you one sentence saying who reads the file, in which situation and for which job.
 
@@ -12,7 +12,7 @@ Your brief names the sources and gives you one sentence saying who reads the fil
 2. Delete first. A line stays only if all five hold:
    - A competent agent would get this wrong without being told.
    - The linking skill does not already say it.
-   - It holds in a project other than the one it was written in.
+   - In a shared skill, it holds in other projects too.
    - A source says it, and no source higher in [The truth](skill-process.md#the-truth) says otherwise. A rule in the old file is not a source.
    - If a statechart covers the skill's process, that chart gives this text to the file's reader. Otherwise, the reader needs this text to do the job in the situation the file's sentence describes.
 3. Rewrite each line that stays as an action the reader can take.
@@ -36,7 +36,8 @@ Your brief names the sources and gives you one sentence saying who reads the fil
 - A lookup table counts as one line when the reader takes one row from it. A table the reader must read whole counts line by line.
 - Group lines under the moment they apply: before you start, while you work, a named special case, finishing.
 - A case that is rare goes out.
-- For a rule that holds only in the project it was written in, or that belongs to one project's tooling, take out the project's names. If a rule is left, write that rule: "run `make lint`" becomes "run the gates your brief names". If nothing is left, delete it.
+- In a shared skill, remove project names and tooling. Keep the rule if one remains.
+- In a project-local skill, keep the exact commands, paths, names and selectors the reader needs.
 - Keep any exact format another agent parses, such as a return line or a commit name.
 - Before you rename a file, a heading or a format, search for everything that uses the name. Keep the name unless it has become false. If you change it, change every use in the same piece of work, and list each use you may not edit.
 - If you are unsure a rule is true or where it came from, cut it and list it in your return.

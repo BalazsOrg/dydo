@@ -63,7 +63,7 @@ public static class HelpCommand
         Console.WriteLine("  test dashboard [args]  Run dytest dashboard [args]");
         Console.WriteLine("  statechart             Check a TLA+ model or save its prerequisite installation plan");
         Console.WriteLine("  statechart resume      Install locked prerequisites and continue a saved request");
-        Console.WriteLine("  statechart doctor      Inspect installed statechart assets and local prerequisites offline");
+        Console.WriteLine("  statechart doctor      " + StatechartCommand.DoctorHelp);
         Console.WriteLine("  statechart install-skill Install matching statechart skill into an explicit project");
         Console.WriteLine();
         Console.WriteLine("Utility:");

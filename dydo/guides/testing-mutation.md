@@ -9,8 +9,8 @@ explains:
 
 # Mutation Testing
 
-A mutation campaign changes dydo's code on purpose, one small fault at a time, and sees whether a test fails. A fault no
-test notices is a survivor: a gap in the tests. DYTEST runs Stryker.NET for it, on Linux, for the source files
+A mutation campaign changes dydo's code one small edit at a time and sees whether a test fails. A change that
+survives is a hypothesis for review. DYTEST runs Stryker.NET on Linux for the source files
 `dytest.profile.json` lists. Nothing starts a campaign by itself, and no gate asks for one.
 
 ## Only behind the shield
@@ -56,10 +56,12 @@ in `DynaDocs.csproj`, also changes `DynaDocs.Tests/packages.lock.json`; commit i
 
 | It ends with | It means |
 | --- | --- |
-| `complete (exit 1)`, and the feature's line names a `survivor` | A test is missing. DYTEST counts the survivors and does not name them ([DYD-4303](https://linear.app/bodnar-balazs/issue/DYD-4303)). |
+| `complete (exit 1)`, and the feature's line names a `survivor` | Check whether the mutant changes observable behaviour before calling it a test gap. DYTEST counts survivors without naming them ([DYD-4303](https://linear.app/bodnar-balazs/issue/DYD-4303)). |
 | `complete (exit 1)`, `killed` and no `survivor` | The tests notice every fault on the changed lines. It is no exit 0, because DYTEST leaves one fault open that Stryker skips itself: removing the whole method ([DYD-4302](https://linear.app/bodnar-balazs/issue/DYD-4302)). |
 | `cancelled (exit 3)` | It was stopped. It says nothing about the tests. |
 | `unavailable (exit 2)` | The shield, the tool or its cache is missing. The line below says which. |
+
+An equivalent mutant needs its own [approval and reason](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md#amendment-2026-12-26---mutation-testing-is-a-tool).
 
 Only faults on changed lines count, and only the tests of the file's feature run. They have to call the code in the test
 process: a test that starts the built `dydo` runs the code without the fault.

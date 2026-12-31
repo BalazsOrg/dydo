@@ -173,12 +173,14 @@ dydo usage --json    # one JSON object instead of text
 Each provider gets one line, the one to use first at the top, with its accounts under it. An account
 is named by its provider and a number, never by its name or e-mail address, and times are UTC.
 
+Read the first matching row for each account.
+
 | State | `--json` | Meaning |
 |---|---|---|
-| `room now` | `room` | Every reported window has at least 20% left |
-| `low` | `low` | A window has less than 20% left |
-| `unknown` | `unknown` | The quota could not be read; the line says why |
 | `no room, …` | `out` | A window is spent, the provider says its limit is reached, or the proxy is cooling the account down |
+| `unknown` | `unknown` | The weekly percentage is missing, even if the five-hour window has quota left |
+| `low` | `low` | A window has less than 20% left |
+| `room now` | `room` | The weekly window and every other reported window have at least 20% left |
 
 - A provider's state is its best account's. Within a state, the soonest weekly reset comes first,
   then the most quota left.

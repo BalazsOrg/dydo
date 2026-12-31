@@ -33,9 +33,9 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 ## Fog and Question Tickets
 
 - **Fog** - the unknown unknowns: relevant uncertainty not yet sharp enough to state as a question.
-  The rule is *fog → discovery → Question Ticket*. Search the Decision Records, the feature specs, the
-  ticket's own links, the glossaries (the root, then the area glossaries the work touches), and the
-  code first; file only what that leaves open.
+  The rule is *fog → discovery → Question Ticket*. Search the Project spec, any applicable feature
+  spec, the Decision index, the ticket's own links, the root glossary, the relevant area glossaries
+  and the code. File only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
   **answer** on the ticket. A captain opens it under its ticket. A coordinator's own Question goes
   under the outcome it serves. For a level-0 asker, the officer opens it under the asker's ticket.
@@ -62,7 +62,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Axiom** - a truth or value the law builds on; not questioned or second-guessed; it changes only if the world it assumes changes.
 - **Principle** - a value judgement that follows from an axiom or a broader principle, and can lose to another value in a given case.
 - **Case law** - the DRs and case studies that show how the law was applied.
-- **Case study** - a curated git record of a Question, grilling decision or idea that shaped the law. Often, but not always, a post-mortem. It is an origin story that links its source.
+- **Case study** - an optional git record of a Question, grilling decision or idea that shaped the law.
+  It links its source and becomes precedent only with the project owner's approval.
 - **Decision** - a choice recorded in a Decision Record because it is hard to reverse, surprising
   later, and the result of a real trade-off. Tickets carry questions, Decision Records carry
   decisions, and the two are linked rather than copied.
@@ -98,8 +99,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
   maintain-formal-verification-skill, statechart, author-principles, tech-principles, council. These load only when the user asks: to-project, to-ticket,
-  in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
-  when an officer briefs an agent it dispatches).
+  in-your-own-words, catch-up, teach, handoff (to continue a conversation in a fresh thread)
+  and walkthrough (also at the map holder's Milestone and landing steps).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
   grill-me, grill-with-docs, bro, improve-codebase-architecture, create-verification-skill,
   create-formal-verification-skill, update-dydo, retro, to-spec.
@@ -157,7 +158,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Sighting** - a further place and proof of a finding already in the register; the same bug seen
   twice is one finding with two sightings.
 - **Verification gap** - something a user can do that the project's verification skill cannot;
-  Drive reports it and the root files it as a should for `maintain-verification-skill`.
+  Drive reports it as a should. The root reviewer combines sightings and files one Bug for
+  `maintain-verification-skill`.
 - **Patch lane** - a proven, well-defined blocker or should whose fix the inquisition prepares
   mid-round on its Bug's own branch, reviewed once in the Bug's chain. The Bug stays assigned to
   the root captain until the patch is attached or its absence explained, then becomes pickable.
@@ -174,11 +176,12 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   green receipt on the merge tree.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
   returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
-- **Review block** - the reviewer's whole return, and the only thing that fills a Ticket Captain's
-  review slot, in the one-line `PASS` or `FAIL` form of the
-  [Linear Workspace Standard](./linear-workspace-standard.md#communication-and-evidence). A PASS binds one candidate under one contract; a change to
-  either calls for a fresh review. It lives on its Review ticket, beside the work it judged; a PR body carries only a
-  one-line PASS naming that Review ticket (R17).
+- **Review block** - a top-level comment on the Review ticket. Alongside the PASS or FAIL line,
+  record the full candidate and base SHAs, Scope, checks, each due lens and every seat (model and
+  provider, even for a helper with no findings), and each finding with its severity.
+  See “Give the verdict” in `skills/roles/officers/ticket-captain/resources/verdict.md`.
+  A PASS binds one candidate and contract. A change to either calls for fresh review.
+  The PR body carries only the PASS line naming the Review ticket (R17).
 - **Evidence** - a commit, PR, test result, review verdict, or audit artifact linked to a ticket; it
   is not another work item.
 - **Working-tree standard** - the shared rules for opening a feature branch, claiming a ticket by

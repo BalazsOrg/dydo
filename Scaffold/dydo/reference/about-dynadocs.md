@@ -186,14 +186,14 @@ management, including FutureFeatures.
 ## How Work Runs
 
 1. **Shape intent** - record durable decisions and create the appropriately sized Linear ticket or Project.
-2. **Review the contract** - an atomic ticket may be its own contract; shared multi-ticket behavior
+2. **Write the contract** - an atomic ticket may be its own contract; shared multi-ticket behavior
    has one current feature-spec anchor linked from its tickets.
 3. **Execute tickets** - native agents work in isolated branches/worktrees and attach governing commits,
    tests, reviews, and delivery evidence to the ticket.
-4. **Inquisition, when confirmed** - this optional, user-confirmed audit maps the landed work into
-   small areas, reads each, breaks and drives each where its behaviour changed, files Bugs and
-   delivers its own record to the feature. Rounds repeat from zero until one finds no blocker and no
-   should, then the Project lands.
+4. **Run the inquisition** - only the first round's root Review needs user confirmation.
+   The user moves it from `Backlog` to `Todo`. Each round starts from zero with a fresh feature
+   map. Reviewers read each slice, then test and drive changed behaviour. The root reviewer
+   files Bugs. Landing requires a round that finds no blocker and no should.
 5. **Inspect and land** - the landing candidate, the feature branch with the default branch merged in, gets its
    merge review, then the user walks it in the last Milestone's Walkthrough; each earlier Milestone
    had its own. The landing waits for the user's acceptance. After a PASS on any target,

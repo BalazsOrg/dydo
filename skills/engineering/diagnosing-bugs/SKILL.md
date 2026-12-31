@@ -182,8 +182,8 @@ If a correct seam exists:
    the cause; it is not the test by default.
 2. Watch it fail. If you forced the red by mutating code or a fixture, `diff` against a pristine
    copy to prove the mutation landed before you trust it.
-3. Apply the fix.
-4. Watch it pass.
+3. Apply the fix and watch the test pass.
+4. Undo the fix and watch the test fail again. Restore the fix and watch it pass.
 5. Re-run the Phase 1 feedback loop against the original (un-minimised) scenario.
 
 ## Phase 6: Cleanup

@@ -15,7 +15,8 @@ An old timetable might help a rider plan a transfer or make them miss it.
 2. **Principles** follow from your axioms and tell you which values to weigh.
    Rail values both offline access and up-to-date information.
 3. **Case law** shows why one value won in earlier circumstances. Look for
-   decision records and case studies that weighed the same values.
+   decision records and case studies that weighed the same values. Case studies
+   are optional. Use one as precedent only after the project owner approves it.
 
 Check whether the facts that tipped the earlier decision still hold. Your
 current axioms and principles take priority over past decisions. If they lead

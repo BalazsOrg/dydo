@@ -41,10 +41,8 @@ the gate corrections on record under the [Testing Strategy](./testing-strategy.m
 ## What this repository measures
 
 Fifteen rows are configured: a test, a static and a coverage adapter for each of `dotnet`, `python`,
-`node`, `viewer` and `statechart`. Mutation is unavailable on every stack: on the first three with
-the reason `Pending DYD-103`, and on `viewer` and `statechart` because no TypeScript mutation
-mechanism is adopted. An
-unavailable capability is a failed-closed 2, never a passing gate. Each stack's coverage row
+`node`, `viewer` and `statechart`. The facade exits 2 for an unavailable capability.
+Each stack's coverage row
 declares its suite verdict, so under `--force-run` a declaring stack's test verdict comes from its
 coverage row's single instrumented execution. The `dotnet` stack runs inside
 an isolated Git worktree copy of the working candidate; the other four run in place.
@@ -108,10 +106,10 @@ the tags until it lands. Test selection belongs to DYTEST (DYD-1192).
 The two external-host drivers named in DR 048's Amendment 2026-09-17 were deleted
 in the 4.0.0 purge, so their conditional coverage exemption is retired.
 
-Three gaps are recorded rather than dropped or weakened. The first is mutation: on `dotnet`, `python`
-and `node` it is DYD-103; on `viewer` no TypeScript mutation mechanism is adopted, and no ticket
-currently tracks that gap. The
-JavaScript coverage row carries a second rule that currently reports nothing: a maintained
+The first of three gaps is mutation. The facade has no mutation adapter on any stack.
+For an optional Linux campaign, see [Mutation Testing](./testing-mutation.md).
+
+The JavaScript coverage row carries a rule that currently reports nothing: a maintained
 JavaScript file with no filename extension, which the native analyzer cannot identify, would be an
 `unmeasurable` note naming DYD-105, never a failure, and no maintained JavaScript file here lacks an
 extension.

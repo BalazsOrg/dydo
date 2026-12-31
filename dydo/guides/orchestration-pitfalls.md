@@ -97,21 +97,14 @@ answers arrives at the user.
 **Mechanism:** an agent that meets fog can neither wait for an answer nor invent one. Both failures come
 from skipping the middle: discovery first, then a question that is on the record.
 
-**Rule:** run bounded discovery - the Decision Records, the Project spec, any applicable feature spec,
+**Rule:** run bounded discovery - the Project spec, any applicable feature spec, the Decision Records,
 the ticket's links, the root and area glossaries, the code. If still unanswered, follow Ask in
 `/ticket-captain`. Record what you searched on the Question. Block only work that needs the answer.
 Continue independent work. [Release](../understand/task-lifecycle.md#raising-a-hand) only when all
 remaining work is blocked.
 
-Settle operational conflicts by precedence. The user's live instruction comes first, followed by the Decision Record. Next, consult
-the Project spec and any applicable feature spec together. Then come the ticket contract, the
-principles skills and existing code, in that order. The contract keeps a frozen quote from each
-applicable spec section and links to that section. If the specs disagree or the contract conflicts
-with a governing spec, hold the affected work and return the conflict to the captain or map holder
-for [reconciliation](./troubleshooting.md#reviewed-intent-failures).
-The ladder is sub-captain → its officer → commissioning officers → user, and the user is
-reached for a conflict with a Decision Record, live external state no agent can coordinate, or authority
-the contract cannot supply.
+Before escalating a conflict, follow the [order of authority](../reference/feature-spec-convention.md#changes-and-evidence).
+For a question the sources leave open, see [Raising a hand](../understand/task-lifecycle.md#raising-a-hand).
 
 ## 8. A green result nobody can tie to a diff
 

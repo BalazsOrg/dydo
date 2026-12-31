@@ -7,6 +7,9 @@ explains:
   - Commands/IndexCommand.cs
   - Commands/GraphCommand.cs
   - Commands/StatechartCommand.cs
+  - Services/DecisionCitationCheck.cs
+  - Services/ExplainsCheck.cs
+  - Services/IndexGenerator.cs
   - Services/Statechart/StatechartSkill.cs
   - Services/Statechart/StatechartRequest.cs
   - Services/Statechart/StatechartAssets.cs

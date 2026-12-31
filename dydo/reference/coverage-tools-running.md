@@ -21,7 +21,6 @@ $py = ".static-gates/python/Scripts/python.exe"
 & $py DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- --filter FullyQualifiedName~ParserTests
 & $py DynaDocs.Tests/coverage/code_check.py gate static
 & $py DynaDocs.Tests/coverage/code_check.py report coverage --stack python,node
-& $py DynaDocs.Tests/coverage/code_check.py gate mutation --since BASE --stack dotnet
 & $py DynaDocs.Tests/coverage/code_check.py capabilities
 & $py DynaDocs.Tests/coverage/code_check.py --force-run
 ```
@@ -156,7 +155,7 @@ caller's identity propagates into every adapter.
 | `statechart` | test | `pnpm -C skills/engineering/statechart/scripts run test` | none | - |
 | `statechart` | static | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack statechart --gate static` | `results/adapters/statechart-static.json` | - |
 | `statechart` | coverage | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack statechart --gate coverage` | `results/adapters/statechart-coverage.json` | `collectors.typescript-coverage.facts.suite_exit`; `collectors.typescript-coverage.findings[gate=functional]` |
-| `dotnet`, `python`, `node` | mutation | unavailable, reason `Pending DYD-103` | none | - |
+| `dotnet`, `python`, `node` | mutation | unavailable: the facade has no mutation adapter | none | - |
 | `viewer`, `statechart` | mutation | unavailable: no TypeScript mutation mechanism is adopted | none | - |
 
 The coverage rows' `--gate coverage` is `gate_adapter.py`'s own argument naming the row it collects;
@@ -187,35 +186,32 @@ every exit path, including a failing suite, an exception and an interrupt; at st
 prunes any marked `dydo-test-*` snapshot older than a configurable age.
 
 Every G row therefore has a real mechanism: five test adapters, five static adapters and five
-coverage adapters. Mutation is the only unavailable capability. On `dotnet`, `python` and `node` it
-belongs to DYD-103. Those three stacks' mutation rows are `unavailable` with the reason `Pending
-DYD-103`, so `gate mutation` cannot run. Nothing waits for it: mutation testing is a tool, never a
-gate, and [Mutation Testing](../guides/testing-mutation.md) has the way to run it. The `viewer` and `statechart`
-mutation rows are `unavailable` for a different reason: no TypeScript mutation mechanism is
-adopted, and no ticket currently tracks that gap. Whether a given candidate passes is what its result artifact says; no
-document stands in for a run.
+coverage adapters. `gate mutation --since BASE` reports all five stacks unavailable and exits 2.
+For an optional Linux campaign, follow [Mutation Testing](../guides/testing-mutation.md) to run
+`DynaDocs.Tests/mutation/run.sh BASE` from a clean checkout.
 
 ## DYTEST profile
 
 `dytest.profile.json` at the repository root is dydo's own DYTEST profile (`dytest.profile/v1`),
 read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
-holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and a gate block that
-lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
-tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
-`dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
-only the tests of the features `dydo.test` and `dydo.merge` are owned. The rest of the suite still runs through
-`run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
+holds the feature registry, the `dotnet-xunit` route over `DynaDocs.Tests` and the gate's source
+and producer mappings. The `Feature` attribute in `DynaDocs.Tests/DytestTags/` names a test's owner.
+DYTEST runs owned tests and writes evidence under the git-ignored `.dytest/`. Untagged tests
+still run through `run_tests.py`.
 
-The gate checks every test file changed since the base, whatever feature you name. It refuses one
-whose tests lack a level or a job, and it refuses a ticket id in a tag's text.
+Set `PR_TARGET` to the PR's target ref for `--base`. The gate compares HEAD with the merge base.
+The profile maps `Commands/TestCommand.cs` to `dydo.test`. Without changed maintained source, the gate exits 2
+(`evidence-missing`) before checking tags, even if the feature tests pass. Otherwise it checks
+changed test files across features. Each suite test needs exactly one level and at least one job.
+Ticket IDs in tag text are refused.
 
 On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
-any DYTEST install or version change, run `dytest gate setup-producers`:
+any DYTEST install or version change, run `dytest gate setup-producers --language csharp`.
 
 ```bash
 dotnet build DynaDocs.Tests/DynaDocs.Tests.csproj -c Debug
 dydo test --feature dydo.test
-dydo test gate --base <base> --feature dydo.test
+dydo test gate --base "$PR_TARGET" --feature dydo.test
 ```
 
 ---

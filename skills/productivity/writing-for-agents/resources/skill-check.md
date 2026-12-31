@@ -11,11 +11,11 @@ A line holds only when every answer is yes.
 1. **True.** Does a source say it, with no source higher in [The truth](skill-process.md#the-truth) saying otherwise? Name the place, such as a heading, an arrow, a row or a comment. For a line that names a command, a tool, a file or a heading, open it, or run its help or a dry run: that is its source. Never run a command that writes, sends or merges. A line whose source you cannot name fails.
 2. **Placed.** If a statechart covers the skill's process, does that chart give this text to the file's reader? A line fails if it tells the reader about an arrow they cannot take on that chart. If no chart covers that process, does the reader need the line to do the job in the situation the file's sentence describes?
 3. **Clear.** Read as the reader, with only this file, the skill that links to it and a brief. Do you know exactly what to do? If you must guess, the line fails.
-4. **General.** Does it hold in a project other than this one?
+4. **Scope.** For a shared skill, does it hold in other projects? For a local skill, does it match the project's actual names, commands, paths and selectors?
 5. **Needed.** Would a competent agent get this wrong without the line, and is the linking skill silent on it?
 
 A heading has one check of its own, **Heading**: it holds when the lines under it are what it says.
-Frontmatter, and a comment that the ticket's contract asks for, hold when they are true and general: the reader acts on neither, so **Needed** does not apply.
+Check frontmatter for **True** and **Scope** only. Reject HTML comments in skill prose. Examples inside Markdown code spans or fenced blocks are allowed.
 
 ## Check each file
 

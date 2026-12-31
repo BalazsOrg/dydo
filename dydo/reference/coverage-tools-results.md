@@ -20,7 +20,7 @@ type: reference
 | derived test row | 0, 1, 2 or 130 | a test row whose stack declares `suiteVerdict` under `--force-run`: it launches nothing (`argv: []`) and takes `passed` 0 or `failed` 1 from the coverage report; an unestablished verdict is `invalid` 2, or `interrupted` 130 when the coverage row never ran, each with a `reason` naming the coverage report |
 
 Each row keeps the raw child exit in `childExit` beside its `resultExit`; the operation's aggregate
-is the maximum of the row exits. A configured gate row must create or observably refresh every
+is the maximum of the row exits. Each adapter, including a test adapter, must create or refresh every
 required artifact during its child invocation: the facade compares metadata and content,
 recursively for directory artifacts, and never deletes old evidence to manufacture freshness. That
 comparison proves an observable change inside the child-operation interval, while the isolation

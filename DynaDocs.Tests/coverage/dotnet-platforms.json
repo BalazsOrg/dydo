@@ -23,7 +23,7 @@
   },
   "native": {
     "Commands/StatechartCommand.cs": {
-      "sha256": "69941580c6fb09afb64cb4b9488aa527b7d8e552250ed03a53f4d05bd1d5af71",
+      "sha256": "dc943b6e41596615f2ff9159cafd47501ba1a550d837ce87ce14def1568ef4b8",
       "windows": [
         "DiagnoseAsync",
         "VersionAsync"
