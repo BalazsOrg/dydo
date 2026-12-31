@@ -193,13 +193,11 @@ public class ConfigService : IConfigService
         ConfigSaveOperations? operations = null)
     {
         operations ??= ConfigSaveOperations.Default;
+        StoredText.RequireUnchanged(path, source);
         var original = StoredText.FromBytes(source);
         var json = JsonText.Render(original?.Text, Patch(original?.Text, config));
         if (json == original?.Text)
-        {
-            StoredText.RequireUnchanged(path, source);
             return;
-        }
         var bytes = JsonText.Encode(original, json);
         var temporaryPath = operations.ChooseTemporaryPath(path);
         FileStream? stream = null;

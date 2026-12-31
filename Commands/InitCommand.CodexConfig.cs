@@ -5,14 +5,16 @@ using System.Text.RegularExpressions;
 using CsToml;
 using CsToml.Error;
 using CsToml.Values;
+using DynaDocs.Serialization;
 
 public static partial class InitCommand
 {
-    private static HostSetting? PrepareCodexSettings(string projectRoot)
+    private static HostSetting PrepareCodexSettings(string projectRoot)
     {
         const string relativePath = ".codex/config.toml";
         var path = Path.Combine(projectRoot, ".codex", "config.toml");
-        var originalBytes = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
+        var source = StoredText.ReadBytes(path);
+        var originalBytes = source ?? [];
         var document = ReadTomlDocument(originalBytes, relativePath);
         var agents = document.RootNode["agents"u8];
         var hasAgentsTable = ValidateAgentsTable(agents, relativePath);
@@ -28,7 +30,7 @@ public static partial class InitCommand
         var (content, notice) = TurnCodexMemoriesOff(document, updated, relativePath);
         if (MissingAgentSettings(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath).RootNode["agents"u8], true).Count > 0)
             throw HostSettingError(relativePath, "a place in [agents] for dydo's keys", "none that is safe");
-        return content == original ? null : new HostSetting(path, Encoding.UTF8.GetBytes(content), notice);
+        return new HostSetting(path, source, content == original ? null : Encoding.UTF8.GetBytes(content), notice);
     }
 
     private static (string Content, string? Notice) TurnCodexMemoriesOff(

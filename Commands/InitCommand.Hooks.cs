@@ -10,16 +10,17 @@ using DynaDocs.Services;
 /// </summary>
 public static partial class InitCommand
 {
-    private static HostSetting? PrepareJsonSettings(string projectRoot, string relativePath, Func<JsonObject, string?> edit)
+    private static HostSetting PrepareJsonSettings(string projectRoot, string relativePath, Func<JsonObject, string?> edit)
     {
         var path = Path.Combine(projectRoot, relativePath);
-        var original = StoredText.Read(path);
+        var source = StoredText.ReadBytes(path);
+        var original = StoredText.FromBytes(source);
         var root = ParseSettings(original, relativePath);
         try
         {
             var notice = edit(root);
             var content = JsonText.Render(original?.Text, root);
-            return content == original?.Text ? null : new HostSetting(path, JsonText.Encode(original, content), notice);
+            return new HostSetting(path, source, content == original?.Text ? null : JsonText.Encode(original, content), notice);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

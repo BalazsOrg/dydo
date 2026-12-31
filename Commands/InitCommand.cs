@@ -69,11 +69,10 @@ public static partial class InitCommand
             foreach (var name in integrations)
                 config.Integrations[name] = true;
 
-            var hostSettings = CheckedHostSettings(projectRoot, integrations);
-            beforeWrite?.Invoke();
+            var files = CheckSetupFiles(projectRoot, integrations, null, beforeWrite);
 
-            ScaffoldProject(config, projectRoot, integrations);
-            WriteHostSettings(hostSettings, projectRoot, integrations);
+            ScaffoldProject(config, projectRoot, integrations, files.Ignore);
+            WriteHostSettings(files, projectRoot, integrations);
             ConfigService.SaveIfUnchanged(config, Path.Combine(projectRoot, ConfigService.ConfigFileName), null);
             Console.WriteLine($"  ✓ {ConfigService.ConfigFileName}");
             PrintInitSummary(integrations);
@@ -91,7 +90,7 @@ public static partial class InitCommand
         integration == "all" ? ["claude", "codex"] : [integration];
 
     private static void ScaffoldProject(DydoConfig config,
-        string projectRoot, string[] integrations)
+        string projectRoot, string[] integrations, byte[]? ignore)
     {
         if (!WriteEntryPoint(projectRoot, config.Structure.Root))
             ConsoleOutput.WriteWarning("  ! Kept your existing AGENTS.md. If it has no link to the docs, add [dydo/index.md](dydo/index.md).");
@@ -110,7 +109,7 @@ public static partial class InitCommand
             () => ScaffoldTree.Read("Scaffold/dydo/files-off-limits.md"),
             "files-off-limits.md (security config)");
 
-        UpdateGitignore(projectRoot, config.Structure.Root, integrations);
+        UpdateGitignore(projectRoot, config.Structure.Root, integrations, ignore);
         Console.WriteLine($"  ✓ Updated .gitignore (agents/, local state)");
     }
 
@@ -130,7 +129,7 @@ public static partial class InitCommand
             Console.WriteLine($"  {completionResult}");
     }
 
-    internal static int ExecuteJoin(string integration, Action? beforeConfigCommit = null, Action<string>? beforeWrite = null)
+    internal static int ExecuteJoin(string integration, Action? beforeWrite = null)
     {
         if (!IsValidIntegration(integration))
             return IntegrationError(integration);
@@ -154,7 +153,7 @@ public static partial class InitCommand
             var integrations = ExpandIntegrations(integration);
             var config = ConfigService.ReadFile(configPath, out var original);
             var docsRoot = ConfigFileLocator.RootFolder(config.Structure.Root);
-            var hostSettings = CheckedHostSettings(projectRoot, integrations);
+            var files = CheckSetupFiles(projectRoot, integrations, original, beforeWrite);
 
             if (integrations.Contains("claude") || integrations.Contains("codex"))
                 WriteEntryPoint(projectRoot, docsRoot);
@@ -162,7 +161,7 @@ public static partial class InitCommand
             if (integrations.Contains("claude"))
                 ReconcileClaudeEntryFiles(projectRoot);
 
-            UpdateGitignore(projectRoot, docsRoot, integrations, beforeWrite);
+            UpdateGitignore(projectRoot, docsRoot, integrations, files.Ignore);
 
             var completionResult = ShellCompletionInstaller.Install();
             if (completionResult != null)
@@ -175,12 +174,11 @@ public static partial class InitCommand
             {
                 foreach (var name in integrations)
                     config.Integrations[name] = true;
-                beforeConfigCommit?.Invoke();
                 ConfigService.SaveIfUnchanged(config, configPath, original);
                 Console.WriteLine($"  ✓ Recorded integration(s) in {ConfigService.ConfigFileName}: {string.Join(", ", integrations)}");
             }
 
-            WriteHostSettings(hostSettings, projectRoot, integrations, beforeWrite);
+            WriteHostSettings(files, projectRoot, integrations);
 
             return ExitCodes.Success;
         }
@@ -209,35 +207,44 @@ public static partial class InitCommand
         };
     }
 
-    private sealed record HostSetting(string Path, byte[] Content, string? Notice);
+    private sealed record HostSetting(string Path, byte[]? Original, byte[]? Content, string? Notice);
+    private sealed record SetupFiles(List<HostSetting> Hosts, byte[]? Ignore, byte[]? Rules);
 
-    private static List<Func<HostSetting?>> CheckedHostSettings(string projectRoot, string[] integrations)
+    private static SetupFiles CheckSetupFiles(string projectRoot, string[] integrations, byte[]? config,
+        Action? beforeWrite)
     {
-        var edits = new List<Func<HostSetting?>>();
+        var hosts = new List<HostSetting>();
+        var ignorePath = Path.Combine(projectRoot, ".gitignore");
+        var ignore = StoredText.ReadBytes(ignorePath);
+        var rulesPath = Path.Combine(projectRoot, CodexRulesPath);
+        byte[]? rules = null;
         if (integrations.Contains("claude"))
         {
             CheckClaudeFiles(projectRoot);
-            edits.Add(() => PrepareJsonSettings(projectRoot, ClaudeSettingsEntry, EditClaudeLocalSettings));
-            edits.Add(() => PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings));
+            hosts.Add(PrepareJsonSettings(projectRoot, ClaudeSettingsEntry, EditClaudeLocalSettings));
+            hosts.Add(PrepareJsonSettings(projectRoot, ClaudeSettings, EditClaudeSettings));
         }
         if (integrations.Contains("codex"))
         {
-            edits.Add(() => PrepareJsonSettings(projectRoot, CodexHooks, EditCodexHooks));
-            edits.Add(() => PrepareCodexSettings(projectRoot));
+            hosts.Add(PrepareJsonSettings(projectRoot, CodexHooks, EditCodexHooks));
+            hosts.Add(PrepareCodexSettings(projectRoot));
+            rules = StoredText.ReadBytes(rulesPath);
         }
-        foreach (var edit in edits)
-            edit();
-        return edits;
+
+        beforeWrite?.Invoke();
+        StoredText.RequireUnchanged(Path.Combine(projectRoot, ConfigService.ConfigFileName), config);
+        StoredText.RequireUnchanged(ignorePath, ignore);
+        foreach (var host in hosts)
+            StoredText.RequireUnchanged(host.Path, host.Original);
+        if (integrations.Contains("codex"))
+            StoredText.RequireUnchanged(rulesPath, rules);
+        return new SetupFiles(hosts, ignore, rules);
     }
 
-    private static void WriteHostSettings(List<Func<HostSetting?>> edits, string projectRoot, string[] integrations,
-        Action<string>? beforeWrite = null)
+    private static void WriteHostSettings(SetupFiles files, string projectRoot, string[] integrations)
     {
-        foreach (var edit in edits)
+        foreach (var setting in files.Hosts)
         {
-            if (edit() is not { } setting)
-                continue;
-            beforeWrite?.Invoke(setting.Path);
             WriteHostSetting(setting, projectRoot);
             if (setting.Notice != null)
                 Console.WriteLine(setting.Notice);
@@ -246,7 +253,7 @@ public static partial class InitCommand
             Console.WriteLine("  ✓ Claude Code hooks configured");
         if (integrations.Contains("codex"))
         {
-            WriteCodexRules(projectRoot, beforeWrite);
+            WriteCodexRules(projectRoot, files.Rules);
             Console.WriteLine("  ✓ Codex hooks configured");
         }
         foreach (var warning in ValidationService.IgnoredHooks(projectRoot, integrations))
@@ -255,17 +262,20 @@ public static partial class InitCommand
 
     private static void WriteHostSetting(HostSetting setting, string projectRoot)
     {
+        if (setting.Content == null)
+            return;
         var others = new[] { ClaudeSettings, ClaudeSettingsEntry, CodexHooks }
             .Where(other => Path.Combine(projectRoot, other) != setting.Path);
         var before = others.Select(other => (Name: other, Content: ContentOf(Path.Combine(projectRoot, other)))).ToList();
-        var original = ContentOf(setting.Path);
         Directory.CreateDirectory(Path.GetDirectoryName(setting.Path)!);
+        StoredText.RequireUnchanged(setting.Path, setting.Original);
         File.WriteAllBytes(setting.Path, setting.Content);
 
         var shared = before.FirstOrDefault(other => ContentOf(Path.Combine(projectRoot, other.Name)) != other.Content).Name;
-        if (original == null || shared == null)
+        if (setting.Original == null || shared == null)
             return;
-        File.WriteAllBytes(setting.Path, Convert.FromBase64String(original));
+        StoredText.RequireUnchanged(setting.Path, setting.Content);
+        File.WriteAllBytes(setting.Path, setting.Original);
         throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file. It is as it was. Make them two files, then repeat the same command.");
     }
 
@@ -293,7 +303,7 @@ public static partial class InitCommand
     private const string CodexSkillsEntry = "/.agents/skills/";
 
     private static void UpdateGitignore(string projectRoot, string dydoRoot, string[] integrations,
-        Action<string>? beforeWrite = null)
+        byte[]? source)
     {
         var gitignorePath = Path.Combine(projectRoot, ".gitignore");
         var root = PathUtils.CollapseRelativeSegments(dydoRoot);
@@ -307,7 +317,7 @@ public static partial class InitCommand
         if (integrations.Contains("claude"))
             sections.Add(("# Claude Code personal settings (machine-local, wired by 'dydo init claude --join')", ClaudeSettingsEntry));
 
-        var original = StoredText.Read(gitignorePath);
+        var original = StoredText.FromBytes(source);
         var stored = original?.Text ?? "";
         var lines = stored.TrimStart('\uFEFF').ReplaceLineEndings("\n").Split('\n');
         var newline = stored.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -328,7 +338,7 @@ public static partial class InitCommand
 
         if (content == stored)
             return;
-        beforeWrite?.Invoke(gitignorePath);
+        StoredText.RequireUnchanged(gitignorePath, source);
         // QUIRK(Git): it reads an ignore file as UTF-8, whatever its byte order mark says.
         if (original is { Exact: true, Encoding: not UTF8Encoding })
             File.WriteAllText(gitignorePath, content.TrimStart('\uFEFF'));
