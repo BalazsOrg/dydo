@@ -231,8 +231,8 @@ a ticket labelled both `Review` and `Inquisition` unless its parent is itself a 
 Project's Inquisition off the list even under a landing, while its seats stay eligible. `unblocked` still reports either.
 These checks ignore case. Neither finding authorizes dispatch.
 
-Above 12 open tickets without a parent in the Project, a final finding gives the count and asks that
-only outcomes stay there. Closed parents count. The continuous lists `Papercuts` and `CI findings` are exempt.
+When more than 12 open tickets lack a parent in the Project, the survey gives the count and suggests
+checking whether some belong together. Closed parents count. `Papercuts` and `CI findings` are exempt.
 
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each ticket finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
