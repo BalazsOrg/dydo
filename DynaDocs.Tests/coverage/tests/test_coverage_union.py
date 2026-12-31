@@ -95,6 +95,16 @@ class PlatformUnionTests(unittest.TestCase):
         self.assertEqual(2, code)
         self.assertIsNone(union)
 
+    def test_the_union_refuses_untracked_inputs_even_when_git_hides_them(self):
+        """Job: trap: DYD-5511 status.showUntrackedFiles hid a dirty checkout from the platform union"""
+        _git(self.repo, 'config', '--local', 'status.showUntrackedFiles', 'no')
+        report = _platform_report(self.commit)
+        self.assertEqual(0, self.union(report, report)[0])
+
+        (self.repo / 'fixture.py').write_text('value = 1\n')
+
+        self.assertEqual(2, self.union(report, report)[0])
+
     def test_a_union_notes_a_platform_s_failed_tests_and_leaves_the_verdict_to_the_leg(self):
         """Job: contract: DR 068 G1, DYD-2355, a union refuses only on commit identity: failed tests a
         same-commit report records are a note, because each leg's own test step decides its job"""
