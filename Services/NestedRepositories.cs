@@ -65,7 +65,8 @@ internal static class NestedRepositories
     // QUIRK(Git): it lists an ignored folder without looking inside, and says nothing of what is in a submodule's.
     private static IEnumerable<Inner> In(string repository, string prefix)
     {
-        foreach (var path in Submodules(repository))
+        var tracked = Listed(GitRunner.Run(repository, "ls-files", "--stage", "-z"), repository);
+        foreach (var path in Submodules(repository, tracked))
         {
             var folder = new DirectoryInfo(Path.Combine(repository, path));
             if (!folder.Exists || !folder.EnumerateFileSystemInfos().Any())
@@ -77,7 +78,7 @@ internal static class NestedRepositories
         }
 
         var folders = Listed(ArchivePlan.UntrackedIn(repository)).Concat(Listed(ArchivePlan.IgnoredTops(repository))).Where(path => path.EndsWith('/'));
-        foreach (var path in folders.Union(TrackedFoldersWithAGitOfTheirOwn(repository), StringComparer.Ordinal))
+        foreach (var path in folders.Union(TrackedFoldersWithAGitOfTheirOwn(repository, tracked), StringComparer.Ordinal))
             foreach (var found in Under(new DirectoryInfo(Path.Combine(repository, path)), prefix + path))
                 yield return found;
     }
@@ -124,14 +125,16 @@ internal static class NestedRepositories
         }
     }
 
-    private static IEnumerable<string> Submodules(string repository) =>
-        Listed(GitRunner.Run(repository, "ls-files", "--stage", "-z")).Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal))
-            .Select(entry => entry[(entry.IndexOf('\t') + 1)..]).Where(path => ArchivePlan.LinkOnPath(repository, path) == null);
+    private static string PathOf(string entry) => entry[(entry.IndexOf('\t') + 1)..];
 
-    private static IEnumerable<string> TrackedFoldersWithAGitOfTheirOwn(string repository)
+    private static IEnumerable<string> Submodules(string repository, string[] tracked) =>
+        tracked.Where(entry => entry.StartsWith("160000 ", StringComparison.Ordinal))
+            .Select(PathOf).Where(path => ArchivePlan.LinkOnPath(repository, path) == null);
+
+    private static IEnumerable<string> TrackedFoldersWithAGitOfTheirOwn(string repository, string[] tracked)
     {
         var folders = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var path in Listed(GitRunner.Run(repository, "ls-files", "-z")))
+        foreach (var path in tracked.Select(PathOf))
             for (var end = path.LastIndexOf('/'); end > 0 && folders.Add(path[..(end + 1)]); end = path.LastIndexOf('/', end - 1))
             {
             }
@@ -139,13 +142,35 @@ internal static class NestedRepositories
         return folders.Where(folder => Path.Exists(Path.Combine(repository, folder, ".git")) && ArchivePlan.LinkOnPath(repository, folder) == null);
     }
 
-    private static string[] Listed(GitResult result)
+    private static string[] Listed(GitResult result, string? trackedIn = null)
     {
         if (!result.Ok)
             throw new InvalidDataException($"git could not list its files: {result.ErrorLine}");
-        if (!Utf8.IsValid(result.Output))
-            throw new InvalidDataException("git listed a path that is not valid UTF-8, so its contents cannot be checked");
+        if (!Utf8.IsValid(result.Output) && (trackedIn == null || !OnlyUnchangedFiles(trackedIn)))
+            throw new InvalidDataException("git listed a path that is not valid UTF-8, so its contents cannot be checked. Give it a UTF-8 name first");
         return result.Entries;
+    }
+
+    // Git can check an ordinary file without .NET opening it by name. A filter or an index flag can hide edits.
+    private static bool OnlyUnchangedFiles(string repository)
+    {
+        var listed = GitRunner.Run(repository, "-c", "core.fsmonitor=false", "ls-files", "--cached", "--modified", "-v", "--stage", "-z");
+        if (!listed.Ok)
+            return false;
+        ReadOnlySpan<byte> entries = listed.Output;
+        foreach (var range in entries.Split((byte)0))
+        {
+            var entry = entries[range];
+            if (Utf8.IsValid(entry))
+                continue;
+            // Only H with a regular file mode is safe. A modified file has a second row starting with C.
+            var parent = entry[..(entry.LastIndexOf((byte)'/') + 1)];
+            if (!entry.StartsWith("H 100"u8) || !Utf8.IsValid(parent))
+                return false;
+        }
+        var staged = GitRunner.Run(repository, "diff", "--cached", "--name-only", "--no-renames", "-z");
+        var filtered = GitRunner.Run(repository, "ls-files", "-z", "--", ":(exclude,attr:!filter)", ":(exclude,attr:-filter)");
+        return staged.Ok && Utf8.IsValid(staged.Output) && filtered.Ok && Utf8.IsValid(filtered.Output);
     }
 
     private static bool IsRepository(string folder)

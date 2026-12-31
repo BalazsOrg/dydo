@@ -79,6 +79,46 @@ public sealed class CleanIgnoredPathTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("An unchanged tracked filename in Latin-1 kept every worktree")]
+    [Trait("Job", "trap: DYD-5529 a tracked file whose name was not UTF-8 blocked cleanup even when Git held all its contents")]
+    public void ATrackedFileWithALegacyName_KeepsTheTreeOnlyWhileEdited(bool inClone)
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var tree = _case.AddWorktree("feature");
+        var folder = inClone ? Path.Combine(tree, "inside") : tree;
+        if (inClone)
+        {
+            Git(tree, "clone", "-q", _case.Origin, folder);
+            Git(folder, "config", "user.name", "Test");
+            Git(folder, "config", "user.email", "test@example.com");
+        }
+        const string name = "caf$(printf '\\351').txt";
+        Git(folder, "-c", $"alias.make=!echo committed > {name}", "make");
+        try
+        {
+            Commit(folder, "legacy name");
+            Git(folder, "push", "-q", "origin", "HEAD:refs/heads/saved");
+            Git(folder, "fetch", "-q", "origin");
+            Git(folder, "-c", $"alias.edit=!echo unsaved >> {name}", "edit");
+
+            var kept = _case.Clean(tree);
+
+            Assert.True(kept.Code == 2 && Directory.Exists(tree), kept.Stdout + kept.Stderr);
+            Git(folder, "-c", $"alias.undo=!git restore -- {name}", "undo");
+            var removed = _case.Clean(tree);
+            Assert.True(removed.Code == 0 && !Directory.Exists(tree), removed.Stdout + removed.Stderr);
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Git(folder, "-c", $"alias.rename=!mv {name} cafe.txt", "rename");
+        }
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("bin/")]
     [Feature("dydo.archive.clean"), EndToEndTest, Trap("A folder name that could not be decoded hid an entire clone")]
