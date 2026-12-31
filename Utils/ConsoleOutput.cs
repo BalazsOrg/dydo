@@ -25,7 +25,7 @@ public static class ConsoleOutput
         Console.ResetColor();
     }
 
-    public static void WriteViolations(ValidationResult result)
+    public static void WriteViolations(ValidationResult result, int projectErrors = 0)
     {
         var errors = result.Violations.Where(v => v.Severity == ViolationSeverity.Error).ToList();
         var warnings = result.Violations.Where(v => v.Severity == ViolationSeverity.Warning).ToList();
@@ -62,6 +62,9 @@ public static class ConsoleOutput
             Console.WriteLine();
         }
 
-        Console.WriteLine($"Found {result.ErrorCount} errors, {result.WarningCount} warnings in {result.TotalFilesChecked} files.");
+        var scope = projectErrors == 0
+            ? $"in {result.TotalFilesChecked} files"
+            : $"across project checks and {result.TotalFilesChecked} files";
+        Console.WriteLine($"Found {result.ErrorCount + projectErrors} errors, {result.WarningCount} warnings {scope}.");
     }
 }

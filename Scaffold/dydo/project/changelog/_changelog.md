@@ -29,7 +29,10 @@ changelog/
     └── ...
 ```
 
-> **Note:** This structure is a suggestion. Flat organization or other schemes work fine-dydo doesn't enforce changelog folder structure.
+Date folders are optional. Track only regular, non-executable UTF-8 `.md` files without NUL bytes.
+Keep generated output outside Git. The folders `artifacts`, `coverage`, `evidence`, `logs`, `receipts` and
+`testresults` are reserved, regardless of case. `dydo check`, `dydo pr-ready` and the PR guard read Git's
+index, so stage a converted page with `git add` before checking again.
 
 ## File Format
 

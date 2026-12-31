@@ -44,6 +44,9 @@ an upstream and equal it. The upstream is read from the local remote-tracking re
 fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so it is not an untracked file
 and the guard can read it from inside the tree.
 
+Like `dydo check` and the PR guard, this checks [changelog records](../project/changelog/_changelog.md)
+in Git's index. Save older pages as UTF-8 and stage them with `git add`. Commit and push before opening the PR.
+
 With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field. Without
 `--opening` it must also hold a `## Independent review` section with a parsable reviewer block, fenced,
 set as code or neither:

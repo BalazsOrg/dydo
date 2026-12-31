@@ -42,9 +42,9 @@ on it.
    - `dydo validate`. The new guard refuses every call an agent makes, even reading a file, while
      `dydo.json` isn't valid JSON or UTF-8, or holds `null` where dydo expects a value. Agents can't
      repair the file, so correct the errors it names yourself.
-   - `git ls-files dydo/project/changelog`. While it lists a file that isn't a Markdown page, such as a
-     picture or a log, the guard refuses every `gh pr create`, saying "This PR would not match the
-     branch in your tree". Move such files elsewhere and commit that, now or in step 6.
+   - `git ls-files dydo/project/changelog`. The guard refuses `gh pr create` for files outside the
+     [changelog rules](../../_changelog.md). Save older pages as UTF-8 and stage them with `git add`.
+     Commit and push the fixes in step 6 before opening a PR.
 
    **Why no `dydo clean` before 4.0.0:** in 3.6 it can delete a branch whose commits exist nowhere
    else, such as a reverted experiment or the single commits of a squash-merged branch. Tell your agents
@@ -125,9 +125,8 @@ on it.
    - Older versions skipped a link that follows inline code broken over two lines. "Link missing .md
      extension" on a file that exists means the page links to something other than a document or an
      image. Name such a file in inline code instead.
-   - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
-     logs and archives, and pictures too. So does a page with the executable bit. Each stops
-     `gh pr create`, as in step 1. Ask before removing or moving a file.
+   - The check reads Git's index. Keep only non-executable UTF-8 Markdown in the changelog.
+     Stage conversions with `git add`. Ask before moving or removing logs, archives or pictures.
    - The folder that `structure.root` in `dydo.json` names has to exist and hold an `index.md`. `check` read
      another `docs/` folder before, or none, and said that all was well. `dydo index` writes a missing index.
    - A folder name is read whole, so `1. Getting Started` or `api.V2_Draft` is an error now.

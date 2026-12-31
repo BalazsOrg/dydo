@@ -54,7 +54,10 @@ public static partial class GuardCommand
 
         if (calls.Any(c => c.Branch == null))
             lines.Add("  If another worktree holds the PR's branch, name the branch in this same command to check that one instead: gh pr ready BRANCH, or gh pr create --head BRANCH, with the rest as it was.");
-        return RefusePr(["BLOCKED: This PR would not match the branch in your tree.", .. lines, "  Run dydo pr-ready there and fix what it reports."]);
+        var headline = lines.Exists(line => line.TrimStart().StartsWith(PrReadyCheck.ChangelogProblem, StringComparison.Ordinal))
+            ? "BLOCKED: The changelog contains files that cannot go in this PR."
+            : "BLOCKED: This PR would not match the branch in your tree.";
+        return RefusePr([headline, .. lines, "  Run dydo pr-ready there and fix what it reports."]);
     }
 
     private static string? ForeignRepository(PrCall call, string originUrl) =>
