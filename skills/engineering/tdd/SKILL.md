@@ -59,7 +59,7 @@ A test earns its place in the suite by one of three jobs:
 - **contract**: it pins a rule a spec or decision record states. Cite it. Behaviour pinned only because the code does it today is a finding, not a contract.
 - **edge**: it reaches a case that driving the app cannot. A property test, one that checks a rule across generated inputs, is a strong way to reach edges.
 
-Tag each graduating test with its job and its cite, in the project's tag syntax; the [worked example](resources/worked-example.md) shows dydo's. A tag must be true of every case it covers, and the reviewer checks it.
+Tag each graduating test with its job and cite in the project's syntax. For DYTEST, name the owning feature, one level and at least one job as in the [worked example](resources/worked-example.md). The reviewer checks that each tag holds for every case it covers.
 
 A trap that can be stated about the code's syntax becomes a lint rule instead. Design feedback, ticket proof and a gate number are real work, and none of them earns a place.
 

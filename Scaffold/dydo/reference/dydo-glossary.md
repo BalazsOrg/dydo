@@ -60,7 +60,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Axiom** - a truth or value the law builds on; not questioned or second-guessed; it changes only if the world it assumes changes.
 - **Principle** - a value judgement that follows from an axiom or a broader principle, and can lose to another value in a given case.
 - **Case law** - the DRs and case studies that show how the law was applied.
-- **Case study** - a curated git record of a Question, grilling decision or idea that shaped the law. Often, but not always, a post-mortem. It is an origin story that links its source.
+- **Case study** - an optional git record of a Question, grilling decision or idea that shaped the law.
+  It links its source and becomes precedent only with the project owner's approval.
 - **Decision** - a choice recorded in a Decision Record because it is hard to reverse, surprising
   later, and the result of a real trade-off. Tickets carry questions, Decision Records carry
   decisions, and the two are linked rather than copied.
@@ -174,11 +175,12 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   green receipt on the merge tree.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
   returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
-- **Review block** - the reviewer's whole return, and the only thing that fills a Ticket Captain's
-  review slot, in the one-line `PASS` or `FAIL` form of the
-  [Linear Workspace Standard](./linear-workspace-standard.md#communication-and-evidence). A PASS binds one candidate under one contract; a change to
-  either calls for a fresh review. It lives on its Review ticket, beside the work it judged; a PR body carries only a
-  one-line PASS naming that Review ticket (R17).
+- **Review block** - a top-level comment on the Review ticket. Alongside the PASS or FAIL line,
+  record the full candidate and base SHAs, Scope, checks, each due lens and every seat (model and
+  provider, even for a helper with no findings), and each finding with its severity.
+  See “Give the verdict” in `skills/roles/officers/ticket-captain/resources/verdict.md`.
+  A PASS binds one candidate and contract. A change to either calls for fresh review.
+  The PR body carries only the PASS line naming the Review ticket (R17).
 - **Evidence** - a commit, PR, test result, review verdict, or audit artifact linked to a ticket; it
   is not another work item.
 - **Working-tree standard** - the shared rules for opening a feature branch, claiming a ticket by

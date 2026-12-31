@@ -117,8 +117,9 @@ to a ticket. They are not extra levels in the work graph.
    then the user's walkthrough acceptance, then an AFK merge when two-way or the user's click when
    one-way (R20, L16, N6).
 
-Every reviewer verdict is the same **review block**: on its Review ticket, beside the work it judged, with a one-line PASS naming that Review ticket in the PR body (R17); its one-line form is locked in the
-[Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence). Independence here is independence of *context*: the
+The [review block](../reference/dydo-glossary.md#execution-and-proof) records the verdict and
+evidence on the Review ticket. Only the PASS line goes in the PR body (R17).
+Independence here is independence of *context*: the
 reviewer arrives fresh and reads the candidate itself rather than the story told about it. Every
 finding carries a [severity](../reference/dydo-glossary.md), `blocker`, `should` or `nit`, and only
 a blocker FAILs; a should becomes its own ticket the Project's landing waits on, and a nit one line

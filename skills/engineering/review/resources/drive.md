@@ -4,8 +4,10 @@ You use the candidate as its user would, and judge whether it does what the spec
 
 **Done when**
 
-- Every journey the change touches, each of its edge cases and every `drivable` tag handed to you has been driven, unless the author already proved it, run the same way, on the candidate's commit.
-- Each one ends `works` with what you saw, a finding, or `unreachable`. `Unreachable` means its prerequisite lies beyond what any drive can provide; give the prerequisite and the route you tried. Anything else you could not drive is a verification gap.
+- Drive every journey the change touches, each edge case and every `drivable` tag handed to you.
+  Accept proof of the same drive in place of repeating it unless later changes put it in doubt.
+  Every check required on the current commit still needs proof on that commit.
+- Each one ends `works` with its evidence, a finding, or `unreachable`. `Unreachable` means its prerequisite lies beyond what any drive can provide; give the prerequisite and the route you tried. Anything else you could not drive is a verification gap.
 - Another agent could rerun every finding from your steps alone.
 
 **Journeys**
@@ -16,7 +18,7 @@ You use the candidate as its user would, and judge whether it does what the spec
 **Driving**
 
 - Use the project's verification skill: its launch, its health check and its feature map. Make sure the instance runs the candidate's commit. Trust it only once its health check passes, and check again after a surprise. Clean up what each drive leaves behind once you have its evidence.
-- Capture what you saw: output, exit code, response body or screenshot.
+- Separate accepted proof from what you saw yourself. Capture the output, exit code, response body or screenshot.
 - Judge it against the spec's intent, not only the feature map. A feature map that disagrees with the running app is a finding too.
 - A user action that works but that the verification skill cannot drive is a verification gap: a should, fixed by `/maintain-verification-skill`. A defect in the product takes the severity of its own harm.
 

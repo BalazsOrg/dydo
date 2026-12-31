@@ -61,7 +61,7 @@ a product decision to finish, the brief is not ready.
 
 The writer returns `ready <KEY>: <head SHA>` and records proof on the ticket. For the reviewer
 brief, use the verdict row in `skills/roles/officers/ticket-captain/resources/brief.md`.
-The fresh reviewer records the [verdict](../reference/linear-workspace-standard.md#communication-and-evidence)
+The fresh reviewer posts the [review block](../reference/dydo-glossary.md#execution-and-proof)
 on the Review ticket. PASS means no blocker.
 
 ## The escape hatch

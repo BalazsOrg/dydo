@@ -70,8 +70,7 @@ scenario changes only through a fresh author's fix. Every commit SHA handed on i
 ## Reviewed, then merged
 
 The [Work Model](./work-model.md#review-and-inquisition) holds review, merges, the inquisition and
-the landing; the review block's one-line form is locked in the
-[Linear Workspace Standard](../reference/linear-workspace-standard.md#communication-and-evidence).
+the landing. The [glossary](../reference/dydo-glossary.md#execution-and-proof) defines the review block.
 In short:
 
 - A fresh reviewer judges the wired parent once, before it merges, and the verdict goes on its
