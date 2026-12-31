@@ -27,9 +27,9 @@ internal static partial class ClickRequests
     private static List<string> PullRequests(string line) =>
         [.. PullRequest().Matches(line).Select(match => match.Value).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    [GeneratedRegex(@"\A\s*[*_]*click (requested|withdrawn|landed)\b[^\r\n]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A\s*[*_]*click (requested|withdrawn|landed)[*_]*:[^\r\n]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Record();
 
-    [GeneratedRegex(@"https://github\.com/[^/\s]+/[^/\s]+/pull/\d+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"https://github\.com/[\w.-]+/[\w.-]+/pull/[1-9][0-9]*(?=[)>\]]|[.,;:]?(?:\s|$)|[*_]+$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PullRequest();
 }
