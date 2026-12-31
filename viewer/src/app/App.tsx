@@ -33,7 +33,6 @@ interface Layout {
 export function App({ elk }: { elk: ELK }) {
   const [view, setView] = useState<View>(() => ({ url: readUrlState(window.location.search), projects: null, visit: 0, ...NO_GRAPH }));
   const [teams, setTeams] = useState<Loaded<Team[]> | null>(null);
-  const [showRelated, setShowRelated] = useState(false);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [fits, setFits] = useState(0);
   const [centreKey, setCentreKey] = useState(0);
@@ -41,6 +40,7 @@ export function App({ elk }: { elk: ELK }) {
   const { preference, theme, choose } = useThemePreference();
 
   const { url, refresh, refreshing, visit } = view;
+  const { showRelated } = url;
   const activeVisit = useRef<ProjectVisit | null>(null);
   const graph = valueOf(view.graph);
   const at = useMemo(() => (graph === null ? null : (pathTo(graph, url.at).at(-1)?.id ?? null)), [graph, url.at]);
@@ -51,6 +51,8 @@ export function App({ elk }: { elk: ELK }) {
   const exiting = useMemo(() => (refresh === null ? null : exitCascade(refresh.diff)), [refresh]);
   const laidOut = layout !== null && (layout.graph === graph || replacing) ? layout.loaded : null;
   const map = valueOf(laidOut);
+  const previous = refresh !== null && map !== null && (replacing || drawn === refresh.from) ? refresh : null;
+  const savedAt = previous?.savedAt ?? view.savedAt;
   const mapFailure = failureOf(view.graph) ?? failureOf(laidOut);
   const busy = refreshing || replacing || (graph !== null && map === null && mapFailure === null) || (map !== null && drawn !== layout?.graph);
   const failures = [failureOf(teams), failureOf(view.projects), mapFailure, view.refreshFailure];
@@ -137,7 +139,7 @@ export function App({ elk }: { elk: ELK }) {
     (issue: Issue) => navigate((current) => {
       const project = issue.project?.id ?? null;
       if (project === current.project && graph !== null) return { ...current, at: homeOf(graph, issue.id), focus: issue.id };
-      return { team: issue.team.id, project, at: null, focus: issue.id, expanded: [] };
+      return { ...current, team: issue.team.id, project, at: null, focus: issue.id, expanded: [] };
     }, 'push'),
     [navigate, graph],
   );
@@ -165,17 +167,17 @@ export function App({ elk }: { elk: ELK }) {
           canRefresh={view.graph !== null}
           refreshing={busy}
           onRefresh={refreshMap}
-          onTeam={(team) => navigate(() => ({ team, project: null, at: null, focus: null, expanded: [] }), 'push')}
+          onTeam={(team) => navigate((current) => ({ ...current, team, project: null, at: null, focus: null, expanded: [] }), 'push')}
           onProject={(project) => navigate((current) => ({ ...current, project, at: null, focus: null, expanded: [] }), 'push')}
           onCollapseAll={() => setAll(collapseAll)}
           onExpandAll={() => setAll((current) => ({ ...current, expanded: [...elsewhere(current), ...plates] }))}
-          onShowRelated={setShowRelated}
+          onShowRelated={(showRelated) => navigate((current) => ({ ...current, showRelated }), 'replace')}
           theme={preference}
           onTheme={choose}
         />
-        {view.savedAt !== null && (
+        {savedAt !== null && (
           <p className="saved-map">
-            Saved map · <time dateTime={view.savedAt}>{momentText(new Date(view.savedAt), new Date())}</time>
+            Saved map · <time dateTime={savedAt}>{momentText(new Date(savedAt), new Date())}</time>
           </p>
         )}
         {failures.map(
@@ -186,7 +188,7 @@ export function App({ elk }: { elk: ELK }) {
               </div>
             ),
         )}
-        {graph !== null && <MapPath graph={graph} at={at} notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)} onOpen={openMap} />}
+        {graph !== null && <MapPath graph={previous?.from ?? graph} at={at} notice={refreshing || view.refreshFailure !== null || refresh === null ? null : describeDiff(refresh.diff)} onOpen={openMap} />}
         <main className="canvas">
           {map !== null && map.flow.nodes.length === 0 && <Empty at={at} />}
           {map === null ? (

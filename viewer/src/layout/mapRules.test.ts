@@ -52,6 +52,16 @@ const runsOf = (points: Point[]): Corner[] =>
   });
 
 describe('left to right (dydo 4.0.0 S20)', () => {
+  it("trap: DYD-5608, a group on a ticket's map ignored the age of its outside blocker | places the oldest group first below the longest chain", async () => {
+    const graph = makeGraph(
+      [opened('P', 1), opened('X', 1), opened('E', 2, 'P'), opened('F', 2, 'P'), opened('D', 3, 'P'), ...['A', 'B', 'C'].map((id) => opened(id, 4, 'P'))],
+      links('A>B B>C X>D E>F'),
+    );
+    const { at } = await drawn(graph, false, 'P');
+    expect(at('A').bottom).toBeLessThan(Math.min(at('X').y, at('E').y));
+    expect(at('D').right).toBeLessThan(at('E').x);
+  });
+
   it.each([
     ['trap: DYD-3959, ELK turned a link around that is in no loop, beside two blocking loops', 'I0 I1/I0 I2 I3 I4/I3 I5/I3 I7 I9/I7', 'I1>I2 I2>I0 I4>I7 I9>I3 I4>I9 I2>I5 I5>I7'],
     ['trap: DYD-3864, with "Show related" on, a related link that leads back turned blocking ones around', 'I0 I1/I0 I2/I0 I3 I4 I5/I3 I8/I4', 'I5>I2 I8>I5 I3>I2 I1~I8'],

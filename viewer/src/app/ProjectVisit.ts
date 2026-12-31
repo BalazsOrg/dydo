@@ -4,7 +4,7 @@ import { diffGraphs, type GraphDiff } from '../graph/graphDiff';
 
 export interface Failure { code: string; message: string }
 export type Loaded<T> = { value: T } | { failure: Failure };
-export interface Refresh { from: Graph; diff: GraphDiff }
+export interface Refresh { from: Graph; savedAt: string | null; diff: GraphDiff }
 export interface VisitState {
   graph: Loaded<Graph> | null;
   refresh: Refresh | null;
@@ -91,7 +91,8 @@ export class ProjectVisit {
       }
     }
     const from = valueOf(this.state.graph);
-    this.state = { graph: { value: this.pending }, refresh: from === null ? null : { from, diff: diffGraphs(from, this.pending) }, refreshing: false, refreshFailure: null, savedAt: null };
+    const refresh = from === null ? null : { from, savedAt: this.state.savedAt, diff: diffGraphs(from, this.pending) };
+    this.state = { graph: { value: this.pending }, refresh, refreshing: false, refreshFailure: null, savedAt: null };
     this.pending = null;
     this.acceptedFresh = true;
     this.emit();

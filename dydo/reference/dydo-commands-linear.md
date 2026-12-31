@@ -102,10 +102,10 @@ officers, on the [board](#board).
 A closed ticket with nothing inside is smaller. A tooltip, by pointer or keyboard focus, names the tickets and
 Reviews behind these signs. Labels are drawn with a capital first letter; Linear's keep their names.
 
-The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
-for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so
-Back returns; expanding rewrites the URL in place. A reload or a shared link opens the same view. An id the
-map does not have is ignored, and a `focus` that is not on the named map opens the map that holds its card.
+The URL holds `team`, `project`, `related=1` for Show related, and ticket IDs in `at` (open map),
+`focus` and one `expanded` per expanded card. Opening a map adds a history step for Back.
+Expanding or toggling Show related rewrites the URL in place. A reload or a shared link opens the same view.
+Unknown IDs are ignored. A `focus` off the named map opens the map that holds its card.
 
 
 The server keeps only the latest successful map of each opened Project, in `dydo/map` under the OS user's
@@ -129,7 +129,7 @@ dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by P
 dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
-`dydo survey` reads one Project with the user's `LINEAR_API_KEY` and prints plain text. It
+`dydo survey` reports on one Project in plain text using the user's `LINEAR_API_KEY`. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
 the same key help as [dydo map](#dydo-map) and exits `2` before any request.
@@ -220,10 +220,11 @@ disagree, prints as `click unknown`.
 
 #### Digest
 
-`dydo survey <project>` reads the Project's open, non-archived issues with their priority and what blocks them,
-and the open, unassigned issues outside it that its issues block. Closed means a `completed`, `canceled` or
-`duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
-closed work costs nothing; a closed blocker is looked up by its id.
+`dydo survey <project>` reads the Project's open, unarchived tickets, their priorities and blockers.
+To find work they block elsewhere, it pages through ticket IDs, Project IDs and incoming links for
+open, unassigned linked tickets across the accessible workspace, even when the Project is empty.
+Linear excludes `completed`, `canceled` and `duplicate` tickets. All other states are open.
+The digest looks up closed blockers by ID.
 
 `FutureFeature` stays out of `unblocked`, `pickable` and `uncontracted` until the user promotes it.
 The survey applies a Type filter only to `pickable` and `uncontracted`. It checks the label names
@@ -233,8 +234,8 @@ a ticket labelled both `Review` and `Inquisition` unless its parent is itself a 
 Project's Inquisition off the list even under a landing, while its seats stay eligible. `unblocked` still reports either.
 These checks ignore case. Neither finding authorizes dispatch.
 
-Above 12 open tickets without a parent in the Project, a final finding gives the count and asks that
-only outcomes stay there. Closed parents count. The continuous lists `Papercuts` and `CI findings` are exempt.
+When more than 12 open tickets lack a parent in the Project, the survey gives the count and suggests
+checking whether some belong together. Closed parents count. `Papercuts` and `CI findings` are exempt.
 
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each ticket finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:
