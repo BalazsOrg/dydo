@@ -27,7 +27,8 @@ internal static partial class ClickRequests
     private static List<string> PullRequests(string line) =>
         [.. PullRequest().Matches(line).Select(match => match.Value).Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    [GeneratedRegex(@"\A\s*[*_]*click (requested|withdrawn|landed)[*_]*:[^\r\n]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // Without a colon the opening can warn of an incomplete record, but cannot name a PR.
+    [GeneratedRegex(@"\A\s*[*_]*click (requested|withdrawn|landed)[*_]*(?::[^\r\n]*|(?=\s|$))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Record();
 
     [GeneratedRegex(@"https://github\.com/[\w.-]+/[\w.-]+/pull/[1-9][0-9]*(?=[)>\]]|[.,;:]?(?:\s|$)|[*_]+$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

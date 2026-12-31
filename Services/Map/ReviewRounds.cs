@@ -29,7 +29,7 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
         return new ReviewRounds(
             rounds.Where(round => round.Certain && round.Review.IsOpen()).ToLookup(round => round.WorkId, round => round.Review),
             rounds.Where(round => round.Certain && !round.Review.IsOpen()).ToLookup(round => round.WorkId, round => round.Review),
-            rounds.Where(round => round.Review.State.Type == "completed").GroupBy(round => round.WorkId)
+            rounds.Where(IsVerdictRound).GroupBy(round => round.WorkId)
                 .ToDictionary(group => group.Key, Latest));
     }
 
@@ -43,6 +43,11 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
             ? ([parent], true)
             : (linked, linked.Count == 1);
     }
+
+    private static bool IsVerdictRound(Round round) =>
+        round.Review.State.Type == "completed"
+        && (!round.Review.Title.TrimEnd().EndsWith(": rulings only", StringComparison.OrdinalIgnoreCase)
+            || round.Details.Comments.Any(comment => !comment.IsReply && Declaration().IsMatch(comment.Body)));
 
     private static string Latest(IEnumerable<Round> rounds)
     {
