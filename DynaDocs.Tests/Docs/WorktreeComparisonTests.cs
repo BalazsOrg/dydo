@@ -1,8 +1,11 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class WorktreeComparisonTests
 {
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("when a linked tree inherited its docs, explains compared the parent branch")]
     [InlineData("check")]
     [InlineData("check --root")]
     [InlineData("pr-ready")]

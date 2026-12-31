@@ -1,11 +1,14 @@
 namespace DynaDocs.Tests.Docs;
 
+using Dytest.TestTags;
+
 public sealed class MarkdownCheckTests
 {
     private const string Guide = DocsCase.Guide + "\n# Guide\n\n";
     private const string Body = "\n# Doc\n\nText.\n";
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check dropped code and emphasized words from both local and cross-page anchors")]
     [Trait("Job", "trap: DYD-4997 check dropped code and emphasized words from both local and cross-page anchors")]
     public void HeadingAnchors_KeepAllVisibleWords()
     {
@@ -24,6 +27,7 @@ public sealed class MarkdownCheckTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a code example, comment or empty heading supplied a missing title")]
     [Trait("Job", "trap: DYD-4998 a code example, comment or empty heading supplied a missing title")]
     [InlineData("~~~bash\n# Install the tool\nnpm ci\n~~~")]
     [InlineData("<!--\n# Example\n-->")]
@@ -38,6 +42,7 @@ public sealed class MarkdownCheckTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("an empty fence prevented checking links after it and anchors on the page")]
     [Trait("Job", "trap: DYD-5149 an empty fence prevented checking links after it and anchors on the page")]
     [InlineData("~~~")]
     [InlineData("```")]
@@ -59,6 +64,7 @@ public sealed class MarkdownCheckTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check rejected a relative link to a package README outside the docs tree")]
     [Trait("Job", "trap: DYD-298 check rejected a relative link to a package README outside the docs tree")]
     public void ARepositoryReadme_CanBeLinkedWithItsHeading()
     {
@@ -79,6 +85,7 @@ public sealed class MarkdownCheckTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Contract("links to a package README cannot follow a symlink outside the project")]
     [Trait("Job", "contract: links to a package README cannot follow a symlink outside the project")]
     [InlineData("")]
     [InlineData("#outside")]
@@ -93,6 +100,7 @@ public sealed class MarkdownCheckTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check pointed to dydo/ instead of the configured folder on an off-limits finding")]
     [Trait("Job", "trap: DYD-5109 check pointed to dydo/ instead of the configured folder on an off-limits finding")]
     [InlineData(null, 0)]
     [InlineData("```\nmissing.txt\n```\n", 0)]

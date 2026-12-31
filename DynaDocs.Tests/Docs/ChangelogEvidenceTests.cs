@@ -1,7 +1,6 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text;
-using DynaDocs.Commands;
 using Dytest.TestTags;
 
 public sealed class ChangelogEvidenceTests : IDisposable
@@ -26,7 +25,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     public void Dispose() => _docs.Dispose();
 
     [Fact]
-    [Feature("dydo"), IntegrationTest(typeof(GuardCommand)), Trap("a changelog refusal blamed a branch mismatch even on a clean, pushed branch")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a changelog refusal blamed a branch mismatch even on a clean, pushed branch")]
     [Trait("Job", "trap: DYD-4482 the PR guard blamed the branch for a tracked picture in the changelog")]
     public void ThePrGuard_NamesTheChangelogOnACleanPushedBranch()
     {
@@ -41,7 +40,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo"), IntegrationTest(typeof(CheckCommand)), Trap("a staged changelog problem was missing from the error count")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a staged changelog problem was missing from the error count")]
     [Trait("Job", "trap: DYD-4485 check counted only document errors even when a staged changelog file failed")]
     public void TheSummary_CountsChangelogProblemsAlongsideDocumentErrors()
     {
@@ -58,7 +57,7 @@ public sealed class ChangelogEvidenceTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("a non-UTF-8 record was called gate evidence even after conversion in the working tree")]
+    [Feature("dydo.docs"), EndToEndTest, Trap("a non-UTF-8 record was called gate evidence even after conversion in the working tree")]
     [Trait("Job", "trap: DYD-4482 the refusal hid the encoding and the need to stage a converted changelog page")]
     public void AConvertedRecord_NeedsStaging()
     {

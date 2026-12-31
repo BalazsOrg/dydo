@@ -151,6 +151,7 @@ public sealed partial class IndexGraphHelpTests
     }
 
     [Theory]
+    [Feature("dydo.cli"), EndToEndTest, Trap("help offered statechart doctor on hosts where it can only refuse")]
     [InlineData("help")]
     [InlineData("statechart --help")]
     [Trait("Job", "trap: DYD-4541 help offered statechart doctor on hosts where it can only refuse")]

@@ -23,6 +23,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a move during the read duplicated a finding and a canceled target still appeared unblocked")]
     [Trait("Job", "trap: DYD-5054, a move during the read duplicated a finding and a canceled target still appeared unblocked")]
     public void Unblocked_ListsAMovedTicketOnce_AndLeavesOutOneSinceCanceled()
     {
@@ -206,6 +207,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the survey told officers to give continuous lists outcomes")]
     [Trait("Job", "trap: DYD-5464, the survey told officers to give continuous lists outcomes")]
     [InlineData("Papercuts")]
     [InlineData("CI findings")]
@@ -223,6 +225,7 @@ public sealed class SurveyFindingsTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the grouping hint imposed a quota on unrelated outcomes")]
     [Trait("Job", "trap: DYD-5585, the grouping hint imposed a quota on unrelated outcomes")]
     public void TheThirteenthTopLevelTicket_SuggestsCheckingTheGrouping()
     {

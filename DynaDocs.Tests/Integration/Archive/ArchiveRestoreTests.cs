@@ -78,6 +78,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
+    [Feature("dydo.archive"), EndToEndTest, Trap("a restore refused after ignore rules changed must preserve the rules and refs and say where to find the work")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-1133 and DYD-4454 a restore refused after ignore rules changed must preserve the rules and refs and say where to find the work")]
@@ -122,7 +123,7 @@ public sealed class ArchiveRestoreTests : ArchiveCaseBase
     }
 
     [SkippableTheory]
-    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore (a worktree at its saved HEAD, detached unless --branch attaches it)")]
+    [Feature("dydo.archive"), EndToEndTest, Contract("dydo-commands-worktrees.md archive restore (an originally detached worktree stays detached unless --branch attaches it)")]
     [Trait("Job", "contract: dydo-commands-worktrees.md archive restore (an originally detached worktree stays detached unless --branch attaches it)")]
     [InlineData(null)]
     [InlineData("attached")]

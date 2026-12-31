@@ -96,7 +96,7 @@ public sealed class GuardRoutesPrReadyTreeTests
     }
 
     [Theory]
-    [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("an unstaged rename's source crashed pr-ready or appeared as a phantom change")]
+    [Feature("dydo.guard.routes"), EndToEndTest, Trap("an unstaged rename's source crashed pr-ready or appeared as a phantom change")]
     [Trait("Job", "trap: DYD-4849 git add -N after a rename left a second path that pr-ready read as a status")]
     [InlineData("a")]
     [InlineData("long-old-name")]

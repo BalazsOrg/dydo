@@ -54,6 +54,7 @@ public sealed class ValidateTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("init and validate silently passed when Git would omit both hosts' hooks from a clone")]
     [Trait("Job", "trap: DYD-4372: init and validate silently passed when Git would omit both hosts' hooks from a clone")]
     public async Task IgnoredHooksWarnUntilTracked()
     {

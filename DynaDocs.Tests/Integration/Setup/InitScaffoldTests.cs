@@ -109,6 +109,7 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("init claimed it linked an existing AGENTS.md to the documentation")]
     [Trait("Job", "trap: DYD-4361: init claimed it linked an existing AGENTS.md to the documentation")]
     public async Task AnExistingEntryPoint_GetsLinkInstructions()
     {

@@ -9,6 +9,7 @@ using Dytest.TestTags;
 public sealed class InitJoinTests : SetupCaseBase
 {
     [Theory]
+    [Feature("dydo.setup"), IntegrationTest(typeof(InitCommand)), Trap("a join or adoption silently rolled back a completed config edit")]
     [InlineData("join", """{"dydoVersion":"4.0.0","integrations":{"claude":true}}""")]
     [InlineData("adopt", """{"dydoVersion":"3.6.0","integrations":{"claude":true,"codex":true}}""")]
     [Trait("Job", "trap: DYD-5483: a join or adoption silently rolled back a completed config edit")]
@@ -32,6 +33,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), IntegrationTest(typeof(InitCommand)), Trap("a completed edit to a host file or .gitignore was overwritten by a pending join")]
     [InlineData("dydo.json", """{"dydoVersion":"3.6.0"}""", false)]
     [InlineData(".codex/config.toml", "model = 'my-model'\r\n", false)]
     [InlineData(".gitignore", "# My new rule\r\nprivate/\r\n")]
@@ -209,6 +211,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("join pointed a new entry at dydo/index.md even with a custom docs root")]
     [InlineData("claude", "knowledge", "knowledge/index.md")]
     [InlineData("codex", "team notes/docs", "team%20notes/docs/index.md")]
     [Trait("Job", "trap: DYD-5442: join pointed a new entry at dydo/index.md even with a custom docs root")]
@@ -327,6 +330,7 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("Git offered local workspace and runtime files after joining with a non-canonical docs root")]
     [InlineData("docs/")]
     [InlineData("./docs")]
     [Trait("Job", "trap: DYD-5471: Git offered local workspace and runtime files after joining with a non-canonical docs root")]

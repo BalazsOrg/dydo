@@ -32,6 +32,7 @@ public sealed class MapWindowTests : IDisposable
         [.. graph.GetProperty("relations").EnumerateArray().Select(r => $"{r.GetProperty("from")}>{r.GetProperty("to")}").Order()];
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Trap("the map lost started children in another Project and could repeat a child reached by a link")]
     [Trait("Job", "trap: DYD-4462, the map lost started children in another Project and could repeat a child reached by a link")]
     public async Task OpenChildrenInAnotherProject_AreExternal_AndRunOnTheirParent()
     {
@@ -49,6 +50,7 @@ public sealed class MapWindowTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.map"), EndToEndTest, Edge("the parent after a full batch has dozens of children in the next Project")]
     [Trait("Job", "edge: DYD-4462, the parent after a full batch has dozens of children in the next Project")]
     public async Task ChildrenInTheNextProject_AreReadInBatches()
     {

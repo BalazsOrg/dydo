@@ -13,6 +13,7 @@ public sealed class CheckCommandTests
     private const string UnknownType = "---\narea: guides\ntype: runbok\n---\n" + Body;
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check reported success outside any project, and claimed it checked documents even when none were found")]
     [Trait("Job", "trap: DYD-4368 check reported success outside any project, and claimed it checked documents even when none were found")]
     [InlineData(false, 2)]
     [InlineData(true, 0)]

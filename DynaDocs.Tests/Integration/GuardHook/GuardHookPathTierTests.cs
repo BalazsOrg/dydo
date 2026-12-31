@@ -7,7 +7,7 @@ using Dytest.TestTags;
 public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
 {
     [Theory]
-    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
+    [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits blocks a file tool or known shell command naming the path; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [Trait("Job", "contract: guard-system-paths.md off-limits blocks a file tool or known shell command naming the path; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [InlineData("Read", ".env")]
     [InlineData("Write", "config/secrets.json")]

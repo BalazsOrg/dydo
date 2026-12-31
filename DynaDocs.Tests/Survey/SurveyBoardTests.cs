@@ -35,6 +35,7 @@ public sealed class SurveyBoardTests : IDisposable
         [.. Board().SkipWhile(line => !line.StartsWith(heading, StringComparison.Ordinal)).Skip(1).TakeWhile(line => line.StartsWith("  ", StringComparison.Ordinal)).Select(line => line.Trim())];
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("moving an open part to another Project made its parent look quiet")]
     [Trait("Job", "trap: DYD-4462, moving an open part to another Project made its parent look quiet")]
     public void PartsInAnotherProject_CountInsideWithoutJoiningTheBoard()
     {
@@ -53,6 +54,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("the board counted an active Review as ordinary work after the In Review status retired")]
     [Trait("Job", "trap: DYD-5448, the board counted an active Review as ordinary work after the In Review status retired")]
     public void AStartedReview_CountsAsInReview()
     {
@@ -63,6 +65,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Fact]
+    [Feature("dydo.survey"), EndToEndTest, Trap("questions and malformed PR numbers ended genuine requests or invented new ones")]
     [Trait("Job", "trap: DYD-5179, questions and malformed PR numbers ended genuine requests or invented new ones")]
     public void OnlyClickRecordsForOneWholePullRequest_ChangeTheWaitingList()
     {
@@ -210,6 +213,7 @@ public sealed class SurveyBoardTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.survey"), EndToEndTest, Trap("a ruling hid a verdict or left a pass in place after an unreadable failure")]
     [Trait("Job", "trap: DYD-5466 and DYD-5522, rulings hid the standing verdict or left a PASS up despite an unreadable FAIL")]
     [InlineData("rulings only", "The nit stands.", "PASS DYD-2")]
     [InlineData("rulings only", "The test FAILED before the fix.", "PASS DYD-2")]

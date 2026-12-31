@@ -1,12 +1,14 @@
 namespace DynaDocs.Tests.Docs;
 
 using System.Text;
+using Dytest.TestTags;
 
 public sealed class DocumentRepairTests
 {
     private const string Guide = DocsCase.Guide + "\n# Guide\n\n";
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("the encoding advice widened a scoped retry to unrelated files")]
     [Trait("Job", "trap: DYD-4940 the encoding advice widened a scoped retry to unrelated files")]
     [InlineData("dydo/guides/My Notes.md", "My Notes.md")]
     [InlineData("dydo/guides", "my-notes.md")]
@@ -34,6 +36,7 @@ public sealed class DocumentRepairTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("check and fix gave invalid names or stripped the navigation marker")]
     [Trait("Job", "trap: DYD-5184, DYD-5185 and DYD-297 check and fix gave invalid names or stripped the navigation marker")]
     [InlineData("project/future-features", "_Future Features.md", "_future-features.md", true)]
     [InlineData("guides/api", "_API.md", "_api.md", false)]
@@ -61,6 +64,7 @@ public sealed class DocumentRepairTests
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix moved a file to an empty or still invalid name, then conflicted with itself")]
     [Trait("Job", "trap: DYD-5184 and DYD-297 fix moved a file to an empty or still invalid name, then conflicted with itself")]
     [InlineData("---.md")]
     [InlineData("Összefoglaló.md")]
@@ -80,6 +84,7 @@ public sealed class DocumentRepairTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix escaped the words of a heading instead of writing its anchor")]
     [Trait("Job", "trap: DYD-4406 fix escaped the words of a heading instead of writing its anchor")]
     public void Fix_UsesTheTargetHeadingAndKeepsTheLabel()
     {
@@ -97,6 +102,7 @@ public sealed class DocumentRepairTests
     }
 
     [Fact]
+    [Feature("dydo.docs"), EndToEndTest, Trap("fix claimed success for a link to a heading that did not exist")]
     [Trait("Job", "trap: DYD-4406 fix claimed success for a link to a heading that did not exist")]
     public void AnUnknownHeading_StaysForManualRepair()
     {

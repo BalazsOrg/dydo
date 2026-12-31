@@ -111,6 +111,7 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("an entry in a comment suppressed a real one and appending mixed line endings")]
     [Trait("Job", "trap: DYD-4757: comments and longer paths suppressed real ignore entries and appending mixed LF into CRLF")]
     public async Task Gitignore_MatchesWholeLinesAndKeepsCrlf()
     {

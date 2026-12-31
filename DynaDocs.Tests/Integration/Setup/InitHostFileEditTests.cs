@@ -24,6 +24,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("sharing Claude's settings put the local allow list in the committed file")]
     [InlineData(".claude/settings.json", ".claude/settings.local.json", false)]
     [InlineData(".claude/settings.local.json", ".claude/settings.json", false)]
     [InlineData(".claude/settings.json", ".claude/settings.local.json", true)]
@@ -46,6 +47,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("the error blamed a nonexistent line in valid TOML")]
     [InlineData("features.web_search = true")]
     [InlineData("features = { web_search = true }")]
     [InlineData("[features]\n\"memories\" = true")]
@@ -65,6 +67,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("the error for dotted keys also rejected a table whose parent is implicit")]
     [Trait("Job", "trap: DYD-4754: the error for dotted keys also rejected a table whose parent is implicit")]
     public async Task CodexFeaturesSubtable_AllowsAnExplicitParent()
     {
@@ -82,6 +85,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Fact]
+    [Feature("dydo.setup"), EndToEndTest, Trap("adding a second limit silently overrode the user's lower max_threads")]
     [Trait("Job", "trap: DYD-4755: adding a second limit silently overrode the user's lower max_threads")]
     public async Task CodexLegacyLimitBelowMinimum_StopsBeforeWriting()
     {
@@ -96,6 +100,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("a higher thread limit stays effective, with the current name taking precedence")]
     [InlineData("max_threads = 24")]
     [InlineData("max_threads = 4\nmax_concurrent_threads_per_session = 24")]
     [Trait("Job", "trap: DYD-4755: a higher thread limit stays effective, with the current name taking precedence")]
@@ -111,6 +116,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("replacing a managed hook dropped the user's timeout and other settings")]
     [InlineData(".claude/settings.json", "dydo guard --host claude")]
     [InlineData(".codex/hooks.json", "dydo guard")]
     [Trait("Job", "trap: DYD-4524: replacing a managed hook dropped the user's timeout and other settings")]
@@ -141,6 +147,7 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Theory]
+    [Feature("dydo.setup"), EndToEndTest, Trap("fresh init suggested --join after a shared settings file stopped it before dydo.json existed")]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Job", "trap: DYD-5402: fresh init suggested --join after a shared settings file stopped it before dydo.json existed")]

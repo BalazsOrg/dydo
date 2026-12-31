@@ -13,7 +13,7 @@ public sealed class CleanArchiveTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Fact]
-    [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Contract("archive clean saves both the index and the working copy for restore")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
     public void UncommittedWork_IsArchived_AndRestoreBringsBackBothVersions()
     {

@@ -287,6 +287,7 @@ public sealed partial class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("duplicate keys sent writers looking for an unreadable entry")]
     [InlineData("applies", "acme-time")]
     [InlineData("weighed", "acme-time over acme-design-simple, because now")]
     [Trait("Job", "trap: DYD-4412 duplicate keys sent writers looking for an unreadable entry")]
@@ -298,6 +299,7 @@ public sealed partial class DecisionCitationTests : IDisposable
     }
 
     [Theory]
+    [Feature("dydo.docs"), EndToEndTest, Trap("examples in the law pages hid unknown citations")]
     [InlineData("~~~\n# acme Axioms\n~~~\n\n# Example\n")]
     [InlineData("# Example\n\n```\n```\n")]
     [Trait("Job", "trap: DYD-4998 and DYD-5149 examples in the law pages hid unknown citations")]
