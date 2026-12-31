@@ -69,10 +69,12 @@ on it.
    place. Before you remove an old path, search every tracked file for it, code, tests and CI included.
    While something outside the docs reads the page, keep it there and list both.
 
-   **A rule the project added to a page or skill that is gone or rewritten** goes to the end of its
-   successor, under `## This project's own rules`, in the project's words, with retired names replaced.
-   Leave out one that contradicts the new text or speaks only of retired things, such as Merge tickets,
-   and list it with its words. The user decides about those later. Don't carry over differences in punctuation alone.
+   **Find local rules before retiring or rewriting a page or skill.** Compare with its base,
+   resources included. Ignore punctuation alone. Show the user each rule verbatim, any conflicts
+   and a proposed destination under `## This project's own rules` in the successor (for `scout`,
+   use the prompt in step 4). The user decides where each goes. Keep the source and, at a
+   collision, both successor versions until you verify each rule in its chosen home with
+   retired names updated, or record the user's decision to drop it.
 
    **Links to a page that is gone,** in old records too, get a new target and keep their words:
 
@@ -100,15 +102,14 @@ on it.
    - If `AGENTS.md` is the project's own text, put dydo's entry point above it, under the project's name
      as the heading. List each of their lines that contradicts the new ones, such as one that names the
      admiral, beside the diff you show them.
-4. **During the merge, retire these skills.** Remove them. What the project had added to one goes into its
-   replacement, as step 3 says for rules. Change each live mention of a removed skill to the replacement.
+4. **During the merge, retire these skills.** Only after step 3, remove them and update live mentions.
 
    | Retired | Use instead |
    | --- | --- |
    | `admiral` | `coordinator` |
    | `code-writer`, `docs-writer` | `implement`, loaded by a `ticket-captain` |
    | `reviewer`, `inquisitor` | `review`, loaded by a `ticket-captain` |
-   | `scout` | the agent's own helpers |
+   | `scout` | the helper prompt under **Native helpers** in `skills/engineering/research/SKILL.md` |
    | `what-would-balazs-do` | `council` |
 
    New skills: `animatic`, `author-principles`, `coordinator`, `council`, `gg`, `grill-with-docs`,
@@ -226,21 +227,22 @@ on it.
 
 ### Manual renames
 
-1. **Papercuts project.** A team with no `Agent friction` Linear project skips this step. Otherwise, ask
-   the user's OK for the two Linear changes below, on the team of this repository, before making either.
-   Make only the changes the user approves, and list each other one for the user as pending, unmade.
-   - Rename the `Agent friction` project to `Papercuts`. The `papercut` skill finds the project by that
-     name. Until the rename, agents put their papercuts in their final report instead.
+1. **Papercuts project.** Record the team's `Agent friction` project ID with the user's approval
+   before editing. On retry use that ID, even after rename. Without a recorded ID or an
+   `Agent friction` project, skip. Never select by the name `Papercuts`.
+   Check both edits independently, apply only approved changes and
+   list the rest as pending.
+   - Rename it to `Papercuts` so the `papercut` skill can find it.
    - In its description, replace the filing rule with: "Load the `papercut` skill
      (`skills/productivity/papercut/SKILL.md`) and follow it. The skill owns the filing rule; this
      description does not repeat it."
-2. **`gap_check.py` becomes `code_check.py`.** Only for a project that keeps its own copy of dydo's check
-   runner. Nothing has to change now: `dydo code-check` and `dydo gap-check` both run whatever file
-   `testing.runner` in `dydo.json` names, and the old runner's own commands still work. Tell the user, and
-   list the rename as pending unless they want it. If they do, follow "Upgrade steps" in
-   [the runner's own page](../2026-12-24/dyd-1373-code-check-runner.md), as one change with one OK. Never
-   copy dydo's `gap_check.py` over the project's: it only forwards to other files now, and the project's
-   runner would be lost. Two things to know:
+2. **`gap_check.py` becomes `code_check.py`.** Skip projects that never had this runner. The rename
+   is optional. List it as pending without approval. With one OK, use
+   [the runner's upgrade steps](../2026-12-24/dyd-1373-code-check-runner.md). On retry override
+   that page's skip rule. Check both script names, `gap_check.json`, `code_check.json`,
+   `testing.runner` and all live callers. Finish only missing moves and edits, then repeat
+   the original check against the recorded result. Never overwrite the project's runner or a
+   conflicting destination. Both dydo commands still use the configured runner.
    - A renamed runner over the token limit must be split too, unless the project's ignore file lists it.
    - `gate coverage` is now `report coverage`. Change it in scripts and CI only once the runner itself
      knows the new name. An older one answers `invalid operation syntax`. With the new runner, coverage

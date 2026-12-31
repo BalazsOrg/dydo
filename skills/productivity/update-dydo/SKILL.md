@@ -141,8 +141,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    - Add files step 4 classified as new upstream.
    - Upstream deleted it: remove it if the project never edited it; otherwise keep it and list it.
    - Project deleted a file upstream changed: leave it deleted and list it.
-   - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
-     or deletes the file): follow the step instead, and list it.
+   - Follow and list any later Upgrade step settling a deletion. Before removing a retired skill,
+     compare the whole folder with its base. Show each local rule and proposed destination with
+     step 6's questions. Keep the source and both versions of a colliding successor until the
+     user decides each rule's fate and you verify the result. Defer activation while unresolved.
    - Test tree files (step 4) the project tracks: compare each with every version dydo's tags hold
      at its path, line endings aside. `git rm` one that equals any of them, and list it. Any other
      holds the project's text: keep it and list it.
@@ -181,8 +183,7 @@ changes as outstanding. Limit "current" to files you proved current against that
    with the ticket or the reason. Write an entry only on the user's yes. Move or drop, without
    asking, the entry of a file the update moved or removed.
 
-   **Ask once.** In one turn, show the user the diff of each protected file to apply, and each file
-   over the limit with its size and your proposed answer. Then carry on.
+   **Ask once.** Group rule choices, protected diffs and over-limit files with sizes and proposals.
 7. **Activate** the update's own checkout. In every checkout, including after landing, if
    `AGENTS.md` is absent by choice or awaiting a decision, defer activation and adoption.
    `--join` would recreate it. Report the block and stop.
@@ -197,14 +198,11 @@ changes as outstanding. Limit "current" to files you proved current against that
    directly on macOS, run `node setup-skills.mjs` from the root. A duplicate skill name across
    categories or a conflicting host path stops even unrelated links. Show both paths, keep both
    copies and defer adoption until the user resolves the conflict. Rerun setup and prove the links.
-   Defer every other checkout in `git worktree list` unless the user names it. `--join` writes the
-   committed `.claude/settings.json` (DR 056), so on a branch lacking the update it edits that
-   branch. List each deferred checkout with what to run there once it holds the update: its
-   `git -C <checkout> show HEAD:dydo.json` records `dydoVersion` new, without its `v`, or later.
-   Step 8's `dydo adopt` writes that and the update's commit carries it, so the test holds under
-   any merge style. Codex wired: ask the user to open Codex in the project and trust the changed
-   hooks; an untrusted hook leaves every session unguarded. Then run the Upgrade steps step 5 put
-   after activation.
+   Defer other checkouts in `git worktree list` unless the user names them. Join edits committed
+   files. From the project root set `prefix=$(git rev-parse --show-prefix)`. For each checkout
+   list what to run in that same subfolder once `git -C "<checkout>" show "HEAD:${prefix}dydo.json"`
+   records `dydoVersion` new (without `v`) or later. For Codex, ask the user to reopen the project
+   and trust the changed hooks before they can run. Then run step 5's post-activation steps.
 8. **Prove.** The update is done only when all of these hold:
    - where the installer ran, stage the entire statechart folder, including `.statechart-skill.json`,
      unchanged. Preserve its line endings on every checkout.
@@ -234,7 +232,8 @@ changes as outstanding. Limit "current" to files you proved current against that
      each untracked leftover of a path upstream removed is listed for the user to delete.
 
    With every proof holding, run `dydo adopt <new>`. Then stage the version change without
-   staging unrelated edits. Verify `git show :dydo.json` has `dydoVersion` new without its `v`.
+   staging unrelated edits. From the project root verify `git show :./dydo.json` has
+   `dydoVersion` new without its `v`.
    If the user must stage it, report the block and wait for that proof before handoff.
 9. **Report** to the user: old, new and CLI versions; files taken from upstream; files merged with
    both sides' edits; files with base unknown, to reconcile; protected files they applied;
