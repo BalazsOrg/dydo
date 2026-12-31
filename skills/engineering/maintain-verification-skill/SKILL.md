@@ -39,12 +39,11 @@ Edit only the verification skill's own directory (its `SKILL.md`, `resources/fea
 
 ## Verification gaps from an inquisition
 
-An inquisition's Drive phase files a *verification gap*, severity should, wherever a user can do
-something the verification skill cannot. Its ticket names the user action, the drive steps that
-stopped, and the capability the skill lacks. Take the ticket as this skill's input: run the pass
-with the gap's feature in it, triage the gap in step 5 as a harness gap, or as doc drift or a
-product gap if that is what it proves to be, and say which on the ticket. A fixed gap is re-driven
-live before it ships, like any harness fix.
+When a user can do something the verification skill cannot, Drive returns a *verification gap*
+as a should. It records the user action, where the drive stopped and the missing capability.
+Only the root reviewer files the Bug after combining sightings. Run the pass on the affected
+feature. In step 5, record the result on the ticket as a harness gap, doc drift or a product gap.
+Drive the fix live before it ships.
 
 ## Pass
 

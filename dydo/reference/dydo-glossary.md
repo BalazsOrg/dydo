@@ -155,7 +155,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Sighting** - a further place and proof of a finding already in the register; the same bug seen
   twice is one finding with two sightings.
 - **Verification gap** - something a user can do that the project's verification skill cannot;
-  Drive files it as a should, owned by `maintain-verification-skill`.
+  Drive reports it as a should. The root reviewer combines sightings and files one Bug for
+  `maintain-verification-skill`.
 - **Patch lane** - a proven, well-defined blocker or should whose fix the inquisition prepares
   mid-round on its Bug's own branch, reviewed once in the Bug's chain. The Bug stays assigned to
   the inquisition's captain until the patch is attached, then becomes pickable.
