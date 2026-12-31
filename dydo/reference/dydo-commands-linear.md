@@ -129,7 +129,7 @@ dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by P
 dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
-`dydo survey` reads one Project with the user's `LINEAR_API_KEY` and prints plain text. It
+`dydo survey` reports on one Project in plain text using the user's `LINEAR_API_KEY`. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
 the same key help as [dydo map](#dydo-map) and exits `2` before any request.
@@ -220,10 +220,11 @@ disagree, prints as `click unknown`.
 
 #### Digest
 
-`dydo survey <project>` reads the Project's open, non-archived issues with their priority and what blocks them,
-and the open, unassigned issues outside it that its issues block. Closed means a `completed`, `canceled` or
-`duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
-closed work costs nothing; a closed blocker is looked up by its id.
+`dydo survey <project>` reads the Project's open, unarchived tickets, their priorities and blockers.
+To find work they block elsewhere, it pages through ticket IDs, Project IDs and incoming links for
+open, unassigned linked tickets across the accessible workspace, even when the Project is empty.
+Linear excludes `completed`, `canceled` and `duplicate` tickets. All other states are open.
+The digest looks up closed blockers by ID.
 
 `FutureFeature` stays out of `unblocked`, `pickable` and `uncontracted` until the user promotes it.
 The survey applies a Type filter only to `pickable` and `uncontracted`. It checks the label names
