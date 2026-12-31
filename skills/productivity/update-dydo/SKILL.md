@@ -17,10 +17,10 @@ user to handle, like protected files, and continue.
 Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
 `dydo adopt`, and the CLI install and protected-file merges need the user.
 
-**Choose the safe way yourself.** When free to choose, keep the project's edits, files, folders
-and settings. Report the choice and continue. Ask only about newly drafted principle text, local
-rule destinations, protected edits (including the entry file and `dydo.json`), hook trust,
-over-limit project files and changes outside the project, such as a shared host profile.
+**Choose the safe way yourself.** By default keep the project's edits, files, folders and
+settings. Report and continue. Ask only about step 4 collisions, principle drafts, local rule
+destinations, protected edits (including the entry file and `dydo.json`), hook trust,
+over-limit files and changes outside the project, such as a shared host profile.
 **In Linear,** add missing labels and label groups. Create projects only as Upgrade steps
 direct. Report both. Ask before renaming, deleting or moving anything. Leave statuses to the user.
 
@@ -95,17 +95,15 @@ changes as outstanding. Limit "current" to files you proved current against that
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
    else skip it.
 
-   **Collision.** Check actual destinations before writing, including untracked and ignored
-   paths. For each file at new, find the first tag shipping it, even a skipped release.
-   A project file already there before that tag, or with no history, collides unless a
-   proven base or a record establishes the user's choice and how it was applied. Include
-   unresolved collisions from earlier updates. List them before merging.
-   Keep the project's file. A collision on `SKILL.md` holds the whole folder, including new
-   resources. A collision on one resource in an adopted skill holds just that file. Carry a
-   folder decision into later updates. Keep means skip every path in it until the user changes
-   their choice. Take or merge applies to the whole folder. Show each missing dependency
-   beside the instruction that needs it. In step 9 record the choice and outcome for each path,
-   including those held pending a decision.
+   **Collision.** Check destinations before writing, including untracked and ignored paths.
+   Find the first tag shipping each file at new, even a skipped release. A project file predating
+   it or without history collides unless it has a proven base or a record of what the user chose
+   and how it was applied. List collisions before merging, including unresolved ones from earlier updates.
+   Keep the project's file until the owner decides. A `SKILL.md` collision holds the whole folder,
+   new resources included. In an adopted skill a resource collision holds just that file.
+   Carry folder decisions into later updates. Keep skips every path until the user changes
+   their choice. Take or merge covers the whole folder. Show each missing dependency beside the
+   instruction that needs it. In step 9 record each path's choice and outcome or mark it pending.
 
    Leave any other project file with no proven ancestor alone and list it for manual
    reconciliation, base unknown. If every base is new and there are no additions or collisions,
@@ -187,7 +185,9 @@ changes as outstanding. Limit "current" to files you proved current against that
    reviewer check it. Move or drop existing entries for files the update moves or removes.
 
    **Ask once.** Group principle drafts, rule choices, protected diffs and over-limit files
-   with sizes and proposals.
+   with sizes and proposals. For each collision, show the path and both versions. Ask the owner
+   whether to keep the project's, take upstream's or merge. Apply only their decision and
+   repeat the affected checks.
 7. **Activate** the update's own checkout. In every checkout, including after landing, if
    `AGENTS.md` is absent by choice or awaiting a decision, defer activation and adoption.
    `--join` would recreate it. Report the block and stop.
