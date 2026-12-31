@@ -249,7 +249,8 @@ function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] 
   const movingFirst = (group: MapGroup): MapGroup => (group.loose ? { ...group, ids: [...group.ids].sort((a, b) => (stages.get(a) ?? 0) - (stages.get(b) ?? 0)) } : group);
   return [...expanded, null].map((plate) => {
     const own = links.get(plate) ?? [];
-    const order = mapOrder(nodes.filter((node) => node.parentId === plate).map((node) => node.id), own, looseDays);
+    const siblings = nodes.filter((node) => node.parentId === plate).map((node) => node.id);
+    const order = mapOrder(siblings.sort((a, b) => ageOf(a) - ageOf(b)), own, looseDays);
     const columns = new Map([...(order.mainline === null ? [] : [order.mainline]), ...order.rest].flatMap((group) => [...group.columns]));
     const goesLeft = ({ from, to }: LevelLink) => (columns.get(from) ?? 0) > (columns.get(to) ?? 0);
     return { plate, order: { ...order, rest: order.rest.map(movingFirst) }, links: own.map((link) => (!link.blocks && goesLeft(link) ? turned(link) : link)) };
