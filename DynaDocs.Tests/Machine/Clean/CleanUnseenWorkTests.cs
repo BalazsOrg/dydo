@@ -71,29 +71,36 @@ public sealed class CleanUnseenWorkTests : IDisposable
         var real = _case.Clean(tree);
 
         Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && run.Stdout.Contains("Git LFS", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.Contains("lfs.storage", real.Stdout);
         Assert.Equal("ONLY COPY\n", File.ReadAllText(Path.Combine(store, path)));
     }
 
     [Fact]
     [Feature("dydo.archive.clean"), EndToEndTest, Trap("A clone could hold the last checked-out copy of a Git LFS file")]
-    [Trait("Job", "trap: DYD-5244 a matching Git LFS pointer did not prove another copy existed after the local object went")]
+    [Trait("Job", "trap: DYD-5244, DYD-5530 a Git LFS pointer did not prove another copy existed and checking the file out again brought back the same refusal")]
     public void ACheckedOutLfsFile_StaysUntilItsBytesAreSafeOutsideTheClone()
     {
         var tree = _case.AddWorktree("feature");
         var inner = Inner("clone", tree);
         var store = Path.Combine(_case.Root, "shared objects");
-        Git(inner, "config", "lfs.storage", store);
+        var local = Path.Combine(inner, ".git", "lfs");
+        Write(local, $"objects/a0/ed/{LfsId}", "ONLY COPY\n");
         Git(inner, "config", "filter.lfs.clean", $"cat >/dev/null; printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:{LfsId}\\nsize 10\\n'");
         Write(inner, ".gitattributes", "large.bin filter=lfs -text\n");
         CommitFile(inner, "large.bin", "ONLY COPY\n");
         Push(inner);
 
+        var first = _case.Clean(tree);
+        Assert.True(first.Code == 2 && first.Stdout.Contains("lfs.storage", StringComparison.Ordinal), first.Stdout + first.Stderr);
+        Directory.Move(local, store);
         var kept = _case.Clean(tree);
 
         Assert.True(kept.Code == 2 && kept.Stdout.Contains("large.bin", StringComparison.Ordinal), kept.Stdout + kept.Stderr);
-        Write(store, $"objects/a0/ed/{LfsId}", File.ReadAllText(Path.Combine(inner, "large.bin")));
+        Assert.Contains("lfs.storage", kept.Stdout);
+        Git(inner, "config", "lfs.storage", store);
         var removed = _case.Clean(tree);
         Assert.True(removed.Code == 0 && !Directory.Exists(tree), removed.Stdout + removed.Stderr);
+        Assert.Equal("ONLY COPY\n", File.ReadAllText(Path.Combine(store, "objects", "a0", "ed", LfsId)));
     }
 
     [Theory]

@@ -58,11 +58,14 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         var standard = Path.Combine(common, "lfs");
         var storage = LfsStorage(common) ?? standard;
         if (HoldsObjects(standard) || storage != standard && HoldsObjects(storage))
-            return ("has local Git LFS objects whose upload cannot be verified", "save those objects outside this worktree first");
+            return ("has local Git LFS objects whose upload cannot be verified", "move the LFS objects folder outside this worktree and set lfs.storage in that repository to the folder's new parent");
         if (Changes(elsewhere) is { } changes)
             return (changes, null);
-        return !stored && UnstoredBytes.In(folder, Git, storage).FirstOrDefault() is { } file
-            ? ($"has a part of {file} that is not committed, since a Git filter leaves it out", "copy that file out, then delete it and check it out again, first") : (null, null);
+        if (stored || UnstoredBytes.In(folder, Git, storage).FirstOrDefault() is not { } item)
+            return (null, null);
+        return item.Lfs
+            ? ($"has no verified copy of {item.Name} in its Git LFS store", "save the file outside this worktree and set lfs.storage to an outside store with the matching object")
+            : ($"has a part of {item.Name} that is not committed, since a Git filter leaves it out", "copy that file out, then delete it and check it out again, first");
     }
 
     private string? LfsStorage(string common)
