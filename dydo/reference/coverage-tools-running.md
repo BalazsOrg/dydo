@@ -155,7 +155,7 @@ caller's identity propagates into every adapter.
 | `statechart` | test | `pnpm -C skills/engineering/statechart/scripts run test` | none | - |
 | `statechart` | static | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack statechart --gate static` | `results/adapters/statechart-static.json` | - |
 | `statechart` | coverage | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack statechart --gate coverage` | `results/adapters/statechart-coverage.json` | `collectors.typescript-coverage.facts.suite_exit`; `collectors.typescript-coverage.findings[gate=functional]` |
-| `dotnet`, `python`, `node` | mutation | unavailable | none | - |
+| `dotnet`, `python`, `node` | mutation | unavailable: the facade has no mutation adapter | none | - |
 | `viewer`, `statechart` | mutation | unavailable: no TypeScript mutation mechanism is adopted | none | - |
 
 The coverage rows' `--gate coverage` is `gate_adapter.py`'s own argument naming the row it collects;
@@ -187,8 +187,7 @@ prunes any marked `dydo-test-*` snapshot older than a configurable age.
 
 Every G row therefore has a real mechanism: five test adapters, five static adapters and five
 coverage adapters. `gate mutation --since BASE` reports all five stacks unavailable and exits 2.
-The manifest's `Pending DYD-103` message is stale. That ticket was canceled. Mutation is optional.
-For a Linux campaign, follow [Mutation Testing](../guides/testing-mutation.md) to run
+For an optional Linux campaign, follow [Mutation Testing](../guides/testing-mutation.md) to run
 `DynaDocs.Tests/mutation/run.sh BASE` from a clean checkout.
 
 ## DYTEST profile

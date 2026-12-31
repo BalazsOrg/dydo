@@ -135,20 +135,17 @@ class ShippedManifestTests(unittest.TestCase):
                 self.assertEqual([], [call for call in self.calls() if call["tool"] != "gate_adapter"])
 
     def test_mutation_is_the_one_unavailable_capability(self):
-        """Job: contract: coverage-tools-running.md Declared rows, every mutation row is unavailable with a reason, Pending DYD-103 on dotnet, python and node and no adopted TypeScript mechanism on viewer and statechart; nothing runs"""
+        """Job: contract: coverage-tools-running.md Declared rows, mutation reports no facade adapter on dotnet, python and node and no adopted TypeScript mechanism on viewer and statechart. Nothing runs."""
         outcome = self.run_facade("gate", "mutation", "--since", "HEAD")
 
         self.assertEqual(2, outcome.code, outcome)
         for stack in STACKS:
             row = self.rows(outcome)[(stack, "mutation")]
             self.assertEqual("unavailable", row["state"], stack)
-            self.assertTrue(row["reason"])
             if stack in ("dotnet", "python", "node"):
-                self.assertEqual("Pending DYD-103", row["reason"])
+                self.assertEqual("The facade has no mutation adapter", row["reason"], stack)
             else:
-                # The spec gives viewer and statechart a different reason: no TypeScript mechanism is adopted (DYD-3431).
-                self.assertNotEqual("Pending DYD-103", row["reason"])
-                self.assertIn("TypeScript", row["reason"])
+                self.assertEqual("No mutation mechanism is adopted for TypeScript", row["reason"], stack)
         self.assertEqual([], self.calls())
         capabilities = self.run_facade("capabilities")
         self.assertEqual(0, capabilities.code, capabilities)
