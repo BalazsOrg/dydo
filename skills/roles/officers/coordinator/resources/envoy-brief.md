@@ -56,6 +56,7 @@ Never restate or override its method.
 |---|---|
 | Grilling | `/grilling` and `/domain-modeling` |
 | Walkthrough | `/walkthrough` |
+| Prototype | `/prototype` in its own worktree. Record the question, branch, winning commit and user's verdict on the ticket before reporting back. |
 | Wayfinding | `/wayfinder` |
 | Question at stage `research` | `/ticket-captain` and `/research` |
 | Choice needing preparation | Defer to the convening captain on its own ticket by `/council`. No separate dispatch. |

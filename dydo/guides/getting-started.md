@@ -228,8 +228,9 @@ The operating model is in the [Work Model](../understand/work-model.md): an idea
 co-thinker, a ripe one becomes a Project through `to-project`, the Project's coordinator keeps
 captains on its ready tickets (H4, H5), captains own tickets, and the user acts at the gates.
 
-You merge a one-way PR or one you've reserved. For other PRs, the writer's officer merges
-once the evidence is complete and the coordinator approves.
+After a PASS on any target, only the user merges one-way or reserved PRs.
+The writer's officer merges the rest. Once checks pass, the officer merges into the feature
+branch or waits for the coordinator's turn into the default branch.
 
 Before agents can merge into the default branch, the owner must put
 [`guardPaths`](../reference/dydo-merge-into-master.md#the-list) in `dydo.json` on that branch.
@@ -237,7 +238,7 @@ Init leaves this choice to the owner. List the paths whose changes need your cli
 workflows and migrations. Each entry must match a file there. Until then, you merge into main
 yourself.
 
-A change is Done only after it merges,
+A change is Done only after it merges:
 when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a green
 receipt on the merge tree.
 

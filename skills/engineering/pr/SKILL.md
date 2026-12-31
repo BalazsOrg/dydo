@@ -3,7 +3,7 @@ name: pr
 description: "Use when writing a PR body, opening a PR or marking one ready."
 ---
 
-Write for whoever will merge the PR. Only the user can merge a one-way PR. Officers may merge only two-way PRs.
+Write for whoever will merge the PR. After a PASS on any target, only the user merges one-way or reserved PRs. The writer's officer merges the rest.
 
 Put what the merger needs to decide at the top. Collapse the agent checks below.
 
@@ -45,9 +45,11 @@ Pending independent review.
 </details>
 ```
 
-Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --opening --body <that file> --base origin/<the PR's target branch>` as its own command before opening the PR, and fix what it reports. If the installed dydo has no `--opening`, stop and tell your officer. Once the PASS line is in the body, run it without `--opening` before readying the PR. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --title "<KEY>: <what changed>" --base <the PR's target branch> --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body. This `--base` is the branch's name without `origin/`; left out, the PR targets the default branch.
+Write the body, naming the ticket, to `dydo/agents/workspace/pr-body-<KEY>.md`, an ignored path inside the repo; run `dydo pr-ready --opening --body <that file> --base origin/<the PR's target branch>` as its own command before opening the PR, and fix what it reports. If the installed dydo has no `--opening`, stop and tell your officer. The base is the branch the PR merges into, such as `origin/feature/<project>`: the token-limit gate checks the files changed against it. Open with a lone `gh pr create --title "<KEY>: <what changed>" --base <the PR's target branch> --body-file <that file>`, nothing chained, piped or redirected, so the guard reads the body. This `--base` is the branch's name without `origin/`; left out, the PR targets the default branch.
 
-When another worktree holds the PR's branch, keep your session where it is and point each command at that worktree: give `dydo pr-ready` its path as the first argument, add `--head <branch>` to `gh pr create`, and mark the PR ready with `gh pr ready <branch>`. Naming the branch makes the guard check that worktree. Keep the body file in your session's own checkout: the guard reads it only there.
+**Final check.** After the reviewer posts PASS, the writer's officer copies the current hosted body to that file in the officer's checkout. Run `dydo pr-ready --body <that file> --base origin/<the PR's target branch>` on the PR head, without `--opening`. Stop on failure. Only if the PR is a draft, mark it ready with `gh pr ready <branch>` after the check passes.
+
+When another worktree holds the PR's branch, keep your session where it is and point each command at that worktree: give `dydo pr-ready` its path as the first argument, add `--head <branch>` to `gh pr create`, and name the branch when marking a draft ready. Naming the branch makes the guard check that worktree. Keep the body file in your session's own checkout: the guard reads it only there.
 
 ## Sections
 
@@ -57,7 +59,7 @@ Skip all preambles and keep prose brief. Use the user's domain language: from th
 
 The door line comes first, then the sentence; nothing precedes them. A human merger may decide on these two lines only when they hold everything that merger needs; the merge gates (review, gates on the combined tree, CI) still apply.
 
-- **Door.** A two-way door is one a revert walks back through; a one-way door is one a revert cannot undo. These kinds are one-way however easy their revert, and this list overrides the revert test: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard). The list's home is the Merging section of `dydo/guides/working-tree-standard.md`, from the repository root; where the two differ, that file wins. For one-way, say in plain words what a revert would not undo, and how to recover.
+- **Door.** A two-way door is one a revert walks back through; a one-way door is one a revert cannot undo. These kinds are one-way however easy their revert, and this list overrides the revert test: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards the default branch (CI, branch protection, release workflows, the guard). The list's home is the Merging section of `dydo/guides/working-tree-standard.md`, from the repository root; where the two differ, that file wins. For one-way, say in plain words what a revert would not undo, and how to recover.
 - **Sentence.** One sentence on what changed, in the merger's terms.
 - **Decision context.** Add lines only for what this merger must inspect that the door and sentence do not show. Give the reader everything needed to decide, in plain words. A ticket key or Decision Record number appears only as a link beside the meaning it stands for: `the merge guard still reads the review line, as [ABC-123](<ticket URL>) requires`, never `per ABC-123 and ABC ADR 9`. Write the top's words by `writing-for-humans`.
 

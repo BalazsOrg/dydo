@@ -94,15 +94,18 @@ flowchart TD
   TP --> AD[map holder: the captain on the governing Wayfinding ticket]:::officer
   AD -->|Project Planning| PP[the Wayfinding captain charts with wayfinder: the map, first tickets]:::officer
   PP -->|route charted| H1([user approves, Project Planned]):::human
-  H1 --> OP[coordinator commissions first captain to open feature; wires merge order]:::officer
+  H1 --> OP[coordinator opens the feature branch, then dispatches captains and sets merge order]:::officer
   OP <-->|"one captain per pickable AFK ticket: commission · done &lt;key&gt;: merged"| IC[ticket-captain]:::officer
   OP -->|all merged: the coordinator opens the Inquisition ticket| IQ[ticket-captain of the inquisition: rounds from zero until one finds no blocker and no should]:::officer
   IQ --> OP
-  OP -->|landing: main merged into the feature, gates, a Merge-confidence council| LM[ticket-captain of the landing]:::officer
+  OP -->|landing: default branch merged into the feature, gates, a Merge-confidence council| LM[ticket-captain of the landing]:::officer
   LM -->|the coordinator opens the landing walkthrough| WT[Walkthrough Ticket: the user walks the landing candidate, with its ticket captain]:::officer
   WT -->|not accepted: findings become tickets, a fix captain re-cuts, another landing follows| OP
-  WT -->|accepted| MR[the landing captain merges into main: AFK when two-way, on the user's click when one-way]:::officer
-  MR --> END([done]):::human
+  WT -->|accepted| MR{Who merges into the default branch?}
+  MR -->|one-way or reserved| UM([user merges]):::human
+  MR -->|otherwise| OM[writer's officer merges the two-way PR on the coordinator's turn]:::officer
+  UM --> END([done]):::human
+  OM --> END
 ```
 
 One ticket, inside its captain's loop:
@@ -116,7 +119,7 @@ flowchart TD
   AD[coordinator]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
   IC <-->|"1 the change"| CW
   IC <-->|"2 a Review ticket beside the work, one per round; a FAIL's blockers become Bugs under the ticket judged"| RC
-  IC -->|"3 on a PASS the captain runs dydo merge; no ticket and no review for the merge"| MG[Done on green hosted CI on the merge SHA and, for source DYTEST covers, its green receipt on the merge tree]:::officer
+  IC -->|"3 after PASS the user merges one-way or reserved PRs, the officer runs dydo merge for the rest"| MG[Done on green hosted CI on the merge SHA and, for source DYTEST covers, its green receipt on the merge tree]:::officer
   subgraph SUB [the sub-captains]
     CW[1 writer captain<br>builds and proves the contract<br>returns its commit SHA, red proof, gates]:::subcaptain
     RC{{2 reviewer: code or docs<br>returns review block}}:::reviewer

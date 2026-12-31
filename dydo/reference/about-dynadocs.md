@@ -269,11 +269,11 @@ management, including FutureFeatures.
    small areas, reads each, breaks and drives each where its behaviour changed, files Bugs and
    delivers its own record to the feature. Rounds repeat from zero until one finds no blocker and no
    should, then the Project lands.
-5. **Inspect and land** - the landing candidate, the feature branch with main merged in, gets its
+5. **Inspect and land** - the landing candidate, the feature branch with the default branch merged in, gets its
    merge review, then the user walks it in the last Milestone's Walkthrough; each earlier Milestone
-   had its own. Only once the user accepts it does it merge into main: AFK by its officer when
-   two-way, by the user's click when one-way. An empty landing Walkthrough closes the Project once it
-   lands; findings instead reopen the lap in the same Project.
+   had its own. The landing waits for the user's acceptance. After a PASS on any target,
+   only the user merges one-way or reserved PRs. The writer's officer merges the rest.
+   An empty landing Walkthrough closes the Project once it lands. Findings reopen the lap in the same Project.
 
 No dydo command writes, polls, provisions, or mirrors Linear. Two commands read it, on demand and
 with the user's `LINEAR_API_KEY`: `dydo map`, a view of one Project that keeps one disposable saved

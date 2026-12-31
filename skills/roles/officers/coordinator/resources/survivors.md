@@ -6,8 +6,8 @@ Mutation testing is a tool, never a gate. The landing waits for no survivor.
 
 Exits:
 
-- Open one Review under the landing for the survivors, for rulings only. Its reviewer weighs each as a hypothesis, by `skills/engineering/review/resources/break.md` from the repository root.
-- File a confirmed fault as a Bug with the severity the reviewer gave it. That Bug counts like any other.
+- Open one Review under the landing at `Ticket review` scope, titled `Review <landing key>: rulings only`. Its reviewer weighs each survivor as a hypothesis by `skills/engineering/review/resources/break.md` from the repository root.
+- The root reviewer files each confirmed fault as a Bug. Link that Bug on the Review.
 - File a missing test worth having under `CI findings`. It is no should.
 
 ## Save, resume and end

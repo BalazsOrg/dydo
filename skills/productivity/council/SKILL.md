@@ -1,6 +1,6 @@
 ---
 name: council
-description: Fresh judges from different model families each weigh one question alone, debate it and reach a verdict. Use to decide a call you doubt, prepare a call with trade-offs for the user, judge a disputed ruling, or score and hill-climb what no deterministic check can measure.
+description: Fresh judges from different model families each weigh one question alone, debate it and reach a verdict. Use for heavy PRs, landing merge reviews, hill-climbs, hard calls and disputed rulings.
 ---
 
 # Council
@@ -11,12 +11,12 @@ A council buys independence. Each family has its own biases, and even one model 
 
 **Your job**
 
-Read your job's resource before you write the case file.
+Read the instructions for your job before you write the case file.
 
-- A call that is yours, where you doubt it has one correct answer: [Decide](resources/decide.md).
-- A call the user makes, prepared so the user's decision is simpler: [Prepare](resources/prepare.md).
-- A ruling one side disputes, such as a rejected claim that a mutant is equivalent: [Judge](resources/judge.md).
-- Something no deterministic check can measure, such as how a page looks, to score it or to climb toward a better version: [Score](resources/score.md).
+- **Review.** For a heavy PR, each judge reads the same candidate by `/review` with the same proof. The Review captain rules on the findings by Verdict in `/ticket-captain`.
+- **Merge confidence.** The landing merge review is a Review council on the pinned landing candidate.
+- **Evaluate.** [Score](resources/score.md) what no deterministic check can measure, such as how a page looks, once or in a hill-climb.
+- **Judge.** For a hard call, [Decide](resources/decide.md) if it's yours or [Prepare](resources/prepare.md) it for the user. For a disputed ruling, follow [Judge](resources/judge.md).
 
 **The judges**
 
@@ -25,7 +25,7 @@ Read your job's resource before you write the case file.
 - Fresh, holding no ticket: no hand in the work they weigh and no earlier seat on this question.
 - Read-only: a judge reports and changes nothing.
 - Every judge weighs the whole question. A question too big for one reading is cut smaller first; each part that still needs a council gets its own.
-- When every judge you can seat is of one family, seat two different models of it, and flag the result `single-family`. The flag stays on the result, and the verdict counts like any other.
+- If only one family is available, seat two different models from it. Record the models on the ticket only. The verdict counts like any other.
 
 **The case file**
 

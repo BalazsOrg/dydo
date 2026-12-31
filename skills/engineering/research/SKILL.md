@@ -36,4 +36,4 @@ A wide search can go to helpers side by side, one source each. Paste this into e
 > - Search that source to its end, and follow its references inside it.
 > - Copy each finding as its exact passage, with its citation: a path at its commit, or a link.
 > - When the source holds nothing, say so, and list what you searched.
-> - Return passages and citations only. Draw no conclusion.
+> - Return only cited passages. If you spot a problem outside the question, give its cited passage separately in your reply. Draw no conclusion.

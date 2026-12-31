@@ -68,8 +68,8 @@ for re-cut. If that's the coordinator, it opens a Wayfinding ticket for a fresh 
 by “Too big for one agent” in `/coordinator`, even during vacancy. Route effects on other outcomes,
 shared Project contracts, spec or map through the coordinator to the holder. At level 0 use Ask instead.
 
-**Level 0.** Open no tickets and dispatch no subcaptains. Pass needs to your officer
-by Ask in `/ticket-captain`. Link the keys your officer returns.
+**Level 0.** Open no tickets for wayfinding and dispatch no subcaptains. Pass needs to your officer
+by Ask in `/ticket-captain`. Link the keys your officer returns. As root reviewer, still file blockers and shoulds as Bugs.
 
 ## Tickets
 
@@ -81,8 +81,7 @@ Use Linear's native dependencies. The **frontier** is open, unassigned work read
 Linear ticket and, for reviews, the ticket judged. Skip work under any applicable hold by “One dispatcher”.
 Check readiness by [Waiting work](resources/waiting-work.md), even for `pickable` tickets.
 Before pickup check for held returns and unfinished recovery, even in Todo. Leave both to the immediate officer by
-“One dispatcher” and “Recover a ticket” in
-`skills/roles/officers/coordinator/SKILL.md` from the repository root.
+“One dispatcher” and `skills/roles/officers/coordinator/resources/recover-a-ticket.md` from the repository root.
 
 For eligible work, follow “Take the ticket” in `/ticket-captain`.
 
@@ -93,8 +92,8 @@ The holder charts and re-charts the Project, contracts `uncontracted` tickets an
 The holder makes the Project's outcomes, its only top-level tickets, and puts each contract below one.
 Delivery captains put local contracts below their own ticket.
 In each ticket description, freeze a quote from every governing spec section and link that section.
-The same Types, statuses and chain hold. The captain specifies its parent before naming
-disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
+The same Types, statuses and chain hold. Specify the parent before naming disjoint parallel lanes.
+The officer oversees each merge after a PASS. No ticket stands for a merge.
 The standard owns the full Type set and status/priority rules: from the repository root, read
 `dydo/reference/linear-workspace-standard.md`.
 
@@ -109,39 +108,37 @@ Only a live exchange resolves HITL work. Never answer for the user.
 - **Research**: When authoritative sources can settle a fact, the Wayfinding captain sends a fresh
   `/ticket-captain` by “One dispatcher” to answer it by `/research`.
   At level 0 pass the need to your officer by Ask instead.
-- **Prototype** (HITL): Raise the fidelity of the discussion by making a cheap, rough, concrete
-  artifact to react to (throwaway UI or logic code) by calling the Skill tool with "prototype". Links
-  the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
-  question.
+- **Prototype** (HITL): When the question is how it should look or behave, the envoy uses
+  `/prototype` to build throwaway UI or logic for the user to try. Link it from the ticket.
 - **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
-- **Question**: one call. Label it `research` (AFK) or `his-call` (HITL). Follow [Question stages](resources/questions.md)
+- **Question**: one call. Use the stage label `research` (AFK) or `his-call` (HITL).
+  If the label is missing, name the stage in the description. Follow [Question stages](resources/questions.md)
   at opening, research and handoff, including level 0. Old `council` tickets are for recovery only.
 - **Enablement** (HITL or AFK): supply the access, environment, credentials or material
   other work needs. The work waits until the need is met.
 
 Name `/wizard` in every Enablement brief. The captain works alone where it can (AFK) and uses
 `/wizard` only for setup the user runs in a top-level HITL session. For permission, follow “One dispatcher”.
-Prototype also has a captain. Record completed Enablement work on its ticket with the facts
+Record completed Enablement work on its ticket with the facts
 later tickets need, such as credentials location, new URLs and row counts.
 
 Above level 0, dispatch AFK captains by “One dispatcher” within your authority.
 
 **HITL queue.** Check [council readiness](resources/council-readiness.md) for `his-call`.
-Pass eligible `his-call` Questions, Grillings, Walkthroughs and HITL Wayfinding and
+Pass eligible `his-call` Questions, Grillings, Walkthroughs, Prototypes and HITL Wayfinding and
 Enablement tickets to the Project coordinator's queue by existing key. Only the coordinator
-reserves its one turn and dispatches a fresh envoy by “4. Route out every judgement”
-in `/coordinator`, including `/co-thinker` for `his-call`.
+reserves its one turn and launches a fresh envoy in a top-level thread by `t3_thread_launch`.
+Follow “4. Route out every judgement” in `/coordinator`, including `/co-thinker` for `his-call`.
 
 ## Fog of war
 
-The map is _deliberately_ incomplete: don't chart what you can't yet see. Beyond the live tickets lies
-the **fog of war**: the dim view of decisions and investigations you can tell are coming but can't yet
-pin down, because they hang on questions still open. Resolving a ticket clears the fog ahead of it,
-graduating whatever's now specifiable into fresh tickets, one at a time, until the way to the
+The map is _deliberately_ incomplete. The **fog of war** covers decisions and investigations
+you can't yet pin down because they depend on open questions. As each ticket clears the fog
+ahead of it, chart what you can now specify, one ticket at a time, until the way to the
 destination is clear and no tickets remain.
 
-The map's **Not yet specified** section is where that dim view is written down: the suspected
-question, the area to revisit later. It's the undiscovered frontier _toward_ the destination:
+Write the suspected question or area to revisit in **Not yet specified**.
+It's the undiscovered frontier _toward_ the destination:
 everything here is in scope, just not sharp enough to become a ticket. Write as loosely or as fully
 as the view allows; it doubles as a signpost for collaborators reading where the effort is headed.
 
@@ -214,8 +211,8 @@ reference, Project, ticket and scope. For a review name the judged ticket, candi
 > included) and before assignment, work, sends or status and record changes.
 > Reviewers also re-read the ticket judged each time. Apply only holds covering your work.
 > An activation-only hold allows source review. Each applicable hold lasts until its authorised
-> owner records release there after its condition is met. While held, do no work, change
-> nothing and return `handed back <KEY>: held` to your officer.
+> owner records release there after its condition is met. While held, do no work or updates.
+> End with `handed back <KEY>: held` as the host result only. Send no wake.
 >
 > Before pickup and on every wake, verify your current ownership and scope against Linear and
 > the host. Check pending, active and completed work for this Project, ticket and candidate.
@@ -291,9 +288,9 @@ Charting starts from a Linear Project and a loose destination.
    difference: it returns each open choice as a Question, with the options it sees and its
    citation, and never PASS or FAIL. Answer or escalate each Question like any
    other fog.
-4. **Create the tickets you can specify now** (at level 0 use Ask) by “Tickets” in the standard: the
-   outcomes, then the contracts below them. Group the outcomes into a few Milestones, walking skeleton
-   first and landing last, each with its Walkthrough. Wire blocking edges in a **second pass**.
+4. **Create the tickets you can specify** by “Tickets” in the standard (at level 0 use Ask).
+   Group outcomes into a few Milestones, walking skeleton first and landing last, each with its Walkthrough.
+   Put contracts below outcomes. Wire blockers in a **second pass**, including the skeleton's Walkthrough.
 5. **Dispatch the Research captains.** Skip this step at level 0. Apply “One dispatcher” to each new `Todo` Research Ticket
    on the frontier. Skip held tickets. Dispatch a fresh `/ticket-captain` per eligible ticket in
    parallel by `delegate_task`. Each records its cited answer on its ticket.

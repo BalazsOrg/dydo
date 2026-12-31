@@ -1,7 +1,7 @@
 # His click
 
 Use this for a one-way PR, or one the user has reserved, on any target.
-The writer's officer owns live verification and the authorised ask. For master, wait for the coordinator's turn.
+The writer's officer owns live verification and the authorised ask. For the default branch, wait for the coordinator's turn.
 `dydo survey board` lists the requests recorded on open change tickets. It repeats the record.
 It proves neither who wrote it nor that the PR is still safe to merge.
 The chief of staff uses the existing authorised destination only for requests the officer

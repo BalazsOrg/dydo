@@ -30,5 +30,8 @@ including replacements. Keep eligible AFK work moving.
 3. Immediately before submission recheck [Eligibility](envoy-brief.md), including
    linked research and councils. Confirm both records, your sole reservation and
    the exact eligible scope. On change or conflict stop and reconcile before reranking.
-4. Submit once. Link the host response to the attempt. After interruption or a lost
-   reply, return to “Reconcile” before considering any ticket for the next turn.
+4. Launch the envoy once in a fresh top-level thread with `t3_thread_launch`. Pass the pending
+   reference as `clientRequestId` and the brief as `message`. For a Prototype,
+   use `workspaceStrategy` with `type: "worktree"`, `branch: "prototype/<name>"` and the assigned
+   `baseRef` (otherwise the default branch). Link the response to the attempt.
+   After interruption or a lost reply, return to “Reconcile” before considering another launch.

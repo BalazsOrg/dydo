@@ -19,8 +19,9 @@ and any unfinished recovery, or until evidence shows it is obsolete.
    or work in flight is uncertain, keep the finding pending and stop for that work.
 4. The chief routes through the Project coordinator. The coordinator alone forwards to
    the current immediate officer when another officer owns recovery. A former owner stops.
-   As immediate officer, continue at the ticket history check in “Recover a ticket”
-   in `skills/roles/officers/coordinator/SKILL.md` from the repository root, even after a restart before your first comment.
+   As immediate officer, continue at the ticket history check in
+   `skills/roles/officers/coordinator/resources/recover-a-ticket.md` from the repository root,
+   even after a restart before your first comment.
 5. As sender, if the current destination already received the finding, follow its progress
    without resending. A former destination's receipt ends only that handoff. If a handoff
    is still needed, follow “Send” in [Delivery](delivery.md). Use a distinct pending reference
