@@ -14,8 +14,6 @@ public static class HookInputExtensions
         ["grep"] = "read",
     };
 
-    // MultiEdit is not in dydo's Claude hook matcher today; named so a MultiEdit call that
-    // does arrive is read by its file_path rather than ignored.
     private static readonly HashSet<string> PathWriteTools = new(StringComparer.OrdinalIgnoreCase) { "write", "edit", "multiedit", "notebookedit" };
     private static readonly (string Header, WriteTargetKind Kind)[] PatchTargetHeaders =
     [
@@ -42,12 +40,6 @@ public static class HookInputExtensions
         return input.ToolInput?.Path;
     }
 
-    /// <summary>
-    /// Paths this call will write or delete, in call order: the file_path / notebook_path of a
-    /// Claude write tool, or every Add File / Update File / Delete File / Move to path of a Codex
-    /// apply_patch, whose payload carries the whole patch in tool_input.command and no file_path.
-    /// Patch paths come back as written; a relative one is relative to the hook's cwd.
-    /// </summary>
     public static IReadOnlyList<WriteTarget> GetWriteTargets(this HookInput input)
     {
         if (string.Equals(input.ToolName, "apply_patch", StringComparison.OrdinalIgnoreCase))
@@ -59,7 +51,6 @@ public static class HookInputExtensions
             : [];
     }
 
-    // The file section a patch line sits in decides whether it can be a header at all.
     private enum PatchSection { None, AddFile, UpdateFile }
 
     private static List<WriteTarget> ParsePatchTargets(string? patch)
@@ -83,9 +74,6 @@ public static class HookInputExtensions
         return targets;
     }
 
-    // Codex's grammar: an Add File body line starts with '+'; an Update File hunk line starts with
-    // ' ', '+' or '-' (or is an @@ / End of File marker, which no header matches). Body is never a
-    // header, so a file quoting patch syntax names no target.
     private static bool IsHunkBody(string line, PatchSection section) => section switch
     {
         PatchSection.AddFile => line.StartsWith('+'),

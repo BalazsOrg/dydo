@@ -3,35 +3,20 @@ namespace DynaDocs.Tests.Integration;
 using System.Text.Json;
 using DynaDocs.Services;
 
-/// <summary>
-/// Drives <c>dydo guard</c> at its hook entry. A tool name selects the lane: Claude's Bash or
-/// PowerShell tool through hook JSON on stdin, or "" for the CLI's <c>--command</c>, which reads
-/// the command as an unknown shell. A hook refusal is exit 0 with one deny object (LC-1021); the
-/// CLI lane refuses with exit 2.
-/// </summary>
 public abstract class GuardHookTestBase : IntegrationTestBase
 {
-    /// <summary>Every lane a shell command reaches the guard through.</summary>
     protected static readonly string[] EveryLane = ["Bash", "PowerShell", ""];
 
-    /// <summary>The lanes bash may run the command in: Claude's Bash tool and the unknown shell.</summary>
     protected static readonly string[] BashLanes = ["Bash", ""];
 
-    /// <summary>The lanes pwsh may run the command in: the PowerShell tool and the unknown shell.</summary>
     protected static readonly string[] PowerShellLanes = ["PowerShell", ""];
 
-    /// <summary>
-    /// Claude's Bash tool as Claude Code's installed hook calls the guard (<c>--host claude</c>):
-    /// bash's reading on every platform, Git Bash's on Windows, where an unmarked Bash call reads
-    /// as the unknown shell.
-    /// </summary>
     protected const string ClaudeBashLane = "Claude Bash";
 
     protected GuardHookTestBase()
     {
     }
 
-    /// <summary>Allocates <c>TestDir</c> in <paramref name="parent"/> instead of the process temp folder.</summary>
     protected GuardHookTestBase(string parent) : base(parent)
     {
     }
@@ -78,18 +63,12 @@ public abstract class GuardHookTestBase : IntegrationTestBase
         else result.AssertPreToolUseAllowed();
     }
 
-    /// <summary>A hard refusal: the first try and the identical retry are both refused.</summary>
     protected async Task AssertRefusedOnEveryAttempt(string lane, string command)
     {
         for (var attempt = 0; attempt < 2; attempt++)
             AssertRefused(lane, await ShellAsync(lane, command));
     }
 
-    /// <summary>
-    /// Crosses each command with each lane it is read in. A command starting with @ skips the CLI
-    /// lane; that the CLI reads it as text, not a response file, is DYD-675's spawned case in
-    /// EndToEnd/GuardHookProcessTests.
-    /// </summary>
     protected static TheoryData<string, string> InLanes(IEnumerable<string> lanes, params string[] commands)
     {
         var data = new TheoryData<string, string>();

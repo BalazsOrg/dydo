@@ -9,9 +9,9 @@ internal static class PosixStatechartDescriptors
     {
         if (!OperatingSystem.IsLinux() && !OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException();
         var fd = handle.ToInt32();
-        var (flags, error) = (Fcntl(fd, 1, 0), Marshal.GetLastPInvokeError()); // F_GETFD
+        var (flags, error) = (Fcntl(fd, 1, 0), Marshal.GetLastPInvokeError());
         if (flags < 0) throw new Win32Exception(error);
-        PosixStatechartNative.Check(Fcntl(fd, 2, flags & ~1), Marshal.GetLastPInvokeError()); // F_SETFD, ~FD_CLOEXEC
+        PosixStatechartNative.Check(Fcntl(fd, 2, flags & ~1), Marshal.GetLastPInvokeError());
         return fd;
     }
 

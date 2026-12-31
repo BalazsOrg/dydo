@@ -8,10 +8,6 @@ const STAGES: [Stage, string][] = [
   ['waiting', 'not started'],
 ];
 
-/**
- * How much inside a ticket is closed, in review, in progress and not started: a bar, and the numbers in its order. With
- * everything inside closed, an `open` ticket asks for a look.
- */
 export function InsideBar({ inside, open }: { inside: Inside; open: boolean }) {
   const allClosed = inside.closed === inside.total;
   const words = `${String(inside.total)} inside: ${inWords(inside)}`;
@@ -38,7 +34,6 @@ export function InsideBar({ inside, open }: { inside: Inside; open: boolean }) {
   );
 }
 
-/** Such as `12 closed, 3 in progress`; nothing is said of a stage no ticket is in. */
 export function inWords(counts: Pick<Inside, Stage>): string {
   return STAGES.filter(([stage]) => counts[stage] > 0).map(([stage, name]) => `${String(counts[stage])} ${name}`).join(', ');
 }

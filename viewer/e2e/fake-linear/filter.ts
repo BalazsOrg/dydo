@@ -2,13 +2,11 @@ import type { FakeIssue } from './workspace';
 
 type Filter = Record<string, unknown>;
 
-/** Whether the `filter:` of a query lets an issue through, as Linear reads it; a query without one asks for every issue. */
 export function asksFor(query: string, issue: FakeIssue): boolean {
   const filter = filterOf(query);
   return filter === null || passes(filter, issue);
 }
 
-/** The filter's literal, read as JSON: GraphQL leaves the quotes off its keys and may leave out its commas. */
 function filterOf(query: string): Filter | null {
   const start = query.indexOf('filter: {');
   if (start === -1) return null;
@@ -22,7 +20,6 @@ function filterOf(query: string): Filter | null {
   return JSON.parse(query.slice(from, end).replaceAll(/(\w+):(?=\s)/g, '"$1":').replaceAll(/\}\s*\{/g, '},{')) as Filter;
 }
 
-/** One condition to an object: Linear reads two side by side in an `or` as alternatives, so dydo must never send that. */
 function passes(filter: Filter, issue: FakeIssue): boolean {
   const [entry, ...others] = Object.entries(filter);
   if (entry === undefined || others.length > 0) throw new Error(`the fake Linear reads one condition at a time, not ${JSON.stringify(filter)}`);
@@ -73,7 +70,6 @@ function compares(comparator: unknown, actual: string | null): boolean {
   }
 }
 
-/** A time Linear reads against its own clock, such as `-P3D`. */
 function daysAgo(duration: unknown): number {
   const days = /^-P(\d+)D$/.exec(String(duration))?.[1];
   if (days === undefined) throw new Error(`the fake Linear does not read the time ${String(duration)}`);

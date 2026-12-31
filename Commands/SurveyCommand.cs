@@ -16,12 +16,10 @@ public static class SurveyCommand
 {
     private const string LinearEndpoint = "https://api.linear.app/graphql";
 
-    // dydo's usage errors exit 2, the same code as a tool error.
     private const int UsageError = ExitCodes.ToolError;
 
     public static Command Create()
     {
-        // Zero or more, so a missing or extra argument is this command's usage error, not the parser's.
         var projectArgument = new Argument<string[]>("project")
         {
             Arity = ArgumentArity.ZeroOrMore,
@@ -34,7 +32,6 @@ public static class SurveyCommand
         command.SetAction((parseResult, ct) => RunAsync(
             parseResult.GetValue(projectArgument) ?? [],
             Environment.GetEnvironmentVariable("LINEAR_API_KEY"),
-            // Test seam: the same fake-Linear endpoint dydo map's tests use.
             Environment.GetEnvironmentVariable("DYDO_LINEAR_ENDPOINT"),
             TimeProvider.System,
             ct));
@@ -83,14 +80,11 @@ public static class SurveyCommand
         }
         catch (MapApiException ex)
         {
-            // The reader names what failed: an unknown Project (a usage error, the same exit 2), a ticket
-            // gone mid-read, a refused key, an HTTP failure or no answer.
             Console.Error.WriteLine($"dydo survey: {ex.Message}");
             return ExitCodes.ToolError;
         }
         catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException)
         {
-            // Linear answered, but not in the shape the queries ask for.
             Console.Error.WriteLine($"dydo survey: Linear sent an unexpected response: {ex.Message}");
             return ExitCodes.ToolError;
         }
@@ -103,7 +97,6 @@ public static class SurveyCommand
         return ExitCodes.Success;
     }
 
-    // The nearest dydo.json may set the threshold; a run outside any project takes the default.
     private static bool TryReadShouldDays(ref int days)
     {
         try

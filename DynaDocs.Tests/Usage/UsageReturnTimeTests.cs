@@ -1,9 +1,5 @@
 namespace DynaDocs.Tests.Usage;
 
-/// <summary>
-/// When <c>dydo usage</c> says an account with no room comes back, and what it says of the proxy's
-/// cooldown, against a fake proxy (DYD-1146).
-/// </summary>
 [Collection("Integration")]
 public sealed class UsageReturnTimeTests : IDisposable
 {
@@ -13,9 +9,6 @@ public sealed class UsageReturnTimeTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // The whole rule, for both providers. The clock is 2026-12-23 12:00 UTC, the 5h window resets at
-    // 15:00 and the week on 2026-12-26 12:00; "endless" is spent with no reset reported, "passed" is
-    // spent with a reset already behind the clock.
     [Theory]
     [Trait("Job", "contract: DYD-1146 the coordinator's rule of 23 December: back only when every window is reported, otherwise not before the latest reset among the spent windows, and not known when none reports a reset; trap: DYD-3774 and DYD-3784, where a reset that did not prove it was shown as the return")]
     [InlineData("open", "open", "room now", null, null)]
@@ -64,7 +57,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     [InlineData(NotBefore28, Back26, "back 2026-12-26 12:00 UTC (in 3d)", "2026-12-26T12:00:00Z", null)]
     [InlineData(NotBefore26, Back26, "back 2026-12-26 12:00 UTC (in 3d)", "2026-12-26T12:00:00Z", null)]
     [InlineData(NotKnown, Back28, "back 2026-12-28 12:00 UTC (in 5d)", "2026-12-28T12:00:00Z", null)]
-    [InlineData(NotKnown, NotBefore26, "return time not known", null, null)] // The first account may be back before the 26th.
+    [InlineData(NotKnown, NotBefore26, "return time not known", null, null)]
     public void TheProviderLine_GivesTheEarliestTimeItsAccountsProve(string first, string second, string expected, string? backAt, string? notBefore)
     {
         Proxy.Account("c1", "claude", first).Account("c2", "claude", second);
@@ -81,7 +74,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     [InlineData("spent", "2026-12-23T16:00:00Z", "claude: no room, back 2026-12-23 16:00 UTC (in 4h)")]
     [InlineData("spent", "", "claude: no room, not before 2026-12-23 15:00 UTC (in 3h)")]
     [InlineData("open", "", "claude: no room, return time not known")]
-    [InlineData("open", "2026-12-23T11:00:00Z", "claude: no room, return time not known")] // A passed end is no return time.
+    [InlineData("open", "2026-12-23T11:00:00Z", "claude: no room, return time not known")]
     public void ACooldown_EndsTheReturnTimeWithTheLastBlock(string fiveHours, string until, string expected)
     {
         Proxy.Account("c1", "claude", UsageCase.Windows("claude", "open", fiveHours), coolingUntil: until);
@@ -95,7 +88,7 @@ public sealed class UsageReturnTimeTests : IDisposable
     [InlineData("2026-12-23T14:29:59.123456789Z", "claude 1: no room, return time not known; cooling down until 2026-12-23 14:29 UTC (in 2h 30m); the usage request answered HTTP 429 (rate limited)")]
     [InlineData("", "claude 1: no room, return time not known; cooling down, no end reported; the usage request answered HTTP 429 (rate limited)")]
     [InlineData("15:00:00Z", "claude 1: no room, return time not known; cooling down, no end reported; the usage request answered HTTP 429 (rate limited)")]
-    [InlineData("2026-12-23T11:00:00Z", "claude 1: no room, return time not known; cooling down past its reported end 2026-12-23 11:00 UTC; the usage request answered HTTP 429 (rate limited)")] // trap: DYD-3794 it read as no end reported.
+    [InlineData("2026-12-23T11:00:00Z", "claude 1: no room, return time not known; cooling down past its reported end 2026-12-23 11:00 UTC; the usage request answered HTTP 429 (rate limited)")]
     public void ACoolingAccount_HasNoRoomUntilTheProxysTime(string until, string expected)
     {
         Proxy.Account("c1", "claude", "{}", status: 429, coolingUntil: until);
@@ -107,8 +100,8 @@ public sealed class UsageReturnTimeTests : IDisposable
     [Trait("Job", "contract: DYD-3795 --json says of a cooldown what the text says: whether the account is cooling down, and the proxy's time only when it is")]
     [InlineData(true, "2026-12-23T14:30:00Z", "2026-12-23T14:30:00Z")]
     [InlineData(true, "", null)]
-    [InlineData(true, "2026-12-23T11:00:00Z", "2026-12-23T11:00:00Z")] // A passed end stays, as the text shows it.
-    [InlineData(false, "2026-12-23T14:30:00Z", null)] // The proxy gives a retry time for an account it is not cooling down.
+    [InlineData(true, "2026-12-23T11:00:00Z", "2026-12-23T11:00:00Z")]
+    [InlineData(false, "2026-12-23T14:30:00Z", null)]
     public void Json_SaysOfACooldownWhatTheTextSays(bool cooling, string retryAfter, string? coolingUntil)
     {
         Proxy.Account("c1", "claude", UsageCase.Claude(40, "2026-12-26T12:00:00+00:00"), coolingUntil: retryAfter);

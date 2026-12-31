@@ -5,12 +5,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// <c>dydo merge &lt;pr&gt; --match-head-commit &lt;sha&gt; --match-base-commit &lt;tip&gt; [--dry-run]</c> as an
-/// officer types it, parsed by the command itself and run from the checkout
-/// (dydo/reference/dydo-commands-delivery.md, <c>dydo merge</c>): both pins are required full
-/// 40-character SHAs, validated before any network call, the head pin first.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeCommandLineTests : IDisposable
 {
@@ -88,7 +82,6 @@ public sealed class MergeCommandLineTests : IDisposable
         Assert.Empty(_s.GitHub.Calls);
     }
 
-    // Upper-case hex is still the full 40-character SHA; it names the same commits.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a pin is any full 40-character hex SHA")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a pin is any full 40-character hex SHA)")]
@@ -112,7 +105,6 @@ public sealed class MergeCommandLineTests : IDisposable
         Assert.Equal(Sha, post.Body!["head"]!.GetValue<string>());
     }
 
-    // The released command, with the real gh behind it: no pins refuses before gh is ever started.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the shipped command refuses missing pins before any network call")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (the shipped command refuses missing pins before any network call)")]

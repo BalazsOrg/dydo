@@ -4,11 +4,6 @@ using System.Runtime.Versioning;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// A TMPDIR statechart cannot use, through the built CLI in a <see cref="StatechartSandbox"/>. Each is short enough for the
-/// owner's control socket, so it fails there. A longer one sends the socket to a folder outside every sandbox and fails only at
-/// the scratch, which <see cref="StatechartPosixOwnerTests"/> drives at the owner.
-/// </summary>
 [Collection("EndToEnd")]
 [Trait("Job", "trap: a TMPDIR statechart cannot use failed without a true cause or a remedy, and left a folder behind (DYD-897, DYD-4633, DYD-4634)")]
 public sealed class StatechartTemporaryStorageTests : IDisposable

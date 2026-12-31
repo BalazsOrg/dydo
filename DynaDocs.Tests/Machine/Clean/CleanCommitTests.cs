@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// No commit goes with a worktree or a branch unless a branch, a tag or origin's default branch still holds it when the
-/// run is over; every other one is in an entry (dydo-commands-archive-clean.md, "What is archived"). Each row lets git collect
-/// what nothing names, then restores the entries and looks for the commits.
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanCommitTests : IDisposable
 {
@@ -55,7 +50,6 @@ public sealed class CleanCommitTests : IDisposable
     [Trait("Job", "trap: DYD-4376 a detached worktree went without a copy of a commit that something else held only for now, or that only git's garbage collection still knew of")]
     public void ADetachedWorktree_ComesBackWithEveryCommit(string state)
     {
-        // The branch tree sorts after this one, so it goes later in the same run.
         var loose = Path.Combine(_case.Root, "a-loose");
         switch (state)
         {
@@ -110,7 +104,6 @@ public sealed class CleanCommitTests : IDisposable
         AssertAllComeBack();
     }
 
-    // What stays holds its commits, so an entry would only be noise.
     [Theory]
     [InlineData("merged")]
     [InlineData("a tag")]
@@ -184,7 +177,6 @@ public sealed class CleanCommitTests : IDisposable
 
     private string Orphan() => Git(_case.Main, "commit-tree", "-m", "only here", "master^{tree}").Text.Trim();
 
-    // What git leaves of a log once the older lines have expired.
     private static void KeepLastLine(string log) => File.WriteAllLines(log, File.ReadAllLines(log)[^1..]);
 
     private void AssertAllComeBack()
@@ -198,7 +190,6 @@ public sealed class CleanCommitTests : IDisposable
             Assert.True(code == 0, output);
         }
         Assert.NotEmpty(_commits);
-        // An entry's own ref does not count: what restore gives back is a branch, a worktree or a ref under refs/dydo-restored.
         Assert.All(_commits, commit => Assert.Contains(Git(_case.Main, "for-each-ref", "--format=%(refname)", "--contains", commit).Text.Split('\n')
                 .Concat(Git(_case.Main, "worktree", "list", "--porcelain").Text.Split('\n').Where(line => line == "HEAD " + commit)),
             name => name.StartsWith("refs/heads/", StringComparison.Ordinal) || name.StartsWith("refs/dydo-restored/", StringComparison.Ordinal) || name.StartsWith("HEAD ", StringComparison.Ordinal)));

@@ -33,7 +33,6 @@ export function Toolbar(props: ToolbarProps) {
       <span className="brand line">dydo map</span>
       <label>
         <span className="line">Team</span>
-        {/* The browser draws a select's text where its font puts it, so the choice is drawn here and the select lies over it unseen. */}
         <span className="select">
           <span className="picker-value" aria-hidden="true">
             {chosen === undefined ? 'Choose a team' : nameOf(chosen)}

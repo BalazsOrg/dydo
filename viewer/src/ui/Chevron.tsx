@@ -1,4 +1,3 @@
-/** The one arrow of everything that opens: it points down, and turns up while the thing is open. */
 export function Chevron({ open = false }: { open?: boolean }) {
   return (
     <svg className={open ? 'chevron open' : 'chevron'} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">

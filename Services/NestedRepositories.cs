@@ -2,18 +2,8 @@ namespace DynaDocs.Services;
 
 using DynaDocs.Utils;
 
-/// <summary>
-/// The Git repositories that go when a worktree does: its submodules, untracked and ignored clones, in build output
-/// too, one begun in a folder it tracks, the same inside each of those, and the git directories of submodules that are not checked out now, which git
-/// keeps in its record of the worktree. One that holds work its remotes lack (<see cref="InnerRepository"/>) keeps the worktree; a clone that
-/// can be fetched again, as dependency managers make, does not.
-/// </summary>
 internal static class NestedRepositories
 {
-    /// <summary>
-    /// Why the worktree must stay, naming the first repository whose removal would lose work, or null. <paramref name="worktree"/>
-    /// is null when its folder is gone; <paramref name="record"/> is git's own folder for it.
-    /// </summary>
     public static string? Holding(string? worktree, string record, bool askRemotes)
     {
         var (found, stored, going) = All(worktree, record);
@@ -24,10 +14,6 @@ internal static class NestedRepositories
                 ? $"it contains {unlisted}, which is no repository that Git accepts, and Git lists nothing in it; move or delete it first" : null);
     }
 
-    /// <summary>
-    /// The commits that only a log of a repository inside names, such as an amended one, and the state of each repository.
-    /// Those commits are no work that must be pushed first, so they do not keep the worktree, but they go with it.
-    /// </summary>
     public static (IReadOnlyList<string> OnlyLogged, IReadOnlyList<string> State) Read(string? worktree, string record)
     {
         var (found, stored, going) = All(worktree, record);
@@ -40,7 +26,6 @@ internal static class NestedRepositories
     private static (List<Inner> Found, List<string> Stored, string[] Going) All(string? worktree, string record)
     {
         var found = worktree == null ? [] : In(worktree, "").ToList();
-        // Git answers with real paths, so the worktree's real path counts beside the one it is registered at.
         string[] going = worktree == null ? [record] : [worktree, SafeDeleteGit.Require(worktree, "rev-parse", "--show-toplevel"), record];
         var checkedOut = found.Where(inner => inner.IsRepository).Select(inner => Path.GetFullPath(SafeDeleteGit.Require(inner.Folder, "rev-parse", "--absolute-git-dir"))).ToList();
         var stored = checkedOut.Where(directory => going.Any(root => PathContainment.Within(directory, root))).Append(record)
@@ -48,7 +33,6 @@ internal static class NestedRepositories
         return (found, stored, going);
     }
 
-    // Git passes over everything named .git, also where no repository is.
     private static IEnumerable<string> Unlisted(DirectoryInfo folder, string path)
     {
         if (path.Length > 0 && Path.Exists(Path.Combine(folder.FullName, ".git")) && !IsRepository(folder.FullName))
@@ -70,10 +54,8 @@ internal static class NestedRepositories
     private static string? Told(string name, (string? Problem, string? Advice) work, string usual) =>
         work.Problem == null ? null : $"{name} {work.Problem}; {work.Advice ?? usual}";
 
-    /// <summary>Whether a submodule or another repository is inside, which <c>dydo archive worktree</c> does not take.</summary>
     public static bool Any(string worktree) => In(worktree, "").Any();
 
-    /// <summary>What the submodules ignore, build output apart. It goes with the worktree, and nothing archives it.</summary>
     public static IEnumerable<string> IgnoredInSubmodules(string worktree) =>
         Submodules(worktree).Where(path => IsRepository(Path.Combine(worktree, path))).SelectMany(path =>
         {
@@ -110,7 +92,6 @@ internal static class NestedRepositories
         var repository = IsRepository(folder.FullName);
         if (repository)
             yield return new Inner(path, folder.FullName, Submodule: false, IsRepository: true);
-        // Its own listing leaves out what it tracks, such as a repository kept as test data. A bare one lists nothing.
         var listed = repository && SafeDeleteGit.Read(folder.FullName, "rev-parse", "--show-cdup") is { Ok: true } up && up.Text.Trim().Length == 0
             && SafeDeleteGit.Read(folder.FullName, "rev-parse", "--is-inside-work-tree").Text.Trim() == "true";
         foreach (var found in listed ? In(folder.FullName, path)
@@ -118,7 +99,6 @@ internal static class NestedRepositories
             yield return found;
     }
 
-    // Submodules' names can hold slashes, and each can keep submodules of its own.
     private static IEnumerable<string> Stored(string modules)
     {
         var folder = new DirectoryInfo(modules);
@@ -152,7 +132,6 @@ internal static class NestedRepositories
     private static string[] Listed(GitResult result) =>
         result.Ok ? result.Entries : throw new InvalidDataException($"git could not list its files: {result.ErrorLine}");
 
-    // A .git of its own that git accepts, or a bare repository; a folder that only looks like one is ordinary files.
     private static bool IsRepository(string folder)
     {
         var own = Path.Combine(folder, ".git");

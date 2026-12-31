@@ -1,5 +1,3 @@
-// Criterion 3, selection: only a file's prose is selectable, on an expanded box or in the side
-// panel; a drag anywhere else selects nothing.
 import {shift} from './claims-drag.mjs';
 
 const boxHas = (d, id, selector) => d.fn((id, s) => !!document.querySelector(`.n[data-id="${CSS.escape(id)}"] ${s}`), id, selector);
@@ -9,7 +7,6 @@ export async function selectionClaims({d, claim, assert, shot, fresh}){
     const s = await d.selection();
     assert(s === '', `selected "${s.slice(0, 60).replace(/\s+/g, ' ')}"`);
   };
-  // A drag from inside a prose element's top left must select a run of its text and not pan.
   async function selectsProse(pre, within){
     const t0 = await d.transform();
     const a = {x: pre.left + 14, y: pre.top + 12};

@@ -4,15 +4,6 @@ using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// <c>dydo statechart resume --request ABSOLUTE_REQUEST_JSON</c> through the built CLI in a
-/// <see cref="StatechartSandbox"/>. Expected values come from <c>dydo/reference/dydo-commands-utilities.md</c>
-/// (<c>resume</c>) and DR 062 §3-§5: resume takes the absolute saved request and verifies its inputs and
-/// identities; changed inputs need a fresh plan; failure is non-success and keeps the pending request;
-/// a completed request returns its recorded verdict only while its output still matches; a receipt is
-/// never approval. The sandbox's only network is the fake server, which refuses every HTTPS tunnel, so
-/// an approved resume of the release's real lock fails at its first download.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartResumeTests : IDisposable
 {
@@ -77,7 +68,6 @@ public sealed class StatechartResumeTests : IDisposable
     public void AnEditedSavedRequest_IsRefused_BeforeAnyDownload()
     {
         var request = Request(_sandbox);
-        // Same request, other bytes: only the saved identity can tell.
         File.AppendAllText(request, " ");
 
         var result = _sandbox.Run(["resume", "--request", request]);
@@ -95,7 +85,6 @@ public sealed class StatechartResumeTests : IDisposable
     public void ARequestPathThatIsNotTheSavedAbsoluteOne_IsAnError(string path)
     {
         var request = Request(_sandbox);
-        // A whole saved request folder, identity included, copied outside the store.
         var folder = Path.GetDirectoryName(request)!;
         var copy = Directory.CreateDirectory(Path.Combine(_sandbox.Project, Path.GetFileName(folder))).FullName;
         foreach (var file in Directory.GetFiles(folder)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
@@ -159,7 +148,6 @@ public sealed class StatechartResumeTests : IDisposable
         Assert.False(Directory.Exists(_sandbox.ManagedRoot("deps")));
     }
 
-    // A completed replay returns before any recapture, so only the saved identities stand between it and its verdict.
     [Theory]
     [InlineData("PayloadDigest", "an earlier payload")]
     [InlineData("LockDigest", "an earlier lock")]
@@ -179,8 +167,6 @@ public sealed class StatechartResumeTests : IDisposable
         Assert.Empty(_sandbox.Server.Requests);
     }
 
-    // The request was planned into the sandbox's dependency root; at approval another root is configured, while
-    // the state root that holds the request stays the same.
     [Fact]
     [Trait("Job", "contract: DR 062 §4 resume verifies the permitted dependency destination: a request planned for another dependency root is refused before any download or install, and kept")]
     public void ARequestPlannedForAnotherDependencyRoot_IsRefused_BeforeAnyDownload()
@@ -199,8 +185,6 @@ public sealed class StatechartResumeTests : IDisposable
         Assert.Empty(_sandbox.Server.Requests);
     }
 
-    // Rewrites the saved request as another dydo would have saved it, with its identity and any completion receipt
-    // recording the new bytes: only the request's own fields can tell.
     private static void SavedBy(string request, string field, string value)
     {
         var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(request))!.AsObject();
@@ -218,7 +202,6 @@ public sealed class StatechartResumeTests : IDisposable
         }
     }
 
-    // The receipt is written by dydo's own request store, as a completed checker run leaves it.
     private string Complete(int verdict)
     {
         var request = Request(_sandbox);

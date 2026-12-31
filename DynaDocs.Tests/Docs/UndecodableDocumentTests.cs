@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Docs;
 
 using System.Text;
 
-/// <summary>
-/// The commands that rewrite a document leave one they cannot decode exactly as it was, name it and
-/// fail: written back, its bytes would become replacement characters (DYD-4413).
-/// </summary>
 [Collection("Integration")]
 public sealed class UndecodableDocumentTests
 {

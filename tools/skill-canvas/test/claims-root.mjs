@@ -1,14 +1,5 @@
-// Criterion 10: a library's repo-root AGENTS.md is a box of its own kind, the layout root and an
-// entry, with an arrow into every file its text references. Each expectation is read from the
-// embedded data, so an edit that adds or drops a reference in AGENTS.md, or drops its last one,
-// leaves the check true; the fixture's roots library, whose AGENTS.md references a skill, holds the
-// claim that arrows are drawn at all.
-
 const ROOT = 'AGENTS.md';
 
-// The files the root's text names by the generator's plainest rules: a markdown link or bare path
-// that is a file's own id, and a /skill, backtick or bold mention of a real skill. The generator
-// reads more ways to name a file, so these are the arrows the root must draw at least.
 function referenced(L){
   const text = L.nodes.find(n => n.id === ROOT).text, ids = new Set(L.nodes.map(n => n.id));
   const skills = new Map(L.nodes.filter(n => n.kind === 'skill').map(n => [n.title, n.id]));
@@ -24,7 +15,6 @@ function referenced(L){
   return [...found].sort();
 }
 
-// Matt Pocock's AGENTS.md is a symlink to CLAUDE.md: one node, which a reference to either reaches.
 const ASK_MATT = 'skills/engineering/ask-matt/SKILL.md';
 
 async function aliasClaim({d, claim, assert, openTab}){
@@ -42,8 +32,6 @@ async function aliasClaim({d, claim, assert, openTab}){
   });
 }
 
-// On the open tab: AGENTS.md hangs under nothing, is an entry, starts the layout at its left and top,
-// and holds exactly the files it references other than root context files, however many that is.
 export async function rootLayoutClaim({d, claim, assert}, key){
   await claim(`root [${key}]: AGENTS.md is the layout root and an entry point, holding each file it references`, async () => {
     const s = await d.fn(id => {
@@ -60,9 +48,6 @@ export async function rootLayoutClaim({d, claim, assert}, key){
   });
 }
 
-// On the open tab: AGENTS.md draws an arrow into every file its text plainly names, and each arrow
-// it draws cites text that AGENTS.md holds. Selecting it lights exactly those arrows and lists them
-// in the side panel. atLeastOne also claims there is an arrow to draw.
 export async function rootArrowsClaim({d, claim, assert, shot}, key, {atLeastOne = false, screenshot = null} = {}){
   const L = (await d.data()).find(l => l.key === key);
   await claim(`root [${key}]: AGENTS.md draws an arrow into every file its text references, each citing its text` +
@@ -79,7 +64,6 @@ export async function rootArrowsClaim({d, claim, assert, shot}, key, {atLeastOne
       return {x: r.left + 30, y: r.top + r.height / 2};
     }, ROOT);
     await d.click(at);
-    // Only what a reader sees counts: a lit arrow that is painted, a listed link that is shown.
     const ui = await d.fn(n => ({sel: selected, out: [...document.querySelectorAll('#eg path.e.out')].filter(__seen).map(p => p.dataset.t).sort(),
       listed: [...document.querySelectorAll('#srefs a[data-go]')].filter(__seen).slice(0, n).map(a => a.dataset.go).sort(),
       drawn: [...document.querySelectorAll('#eg path.e[data-s="AGENTS.md"]')].filter(__seen).length}), got.length);

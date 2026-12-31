@@ -4,10 +4,6 @@ using System.Text.Json;
 using DynaDocs.Services;
 using static CleanCase;
 
-/// <summary>
-/// The archive <c>dydo archive clean</c> writes before it removes a worktree holding uncommitted work, and
-/// how it fails when it cannot (dydo-commands-archive-clean.md, Uncommitted work, Restore, Removal).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanArchiveTests : IDisposable
 {
@@ -63,7 +59,6 @@ public sealed class CleanArchiveTests : IDisposable
         Assert.Equal(before, Snapshot(fresh));
     }
 
-    // A link to a folder outside, an untracked one and an ignored one where regenerable skills sit.
     [Fact]
     [Trait("Job", "trap: DYD-362 archiving copied a linked folder from outside the tree, and deleting the tree followed a link into its target")]
     public void LinksInTheTree_AreRecordedNotFollowed_AndTheirTargetsSurvive()
@@ -83,14 +78,12 @@ public sealed class CleanArchiveTests : IDisposable
         var entry = Assert.Single(_case.ArchiveEntries());
         Assert.Empty(Directory.GetFiles(entry, "secret.txt", SearchOption.AllDirectories));
         using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(entry, "manifest.json")));
-        // A "dir/" ignore pattern matches no link, so git lists both links as untracked.
         Assert.Equal([$".claude/skills directory {outside}", $"linked directory {outside}"],
             manifest.RootElement.GetProperty("links").EnumerateArray()
                 .Select(link => $"{link.GetProperty("path")} {link.GetProperty("linksTo")} {Path.TrimEndingDirectorySeparator(link.GetProperty("target").GetString()!)}")
                 .Order(StringComparer.Ordinal));
     }
 
-    // Each row names its dydo roots its own way; every root's agents/ is evidence, build output in it is not.
     [Theory]
     [InlineData("dydo", null, null)]
     [InlineData("docs", """{"structure":{"root":"docs"}}""", null)]
@@ -121,8 +114,6 @@ public sealed class CleanArchiveTests : IDisposable
         Assert.DoesNotContain("out.dll", stderr);
     }
 
-    // HEAD's dydo.json names docs, the working tree's names notes, and dydo is the default: three
-    // different roots at once, ignored evidence under each.
     [Fact]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, evidence is archived for every dydo root at once: the one dydo.json names at HEAD, the one the worktree's dydo.json names, and dydo")]
     public void EvidenceUnderThreeDifferentRootsAtOnce_IsAllArchived()
@@ -174,7 +165,7 @@ public sealed class CleanArchiveTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(link)!);
         Directory.CreateSymbolicLink(link, outside);
         var gone = _case.AddWorktree("gone");
-        LinkSafeDelete.DeleteTree(gone); // a prunable entry: still listed only if nothing ran git worktree prune
+        LinkSafeDelete.DeleteTree(gone);
         Directory.CreateDirectory(Path.GetDirectoryName(_case.ArchiveRoot)!);
         File.WriteAllText(_case.ArchiveRoot, "not a folder");
 
@@ -221,8 +212,6 @@ public sealed class CleanArchiveTests : IDisposable
         Assert.DoesNotContain("20200101T000000Z-old", list.Stdout + list.Stderr);
     }
 
-    // The restore the spec documents: apply the patch in a checkout of HEAD, copy untracked/ and
-    // evidence/ back, and recreate each recorded link at its path.
     private static void Restore(string entry, string checkout)
     {
         Git(checkout, "apply", "--whitespace=nowarn", Path.Combine(entry, "tracked.patch"));
@@ -249,7 +238,6 @@ public sealed class CleanArchiveTests : IDisposable
         }
     }
 
-    // Every entry of the tree but git's own, a link as its target, a file as its bytes; nothing followed.
     private static SortedDictionary<string, string> Snapshot(string tree)
     {
         var entries = new SortedDictionary<string, string>(StringComparer.Ordinal);

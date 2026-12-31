@@ -6,10 +6,6 @@ using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// The steps <c>dydo merge</c> prints lead into a checkout of the PR's files, so a PR that brings its own <c>dytest</c> must not be
-/// merged on that file's word. Linux only, as DYTEST is.
-/// </summary>
 [Collection("Integration")]
 public sealed class OwnDytestTests : IDisposable
 {

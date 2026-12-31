@@ -86,7 +86,6 @@ describe('App errors belong to the view that failed', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('linear_rate_limited');
   });
 
-  /** Opens Project One with a map, leaves for Project Two, which never answers, then returns. */
   async function revisitProjectOne(elk: ElkApi, refetch: () => Promise<Response>) {
     answers['project-1'] = () => Promise.resolve(json(graphOne));
     window.history.replaceState(null, '', '/?team=team-1&project=project-1');
@@ -130,7 +129,6 @@ describe('App errors belong to the view that failed', () => {
       layout: (graph: Parameters<ElkApi['layout']>[0]) => {
         const result = deferred<Awaited<ReturnType<ElkApi['layout']>>>();
         held.push({ graph, result });
-        // The first layout answers at once so the map is drawn; later ones wait for the test.
         if (held.length === 1) void real.layout(graph).then(result.resolve);
         return result.promise;
       },
@@ -139,7 +137,6 @@ describe('App errors belong to the view that failed', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('linear_rate_limited');
     await act(async () => {
       for (const layout of held.slice(1)) layout.result.resolve(await real.layout(layout.graph));
-      // A zero-delay task runs after every promise callback those answers queued.
       await new Promise((drained) => setTimeout(drained, 0));
     });
     expect(screen.getByRole('alert').textContent).toContain('linear_rate_limited');
@@ -199,7 +196,6 @@ describe('App ignores answers for a view it has left', () => {
   const projectTwo: Project = { id: 'project-2', name: 'Project Two', url: 'u', status: { name: 'Planned', type: 'planned' }, targetDate: null, completedAt: null, canceledAt: null };
   let pending: Map<string, ReturnType<typeof deferred<Response>>[]>;
 
-  /** Each request waits until the test answers it, oldest first per path and parameter. */
   async function answer(key: string, response: Response) {
     await waitFor(() => expect(pending.get(key)?.length).toBeGreaterThan(0));
     return act(async () => {

@@ -7,7 +7,6 @@ using System.Text.RegularExpressions;
 /// </summary>
 public partial class BashCommandAnalyzer : IBashCommandAnalyzer
 {
-    // The shell the analysed command runs in; Unknown reads it as either.
     private readonly ShellDialect _shell;
 
     public BashCommandAnalyzer() : this(ShellDialect.Unknown)
@@ -16,15 +15,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
 
     internal BashCommandAnalyzer(ShellDialect shell) => _shell = shell;
 
-    // Bypass detection. The substitution and expansion searches are scans, not regexes: a regex search
-    // restarts at each unclosed $( or ${ and looks for its closer to the end, quadratic (DYD-723).
-    // Each scan finds the matches the regexes \$\([^)]+\)|`[^`]+` and \$[A-Za-z_]\w*|\$\{[^}]+\} find.
-
-    /// <summary>
-    /// The bodies of the <c>$( ... )</c> and backtick substitutions in the text, left to right: each
-    /// opener to the first closer after it, with something between them. Each closer is looked for
-    /// once, however many openers precede it.
-    /// </summary>
     internal static IEnumerable<string> SubstitutionBodies(string text)
     {
         var (paren, tick) = (-1, -1);
@@ -45,7 +35,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         }
     }
 
-    /// <summary>Whether the text expands a variable: a <c>$</c> before a name, or a <c>${ ... }</c> with something inside.</summary>
     internal static bool ExpandsVariable(string text)
     {
         var brace = -1;
@@ -61,8 +50,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         return false;
     }
 
-    // The first c at or after from, or the text's length when there is none. found holds the answer
-    // to an earlier search from no later than from; it still holds when it lies at or after from.
     private static int NextAt(string text, char c, int from, ref int found)
     {
         if (found < from)
@@ -76,9 +63,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
     [GeneratedRegex(@"xxd\s+-r|od\s+-A")]
     private static partial Regex HexDecodeRegex();
 
-    // Coaching: detect needless change-directory + command compounds.
-    // Covers Bash `cd` and PowerShell forms (Set-Location, sl, chdir, Push-Location, pushd) -
-    // all break Claude Code auto-approve when chained (`cd dir && cmd`, `Set-Location dir; cmd`).
     [GeneratedRegex(@"^\s*(?:cd|Set-Location|sl|chdir|Push-Location|pushd)\s+(?:""([^""]+)""|'([^']+)'|(\S+))\s*(?:&&|;)\s*(.*)", RegexOptions.IgnoreCase)]
     private static partial Regex CdThenCommandRegex();
 
@@ -113,12 +97,8 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
             return result;
         }
 
-        // Strip cat heredoc blocks - literal text, not shell code
         var strippedCommand = StripCatHeredocs(command);
 
-        // A literal body only data commands read is neither expansion nor code, so each piece of code
-        // is read on its own and only its expanding text is searched for bypasses (DYD-406), without
-        // the single-quoted literal data of a command that is one piece, all code (DYD-422).
         var pieces = CodePieces(strippedCommand);
         List<CodePiece> searched = pieces is [var only] && only.Expanding == only.Code ? [Relieved(only.Code)] : pieces;
         CheckBypassAttempts(pieces, searched, string.Join("; ", searched.Select(piece => Layout(piece.Code))), result);
@@ -126,15 +106,11 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         foreach (var subCmd in pieces.SelectMany(piece => SplitCommand(piece.Code)))
             AnalyzeSubCommand(subCmd.Trim(), result, _shell == ShellDialect.PowerShell);
 
-        // Analyze contents of command substitutions so hidden operations are detected, in literal
-        // data too: it relieves the bypass only, never a path check (DYD-422).
         pieces.ForEach(piece => AnalyzeCommandSubstitutions(piece.Expanding, result));
 
         return result;
     }
 
-    // The command's code with its literal data emptied. A command with a heredoc or here-string body
-    // is searched whole, so no piece's state change, such as an alias, reaches another piece's data.
     private static CodePiece Relieved(string code)
     {
         var relieved = WithoutLiteralData(code);
@@ -157,9 +133,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         if (command.Length > MaxCommandLength)
             return (true, CommandLengthReason);
 
-        // A command line nested past a bound, in a reading (ShellReader.MaxNesting) or in the command
-        // lines it runs (MaxCommandLineDepth and the reading's budget), is not read to its end, so
-        // nothing it says can be verified (DYD-723).
         if (CommandLines(command, _shell).Lines.Any(line => line.TooDeep))
             return (true, TooComplex);
 
@@ -178,9 +151,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         return (false, null);
     }
 
-    // Each check reads the expanding text of each piece, a substitution or variable search without its
-    // literal data (DYD-422); a line break counts only in the layout of the pieces, joined, where it
-    // separates commands rather than sitting in quoted text, a body or literal data.
     private static readonly (Func<string, bool, bool> Check, bool WithoutLiteralData, string Warning)[] BypassChecks =
     [
         ((code, _) => SubstitutionBodies(code).Any(), true, "Command contains command substitution - paths may be dynamic"),
@@ -190,10 +160,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
         ((code, separates) => separates || code.Contains("$'\\n'") || code.Contains("%0a"), false, "Command contains embedded newlines"),
     ];
 
-    // Whether more than one line of the layout holds a command. A blank or comment-only line, such as
-    // the one a heredoc's trailing line break leaves, holds none unless the line before continues
-    // into it (a trailing \ or `), where its # no longer starts a comment. A bare carriage return
-    // ends a line too: pwsh 7.6.9 starts a statement after one (DYD-641).
     private static bool SeparatesCommandLines(string layout)
     {
         var lines = layout.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n', '\r');
@@ -203,7 +169,6 @@ public partial class BashCommandAnalyzer : IBashCommandAnalyzer
 
     private static void CheckBypassAttempts(List<CodePiece> pieces, List<CodePiece> searched, string layout, BashAnalysisResult result)
     {
-        // The joined layout is shared by every piece; scanning it per body was quadratic.
         var separates = SeparatesCommandLines(layout);
         result.HasCommandLineBreak = separates;
         foreach (var (check, withoutLiteralData, warning) in BypassChecks)

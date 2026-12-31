@@ -36,17 +36,14 @@ public static partial class InitCommand
         File.WriteAllText(path, existing.Contains("\r\n", StringComparison.Ordinal) ? CodexRules.ReplaceLineEndings("\r\n") : CodexRules);
     }
 
-    // The rules earlier releases wrote, LF endings: replaced without a copy, since no user wrote them.
     private static readonly string[] ReleasedRulesHashes =
     [
-        "17130f67ea6268952390eba42a88707f83bbef5591f0f559b7a3c9cd857c9793", // v3.5.0 .. v3.5.1
-        "b852506f49ac71c494d0f9ba1f4cc2aaebedf13edc425289dc71e059dd1aa3db", // v3.6.0
+        "17130f67ea6268952390eba42a88707f83bbef5591f0f559b7a3c9cd857c9793",
+        "b852506f49ac71c494d0f9ba1f4cc2aaebedf13edc425289dc71e059dd1aa3db",
     ];
 
     private static string Sha256(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    // Copies the file beside itself under the first free .bak name and returns that name. An earlier copy
-    // of the same bytes will do; one that differs is never overwritten.
     private static string KeepCopy(string path)
     {
         var copy = path + ".bak";
@@ -60,18 +57,8 @@ public static partial class InitCommand
     // QUIRK(Codex): shell calls have come as Bash and as shell_command, and a name missing here or in the guard's list is never guarded.
     internal const string CodexShellTools = "shell_command|exec|local_shell|unified_exec";
 
-    // The documented Codex names come first (shell and unified exec arrive as Bash, apply_patch
-    // also as Edit/Write, spawn_agent as Agent). The shell names above stay too: the documented
-    // reading is unproven against the installed Codex (issue 0295). Claude-only names (Read, Glob,
-    // Grep, PowerShell, plan mode) are left out because Codex never emits them.
     private const string CodexGuardMatcher = "Bash|apply_patch|Edit|Write|Agent|" + CodexShellTools;
 
-    // Codex's exec-policy allow rules for dydo clean and dydo merge, committed beside .codex/hooks.json.
-    // Codex loads project rules only when the project's .codex/ layer is trusted, as it does the hooks.
-    // dydo owns the file, preserves matching bytes and restores stale content in the checkout's line endings;
-    // text no dydo wrote is copied beside it first.
-    // The merge rule also names dydo.exe: Codex matches the argv's first word as written,
-    // and Windows sessions write either.
     internal const string CodexRules =
         "# Written by dydo init codex; dydo rewrites this file on every init and --join.\n"
         + "prefix_rule(\n"

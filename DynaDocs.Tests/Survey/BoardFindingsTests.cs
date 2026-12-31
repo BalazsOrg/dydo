@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
 
-/// <summary>
-/// The findings <c>dydo survey board</c> prints above the board, and the marks they leave on its rows: quiet work,
-/// shoulds left under a Done parent, one thread on two lanes, and a landed Project's spec (dydo 4.0.0 S23, S24;
-/// DR 070 §13 §14; dydo-commands-linear.md dydo survey).
-/// </summary>
 public sealed class BoardFindingsTests : IDisposable
 {
     private const string Thread = "t3-thread://here/one";
@@ -140,7 +135,6 @@ public sealed class BoardFindingsTests : IDisposable
     [InlineData("1 2 3", "2<1 3<1", "DYD-2, DYD-3")]
     public void OneThread_RecordedOnTwoLanes_IsListed(string held, string parts, string? listed)
     {
-        // DYD-1 and DYD-2 are in progress, DYD-3 waits in Todo and DYD-4 is Done; "2<1" makes DYD-2 a part of DYD-1.
         _board.Add(1, "started").Add(2, "started").Add(3).Add(4, "completed");
         foreach (var part in parts.Split(' ', StringSplitOptions.RemoveEmptyEntries))
             _board.Under(part[2] - '0', part[0] - '0');

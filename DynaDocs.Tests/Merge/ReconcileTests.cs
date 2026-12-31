@@ -6,12 +6,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// <c>dydo merge</c> on a head the target holds already, on real commits: a rerun after a lost answer, or after someone
-/// else merged. It is success only when the head came in through a merge <c>dydo merge</c> made: the tip its trailer names and
-/// the reviewed head as its only parents, and git's automatic tree. However else it came in, and whatever
-/// GitHub shows of the PR, the run exits 2, names what it found and what to do, and writes nothing.
-/// </summary>
 [Collection("Integration")]
 public sealed class ReconcileTests : IDisposable
 {
@@ -36,7 +30,6 @@ public sealed class ReconcileTests : IDisposable
         _pin = _m.Tip;
     }
 
-    /// <summary>Every way the head can have come in, in every state GitHub can show it, dry run and real, at the old pin and the new tip.</summary>
     public static TheoryData<string, string, bool, bool> EveryState()
     {
         var data = new TheoryData<string, string, bool, bool>();
@@ -45,7 +38,6 @@ public sealed class ReconcileTests : IDisposable
             foreach (var state in States)
             {
                 data.Add(landing, state, false, false);
-                // A dry run writes nothing, so it never reaches the reads around the write; nor does a pin the first read is not at.
                 if (state is ShownAtTheWrite or ShownAfterThe204)
                     continue;
                 data.Add(landing, state, true, false);
@@ -91,12 +83,10 @@ public sealed class ReconcileTests : IDisposable
 
     private const string Compared = "compare what landed with the reviewed head and get a Review of any difference";
 
-    // The PR's own later head shows by the merge's subject, or by the head GitHub serves for the PR.
     private static bool IsLater(string landing, string state) => landing == "a later head" || landing == "a later head, a GitHub title" && state == OpenNewHead;
 
     private string Message => $"Merge pull request #7 from acme/tauntphoenix/dyd-1-frame\n\nWidgets\n\nDydo-Merge: dydo 4.0.0\nTarget-Tip: {_pin}\nReview: DYD-9";
 
-    /// <summary>Lands the head this way, then the next PR; how a refusal says the head came in.</summary>
     private string LandAs(string landing)
     {
         if (landing.EndsWith("another tip", StringComparison.Ordinal))
@@ -175,8 +165,6 @@ public sealed class ReconcileTests : IDisposable
         return tip;
     }
 
-    /// <param name="lag">How many branch reads show the pin before the landing shows.</param>
-    /// <param name="laterHead">The PR's head when it is served at a later one.</param>
     private void Show(string state, int lag = 2, string? laterHead = MergeSha)
     {
         var tip = _m.Tip;
@@ -197,7 +185,6 @@ public sealed class ReconcileTests : IDisposable
         _m.GitHub.On("GET", Pulls, Reply(200, pull));
     }
 
-    // The merge below the pull is this PR's own landing only when it names this PR and dydo merge made it.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a pull over another PR's merge was said to hold dydo merge's merge of this PR")]
     [Trait("Job", "trap: DYD-4620 (a pull over another PR's merge was said to hold dydo merge's merge of this PR)")]
@@ -214,7 +201,6 @@ public sealed class ReconcileTests : IDisposable
         Assert.StartsWith($"error: {Target} already holds {_m.Head[..12]}, the reviewed head of PR #7, {through}; ", stderr, StringComparison.Ordinal);
     }
 
-    // Where GitHub would fast-forward, a refused ref move is the first sign that something landed.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a landing that shows only after a refused ref move is judged there, never nothing merged"), Trap("a landing that showed late was reported as nothing merged")]
     [Trait("Job", "contract: DYD-903 (a landing that shows only after a refused ref move is judged there, never nothing merged); trap: DYD-3763 B2")]
@@ -276,7 +262,6 @@ public sealed class ReconcileTests : IDisposable
         Assert.StartsWith($"error: GitHub says PR #7 is merged, but {Target} is gone; ", stderr, StringComparison.Ordinal);
     }
 
-    // The landed tip is not in the checkout and origin is out of reach: the PR did land, so "nothing merged" would be false.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a git error on a rerun after a landing said that nothing had merged")]
     [Trait("Job", "trap: DYD-3856 3 (a git error on a rerun after a landing said that nothing had merged)")]
@@ -293,7 +278,6 @@ public sealed class ReconcileTests : IDisposable
         Assert.StartsWith($"error: could not fetch {MergeSha[..12]} from origin; this run merged nothing: ", stderr, StringComparison.Ordinal);
     }
 
-    // A local refs/replace entry can show git another commit under the same name; GitHub never sees it.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("the landed merge is read as it is, not through a local replace ref")]
     [Trait("Job", "contract: 4.0.0 spec R19 (the landed merge is read as it is, not through a local replace ref)")]
@@ -308,8 +292,6 @@ public sealed class ReconcileTests : IDisposable
         Assert.Equal(2, _m.Dydo(_pin, _m.Head).Exit);
     }
 
-    // PR numbers are a repository's own, and any text can be in a commit. The separators are named, not written: in a
-    // test's name they break the line in dotnet test's own list, so nothing that reads the list can find the test.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("no commit text on the target stops a PR that has not landed"), Trap("a commit message that named the PR passed for its landing")]
     [Trait("Job", "contract: DYD-903 (no commit text on the target stops a PR that has not landed); trap: DYD-3763 B3 and B4")]

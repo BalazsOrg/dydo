@@ -11,10 +11,8 @@ const LAYERED: Record<string, string> = {
   'elk.direction': 'RIGHT',
   'elk.padding': '[top=0,left=0,bottom=0,right=0]',
   'elk.edgeRouting': 'ORTHOGONAL',
-  // The cards stand in the columns of the map order, so ELK turns no link around but those that go left there.
   'elk.layered.cycleBreaking.strategy': 'INTERACTIVE',
   'elk.layered.layering.strategy': 'INTERACTIVE',
-  // Cards of one column keep the order of `elk.position`, so the group's longest chain, listed first, is its top row.
   'elk.layered.crossingMinimization.semiInteractive': 'true',
   'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
   'elk.layered.spacing.nodeNodeBetweenLayers': '56',
@@ -25,22 +23,16 @@ const LAYERED: Record<string, string> = {
   'elk.spacing.edgeEdge': '8',
 };
 
-/** One level as it is laid out: its lines to the plate's sides, the boxes known by now, and where lines come out of the plates in it. */
 interface Level extends MapLevel {
   lines: PlateLine[];
   boxes: ReadonlyMap<string, Box>;
   crossings: Crossings;
 }
 
-/** The linked groups of one level, each laid out for itself; `arrange` places them, so where ELK puts them is ignored. */
 export function elkLevel(level: Level, groups: MapGroup[]): ElkNode {
   return { id: 'level', layoutOptions: { 'elk.algorithm': 'box' }, children: groups.map((group, index) => ({ id: `group:${String(index)}`, layoutOptions: LAYERED, ...elkGroup(level, group) })) };
 }
 
-/**
- * On the top level the lines of one card run together, so a ticket with many blockers has one trunk. Inside an expanded
- * card each runs alone: joined, they would draw blockers that do not exist beside the lines that only pass through.
- */
 function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGroup): Required<Pick<ElkNode, 'children' | 'edges'>> {
   const { ids, chain, columns } = group;
   // QUIRK(ELK): it tells the columns apart by where their cards lie, so no card may reach into the next one.
@@ -49,7 +41,6 @@ function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGr
   const ownLinks = links.filter((link) => ids.includes(link.from));
   const ownLines = lines.filter((line) => ids.includes(line.child));
   const chainLinks = new Set(chain.slice(1).flatMap((to, place) => linkBetween(ownLinks, chain[place], to) ?? []));
-  // One height for cards of every height, so that they share one top edge and the links between them are level.
   const rowMiddle = chain.length > 1 ? Math.min(...chain.map((id) => crossings.middleOf(id))) : null;
   const joints = [
     ...ownLinks.flatMap((link): Joint[] => [
@@ -72,7 +63,6 @@ function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGr
   const runs = new Map([...levelLinks].map((link) => [link.from, { edge: link.edge.id, source: sourceOf(link), target: targetOf(link) }]));
   const row = rowMiddle === null ? null : chainRow(group, startOf, rowMiddle, (id) => boxes.get(id)?.width ?? 0, runs);
 
-  // A line to the plate's side ends at a point beside the group, so ELK routes it clear of the cards and the other lines.
   const besides = ownLines.map((line, place): ElkNode => ({
     id: `beside:${line.key}`,
     x: startOf(line.side === 'source' ? ids.length : -1),
@@ -96,7 +86,6 @@ function elkGroup({ plate, links, lines, boxes, crossings }: Level, group: MapGr
   return { children: [...placed, ...(row?.fillers ?? []), ...besides], edges: [...edges, ...ways, ...(row?.stretches ?? [])] };
 }
 
-/** The link that holds two cards of the chain level: the one between the cards themselves, if there is one. */
 function linkBetween(links: LevelLink[], from: string | undefined, to: string): LevelLink | undefined {
   const depth = (link: LevelLink) => link.source.path.length + link.target.path.length;
   return links

@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// Command nudges at the hook: the three severities, the warn's once-only pass, and the nudges dydo
-/// ships (dydo/understand/guard-system-nudges.md, DR 041).
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardHookNudgeTests : GuardHookCaseBase
 {
@@ -16,8 +12,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
             decisions.Add(Decision(await GuardWithStdinAsync(Bash(command))));
         return decisions;
     }
-
-    // ---- Severities ----
 
     [Theory]
     [Trait("Job", "contract: DR 041 guard-system-nudges.md a notice never blocks, a warn blocks once, a block always blocks")]
@@ -36,10 +30,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         Assert.Equal(decisions, string.Join(",", rest.Prepend(Decision(first))));
     }
 
-    // ---- The warn's pass ----
-
-    // The retry comes from another session: the pass is global. A pass the retry used is spent, so the
-    // first command meets the warn again; a retry that did not pass left the first command's pass alone.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md a warn's pass is keyed by the pattern and the command with whitespace runs collapsed, global, and spent on use")]
     [InlineData("risky  add   left-pad", true)]
@@ -83,10 +73,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         Assert.Equal(["deny", "deny", "allow", "allow"], decisions);
     }
 
-    // A hard block on the call refuses every try with its own text, and the warn on the same call
-    // keeps the state it had: once the block is gone, an armed warn passes and an unarmed one warns.
-    // The hard block is a block nudge, the off-limits tier on a path the command reads, or a
-    // new-file block on the file a Write creates.
     [Theory]
     [Trait("Job", "trap: DYD-386 a hard-blocked call armed or spent the warn on the same call")]
     [InlineData("block nudge", false)]
@@ -113,7 +99,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         Assert.Equal(armedBefore ? "allow" : "deny", Decision(await GuardWithStdinAsync(call)));
     }
 
-    // Configures the warn and returns the call it meets, the hard block's refusal, and a switch for that block.
     private (string Call, string Refusal, Action<bool> SetBlock) WarnBesideAHardBlock(string block)
     {
         if (block == "new-file block")
@@ -131,7 +116,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
             on => { if (on) AddNudges(("risky-gamma", "Block G", "block", null)); else RemoveNudge("risky-gamma"); });
     }
 
-    // LC's own dydo.json nudges, which the GS-03 retro's refusals came from (LC master fe021e2e).
     [Theory]
     [Trait("Job", "trap: DYD-406 GS-03 a nudge fired on launch words inside text a command reads")]
     [InlineData("Bash", "echo ready # then; dotnet test", "allow")]
@@ -150,14 +134,9 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         Assert.Equal(decision, Decision(await GuardWithStdinAsync(Hook(tool, new { command }))));
     }
 
-    // ---- Shipped nudges ----
-
     private const string ReviewedBody = "DYD-1\n\n## Independent review\n\nPASS - rubric/type: code\n";
     private const string PlainBody = "DYD-1\n\n## Summary\n";
 
-    // Every row runs in its own clean, pushed checkout, which the PR-ready check passes and which a
-    // body file must sit in to be read. Git finds that checkout first, so no tree above the project
-    // decides a row.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md the review-block nudge warns a gh pr create whose body, inline or read from --body-file, has no Independent review (DR 045 §3)")]
     [InlineData("gh pr create --title t --body 'Summary only'", null, "deny")]
@@ -206,8 +185,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         if (decision == "deny") Assert.StartsWith("BLOCKED: Installing or adding a library or tool needs the user's permission", result.Stderr);
     }
 
-    // Severity-pinned: a dydo.json that deleted or downgraded the shipped block still meets it, and
-    // so does one whose only entry is a new-file nudge with the shipped block's pattern.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md the indirect-dydo nudges are severity-pinned blocks a dydo.json cannot delete or downgrade; configuration.md they stay in force whatever new-file nudges a project adds")]
     [InlineData("npx dydo check", "shipped")]
@@ -233,8 +210,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
             Assert.Contains("it's already on your PATH", (await GuardWithStdinAsync(Bash(command))).AssertPreToolUseDenied());
     }
 
-    // The must-pass twin: dotnet run starts the project's own program; only a dydo command after
-    // its -- is dydo wrapped in dotnet run.
     [Theory]
     [Trait("Job", "contract: troubleshooting.md dydo is called from PATH, never wrapped in dotnet run; guard-system-nudges.md the indirect-dydo nudges block a wrapped dydo, not the wrapper running anything else")]
     [InlineData("dotnet run", "allow")]
@@ -252,8 +227,6 @@ public sealed class GuardHookNudgeTests : GuardHookCaseBase
         if (decision == "deny") Assert.Contains("it's already on your PATH", result.Stderr);
     }
 
-    // The opposite transition is a different command, so it meets its own warning. A configured
-    // warn on the same call is named beside the reminder.
     [Theory]
     [Trait("Job", "contract: guard-system-nudges.md an executing dydo mode set is warned once per command, on every host, together with every other warn on the call")]
     [InlineData(false)]

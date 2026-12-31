@@ -3,14 +3,6 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-// DOTNET_STARTUP_HOOKS runs this before Main of a child dydo process (DenylistProcessTests). The
-// runtime finds the hook by this type name, outside any namespace. Each variable it reads arms one
-// change, and an armed change that cannot be made fails the start rather than run without it:
-// - DYDO_TEST_STARTUP_CULTURE sets the process culture, which must have its ICU casing data.
-// - DYDO_TEST_RULE_TIMEOUT=first or last times out that rule. second-pass waits until file analysis
-//   checks the last rule again. The test writes a marker and throws RegexMatchTimeoutException.
-//   The faulted rule needs no text, so it always runs.
-// - DYDO_TEST_NETWORK_DOORS tries every door of NetworkGate instead of running dydo, and prints what each did.
 internal static class StartupHook
 {
     public const string CultureVariable = "DYDO_TEST_STARTUP_CULTURE";
@@ -32,7 +24,6 @@ internal static class StartupHook
         if (timeout != null) ArmRules(timeout);
     }
 
-    // NetworkGateTests holds that every use of a network type in the gate is in a public method, so these are all the doors.
     private static void TryDoors()
     {
         foreach (var door in typeof(NetworkGate).GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
@@ -56,7 +47,6 @@ internal static class StartupHook
 
     private static void SetCulture(string name)
     {
-        // Without ICU (invariant globalization) this throws CultureNotFoundException.
         var culture = CultureInfo.GetCultureInfo(name);
         if (culture.TextInfo.ToUpper('i') != 'İ')
             throw new InvalidOperationException($"{name} does not upper-case i to dotted I: its ICU casing data is missing");
@@ -70,8 +60,6 @@ internal static class StartupHook
     {
         if (mode is not ("first" or "last" or "second-pass"))
             throw new InvalidOperationException($"unknown {TimeoutVariable} value {mode}");
-        // The guard reports its own stderr as the refusal reason, so a marker the case reads after a
-        // refusal goes to the file the case names instead.
         var firedLog = Environment.GetEnvironmentVariable(FiredLogVariable)
             ?? throw new InvalidOperationException($"{FiredLogVariable} names no file for the rule markers");
         var rules = BashCommandAnalyzer.DangerousRules;

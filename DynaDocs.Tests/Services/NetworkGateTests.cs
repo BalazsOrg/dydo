@@ -8,10 +8,6 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// DYD-4953: dydo starts on a .NET with known holes, so its own code must keep every network call off it. What the gate and
-/// the commands do on such a .NET, OldRuntimeProcessTests sees.
-/// </summary>
 public sealed partial class NetworkGateTests
 {
     [Fact]
@@ -67,7 +63,6 @@ public sealed partial class NetworkGateTests
 
     private static List<string> Found(Type type) => NetworkUse.Outside([type, .. type.GetNestedTypes(BindingFlags.NonPublic)]);
 
-    // dydo and the libraries that ship with it, by the names in dydo.deps.json.
     private static IEnumerable<Assembly> Shipped()
     {
         var folder = AppContext.BaseDirectory;
@@ -127,7 +122,6 @@ public sealed partial class NetworkGateTests
             public static object Open() => System.Xml.Linq.XDocument.Load("https://example.invalid");
         }
 
-        // DYD-5096: .NET's data and XML readers fetch what they are told to read.
         private static class ImportedData
         {
             public static string Open(string address)

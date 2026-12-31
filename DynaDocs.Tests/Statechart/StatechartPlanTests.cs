@@ -4,15 +4,6 @@ using System.Security.Cryptography;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// <c>dydo statechart SPEC.tla</c> on a machine that lacks prerequisites, through the built CLI in a
-/// <see cref="StatechartSandbox"/>. Expected values come from <c>dydo/reference/dydo-commands-utilities.md</c>
-/// (<c>dydo statechart</c>, <c>resume</c>) and DR 062 §1, §2 and Consequences: missing prerequisites print a
-/// locked JSON plan and save the request, exit 3, and name <c>dydo statechart resume --request</c>; the
-/// invocation downloads and installs nothing; an invalid explicit override is an error; managed content
-/// that fails verification is planned for repair and left in place; extracted assets are kept per
-/// release and payload and extracted again offline when they fail verification.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartPlanTests : IDisposable
 {
@@ -33,7 +24,6 @@ public sealed class StatechartPlanTests : IDisposable
     public void MissingPrerequisites_Exit3_WithALockedPlanAndASavedRequest_AndInstallNothing()
     {
         File.WriteAllText(Path.Combine(_sandbox.Project, "view.json"), "{}");
-        // An explicit config beside the default one: a CLI that ignored --config would plan the default.
         File.WriteAllText(Path.Combine(_sandbox.Project, "other.cfg"), "INIT Init\nNEXT Next\n");
 
         var plan = Plan(_sandbox.Run([Spec, "--config", "other.cfg", "--view", "view.json", "--out", "chart out"]));
@@ -95,7 +85,6 @@ public sealed class StatechartPlanTests : IDisposable
         Assert.Empty(_sandbox.Server.Requests);
     }
 
-    // The program ahead on PATH is too old, so a lookup that took it would plan Node and Java as missing. Every folder is the row's own.
     [Theory]
     [InlineData("relative")]
     [InlineData("not executable")]
@@ -127,7 +116,6 @@ public sealed class StatechartPlanTests : IDisposable
         Assert.Contains("java", Missing(plan));
     }
 
-    // The Java each row must not take is too old: taken from PATH it would be planned as missing, taken explicitly it is an error.
     [Theory]
     [InlineData("./java")]
     [InlineData("java")]

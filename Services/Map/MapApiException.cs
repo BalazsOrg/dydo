@@ -4,10 +4,6 @@ using System.Text.Json;
 using DynaDocs.Services.Map.Contract;
 using DynaDocs.Serialization;
 
-/// <summary>
-/// A failure the map API reports to the viewer as its error envelope. The factories pin each code to
-/// its HTTP status, as the plan's API contract fixes them.
-/// </summary>
 internal sealed class MapApiException(string code, int status, string message) : Exception(message)
 {
     public string Code { get; } = code;

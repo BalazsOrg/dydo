@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// Whatever goes with a worktree is in its entry or is named, and what can be neither keeps the worktree
-/// (dydo-commands-archive-clean.md, "What is archived" and "What is not").
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanNothingUnsaidTests : IDisposable
 {
@@ -13,7 +9,6 @@ public sealed class CleanNothingUnsaidTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // bin/ and obj/ hold tracked files here; tools/bin/ holds only a file ignored by its own name.
     [Theory]
     [InlineData("bin/secret.local", "copied")]
     [InlineData("obj/build.dll", "copied")]

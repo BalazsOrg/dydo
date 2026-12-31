@@ -4,7 +4,6 @@ using DynaDocs.Commands;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>What <c>dydo merge</c> refuses because the target reverted it (4.0.0 spec R22), and the honest merges it must let through.</summary>
 [Collection("Integration")]
 public sealed class RevertedLandingTests : RevertedLandingCase
 {
@@ -68,7 +67,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         AssertAllLeftOut(revert);
     }
 
-    // Reverted commit by commit, only what a revert names is out.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert of one commit of the landing refuses and names that commit")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert of one commit of the landing refuses and names that commit)")]
@@ -99,7 +97,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         Assert.Equal(Original.Trim(), Lands("shared.txt"));
     }
 
-    // Stacked part-way up a ticket that went on: what it never held is not its to restore.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch is refused only for reverted commits it holds"), Trap("a branch was refused for a revert of commits it does not hold")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a branch is refused only for reverted commits it holds); trap: DYD-3942 2")]
@@ -116,7 +113,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         AssertMerges();
     }
 
-    // A branch name is whatever its author typed, and the refusal is run by agents.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a branch name a shell would act on is not printed into a command")]
     [Trait("Job", "trap: a branch name a shell would act on is not printed into a command")]
@@ -164,7 +160,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         AssertMerges();
     }
 
-    // Honest second landings of a branch whose first one stands.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a branch whose landing the target still holds lands more work, even work that undoes its own"), Trap("a branch's own undoing was taken for a revert on the target")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a branch whose landing the target still holds lands more work, even work that undoes its own); trap: DYD-3769 B2")]
@@ -200,7 +195,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         AssertMerges();
     }
 
-    // The target moved the landed file before the revert, whose own message names nothing: only what it changes shows it.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an unnamed revert is seen through a rename on the target")]
     [Trait("Job", "contract: 4.0.0 spec R22 (an unnamed revert is seen through a rename on the target)")]
@@ -221,7 +215,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         Assert.Equal(Original.Trim(), Lands("moved.txt"));
     }
 
-    // The rest of the landing changed nothing on the target, so undoing one commit looks like undoing all of it.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a revert that names one commit takes out no other, though the landing held nothing else to undo")]
     [Trait("Job", "contract: 4.0.0 spec R22 (a revert that names one commit takes out no other, though the landing held nothing else to undo)")]
@@ -239,7 +232,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         AssertLands("ticket.txt", "later.txt", "new.txt", "repair.txt");
     }
 
-    // Built on commits the target took out: landing it alone would drop them unsaid too, so it either restores them or leaves them.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("work stacked on reverted commits is refused, and lands once rebased off them under another name"), Trap("work stacked on reverted commits landed without them")]
     [Trait("Job", "contract: 4.0.0 spec R22 (work stacked on reverted commits is refused, and lands once rebased off them under another name); trap: DYD-3737 2")]
@@ -255,7 +247,6 @@ public sealed class RevertedLandingTests : RevertedLandingCase
         Assert.DoesNotContain("ticket.txt", _m.Run("ls-tree", "--name-only", _m.AutomaticTree()));
     }
 
-    // Another ticket cut from a target that held the landing: merging it rightly keeps the change reverted.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("another ticket's branch is not refused for a revert that is not its own")]
     [Trait("Job", "contract: 4.0.0 spec R22 (another ticket's branch is not refused for a revert that is not its own)")]

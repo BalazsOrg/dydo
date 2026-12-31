@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
 
-/// <summary>
-/// <c>dydo survey board &lt;project&gt;</c> as a caller runs it: open work by group with what runs on each ticket,
-/// its recorded holder and its latest Review verdict, then open shoulds and nits, then what Linear records as
-/// waiting on the user (dydo 4.0.0 R17, S22, S26, H7; dydo-commands-linear.md dydo survey).
-/// </summary>
 public sealed class SurveyBoardTests : IDisposable
 {
     private const string Pr = "https://github.com/x/y/pull/7";
@@ -29,11 +24,9 @@ public sealed class SurveyBoardTests : IDisposable
         return run.Lines;
     }
 
-    /// <summary>The ticket's own row on the board, which starts with its key.</summary>
     private static string Row(int number) =>
         Assert.Single(Board(), line => line.StartsWith($"  DYD-{number} ", StringComparison.Ordinal));
 
-    /// <summary>The verdict on DYD-1's row, or null when it shows none.</summary>
     private static string? Verdict() =>
         Row(1).Split(" | ").SingleOrDefault(part => part.StartsWith("review: ", StringComparison.Ordinal))?["review: ".Length..];
 
@@ -76,7 +69,6 @@ public sealed class SurveyBoardTests : IDisposable
     [Trait("Job", "contract: DYD-5204, point 8 (the board says how much is done inside a ticket, at any depth, and what it waits for)")]
     public void ATicket_SaysHowFarItsInsideIs_AndWhatItWaitsFor()
     {
-        // DYD-1 holds DYD-2, which holds DYD-3 in progress and DYD-4 closed; DYD-5 is closed and holds DYD-6.
         _board.Add(1, "backlog").Add(2, "backlog").Under(1, 2).Add(3, "started").Under(2, 3).Add(4, "completed").Under(2, 4)
             .Add(5, "completed").Under(1, 5).Add(6).Under(5, 6)
             .Add(7).Add(8, "completed").Add(9, project: LinearJson.InOther).Add(10, "completed", project: LinearJson.InOther)
@@ -87,13 +79,10 @@ public sealed class SurveyBoardTests : IDisposable
         Assert.DoesNotContain("inside:", Row(7), StringComparison.Ordinal);
     }
 
-    // viewer/src/graph/inside.test.ts has the same tickets, by the same numbers.
     [Fact]
     [Trait("Job", "trap: DYD-5264, a closed ticket with work moving inside it counted as closed on the board and as moving on the map")]
     public void AClosedTicket_CountsAsMoving_WhileWorkInsideItMoves()
     {
-        // DYD-1 holds six open leaves, a canceled one and DYD-9, closed long ago over DYD-10 in progress. DYD-11 holds DYD-12,
-        // canceled over DYD-13 in review, and DYD-14, closed over nothing but closed work.
         _board.Add(1);
         for (var leaf = 2; leaf <= 7; leaf++)
             _board.Add(leaf).Under(1, leaf);
@@ -230,7 +219,6 @@ public sealed class SurveyBoardTests : IDisposable
         _board.Add(1);
         Assert.Contains("Todo", Row(1));
 
-        // Only a started ticket's last change is looked up.
         Assert.Equal(["BoardIssues", "LastChanges", "ClosedInside", "BoardIssues", "ClosedInside"], Linear.Calls.Select(call => call.Operation));
         Assert.Equal(before, _case.Env.Listing());
     }

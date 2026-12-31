@@ -22,20 +22,20 @@
   },
   "native": {
     "Commands/StatechartCommand.cs": {
-      "sha256": "231c6c59b20b5160c9efabad4feb18f621a1e76c332d3ef55c1cc600ff18e1e1",
+      "sha256": "69941580c6fb09afb64cb4b9488aa527b7d8e552250ed03a53f4d05bd1d5af71",
       "windows": [
         "DiagnoseAsync",
         "VersionAsync"
       ]
     },
     "Services/Statechart/StatechartLifetime.cs": {
-      "sha256": "a487a63813de9228704e821129f87fd1198093b119c6a85979ba165de818ff90",
+      "sha256": "bc5b3b0e8b78fe41de510d99467e4b011a401e89dc1dd518ea25e5b65cc083d2",
       "windows": [
         "CreateWindowsAsync"
       ]
     },
     "Services/Statechart/StatechartRunner.cs": {
-      "sha256": "89aa65f886763ab77433337c73581497cc7f71678a9c9e28e30ae255ec5bfc96",
+      "sha256": "8359572a79dd9a81cbd4d183df70f236ff4577f4884c853d48007c87ccdcc708",
       "windows": [
         "RunWindowsAsync"
       ]
@@ -65,7 +65,7 @@
       ]
     },
     "Services/Statechart/WindowsStatechartLifetime.cs": {
-      "sha256": "58c6f5f2e902b0ed4fd7ea6fd066d3bd3792b491644e5c2f5cf10f704bf8591f",
+      "sha256": "85b36a7c3acd6ec3c571a4e015586e957f06168e22ae2c40acd0ba02edb7a1de",
       "windows": [
         "get_Stage",
         "get_Temp",
@@ -81,7 +81,7 @@
       ]
     },
     "Services/SafeDeleteWindowsMetadata.cs": {
-      "sha256": "3b2a49e9ffe936296a531c862470f91b15d8f4d9194bbb8042794b03dd82aeed",
+      "sha256": "e899adfae1523c01d174cf7ecb6c6b48fadbb1ea9c4138424bab98025c2ea464",
       "windows": [
         "Read",
         "Identity",

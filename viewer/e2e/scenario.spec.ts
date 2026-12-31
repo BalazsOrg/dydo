@@ -38,7 +38,6 @@ test('selectors write team and Project into the URL and draw the map', async ({ 
 
 test('trap: DYD-4844, the legend lay on the zoom and fit buttons | each of them can be clicked, also in a small window', async ({ page }) => {
   await serveFixtures(page);
-  // It starts folded; left open, it is as large as it was.
   await page.addInitScript(() => localStorage.setItem('dydo-map-legend', 'open'));
   for (const size of [{ width: 1600, height: 1000 }, { width: 900, height: 600 }]) {
     await page.setViewportSize(size);
@@ -77,7 +76,6 @@ test('a ticket with sub-tickets opens its own map, by mouse and by keyboard, and
   const [first, second] = [issueId(scenario, 'DYD-263'), issueId(scenario, 'DYD-264')];
   expect(search(page).get('at')).toBe(first);
 
-  // DYD-268 blocks DYD-269, which stands on DYD-264's map: outside here, and a click goes there.
   await expect(node(page, 'DYD-269').locator('.external-project')).toContainText('DYD-264');
   await node(page, 'DYD-269').locator('.title').click();
   await expect(node(page, 'DYD-269').locator('.issue-card')).toBeVisible();

@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text;
 
-/// <summary>
-/// <c>dydo init</c> and <c>--join</c> never lose a file's text: whatever they delete or rewrite stays,
-/// byte for byte, in another real file, or the command stops and leaves the file alone (DYD-4341,
-/// DYD-4346). Hosted Windows CI runs the link rows too, on a disk that ignores letter case.
-/// </summary>
 [Collection("Integration")]
 public sealed class InitKeepsFilesTests : SetupCaseBase
 {
@@ -44,7 +39,6 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
         result.AssertSuccess();
         Assert.True(File.Exists(PathOf("CLAUDE.md")), $"CLAUDE.md, the only real file, is gone:\n{result.Stdout}");
         Assert.Equal(OwnText, ReadFile("CLAUDE.md"));
-        // In another letter case the link finds the file only on a disk that ignores case; elsewhere it dangles.
         if (target != "claude.md" || File.Exists(PathOf("claude.md")))
             Assert.Equal(OwnText, ReadFile("AGENTS.md"));
     }

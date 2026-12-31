@@ -4,31 +4,17 @@ using System.Diagnostics;
 using System.Text.Json;
 using DynaDocs.Tests.EndToEnd;
 
-/// <summary>
-/// The guard's reading bounds, ported as DYD-723 traps: a command past 1 MiB, and nesting past the
-/// reader's bound, are refused as too complex to verify, promptly; at each bound the command is read.
-/// Unbounded, one such command took a guard to 39 GB in 60 s and ended the user's desktop session, so
-/// each case runs the built <c>dydo.dll</c> as Claude Code's hook does (<c>guard --host claude</c>,
-/// the payload on stdin) in a child process whose managed heap is capped and which is killed at a
-/// deadline. A regression fails the case; it cannot take the test run or the host down with it.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadingCaseBase
 {
     private const int MiB = 1_048_576;
 
-    // The input bound's own refusal, apart from a rule that runs out of its budget.
     private const string LengthRefusal = "command length exceeds";
 
-    // The child's managed heap: 512 MiB. Reading a command at the 1 MiB bound takes a small part of it.
     private const string HeapLimit = "0x20000000";
 
-    // Reading at a bound takes about a second; past one the guard stops early. Twenty seconds is the
-    // case's whole budget, and a child still running then is killed.
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(20);
 
-    // Variables that would reach the child and change it: shell start-up files and the user's shell,
-    // proxies, a startup hook, and GC settings that would replace the heap cap.
     private static readonly string[] Cleared =
     [
         "BASH_ENV", "ENV", "SHELL", "http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY",
@@ -52,9 +38,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
         }
     }
 
-    // Within the bound every dangerous rule still reads the text, each inside its 250 ms budget, and on
-    // a loaded host one may pass it and refuse the call as too complex, failing closed as specified.
-    // So the case asks only what the bound decides: it never refuses this command for its length.
     [Theory]
     [Trait("Job", "trap: DYD-723 a command of exactly 1 MiB is within the input bound, so the bound never refuses it")]
     [InlineData("Bash")]
@@ -70,8 +53,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
         Assert.DoesNotContain("internal error", run.Stderr, StringComparison.OrdinalIgnoreCase);
     }
 
-    // Past 32 groups a reading stops; a command string a shell runs is read eight levels below the
-    // command. The first row is DYD-723's own input: printf and 64 unclosed $( did not finish in 120 s.
     [Theory]
     [Trait("Job", "trap: DYD-723 nesting past the reading bound, closed or unclosed, deep or long, in a group or behind shells, is refused promptly as too complex")]
     [InlineData("Bash", "unclosed", 64, 0)]
@@ -106,8 +87,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
         AssertAllowed(Guard(tool, Nested(shape, levels, shells)));
     }
 
-    // A native sub-agent's call (agent_id) takes its own dispatch to the shell guard. The 1 MiB check
-    // runs before any dispatch, so only the nesting bound is asked again here.
     [Theory]
     [Trait("Job", "trap: DYD-723 nesting past the reading bound is refused promptly as too complex in a sub-agent's shell call too")]
     [InlineData("Bash", "substitution")]
@@ -120,10 +99,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
         AssertTooComplex(Guard(tool, Nested(shape, shape == "unclosed" ? 64 : 33, 0), agentId: "wkr-1"));
     }
 
-    // pwsh reads '' in a single-quoted string as one quote. The reading once recursed per pair, and
-    // 10,000 pairs overflowed a 1 MB stack. 200,000 pairs would need well past any main thread's stack,
-    // and an overflow ends the process with no answer. As at the 1 MiB bound, a rule may run out of its
-    // budget on a loaded host and refuse the call as too complex; that is an answer too.
     [Fact]
     [Trait("Job", "trap: DYD-723 doubled single quotes were read recursively and overflowed the stack, so the guard gave no answer")]
     public async Task DoubledSingleQuotes_AreReadWithoutOverflowingTheStack()
@@ -166,8 +141,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
         Assert.True(reason.Contains("too complex to verify", StringComparison.OrdinalIgnoreCase), $"refused, but not as too complex:\n{reason}");
     }
 
-    // An out-of-memory fault inside the guard's decision fails open as an internal error, so an
-    // allowed answer counts only without one.
     private static void AssertAllowed(GuardRun run)
     {
         Assert.True(run.ExitCode == 0 && run.Stdout.Length == 0, $"not allowed: exit {run.ExitCode}, {run.Elapsed}\n{run.Stdout}\n{run.Stderr}");
@@ -178,7 +151,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
 
     private GuardRun Guard(string tool, string command, string? agentId = null)
     {
-        // The host the test run itself uses, so no PATH entry chooses another dotnet.
         var host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path && File.Exists(path) ? path : "dotnet";
         var start = new ProcessStartInfo(host)
         {
@@ -211,7 +183,6 @@ public sealed class GuardShellBoundsTests(EndToEndFixture fixture) : ShellReadin
             }
             catch (IOException)
             {
-                // The child closed its input early; its answer, or the deadline, decides the case.
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         if (!process.WaitForExit(Deadline))

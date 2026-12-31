@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Map;
 using DynaDocs.Services;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The area's fixture, proved where the area rows cannot: each row builds the layout it guards against
-/// under a private folder of the fixture root. These rows test <see cref="LinearCase"/>, not dydo.
-/// </summary>
 public sealed class MapFixtureTests : IDisposable
 {
     private readonly string _private = FixtureRoot.CreateFolder("dydo-map-fixture-");

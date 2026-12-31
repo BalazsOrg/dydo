@@ -6,10 +6,6 @@ using DynaDocs.Tests.Integration;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// What the checkout's own git brings to <c>dydo merge</c>: its leftovers change no answer, and a git that cannot merge there is a
-/// tool error that says why and what to do, never a conflict the captain is sent to resolve.
-/// </summary>
 [Collection("Integration")]
 public sealed class CheckoutGitTests : IDisposable
 {
@@ -63,7 +59,6 @@ public sealed class CheckoutGitTests : IDisposable
         Assert.True(rerun.Exit == 0, rerun.Stderr);
     }
 
-    // The checkout's repository gives way to a blobless clone of itself, whose origin is a copy on this disk behind an SSH URL.
     private void BecomePartial()
     {
         var root = _m.Scenario.Root;
@@ -83,7 +78,6 @@ public sealed class CheckoutGitTests : IDisposable
         _m.Run("update-ref", "refs/heads/ticket", head);
     }
 
-    // A git before 2.38 answers merge-tree --write-tree with its usage and exit 129.
     [SkippableTheory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Edge("a git too old to merge is a tool error that names its version and the one needed")]
     [Trait("Job", "edge: DYD-3857 (a git too old to merge is a tool error that names its version and the one needed)")]

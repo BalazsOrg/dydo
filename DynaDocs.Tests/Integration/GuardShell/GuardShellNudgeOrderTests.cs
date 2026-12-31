@@ -1,18 +1,11 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// Where command nudges sit among the shell checks (dydo/understand/guard-system-bash.md parts 2-5
-/// and its dydo-command paragraph; guard-system-nudges.md): a block nudge refuses before any path is
-/// extracted, a hard block wins over a warn without arming or spending it, and dydo's own command
-/// lines meet every check but the cd coaching.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
 {
     private const string GammaBlock = "Gamma is never run here.";
     private const string AlphaWarning = "Alpha needs a second look.";
 
-    // The later stage each row also meets: run alone, its command is refused by that stage.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 2 a block nudge is evaluated before the cd-chain block, the bypass block and every extracted path")]
     [InlineData("cd chain", "cd docs && risky-gamma")]
@@ -32,11 +25,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
         Assert.True(reason.StartsWith($"BLOCKED: {GammaBlock}"), $"{stage}: {reason}");
     }
 
-    // Every try is refused by the hard block alone, and the marker folder gains nothing. Where the
-    // block can be switched off, the warn then keeps the state it had: an armed warn passes, an
-    // unarmed one warns. The kinds DYD-1734's kept rows already cover (a block nudge, the off-limits
-    // tier, a new-file block) are not repeated. A worker row sends every call with agent_id, so the
-    // sub-agent lane meets the same order; the worker refusal is that lane's own kind.
     [Theory]
     [Trait("Job", "trap: DYD-386 a hard-blocked shell call armed or spent the warn on the same call")]
     [InlineData("worker refusal", false, true)]
@@ -82,15 +70,11 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
         Assert.Equal(armedBefore ? "allow" : "deny", Decision(await GuardWithStdinAsync(call(false))));
     }
 
-    // The call for each kind, given whether its hard block is on, and the switch for that block
-    // where one exists without changing the command the warn's pass is keyed by. Every call but the
-    // worker refusal's carries agent.
     private (Func<bool, string> Call, Action<bool>? SetBlock) WarnBesideAHardBlock(string kind, string? agent)
     {
         switch (kind)
         {
             case "worker refusal":
-                // A sub-agent may not run dydo index; the top-level session may.
                 return (on => Bash("dydo index; risky-alpha", agentId: on ? agent : null), _ => { });
             case "protected op":
                 var tiers = ReadFile("dydo/files-off-limits.md").ReplaceLineEndings("\n");
@@ -98,8 +82,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
                 return (_ => Bash("risky-alpha; rm notes.md", agent), on => WriteFile("dydo/files-off-limits.md",
                     on ? tiers.Replace("\ndydo/index.md\n", "\ndydo/index.md\nnotes.md\n") : tiers));
             case "host-memory op":
-                // The project's settings name mem as the autoMemoryDirectory (DR 055). The write
-                // names it by its absolute path, single-quoted, as the settings do.
                 var folder = Path.Combine(TestDir, "mem");
                 Assert.DoesNotContain("'", folder);
                 var memory = new System.Text.Json.Nodes.JsonObject { ["autoMemoryDirectory"] = folder };
@@ -120,8 +102,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
         }
     }
 
-    // The folder the hard-block rows watch: a warn met alone leaves its marker there, and the retry
-    // that passes spends it.
     [Fact]
     [Trait("Job", "contract: guard-system-nudges.md a warn's pass-through marker lives in dydo/_system/.local/ and stays until its retry spends it")]
     public async Task WarnAlone_LeavesItsMarkerUntilTheRetry()
@@ -139,8 +119,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
         Assert.Equal(before, MarkerFolder());
     }
 
-    // A sub-agent's call that no hard block refuses, a dydo command it may run included, meets the
-    // command nudges exactly as a top-level call does. Every call carries agent_id.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 2 a sub-agent's permitted shell call meets the command nudges: a block refuses every try, a warn refuses once and its retry passes")]
     [InlineData("risky-gamma now", "refused")]
@@ -165,8 +143,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
         Assert.Contains(answer == "refused" ? GammaBlock : ZapWarning, first.AssertPreToolUseDenied());
         Assert.Equal(answer == "refused" ? "deny" : "allow", Decision(retry));
     }
-
-    // ---- dydo's own command lines ----
 
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md the guard fires on dydo commands themselves: nudges apply to dydo's own command lines (DR 041)")]
@@ -199,8 +175,6 @@ public sealed class GuardShellNudgeOrderTests : ShellNudgeCaseBase
         Assert.Equal("refused", await Meet(Bash(command), ZapWarning));
     }
 
-    // Only the cd coaching is skipped for a dydo command; the same chain to any other command is
-    // coached, and a bare dydo command passes.
     [Theory]
     [Trait("Job", "contract: guard-system-bash.md part 3 the chained cd block is skipped for dydo's own commands, and only for them")]
     [InlineData("cd docs && dydo check", "passed")]

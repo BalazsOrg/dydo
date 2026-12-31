@@ -72,7 +72,6 @@ test.describe('the tooltip', () => {
     await openScenario(page);
     const link = node(page, 'DYD-268').locator('.linear-link');
     const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
-    // Where the middle of the number goes: close to the left edge, to the right one and to the lower one.
     for (const [x, y] of [[12, height / 2], [width - 12, height / 2], [width / 4, height - 8]] as const) {
       const from = await link.boundingBox();
       if (from === null) throw new Error('no number');

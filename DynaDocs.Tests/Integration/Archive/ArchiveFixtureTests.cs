@@ -4,18 +4,9 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The archive area's base, proved where no area row can show it (DYD-3322 Done-when 5: every row
-/// whose answer git or GitHub decides runs in its own checkout against a local fake, never a real
-/// remote). The fake gh answers by request and page and nothing else; a GitHub remote is served
-/// from the case; every host variable that would reach git, gh, ssh, a shell, a proxy or the T3
-/// policy is cleared; and a fixture folder PATH cannot carry, or one the T3 policy retains, is
-/// refused before anything is allocated.
-/// </summary>
 [Collection("Integration")]
 public sealed class ArchiveFixtureTests : ArchiveCaseBase
 {
-    /// <summary>The ticket's named leaks and their kin, written here, apart from the base's own list.</summary>
     public static TheoryData<string> HostVariables =>
     [
         "BASH_ENV", "ENV", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
@@ -228,7 +219,6 @@ public sealed class ArchiveFixtureTests : ArchiveCaseBase
         Assert.Empty(Directory.EnumerateFileSystemEntries(parent));
     }
 
-    // A rewrite target inside the case, and the bare repository git@github.com:owner/repo.git would reach through it.
     private (string Prefix, string Bare) Decoy()
     {
         var prefix = Path.Combine(Host.Scratch, "decoy") + "/";

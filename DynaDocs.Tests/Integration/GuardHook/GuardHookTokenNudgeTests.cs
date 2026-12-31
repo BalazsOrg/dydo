@@ -2,12 +2,6 @@ namespace DynaDocs.Tests.Integration.GuardHook;
 
 using System.Text.Json;
 
-/// <summary>
-/// The edit-time token nudge (DYD-342, DR 069 L1): after a write lands a file past the token limit
-/// (5k tokens, bytes ÷ 4), the PostToolUse hook asks the agent whether the file is still one thing.
-/// It re-fires for the same file only after about 1k tokens more growth, skips agent scratch and
-/// ignored files, and never denies.
-/// </summary>
 [Collection("Integration")]
 [Trait("Job", "contract: DYD-342 L1 the edit-time nudge: scope, hysteresis and the one-thing question")]
 public sealed class GuardHookTokenNudgeTests : GuardHookCaseBase

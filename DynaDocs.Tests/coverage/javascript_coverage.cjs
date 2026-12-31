@@ -5,8 +5,6 @@ const { fileURLToPath } = require('node:url');
 const { spawnSync } = require('node:child_process');
 
 const PENDING = '.pending';
-// A suite wrapper's exit when its tests failed and it could not write its verdict record: the failed
-// tests still reach the row on the process exit (DYD-2498). python_suite.py names the same code.
 const UNRECORDED_FAILURE = 3;
 
 function loadMetrics() {
@@ -75,7 +73,6 @@ function nativeCallableCount(inventories, metric, relative) {
       found = true;
     }
   }
-  // V8 left the callable out of its output: it has no points, a note (DR 068 G1, DYD-2355).
   return found ? count : null;
 }
 
@@ -136,7 +133,6 @@ function join(root, output, targets, metrics = loadMetrics()) {
     const identity = canonical(root, absolute);
     const coverage = rows.get(identity);
     if (!coverage) {
-      // c8 left the target out of its output: a note, not a failure (DR 068 G1, DYD-2355).
       modules.push({ path: relative.replaceAll('\\', '/'), language: 'javascript', executable: true,
         declarative: false, lines: {}, branches: {}, methods: [],
         unmeasured: 'c8 recorded no coverage for this module' });
@@ -162,7 +158,6 @@ function join(root, output, targets, metrics = loadMetrics()) {
         branches[`${key}:${index}`] = count;
       });
     }
-    // A module with callables but no measured line is executable and unmeasured, a note (DYD-2355).
     const executable = Object.keys(lines).length > 0 || methods.length > 0;
     modules.push({ path: relative.replaceAll('\\', '/'), language: 'javascript',
       executable, declarative: !executable, lines, branches, methods, module: moduleMetrics(source, kind) });
@@ -218,7 +213,6 @@ function campaign(root, output, targets, command) {
   const report = spawnSync(process.execPath, argv, { cwd: root, stdio: 'inherit', env: process.env });
   if (report.error) throw report.error;
   if (!Number.isInteger(report.status)) return 130;
-  // The test command's own exit is the verdict; c8's exit says only whether its report was written (DYD-2355).
   const suite = recordedSuite(verdict);
   if (suite === null && run.status === UNRECORDED_FAILURE) return 1;
   if (suite === null) throw new Error(`The test command recorded no verdict; it exited ${run.status}`);
@@ -228,15 +222,12 @@ function campaign(root, output, targets, command) {
   return 0;
 }
 
-// TypeScript needs source-stable points for a platform union. Node strips types without moving
-// positions; Istanbul supplies the same zero-hit denominator to the loader and union verifier.
 function typescriptSource(source, filename) {
   const { stripTypeScriptTypes } = require('node:module');
   const { createInstrumenter } = require('istanbul-lib-instrument');
   const { parse } = require('@typescript-eslint/parser');
   const instrumenter = createInstrumenter({ esModules: true, compact: false,
     preserveComments: false, coverageVariable: '__dydo_ts_coverage__' });
-  // Ignore pragmas are never a coverage exemption (the static gate also reports them).
   let stripped = stripTypeScriptTypes(source, { mode: 'strip' });
   const { comments } = parse(stripped, { sourceType: 'module', comment: true, range: true });
   for (const { range: [start, end] } of comments.reverse()) {
@@ -268,7 +259,6 @@ function typescriptHook() {
     if (!code) return nextLoad(url, context);
     return { format: 'module', source: fs.readFileSync(code, 'utf8'), shortCircuit: true };
   } });
-  // The receipt is opened at startup, so writing it at exit needs no new access to the folder.
   const report = path.join(config.output, `${process.pid}-${threadId}-${randomUUID()}.json`);
   let pending = null;
   try {
@@ -277,12 +267,10 @@ function typescriptHook() {
     console.error(`Coverage receipt ${report} could not be opened: ${error.message}`);
   }
   process.on('exit', () => {
-    // A lost receipt is a failed measurement, never a failed test: nothing here may throw, or the
-    // test whose assertions passed would fail (DYD-2355, DYD-2498).
     try {
       publishReceipt(pending, report);
     } catch (error) {
-      try { console.error(`Coverage receipt ${report} was not published: ${error.message}`); } catch { /* none left */ }
+      try { console.error(`Coverage receipt ${report} was not published: ${error.message}`); } catch { }
     }
   });
 }
@@ -296,15 +284,12 @@ function publishReceipt(pending, report) {
     unserializable = error;
     body = `unserializable: ${error.message}`;
   }
-  // A nonempty pending receipt left unpublished is how the campaign learns of the loss.
   fs.writeSync(pending, body);
   fs.closeSync(pending);
   if (unserializable) throw unserializable;
   fs.renameSync(`${report}${PENDING}`, report);
 }
 
-// Receipts written at exit but never published; any one leaves the report incomplete. An empty
-// pending receipt is a process killed before its exit, which publishes nothing.
 function unpublishedReceipts(output) {
   return fs.readdirSync(output).filter(name => name.endsWith(PENDING))
     .filter(name => fs.statSync(path.join(output, name)).size > 0);
@@ -330,7 +315,6 @@ function typescriptCampaign(configFile, command) {
   const result = spawnSync(process.execPath, command, { cwd: config.cwd, stdio: 'inherit', env });
   if (result.error) throw result.error;
   if (!Number.isInteger(result.status)) return 130;
-  // The suite's own reporter decides failed tests; a passing run that lost a receipt has no report.
   const lost = unpublishedReceipts(config.output);
   if (result.status === 0 && lost.length) {
     throw new Error(`${lost.length} coverage receipts were not written after the tests passed:\n${lost.join('\n')}`);

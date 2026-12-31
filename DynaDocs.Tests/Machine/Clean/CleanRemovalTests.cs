@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// What <c>dydo archive clean</c> leaves once the removal itself has begun: git decides, dydo adds nothing to it, and the
-/// branch goes last (dydo-commands-archive-clean.md, Removal and Branches). What comes before that is in <see cref="CleanIdentityTests"/>.
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanRemovalTests : IDisposable
 {
@@ -13,7 +9,6 @@ public sealed class CleanRemovalTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // git takes the lock in between dydo's last look and the removal, so only git can refuse.
     [SkippableFact]
     [Trait("Job", "trap: DYD-4848 archive clean deleted the folder itself after git worktree remove refused; a refusal keeps the folder, links in it included, the registration and the branch")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -64,7 +59,6 @@ public sealed class CleanRemovalTests : IDisposable
         Assert.Equal(expected != 0, _case.HasBranch("topic"));
     }
 
-    // The folder that holds the worktree is read-only, so git empties the worktree but cannot take its folder away.
     [SkippableFact]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, a removal that git began and could not finish is failed, says so, and keeps the branch")]
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
@@ -85,7 +79,6 @@ public sealed class CleanRemovalTests : IDisposable
         Assert.True(_case.HasBranch("topic"));
     }
 
-    // Right before the branch is deleted, by whichever git command does that.
     [SkippableTheory]
     [InlineData("checked out in another worktree", "another worktree has it checked out")]
     [InlineData("moved to a commit origin lacks", "it moved after it was judged")]

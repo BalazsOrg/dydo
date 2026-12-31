@@ -4,14 +4,6 @@ using System.Collections.Concurrent;
 using DynaDocs.Models;
 using DynaDocs.Services;
 
-/// <summary>
-/// The edit-time token nudge (DYD-342, DR 069 rule 1). After a write lands a file past the token limit,
-/// the post-write lane asks the agent whether the file is still one thing, rather than demanding a
-/// split. A marker per file keeps the size at its last nudge, across sessions, and the nudge fires
-/// again only once the file has grown <see cref="TokenRenudgeGrowth"/> tokens past it, so a file
-/// hovering at the limit is not nudged on every edit. Agent scratch, git-ignored files and the limit's
-/// ignore file are out of scope. Like the skill-comment nudge, it only adds context and never blocks.
-/// </summary>
 public static partial class GuardCommand
 {
     internal const long TokenRenudgeGrowth = 1000;
@@ -22,7 +14,6 @@ public static partial class GuardCommand
         + "stay whole is a call for your officer, and a file nobody writes by hand goes in the limit's ignore file "
         + "with a reason. The changed-file gate in dydo pr-ready fails it otherwise:";
 
-    // Hands over a line for each landed file past the limit whose nudge this call claims.
     private static void ShowTokenNudges(GuardContext ctx, ConcurrentQueue<string> shown)
     {
         var baseDir = ctx.Cwd ?? Environment.CurrentDirectory;

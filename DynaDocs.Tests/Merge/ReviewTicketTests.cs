@@ -5,11 +5,6 @@ using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// The PASS is the Review ticket's, not the PR text's (4.0.0 spec R17): the PR's line names its Review, and
-/// <c>dydo merge</c> reads that ticket from Linear and needs it Done, holding the same PASS for the same commit and no
-/// FAIL. A refusal is the same in a dry run and a real one, and nothing is written.
-/// </summary>
 [Collection("Integration")]
 public sealed class ReviewTicketTests : ReviewTicketCase
 {
@@ -127,7 +122,6 @@ public sealed class ReviewTicketTests : ReviewTicketCase
         Assert.Equal(what == "another commit", stderr.Contains("found PASS for 777777777777"));
     }
 
-    // The single-family reviews of 23 December (DYD-3797, DYD-3806) set the whole line as code.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a verdict line set as code counts as the line it is"), Trap("a PASS set as code was not seen")]
     [Trait("Job", "contract: 4.0.0 spec R17 (a verdict line set as code counts as the line it is); trap: PRs 541 and 542 refused")]
@@ -175,7 +169,6 @@ public sealed class ReviewTicketTests : ReviewTicketCase
         AssertRefused(verdict == "FAIL" ? $"the review section also holds a FAIL for {Commit}" : $"PR #7's Independent review holds no PASS for candidate {Commit}");
     }
 
-    // skills/roles/officers/ticket-captain/resources/review.md gives the comment's line without its own key.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the Review's own line may leave out its key, or name it in any form")]
     [Trait("Job", "contract: 4.0.0 spec R17 (the Review's own line may leave out its key, or name it in any form)")]

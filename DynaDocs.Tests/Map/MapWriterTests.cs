@@ -4,11 +4,6 @@ using System.Net;
 using System.Text.Json.Nodes;
 using static LinearJson;
 
-/// <summary>
-/// How a saved map is committed (DR 052 amendment 2026-10-04): a failed write leaves the valid old snapshot
-/// and no temporary file, and separate <c>dydo map</c> processes saving at once leave one complete map,
-/// the whole graph of one of their reads.
-/// </summary>
 public sealed class MapWriterTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();
@@ -63,8 +58,6 @@ public sealed class MapWriterTests : IDisposable
     [Trait("Job", "contract: DR 052 amendment 2026-10-04 (across processes the last successful complete commit wins: one complete map, no temporary file)")]
     public async Task SeparateProcessesSavingAtOnce_LeaveOneCompleteMap()
     {
-        // A rendezvous: no read is answered until all three processes are reading at once, so their
-        // commits race rather than follow each other.
         var reads = 0;
         var allReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Linear.Answer = async call =>

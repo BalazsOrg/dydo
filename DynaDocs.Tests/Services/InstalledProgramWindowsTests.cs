@@ -5,11 +5,6 @@ using DynaDocs.Services;
 using DynaDocs.Utils;
 using Dytest.TestTags;
 
-/// <summary>
-/// <see cref="InstalledProgramTests"/> on Windows, which itself looks in the current folder before PATH and runs a file by
-/// its extension (DYD-4236). The planted programs are copies of one of Windows' own, or scripts that leave a file behind.
-/// They name no DYTEST feature: DYTEST runs on Linux, where their skip would keep its gate from ever turning green.
-/// </summary>
 [Collection("Integration")]
 public sealed class InstalledProgramWindowsTests : IDisposable
 {

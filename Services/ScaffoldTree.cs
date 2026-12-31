@@ -2,11 +2,6 @@ namespace DynaDocs.Services;
 
 using System.Reflection;
 
-/// <summary>
-/// The project skeleton `dydo init` copies out. Every file under `Scaffold/` in the repository is
-/// embedded in the assembly under its own repository-relative path, so init walks the tree instead
-/// of naming each file; adding a file to `Scaffold/` is all it takes to ship it.
-/// </summary>
 public static class ScaffoldTree
 {
     private const string Root = "Scaffold/";
@@ -25,7 +20,6 @@ public static class ScaffoldTree
     /// </summary>
     public static void WriteDydoTree(string dydoRoot) => WriteDydoTree(dydoRoot, ResourceNames);
 
-    // Takes the resource names so the empty-set failure can be witnessed by a test.
     internal static void WriteDydoTree(string dydoRoot, IEnumerable<string> resourceNames)
     {
         var dydoFiles = resourceNames
@@ -48,10 +42,6 @@ public static class ScaffoldTree
         }
     }
 
-    /// <summary>
-    /// The runtime entry-point file at the project root - materialized as AGENTS.md, read by both
-    /// Claude Code and Codex, from one runtime-neutral source, `Scaffold/entry-point.md`.
-    /// </summary>
     public static string EntryPoint(string projectName) =>
         Read($"{Root}entry-point.md")
             .Replace("{{PROJECT_NAME}}", projectName)

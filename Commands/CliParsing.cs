@@ -12,7 +12,6 @@ public static class CliParsing
     private static ParseResult ParseWords(Command command, string[] args) =>
         command.Parse(args, new ParserConfiguration { ResponseFileTokenReplacer = null });
 
-    // Asked of the library, so its rule is written nowhere else: only a dropped word leaves no token.
     private static bool DropsFirstWord(Command command, string[] args) =>
         args.Length > 0 && ParseWords(command, args[..1]).Tokens.Count == 0;
 

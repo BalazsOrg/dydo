@@ -48,11 +48,6 @@ async function samplesFor(m, build, key) {
   return samples;
 }
 
-// One still per moment, held for its line, at a constant 30fps: every player
-// and site plays it (a variable-rate file of one frame per moment shows
-// nothing in Windows' player and is mangled on upload). Each moment lasts a
-// whole number of frames, so the audio, the timeline and the video agree to
-// the sample. x264 is fast here: a held still is all skipped blocks.
 const frameCount = seconds => Math.max(2, Math.round(seconds * FPS));
 const playbackSeconds = seconds => frameCount(seconds) / FPS;
 const stitch = async ({ movie: out, build, moments }) => {
@@ -69,7 +64,6 @@ const stitch = async ({ movie: out, build, moments }) => {
     images.set(m.finalPng ?? m.png, m.png);
     const samples = await samplesFor(m, build, key);
     const speech = samples.length / 2 / SR;
-    // The full take measures the voice even when playback trims or holds it.
     if (m.generated && m.say && samples.length) {
       spokenSamples += samples.length / 2;
       spokenWords += wordCount(m.say);
@@ -91,14 +85,8 @@ const stitch = async ({ movie: out, build, moments }) => {
     fs.writeFileSync(track, Buffer.concat([wavHeader(audio.length), audio]));
     const list = path.join(scratch, "frames.ffconcat");
     const q = (p) => `'${p.replace(/'/g, "'\\''")}'`;
-    // Each still read at 30fps, so its timestamps land on whole frames (a PNG's
-    // default 1/25 time base would shift a Cut by a frame). The last frame
-    // again after the end, so the last moment runs its full length before
-    // -frames:v stops the video.
     const entry = (frame, n) => `file ${q(images.get(frame))}\noption framerate ${FPS}\nduration ${(n / FPS).toFixed(6)}\n`;
     fs.writeFileSync(list, `ffconcat version 1.0\n${timeline.map((s) => entry(s.frame, s.frames[1] - s.frames[0])).join("")}${entry(timeline.at(-1).frame, 1)}`);
-    // Straight from the PNGs: each still converted to yuv420p once, then
-    // repeated to 30fps; a keyframe at every moment, so a seek lands clean.
     const keys = timeline.map((s) => Math.max(0, s.frames[0] / FPS - 0.001).toFixed(4)).join(",");
     return spawnSync(program("ffmpeg"), encodeArgs(list, track, frames, keys, movie), { encoding: "utf8" });
   }, path.dirname(out));
@@ -110,8 +98,6 @@ const stitch = async ({ movie: out, build, moments }) => {
   return { out, movie, timeline, images, total: t, frames };
 };
 
-// ---------------------------------------------------------------- verify
-
 const ff = (args) =>
   new Promise((resolve, reject) => {
     const p = spawn(program("ffmpeg"), ["-hide_banner", "-nostats", ...args], { stdio: ["ignore", "pipe", "pipe"] });
@@ -122,10 +108,6 @@ const ff = (args) =>
     p.on("close", code => code === 0 ? resolve(text) : reject(Error("ffmpeg verification failed: " + text)));
   });
 
-// The checks a person would make on the MP4, made here on every moment: the
-// streams, rate and length; each moment's first, middle and last video frame
-// matching its PNG, so it is on screen from its start to its end; and the
-// voice audible.
 const verify = async ({ movie: out, timeline, images, total, frames }) => {
   const problems = [];
   const info = JSON.parse(execFileSync(program("ffprobe"), ["-v", "error", "-show_entries", "format=duration:stream=codec_type,avg_frame_rate,nb_frames,pix_fmt", "-of", "json", out]).toString());
@@ -137,9 +119,6 @@ const verify = async ({ movie: out, timeline, images, total, frames }) => {
   if (video.pix_fmt !== "yuv420p") problems.push(`the video is ${video.pix_fmt}, not yuv420p`);
   if (Number(video.nb_frames) !== frames) problems.push(`the video has ${video.nb_frames} frames, not ${frames}`);
   if (Math.abs(len - total) > 0.2) problems.push(`runs ${len.toFixed(1)}s against a timeline of ${total.toFixed(1)}s`);
-  // One pass: pick the sampled frames out of the video and line each up with
-  // its PNG. Two different dark frames still score 0.92-0.98, so a match is
-  // 0.99 up.
   const samples = [];
   for (const s of timeline) {
     const [a, b] = s.frames;

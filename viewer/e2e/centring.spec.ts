@@ -23,7 +23,6 @@ async function expectCentred(page: Page, font: string) {
   };
   for (const [name, selector] of Object.entries(boxes)) await expectMiddle(page, `${name}, ${font}`, page.locator(selector).first());
   await page.locator('.legend summary').click();
-  // The rows of the legend have no capitals of their own.
   await page.locator('.legend-row .line').evaluateAll((lines) => { for (const line of lines) line.textContent = 'H'; });
   for (const row of [0, 3, 4, 5, 7]) await expectMiddle(page, `legend row ${String(row)}, ${font}`, page.locator('.legend-row:has(.line)').nth(row));
   await expectWhole(page.locator('.legend-row'));
@@ -99,7 +98,6 @@ async function expectMiddle(page: Page, name: string, box: Locator) {
   expect(Math.abs(over - under) / 2, `${name}: ${String(over)} over, ${String(under)} under`).toBeLessThanOrEqual(0.6);
 }
 
-/** The empty space over and under the first capital or digit of an element's text, and its middle, in pixels of the page, read from what is painted. */
 async function spaceAround(page: Page, element: Locator): Promise<{ over: number; under: number; middle: number }> {
   const area = await element.evaluate((box) => {
     const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
@@ -111,10 +109,8 @@ async function spaceAround(page: Page, element: Locator): Promise<{ over: number
     range.setStart(text, at);
     range.setEnd(text, at + 1);
     const [letters, around] = [range.getBoundingClientRect(), box.getBoundingClientRect()];
-    // Its left part alone: the tail of the y in "Dydo" reaches under the D.
     return { left: letters.left, right: letters.left + letters.width * 0.6, top: around.top, bottom: around.bottom };
   });
-  // A picture has whole pixels, and a box on a zoomed map does not: the picture is taken around it, and the true edges counted from.
   const clip = { x: Math.floor(area.left), y: Math.floor(area.top) - 1, width: Math.ceil(area.right) - Math.floor(area.left), height: Math.ceil(area.bottom) - Math.floor(area.top) + 2 };
   const source = (await page.screenshot({ clip })).toString('base64');
   const ink = await page.evaluate(async ({ data, from, to }) => {
@@ -127,19 +123,16 @@ async function spaceAround(page: Page, element: Locator): Promise<{ over: number
     if (context === null) throw new Error('no canvas');
     context.drawImage(image, 0, 0);
     const pixels = context.getImageData(0, 0, image.width, image.height).data;
-    // The green of each pixel: red text on pink differs in it, and in its red hardly at all.
     const at = (x: number, y: number) => pixels[(y * image.width + x) * 4 + 1] ?? 0;
     const [first, last] = [Math.ceil(from * devicePixelRatio), Math.floor(to * devicePixelRatio)];
     const paper = at(0, first);
     const rows = [...Array(last - first).keys()].map((row) => row + first).filter((row) => [...Array(image.width).keys()].some((x) => Math.abs(at(x, row) - paper) > 90));
     if (rows.length === 0) throw new Error(`no ink in ${JSON.stringify({ first, last, width: image.width, paper })}`);
     return { top: (rows[0] ?? 0) / devicePixelRatio, bottom: ((rows.at(-1) ?? 0) + 1) / devicePixelRatio };
-    // The border is the only other thing in the way, so the rows are read from a tenth of the height inside the box.
   }, { data: source, from: area.top - clip.y + (area.bottom - area.top) / 10, to: area.bottom - clip.y - (area.bottom - area.top) / 10 });
   return { over: clip.y + ink.top - area.top, under: area.bottom - clip.y - ink.bottom, middle: clip.y + (ink.top + ink.bottom) / 2 };
 }
 
-/** Letters are drawn on whole pixels: a box that ends between two has no middle for them, and pushes what is under it off them too. */
 async function expectWhole(boxes: Locator) {
   const heights = await boxes.evaluateAll((all) => all.map((box) => box.getBoundingClientRect().height));
   expect(heights.length).toBeGreaterThan(0);
@@ -147,7 +140,6 @@ async function expectWhole(boxes: Locator) {
 }
 
 async function setFont(page: Page, { ascent, descent }: { ascent: number; descent: number }) {
-  // Any font will do: what sets one apart from the next is how much room it asks for over and under its letters.
   const local = ['Liberation Sans', 'Arial', 'Noto Sans', 'DejaVu Sans'].map((name) => `local('${name}')`).join(', ');
   await page.addStyleTag({ content: `
     @font-face { font-family: Lopsided; src: ${local}; ascent-override: ${String(ascent)}%; descent-override: ${String(descent)}%; line-gap-override: 0%; }

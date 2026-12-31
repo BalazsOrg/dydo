@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { EDGE_COLORS } from '../layout/toFlow';
 import { Legend } from './Legend';
 
-/** Each line sample as its colour, where the line ends, its dash and its arrowhead fill. */
 function samples() {
   return [...document.querySelectorAll('.legend-row')].flatMap((row) => {
     const line = row.querySelector('line');

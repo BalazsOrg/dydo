@@ -2,14 +2,6 @@ namespace DynaDocs.Tests.Statechart;
 
 using DynaDocs.Tests.EndToEnd;
 
-/// <summary>
-/// <c>dydo statechart doctor</c> through the built CLI, in a <see cref="StatechartSandbox"/>.
-/// Expected values come from <c>dydo/reference/dydo-commands-utilities.md</c> (doctor): exit 2
-/// means checking readiness is not established, and the operation changes no PATH, home settings
-/// or managed prerequisites, with no downloads. The diagnosis itself is Windows-only in the spec;
-/// its rows are the Windows part's (DYD-3326). Off Windows, doctor still answers 2 and touches
-/// nothing.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartDoctorTests : IDisposable
 {

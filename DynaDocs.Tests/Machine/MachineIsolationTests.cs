@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine;
 
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// The area's fixture itself: a test class's setup that throws after the isolation is in force must
-/// leave the process as it was, since xUnit disposes no instance whose constructor threw.
-/// </summary>
 [Collection("Integration")]
 public sealed class MachineIsolationTests
 {

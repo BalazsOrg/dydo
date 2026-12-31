@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.EndToEnd;
 using System.Diagnostics;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// Many <c>dydo init</c> processes at once, each in its own project, sharing one scratch <c>HOME</c>
-/// and its <c>.bashrc</c>. The profile is large, so reading it for the marker takes long enough that
-/// the processes overlap between the read and the append on every run, not on a lucky one.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class InitProfileRaceProcessTests(EndToEndFixture fixture) : IDisposable
 {

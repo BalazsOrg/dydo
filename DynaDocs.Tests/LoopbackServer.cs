@@ -3,11 +3,6 @@ namespace DynaDocs.Tests;
 using System.Net;
 using System.Net.Sockets;
 
-/// <summary>
-/// The loopback HTTP server a fake service answers on. Every request goes to the fake at once, so slow
-/// answers overlap, and <see cref="Dispose"/> returns only when each has been answered; a fault in one
-/// surfaces there.
-/// </summary>
 internal sealed class LoopbackServer : IDisposable
 {
     private readonly HttpListener _listener = new();
@@ -23,7 +18,6 @@ internal sealed class LoopbackServer : IDisposable
 
     public int Port { get; }
 
-    /// <summary>A loopback port nothing listens on.</summary>
     public static int FreePort()
     {
         var probe = new TcpListener(IPAddress.Loopback, 0);
@@ -55,7 +49,6 @@ internal sealed class LoopbackServer : IDisposable
         }
         catch (Exception ex) when (ex is HttpListenerException or ObjectDisposedException or InvalidOperationException)
         {
-            // Closing the listener faults the pending accept; that is the way out.
             return null;
         }
     }

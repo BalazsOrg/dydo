@@ -12,7 +12,6 @@ public sealed class IncompleteReadTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // The second page repeats ticket 2 in place of 3, with the normal cursor.
     private void Overlap(bool once)
     {
         _board.Add(1).Add(2).Add(3).Add(4);

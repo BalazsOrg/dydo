@@ -4,12 +4,6 @@ using System.Diagnostics;
 using System.Text.RegularExpressions;
 using DynaDocs.Services.Map;
 
-/// <summary>
-/// One <c>dydo map --no-browser</c> run as its own process, with the case's isolated environment and
-/// working directory. It runs the very <c>dydo.dll</c> this test host loaded, from the active build
-/// (Debug or Release), under the <c>dotnet</c> host running the tests, so no <c>PATH</c> lookup and no
-/// other build is involved (DYD-3384). It serves on loopback until disposed, which kills it.
-/// </summary>
 internal sealed partial class MapProcess : IDisposable
 {
     private readonly Process _process;

@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// What a worktree can contain beyond its own files: another repository or worktree, ignored folders, and commits only the
-/// worktree knows; and that the tree taken is the one named (dydo-commands-archive-clean.md, dydo archive clean).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanContentsTests : IDisposable
 {
@@ -13,7 +9,6 @@ public sealed class CleanContentsTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // Each would go with the folder, and no copy of it can be made here.
     [Theory]
     [InlineData("ignored repository", "keep/nested/")]
     [InlineData("repository in build output", "bin/tool/")]
@@ -61,7 +56,6 @@ public sealed class CleanContentsTests : IDisposable
         Assert.Equal(named, stderr.Contains($"NOT KEPT   {folder.Split('/')[0]}/", StringComparison.Ordinal));
     }
 
-    // The clone's own tracking ref still names the commit, as after a closed pull request nobody fetched since.
     [Theory]
     [InlineData("bin/tool", "its branch is gone from the remote", false)]
     [InlineData("keep/tool", "its branch is gone from the remote", false)]
@@ -136,7 +130,6 @@ public sealed class CleanContentsTests : IDisposable
         Assert.Empty(_case.ArchiveEntries());
     }
 
-    // The abandoned pull request: its branch is gone on origin, and only the stale tracking ref still names the commit.
     [Theory]
     [InlineData("a stale remote-tracking ref")]
     [InlineData("the worktree's own log")]
@@ -183,7 +176,6 @@ public sealed class CleanContentsTests : IDisposable
     {
         var tree = _case.AddWorktree("feature");
         Write(tree, "module/f.go", "only here\n");
-        // The twin: a read-only folder outside, reached by a link from inside the read-only one, stays as it is.
         const UnixFileMode readOnly = UnixFileMode.UserRead | UnixFileMode.UserExecute;
         var outside = _case.Machine.Folder("outside");
         Write(outside, "kept.txt", "outside\n");
@@ -202,7 +194,6 @@ public sealed class CleanContentsTests : IDisposable
         Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "module", "f.go")));
     }
 
-    // Its folder is gone, but git's own record of the worktree still names the commit and holds the staged version.
     [Theory]
     [InlineData("folder missing")]
     [InlineData("reset away on a branch that is merged and goes")]

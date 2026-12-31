@@ -2,20 +2,6 @@ namespace DynaDocs.Services;
 
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// The PR-opening gh calls a command line makes (DYD-391): <c>gh pr create</c>, <c>gh pr new</c>,
-/// <c>gh pr ready</c>, a <c>gh api</c> POST to <c>repos/OWNER/REPO/pulls</c>, and <c>gh api graphql</c>
-/// naming createPullRequest or markPullRequestReadyForReview; a PR verb given --help or -h only prints
-/// gh's help, so it is no call. The line is read as its shell reads
-/// it: bash, PowerShell, or both ways when the shell is unknown or a bash line uses PowerShell syntax
-/// (a backtick line continuation, the &amp; call operator, <c>$env:</c>). gh counts at command position
-/// (<see cref="CommandPosition"/>), with any path, case or .exe. Text a command only reads (quotes,
-/// heredoc and here-string bodies, comments) is no call. A shell, eval or env -S given a command string is a
-/// wrapper: when that string, read with the same rules, makes a PR call, or the shell is given an
-/// encoded PowerShell command, the wrapper is the call, never decoded. A command substitution's
-/// command runs, so <c>$(...)</c> and a bash backtick substitution are read like a direct line. It
-/// stops accidents, not a deliberate bypass: aliases, functions and other programs are not followed.
-/// </summary>
 internal static partial class PrCallScanner
 {
     private const int MaxDepth = 8;
@@ -39,22 +25,11 @@ internal static partial class PrCallScanner
 
     private sealed record Options(Dictionary<char, string> Short, HashSet<string> Long);
 
-    // An option's value and the index of the word it was read from (Words.Count when it is missing).
     private readonly record struct Option(string Name, string Value, int Word);
 
-    /// <summary>
-    /// The PR calls <paramref name="command"/> makes when <paramref name="dialect"/> runs it.
-    /// <paramref name="inheritedRepo"/> is the GH_REPO the command inherits, if any.
-    /// </summary>
     public static List<PrCall> Find(string command, ShellDialect dialect = ShellDialect.Unknown, string? inheritedRepo = null) =>
         Scan(command, dialect, NonEmpty(inheritedRepo), 0);
 
-    /// <summary>
-    /// The PR calls an argv array runs. Codex's shell envelope (<see cref="CommandPosition.Envelope"/>)
-    /// runs its script as a direct command line. Any other array runs its first word: gh directly, a
-    /// shell or eval as a wrapper, and any other program given a word that reads as a PR call is a
-    /// wrapper too (admiral ruling 2026-10-27).
-    /// </summary>
     public static List<PrCall> FindInArgv(IReadOnlyList<string> argv, string? inheritedRepo = null)
     {
         if (argv.Count == 0)
@@ -72,14 +47,11 @@ internal static partial class PrCallScanner
 
     private static List<PrCall> Scan(string text, ShellDialect dialect, string? inheritedRepo, int depth)
     {
-        // gh's {owner}, {repo} and {branch} placeholders, spelt as its :owner form, so braces split no command.
         var line = GhPlaceholderRegex().Replace(text, ":$1");
         var readings = Readings(dialect, line)
             .Select(posix => Calls(ShellReader.Read(line, posix), inheritedRepo, depth))
             .ToList();
 
-        // A reading missing a head another reading names lost that call's target, so its headless calls are not added.
-        // The readings may spell a call's env -C folder apart, which loses no head (DYD-4073).
         var named = readings.SelectMany(calls => calls).Where(call => call.Branch != null).Select(InNoFolder).ToList();
         return [.. readings
             .SelectMany(calls => named.All(calls.Select(InNoFolder).Contains) ? calls : calls.Where(call => call.Branch != null || call.Wrapper != null))
@@ -95,10 +67,6 @@ internal static partial class PrCallScanner
             .. reading.Commands.Select(command => Match(command.Words, inheritedRepo, depth)).OfType<PrCall>(),
             .. reading.Substitutions.SelectMany(text => Scan(text, ShellDialect.Posix, inheritedRepo, depth + 1)),
         ];
-        // A failed child may hide later calls, and a partial call may have lost its target flags.
-        // Refuse either unread; an unfinished literal alone still introduces no PR call. A hidden
-        // call needs gh, or pwsh or powershell to run it encoded, so a line whose raw text holds
-        // none of those words hides none (DYD-515).
         return reading.Failed && (calls.Count > 0 || (reading.Source.Children.Count > 0 && HiderWordRegex().IsMatch(reading.Source.Text)))
             ? [new PrCall(null, Wrapper: "unreadable shell syntax")]
             : calls;
@@ -130,8 +98,6 @@ internal static partial class PrCallScanner
             : null;
     }
 
-    // The folder in "env -C DIR gh", the words before gh. Any other word there could move gh again or
-    // point it at another repository, so then the call names no folder (DYD-1089).
     private static string? EnvDirectory(List<string> beforeGh) => beforeGh switch
     {
         [var env, "-C" or "--chdir", var directory] when CommandPosition.ProgramName(env) == "env" => directory,
@@ -140,7 +106,6 @@ internal static partial class PrCallScanner
         _ => null,
     };
 
-    // GH_REPO after the assignments and env changes, left to right: set, emptied, unset, or cleared by env -i.
     private static string? GhRepo(List<(string Name, string Value)> changes, string? inheritedRepo) =>
         changes.Aggregate(inheritedRepo, (repo, change) => change.Name switch
         {
@@ -149,7 +114,6 @@ internal static partial class PrCallScanner
             _ => repo,
         });
 
-    // A command string wraps a PR call when it is encoded or makes one; nesting past the limit fails closed.
     private static bool Wraps(ShellScript script, int depth) =>
         script.Encoded || depth >= MaxDepth || Scan(script.Text, script.Dialect, null, depth + 1).Count > 0;
 
@@ -165,8 +129,6 @@ internal static partial class PrCallScanner
         return PrVerbCall(args, Values(Parse(rest[..sub], RepoOptions).Options, "repo").LastOrDefault() ?? envRepo);
     }
 
-    // The index of gh's first subcommand among names, or -1: gh's own flags may precede it, each
-    // with at most one value word.
     private static int GhSubcommand(List<string> rest, params string[] names)
     {
         var sub = rest.FindIndex(w => names.Any(name => w.Equals(name, StringComparison.OrdinalIgnoreCase)));
@@ -189,7 +151,6 @@ internal static partial class PrCallScanner
         return head == null ? new PrCall(repo) : new PrCall(repo, BranchOf(head), $"gh pr {verb} --head {head}");
     }
 
-    // gh pr ready takes a number, a PR URL (whose repository it readies) or a branch.
     private static PrCall ReadyCall(string? target, string? repo)
     {
         if (target != null && PrUrlRegex().Match(target) is { Success: true } url)
@@ -216,8 +177,6 @@ internal static partial class PrCallScanner
         if (!pulls.Success || !method.Equals("POST", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        // {owner}/{repo} is the current repository, which GH_REPO names when set. A lone placeholder takes
-        // its own part of it, from GH_REPO here or from the checkout's origin later (InRepository).
         var repo = pulls.Groups["owner"].Value == ":owner" && pulls.Groups["repo"].Value == ":repo"
             ? envRepo
             : EndpointRepo(pulls, Values(parsed.Options, "hostname").LastOrDefault());
@@ -227,7 +186,6 @@ internal static partial class PrCallScanner
         return head is null or ":branch" ? new PrCall(repo) : new PrCall(repo, BranchOf(head), $"gh api {endpoint} head={head}");
     }
 
-    // An endpoint's repository with its host: the URL's (api.github.com is github.com's API), else --hostname's.
     private static string EndpointRepo(Match pulls, string? hostname)
     {
         var host = pulls.Groups["host"].Success ? pulls.Groups["host"].Value : hostname;
@@ -237,11 +195,6 @@ internal static partial class PrCallScanner
         return host == null ? repo : $"{host}/{repo}";
     }
 
-    /// <summary>
-    /// <paramref name="repo"/> with gh's :owner and :repo placeholder segments filled from
-    /// <paramref name="current"/>, the current repository in any form gh or git spells it, and its
-    /// host when <paramref name="repo"/> names none; unchanged when it has none or either is unreadable.
-    /// </summary>
     public static string InRepository(string repo, string current)
     {
         if (RepoParts(repo) is not { } call || (call.Owner != ":owner" && call.Name != ":repo") || RepoParts(current) is not { } here)
@@ -250,7 +203,6 @@ internal static partial class PrCallScanner
         return $"{prefix}{(call.Owner == ":owner" ? here.Owner : call.Owner)}/{(call.Name == ":repo" ? here.Name : call.Name)}";
     }
 
-    // A repository name's last two segments, owner and name, and the text before them (a host or URL prefix).
     private static (string Prefix, string Owner, string Name)? RepoParts(string repo)
     {
         var text = repo.Trim().TrimEnd('/');
@@ -259,7 +211,6 @@ internal static partial class PrCallScanner
         var slash = text.LastIndexOf('/');
         if (slash <= 0)
             return null;
-        // scp's host:owner splits at a colon inside the segment; :owner, a placeholder, starts with one.
         var start = text.LastIndexOf('/', slash - 1) + 1;
         var colon = text.LastIndexOf(':', slash - 1, slash - start);
         if (colon > start)
@@ -267,15 +218,12 @@ internal static partial class PrCallScanner
         return (text[..start], text[start..slash], text[(slash + 1)..]);
     }
 
-    // A head may name its fork's owner: OWNER:BRANCH.
     private static string BranchOf(string head) => head[(head.IndexOf(':') + 1)..];
 
     private static string? NonEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private static bool IsFlag(string word) => word.Length > 1 && word[0] == '-';
 
-    // Help is --help or -h as a flag of its own (gh 2.88.1 prints help for either and acts on
-    // nothing), not a flag's value; after --, every word is an operand.
     private static (List<Option> Options, List<string> Positionals, bool Help) Parse(List<string> words, Options options)
     {
         List<Option> values = [];
@@ -301,7 +249,6 @@ internal static partial class PrCallScanner
         return (values, positionals, help);
     }
 
-    // --name=value or --name value, kept when name is one of options' long options.
     private static void ReadLongOption(List<string> words, ref int i, Options options, List<Option> values)
     {
         var word = words[i];
@@ -313,7 +260,6 @@ internal static partial class PrCallScanner
         values.Add(new Option(name, value, i));
     }
 
-    // Short flags combine (-dH b); the first one taking a value takes the rest of the word or the next.
     private static void ReadShortFlags(List<string> words, ref int i, Options options, List<Option> values)
     {
         var word = words[i];
@@ -332,8 +278,6 @@ internal static partial class PrCallScanner
     private static IEnumerable<string> Values(List<Option> options, string name) =>
         options.Where(o => o.Name == name).Select(o => o.Value);
 
-    // gh, or pwsh or powershell (the only programs that run -EncodedCommand), as a word anywhere,
-    // under any path, case or .exe; over-matching only keeps a refusal.
     [GeneratedRegex(@"\b(?:gh|pwsh|powershell)\b", RegexOptions.IgnoreCase)]
     private static partial Regex HiderWordRegex();
 
@@ -352,7 +296,6 @@ internal static partial class PrCallScanner
     [GeneratedRegex(@"createPullRequest|markPullRequestReadyForReview", RegexOptions.IgnoreCase)]
     private static partial Regex GraphQlPrMutationRegex();
 
-    // PowerShell syntax a bash line would not use: a backtick ending a line, & starting one, $env:.
     [GeneratedRegex(@"`\r?$|^\s*&\s|\$env:", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex PowerShellSyntaxRegex();
 }

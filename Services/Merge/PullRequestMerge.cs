@@ -6,20 +6,6 @@ using DynaDocs.Utils;
 using static CommitSha;
 using static GitHubJson;
 
-/// <summary>
-/// <c>dydo merge</c>: merge a reviewed PR into its base, a <c>feature/*</c> branch or the default branch, with a merge commit, or refuse.
-/// In order: the repository is origin's; a SHA the base holds already is success only by the merge
-/// this command makes, so a rerun after a lost answer is safe, and exits 2 by anything else; the base is a feature branch, or the
-/// default branch for a two-way PR that meets that route's own rules too; the head is the pinned SHA; the base's tip, read from the branch ref and never from the
-/// PR's <c>base.sha</c>, is the pin; no work the target reverted is left out unsaid; the PR body holds that SHA's PASS, or an ancestor's when only clean syncs
-/// follow it, and the finished Review ticket it names holds the same one; the two combine cleanly, and
-/// git's automatic merge of them is the tree that lands; its checks are green; and DYTEST holds a green for that tree
-/// when the PR changes source its profile lists (<see cref="DytestGreen"/>). The merge
-/// names the validated base and the SHA, so a retarget or a push after the checks cannot change where or
-/// what lands. The pin only refuses: it never names the target, and it reaches a write only as the
-/// merge's first parent and as the value the ref must still hold for the move, equal to the tip just
-/// read. Nothing writes before every check has passed, and a dry run writes nothing.
-/// </summary>
 internal sealed partial class PullRequestMerge
 {
     private static readonly HashSet<string> DefaultBranchNames = new(["master", "main"], StringComparer.OrdinalIgnoreCase);
@@ -27,7 +13,6 @@ internal sealed partial class PullRequestMerge
 
     private static readonly HashSet<string> Relations = ["ahead", "behind", "identical", "diverged"];
 
-    // The pauses before each reread when GitHub's reads lag behind a merge: three rereads after the first, four seconds in all.
     private static readonly TimeSpan[] RereadPauses = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
 
     private readonly MergeCheckout _checkout;
@@ -82,7 +67,6 @@ internal sealed partial class PullRequestMerge
             CheckPull(pull, defaultBranch);
         else if (!IsMaster(pull.Base, defaultBranch) && !IsFeatureBase(pull.Base, defaultBranch))
             throw Closed();
-        // What the branch holds comes before the pin, the head and every other check: GitHub can still show a landed PR as open.
         if (pull.Merged)
             return VouchFor(pull);
         var branch = ReadBranch(pull.Base) ?? throw (pull.Closed ? Closed() : Moved(pull.Base));
@@ -90,7 +74,6 @@ internal sealed partial class PullRequestMerge
         var held = Contains(tip, _sha);
         if (held == true)
             return VouchFor(pull);
-        // GitHub knows the PR's head. Another SHA it may never have seen: that one is refused below, as not the head.
         if (held == null && pull.HeadSha == _sha)
             throw NotCompared(_sha, tip);
         if (pull.Closed)
@@ -173,7 +156,6 @@ internal sealed partial class PullRequestMerge
     private bool IsFeatureBase(string name, string defaultBranch) =>
         DefaultNamed(name, defaultBranch) == null && FeatureBranch.IsValid(name, _checkout.Root);
 
-    // GitHub's default read fresh, or the local origin/HEAD's name: either refuses, whatever its case.
     private string? DefaultNamed(string name, string defaultBranch) =>
         new[] { defaultBranch, _checkout.OriginHead }.FirstOrDefault(named => string.Equals(named, name, StringComparison.OrdinalIgnoreCase));
 
@@ -192,16 +174,13 @@ internal sealed partial class PullRequestMerge
         return reply.Status == 404 ? null : Expect(reply, 200, $"could not read {name}");
     }
 
-    // Null when GitHub cannot say: an unknown is never a no, neither before the write nor after it.
     private bool? Contains(string tip, string commit) => Compare(commit, tip) is { } relation ? relation is "ahead" or "identical" : null;
 
-    // GitHub's own merge would fast-forward a head that is ahead, so how the two relate has to be known before the write.
     private string RelationOfTheHead() => Compare(_pin, _sha) ?? throw NotCompared(_pin, _sha);
 
     private static MergeStop NotCompared(string baseRef, string head) =>
         MergeStop.ToolError($"could not compare {Short(baseRef)} with {Short(head)}: GitHub does not know both or finds no history they share (HTTP 404); this run merged nothing");
 
-    // How head relates to base: ahead, behind, identical or diverged; null when GitHub answers 404.
     private string? Compare(string baseRef, string head)
     {
         var reply = _github.Send("GET", $"{_repo}/compare/{baseRef}...{head}?per_page=1");
@@ -261,7 +240,6 @@ internal sealed partial class PullRequestMerge
         bool Closed, bool Merged, bool Draft, string Title, string Body, string Base, string? BaseRepo,
         string HeadSha, string HeadRef, string? HeadRepo, string HeadLabel)
     {
-        /// <exception cref="MergeStop">A field that decides is missing: read as no, it would let a closed or a draft PR through.</exception>
         public static PullRequest From(JsonNode? pull, string what) => new(
             Text(pull, "state") switch { "closed" => true, "open" => false, _ => throw Unread(what, "state") },
             YesNo(pull, "merged") ?? throw Unread(what, "merged"), YesNo(pull, "draft") ?? throw Unread(what, "draft"), Text(pull, "title") ?? "", Text(pull, "body") ?? "",

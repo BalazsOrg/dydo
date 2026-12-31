@@ -2,12 +2,10 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 
 using static DynaDocs.Tests.Integration.PushedRepository;
 
-// Substitutions in a command string: what they must not hide, and what they must not make the guard refuse.
 public sealed partial class GuardRoutesPushFolderTests
 {
     private static readonly string[] Strings = ["bash -c \"{0}\"", "eval \"{0}\"", "timeout 5 sh -c \"{0}\""];
 
-    // The substitution stands among the route's own words, and $HOME makes the string one the guard fills in.
     [Theory]
     [Trait("Job", "trap: DYD-4377 a substitution among the words of a merge or a push, or as an env option's value, hid a route the guard had always refused")]
     [InlineData("echo $HOME; gh pr $(true) merge 5")]
@@ -50,7 +48,6 @@ public sealed partial class GuardRoutesPushFolderTests
             await AssertAnswers(line, refused: true, [ClaudeBash, Codex], cwd: Clone);
     }
 
-    // Each starts on main and holds an env that seems to leave it, but the push still updates main.
     [Theory]
     [Trait("Job", "trap: DYD-4544 env -C in a line made the guard drop a refusal it had always given, though a push of that line still ran on the default branch")]
     [InlineData("env -C '{project}' bash -c \"env --chdir=`echo {clone}` git push\"")]
@@ -89,7 +86,6 @@ public sealed partial class GuardRoutesPushFolderTests
             await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
     }
 
-    // Clone is on main; clone/sub, or the branch the line names, is not.
     [Theory]
     [Trait("Job", "trap: DYD-4489 an honest push in a command string was judged in the folder left of its substitution, or by a branch name read as the remote")]
     [InlineData("git -C ~/clone/`echo sub` push")]
@@ -104,7 +100,6 @@ public sealed partial class GuardRoutesPushFolderTests
             await AssertAnswers(line, refused: false, [ClaudeBash, Codex]);
     }
 
-    // The two spellings only uutils' env takes; GNU's fails on them.
     [Theory]
     [Trait("Job", "trap: DYD-4377 env -C=DIR and env -f FILE, which uutils' env takes, hid the push or the merge behind them")]
     [InlineData("env -C='{clone}' git push")]

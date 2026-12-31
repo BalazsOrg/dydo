@@ -23,12 +23,10 @@ describe('App refresh in place', () => {
 
   beforeEach(holdFrames);
 
-  // A failed test must not leave its spies, with their calls, to the next one.
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  /** Holds the old map's exit fade open until `release`, so a slow test run cannot outlast it. */
   function holdExits() {
     const realTimeout = window.setTimeout.bind(window);
     const held: (() => void)[] = [];
@@ -41,10 +39,6 @@ describe('App refresh in place', () => {
     return { timers, release };
   }
 
-  /**
-   * Holds the nodes and links React Flow takes into its store, as its StoreUpdater does an effect after App hands
-   * them down, so the canvas keeps drawing the old map until `release`. Returns the ids of the latest nodes held.
-   */
   function holdDrawing() {
     const store = flow.store!;
     const { setNodes, setEdges } = store.getState();
@@ -65,7 +59,6 @@ describe('App refresh in place', () => {
   }
 
   it('re-fetches the Project and keeps the viewport, plates, focus and Show related, marking what changed', async () => {
-    // A focus opened from the URL is centred at once, where a clicked one glides there.
     await openMap('&focus=X');
     await fitBy(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
@@ -88,7 +81,6 @@ describe('App refresh in place', () => {
     expect(card('T-X')?.className).toContain('selected');
     expect(card('T-A')).toBeNull();
     expect(card('T-R')).not.toBeNull();
-    // The refreshed map is on screen; a refit it asked for would land with these frames.
     framesSettled();
     expect(transform()).toBe(viewport);
     expect(window.location.search).toBe(search);
@@ -173,7 +165,6 @@ describe('App refresh in place', () => {
 
     fireEvent.click(refreshButton());
     expect((await notice()).textContent).toBe('1 changed · 1 removed · 1 link removed');
-    // The answer is in, but the old map still shows its removal fading while the new one lays out.
     await waitFor(() => expect(wrapper('T-X')?.classList.contains('refresh-removed')).toBe(true));
     expect(refreshButton().disabled).toBe(true);
     const fetches = vi.mocked(fetch).mock.calls.length;
@@ -181,7 +172,6 @@ describe('App refresh in place', () => {
     fireEvent.click(refreshButton());
     expect(vi.mocked(fetch).mock.calls.length).toBe(fetches);
 
-    // The new map is laid out and handed to the canvas, which has not drawn it yet: Refresh still waits.
     const drawing = holdDrawing();
     exits.release();
     await waitFor(() => expect(drawing.heldIds()).not.toContain('X'));
@@ -195,7 +185,6 @@ describe('App refresh in place', () => {
     await waitFor(() => expect(card('T-X')).toBeNull());
     expect(wrapper('T-A')?.classList.contains('refresh-changed')).toBe(true);
     expect(screen.getByRole('status').textContent).toBe('1 changed · 1 removed · 1 link removed');
-    // The refreshed map is on screen; a refit it asked for would land with these frames.
     framesSettled();
     expect(transform()).toBe(viewport);
     await waitFor(() => expect(refreshButton().disabled).toBe(false));

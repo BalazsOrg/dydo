@@ -1,6 +1,5 @@
 namespace DynaDocs.Services;
 
-// Keep directory listings local to one scan. The configured root can itself be an alias.
 internal sealed class DocumentSpelling
 {
     private readonly Dictionary<string, HashSet<string>> _entries = new(StringComparer.Ordinal);

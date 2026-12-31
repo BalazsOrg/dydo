@@ -28,8 +28,6 @@ public class BrokenLinksRule : RuleBase
                 continue;
             }
 
-            // For non-markdown links (images, etc.), check if file exists on disk.
-            // Empty target ([label](#anchor)) flows to the resolver branch.
             var isAsset = link.Target.Length > 0 && !link.Target.EndsWith(".md", StringComparison.OrdinalIgnoreCase);
 
             if (!Resolves(doc, link, isAsset, allDocs, basePath))
@@ -48,7 +46,6 @@ public class BrokenLinksRule : RuleBase
                 ? File.Exists(PathUtils.ResolvePath(Path.Combine(basePath, doc.RelativePath), link.Target))
                 : _linkResolver.ResolveLink(doc, link, allDocs, basePath);
         }
-        // A target the path APIs reject as malformed (a NUL, or past Windows' length limit) points nowhere.
         catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
         {
             return false;

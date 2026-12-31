@@ -2,17 +2,11 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// What every <c>dydo init</c> mode writes: the tree, the framework documents, the entry point and
-/// the <c>.gitignore</c> rows (dydo-commands-core.md "dydo init"; scaffold-and-customization.md).
-/// Expected files come from the repository's <c>Scaffold/</c> folder and the spec, not from init.
-/// </summary>
 [Collection("Integration")]
 public sealed class InitScaffoldTests : SetupCaseBase
 {
     private static readonly string[] GitignoreRows = ["dydo/agents/", "dydo/_system/.local/", "/.claude/skills/", "/.agents/skills/"];
 
-    /// <summary>Every file under the repository's Scaffold/dydo, relative to it, with forward slashes.</summary>
     public static TheoryData<string> ScaffoldFiles()
     {
         var root = Path.Combine(RepositoryRoot(), "Scaffold", "dydo");
@@ -72,7 +66,6 @@ public sealed class InitScaffoldTests : SetupCaseBase
         await InitAsync("none");
 
         var template = File.ReadAllText(Path.Combine(RepositoryRoot(), "Scaffold", "entry-point.md")).ReplaceLineEndings("\n");
-        // The written entry point drops the template's final newline: a nit, recorded in dyd-1741-setup-rebuild.md.
         Assert.Equal(template.Replace("{{PROJECT_NAME}}", ProjectName).TrimEnd('\n'), ReadFile("AGENTS.md").ReplaceLineEndings("\n").TrimEnd('\n'));
         var placeholders = Snapshot().Where(f => Regex.IsMatch(System.Text.Encoding.UTF8.GetString(f.Value), @"\{\{[A-Z_]+\}\}")).Select(f => f.Key).ToList();
         Assert.True(placeholders.Count == 0, $"Placeholders left in: {string.Join(", ", placeholders)}");

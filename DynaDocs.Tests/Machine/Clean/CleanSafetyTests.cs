@@ -4,10 +4,6 @@ using DynaDocs.Commands;
 using DynaDocs.Services;
 using static CleanCase;
 
-/// <summary>
-/// Work <c>dydo archive clean</c> could lose: kinds the former <c>dydo clean</c> dropped, a tree that changes under it,
-/// a write that fails, a run that is stopped and a second run beside it (dydo-commands-archive-clean.md, dydo archive clean).
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanSafetyTests : IDisposable
 {
@@ -15,7 +11,6 @@ public sealed class CleanSafetyTests : IDisposable
 
     public void Dispose() => _case.Dispose();
 
-    // Each version exists only in the tree. Garbage collection then drops whatever nothing holds.
     [Theory]
     [InlineData("commit on a detached HEAD")]
     [InlineData("staged version under a newer working one")]
@@ -182,7 +177,6 @@ public sealed class CleanSafetyTests : IDisposable
         Assert.Equal("", Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
     }
 
-    // A required filter that cannot write files, as with a locked git-crypt or a missing Git LFS. An unchanged file is under it too.
     [Fact]
     [Trait("Job", "trap: DYD-3882 the rehearsal passed for a worktree restore then refused, because git's own conversions could veto the restore; a filter that cannot run no longer keeps the work back, and restore says so")]
     public void AFilterThatCannotRun_DoesNotKeepTheWorkBack()
@@ -207,7 +201,6 @@ public sealed class CleanSafetyTests : IDisposable
         Assert.Equal(before, Work(tree));
     }
 
-    // An exception the command does not catch ends the run where a kill would, with the archive's lock released by the system.
     [Theory]
     [InlineData("before-proof", 0)]
     [InlineData("before-clean-delete", 1)]
@@ -222,7 +215,6 @@ public sealed class CleanSafetyTests : IDisposable
 
         Assert.Equal(before, Work(tree));
         Assert.Equal(finished, _case.ArchiveEntries().Count(entry => !Path.GetFileName(entry).StartsWith('.')));
-        // A kill, unlike an exception, also leaves its unfinished copy.
         Directory.CreateDirectory(Path.Combine(_case.ArchiveRoot, ".incomplete-20260101T000000Z-feature-0a1b2c3d"));
         var listed = DydoCli.Run("archive", "list").Stdout;
         Assert.All(_case.ArchiveEntries(), entry => Assert.Contains(Path.GetFileName(entry), listed));
@@ -266,7 +258,6 @@ public sealed class CleanSafetyTests : IDisposable
             GitRunner.Run(tree, "merge", "-q", "master");
         else
         {
-            // A stash that conflicts leaves unmerged stages and no operation under way.
             Git(tree, "reset", "-q", "--hard", "HEAD^");
             Write(tree, "readme.md", "stashed\n");
             Git(tree, "stash", "-q");
@@ -339,7 +330,6 @@ public sealed class CleanSafetyTests : IDisposable
         Assert.True(code == 0, output);
     }
 
-    // The files by content, and what is staged, by content too.
     private static string Work(string tree) =>
         string.Join("\n", Directory.EnumerateFiles(tree, "*", SearchOption.AllDirectories).Where(file => Path.GetFileName(file) != ".git")
             .Order(StringComparer.Ordinal).Select(file => $"{Path.GetRelativePath(tree, file)} {Convert.ToBase64String(File.ReadAllBytes(file))}"))

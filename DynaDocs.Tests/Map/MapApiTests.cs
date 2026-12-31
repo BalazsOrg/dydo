@@ -4,12 +4,6 @@ using System.Net;
 using System.Text.Json;
 using static LinearJson;
 
-/// <summary>
-/// The routes the map page reads, through a running <c>dydo map</c> with a fake Linear behind it:
-/// <c>/api/teams</c>, <c>/api/projects</c> and <c>/api/graph</c> read Linear afresh with the user's key,
-/// which never reaches the browser (dydo-commands-linear.md, DR 052 §1-§3). Every answer is JSON, the
-/// lists sorted by name, and every failure answers the plan's error envelope (plan API contract, b995a19).
-/// </summary>
 public sealed class MapApiTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();

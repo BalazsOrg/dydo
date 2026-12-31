@@ -4,11 +4,6 @@ using System.Net;
 using System.Text.Json;
 using static LinearJson;
 
-/// <summary>
-/// What <c>GET /api/graph</c> answers for one Project: every issue its read asks for across Linear's pages
-/// (<see cref="MapWindowTests"/> has which ones), the far ends outside it, and only <c>blocks</c> and <c>related</c> relations, with archived issues and every
-/// relation touching one excluded and resolved blockers kept (DR 052 §1 §5; plan API contract, b995a19).
-/// </summary>
 public sealed class MapGraphTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();

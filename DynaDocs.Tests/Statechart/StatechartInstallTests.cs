@@ -7,15 +7,6 @@ using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// The install step of <c>dydo statechart resume</c>, under a test-built lock whose one entry the fake server
-/// serves over loopback. Expected values come from <c>dydo/reference/dydo-commands-utilities.md</c> (<c>resume</c>)
-/// and DR 062 §4-§5: downloads are bounded and checked against the lock, archives are extracted safely,
-/// all under the dependency lock; a failed install is non-success and places nothing. The release's own
-/// lock names HTTPS hosts the sandbox cannot reach, so these rows drive <see cref="StatechartManaged"/> in
-/// process, the seam the flow installs through. Each row fails before readiness, which part 3's
-/// protocol-speaking stand-ins prove (DYD-3326).
-/// </summary>
 [Collection("StatechartProcess")]
 public sealed class StatechartInstallTests : IDisposable
 {
@@ -39,7 +30,6 @@ public sealed class StatechartInstallTests : IDisposable
     [Trait("Job", "contract: DR 062 §4 a download that differs from its lock entry is refused, and nothing is placed")]
     public async Task AServedArchiveThatDiffersFromItsLock_IsRefused_AndNothingIsPlaced()
     {
-        // Not even an archive, so nothing past the integrity check could accept it.
         var url = _sandbox.Server.Serve(Served, "not the locked archive"u8.ToArray());
         var managed = Managed(new StatechartDownload("node", url, Sha256(Archive(("node/bin/node", "locked"))), 1024 * 1024));
 
@@ -64,7 +54,6 @@ public sealed class StatechartInstallTests : IDisposable
         AssertNothingPlaced();
     }
 
-    // No declared length to refuse up front: only the bound counted while the body streams can stop it.
     [Fact]
     [Trait("Job", "contract: DR 062 §4 a download that declares no length is refused once its body passes the locked compressed bound, before it is verified")]
     public async Task AnUndeclaredDownloadOverItsBound_IsRefusedWhileStreaming_AndNothingIsPlaced()
@@ -98,19 +87,16 @@ public sealed class StatechartInstallTests : IDisposable
     [Trait("Job", "contract: dydo-commands-utilities.md resume archives are extracted safely: an entry that would write outside its folder refuses the install and writes nothing outside")]
     public async Task ALockedArchiveThatWouldWriteOutside_IsRefused_AndWritesNothingOutside(string entry, string refusal)
     {
-        // No runtime inside: an archive whose escape went unseen fails later, for another reason.
         var bytes = entry switch
         {
             "a path that climbs out" => Archive(("node/x", "/"), ("../../../../../../outside/escape", "escaped")),
             "an absolute path" => Archive(("node/x", "/"), (Path.Combine(_sandbox.Root, "outside") + "/escape", "escaped")),
-            // The link row holds a decoy named like the outside target, so only the escape itself can refuse it.
             _ => Archive(("node/x", "/"), ("outside", "decoy"), ("node/out", "@../../../../../outside")),
         };
 
         await AssertRefusedWithNothingOutside(bytes, refusal);
     }
 
-    // The filesystem follows a link before it applies "..", so a lexically contained target can leave; decoys as above.
     [Fact]
     [Trait("Job", "trap: a link through another link leaves the archive root although its lexical target stays inside")]
     public async Task ALinkThroughAnotherLinkThatLeavesTheArchive_IsRefused_AndWritesNothingOutside() =>
@@ -142,7 +128,6 @@ public sealed class StatechartInstallTests : IDisposable
         using (var cancel = new CancellationTokenSource())
         {
             var waiting = managed.InstallAsync(new(null, null, null, null), "", cancel.Token);
-            // The observation window: an install that ignored the lock would ask the server well within it.
             await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(2)));
             Assert.False(waiting.IsCompleted);
             Assert.Empty(_sandbox.Server.Requests);
@@ -162,7 +147,6 @@ public sealed class StatechartInstallTests : IDisposable
     private static Task<StatechartDependencies> Install(StatechartManaged managed) =>
         managed.InstallAsync(new(null, null, null, null), "", CancellationToken.None);
 
-    // No component under the lock's folder and no install stage left beside it.
     private void AssertNothingPlaced()
     {
         var store = Store(_sandbox);
@@ -171,7 +155,6 @@ public sealed class StatechartInstallTests : IDisposable
         if (Directory.Exists(parent)) Assert.Empty(Directory.GetDirectories(parent, ".install-*"));
     }
 
-    // A gzip tar of regular files; a body of / makes a directory, and one starting with @ a symbolic link to the rest.
     private static byte[] Archive(params (string Name, string Body)[] entries)
     {
         using var buffer = new MemoryStream();

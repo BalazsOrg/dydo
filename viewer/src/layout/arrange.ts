@@ -5,17 +5,11 @@ export interface Size {
   height: number;
 }
 
-/** A node's box, placed from its plate's corner, or from the map's at top level. */
 export type Box = XYPosition & Size;
 
-/**
- * One end of an edge on its way through a plate: out on the right of its group, in on the left. No two share one, so a
- * reader can tell which ticket blocks which.
- */
 export interface PlateLine {
   key: string;
   side: 'source' | 'target';
-  /** The card in the plate that the line comes from or goes to. */
   child: string;
 }
 
@@ -23,41 +17,25 @@ export interface Block extends Size {
   lines: PlateLine[];
 }
 
-/** A lane beside the group's column and one above its row, for a line that cannot run straight to the plate's side. */
 export interface Detour {
   x: number;
   y: number;
 }
 
 export interface Arrangement {
-  /** Each group's corner: the mainline's first, then the others' in their order. */
   places: XYPosition[];
-  /** By line; one that is missing runs straight. */
   detours: Map<string, Detour>;
   size: Size;
 }
 
-/** Between two groups; wider than the gaps inside one, so a group reads as one. */
 const GAP = { x: 56, y: 36 } as const;
-/** From a card to the lane beside it, and from one lane to the next. */
 const LANE = 8;
 const STEP = 6;
-/** A plate's side padding has room for this many lanes. */
 const SIDE_LANES = 2;
-/**
- * A row of groups may grow this wide, or this many times as wide as the level is tall, before groups share a column: about
- * a screen on which the cards can still be read.
- */
 const ROW = 2800;
 const ASPECT = 1.7;
-/** This tall fills such a screen, so a level grows no taller but on to the right. */
 const TALL = 1500;
 
-/**
- * Places one level's groups by map order: the mainline is the top row; the rest go below it in columns, oldest
- * left, so no group ever stands right of a newer one. A column holds one group until the row grows too wide. Each
- * line that has to pass other groups gets lanes of its own, and the gaps grow with them.
- */
 export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   const columns = fill(rest, mainline);
   const detours = new Map<string, Detour>();
@@ -74,7 +52,6 @@ export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   const above = rowLanes([...top.left, ...top.right]);
   const between = rowLanes(below.flatMap((column) => [...column.left, ...column.right]));
   const first = mainline === null ? between : above;
-  // The lanes above the first row stay within the arrangement, so clear of what the plate shows above it.
   const mainlineTop = first.size === 0 ? 0 : LANE + (first.size - 1) * STEP;
   const restTop = mainline === null ? mainlineTop : mainlineTop + mainline.height + Math.max(GAP.y, 2 * LANE + between.size * STEP);
 
@@ -102,10 +79,6 @@ export function arrange(mainline: Block | null, rest: Block[]): Arrangement {
   return { places, detours, size: { width, height } };
 }
 
-/**
- * Loose tickets as a block of columns, filled top to bottom and then to the right, so the later ones stand right too:
- * `WIDE` columns, and more where the block would not fit a screen.
- */
 export function block(cards: Size[]): Size & { places: XYPosition[] } {
   for (let across = Math.min(WIDE, cards.length); ; across += 1) {
     const places: XYPosition[] = [];
@@ -124,7 +97,6 @@ export function block(cards: Size[]): Size & { places: XYPosition[] } {
   }
 }
 
-/** The groups in columns, as few in each as keep the row from growing too wide; the mainline may be wider still. */
 function fill(groups: Block[], mainline: Block | null): Block[][] {
   const top = mainline === null ? 0 : mainline.height + GAP.y;
   for (let limit = 0; ; limit += GAP.y) {
@@ -145,11 +117,9 @@ const tallest = (columns: Size[][]) => Math.max(...columns.map(heightOf));
 
 const heightOf = (column: Size[]) => column.reduce((sum, group) => sum + group.height + GAP.y, -GAP.y);
 
-/** How many of a day's tickets stand side by side before a second one goes below the first. */
 const WIDE = 4;
 const CARD_GAP = 18;
 
-/** The lanes above one row, by the line in each. */
 function rowLanes(lines: PlateLine[]): Map<string, number> {
   return new Map(lines.map(({ key }, index) => [key, index]));
 }

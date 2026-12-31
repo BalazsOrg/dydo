@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// The command-line surface of <c>dydo archive</c> (dydo/reference/dydo-commands-worktrees.md, dydo
-/// archive and its four subcommands; Exit Codes in dydo-commands-utilities.md). Expected values come
-/// from those two documents: the usage forms and option names, exit 0 for success, 1 for a
-/// validation error, 2 for a tool error.
-/// </summary>
 [Collection("Integration")]
 public sealed class ArchiveCommandLineTests : ArchiveCaseBase
 {
@@ -63,7 +57,6 @@ public sealed class ArchiveCommandLineTests : ArchiveCaseBase
     public async Task ToolErrors_ExitTwoAndChangeNothing(string why, string[] args)
     {
         Branch("topic");
-        // A restore row meets a real archive, so an id that resolved to it would restore and exit 0.
         if (args[1] == "restore")
         {
             Branch("kept");

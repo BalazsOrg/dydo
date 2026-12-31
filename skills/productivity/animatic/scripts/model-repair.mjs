@@ -48,8 +48,6 @@ function checkDestination(destination, files) {
   }
 }
 
-// The previous bundle and the unique owner record travel with the lock.
-// Only a claimant that renames the exact dead owner's record may recover it.
 function recover({ root, lock, destination, approve }) {
   const owner = interruptedOwner(lock, root);
   const previous = path.join(lock, "previous");
@@ -114,7 +112,6 @@ async function replaceModel(options, approvedGeneration) {
   let verified = false;
   try {
     fs.mkdirSync(path.join(staging, ownerName(root)));
-    // A nonempty directory cannot replace another nonempty directory by rename.
     if (entry(lock)) throw Error("Kokoro repair already in progress. Run check again");
     fs.renameSync(staging, lock);
     try {
@@ -135,8 +132,6 @@ export async function prepareModel(options) {
   const { root, id, files, voice, load, checkVoice, approve } = options;
   const lock = path.join(root, ".kokoro-repair.lock");
   const destination = path.join(root, id);
-  // A standalone voice failure must not prompt for a model download.
-  // During replacement it must still trigger rollback before the lock is released.
   const checked = model => {
     checkVoice();
     return model;

@@ -2,7 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Runtime.InteropServices;
 
-/// <summary>The Linux calls that make a FIFO, a hard link and an extended attribute; each must succeed.</summary>
 internal static class NativeFiles
 {
     public static void Fifo(string path) => Check(MkFifo(path, 0x180), "mkfifo", path);
@@ -11,10 +10,6 @@ internal static class NativeFiles
 
     public static void Attribute(string path) => Check(SetXattr(path, "user.dydo-test", [1, 2, 3], 3, 0), "setxattr", path);
 
-    /// <summary>
-    /// The file type bits (S_IFMT) and link count of <paramref name="path"/>, not following a link,
-    /// read without opening it: a FIFO would block an open for reading until a writer came.
-    /// </summary>
     public static (int Type, uint Links) Stat(string path)
     {
         var data = new byte[256];

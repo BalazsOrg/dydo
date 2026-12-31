@@ -15,13 +15,11 @@ public partial class BashCommandAnalyzer
             return 2;
         if (c == '|' && i + 1 < command.Length && command[i + 1] == '|')
             return 2;
-        // >| is the clobber redirection, not a pipe (DYD-640); an escaped \> or `> redirects nothing.
         if (c == '|')
             return i > 0 && command[i - 1] == '>' && !IsEscaped(command, i - 1) ? 0 : 1;
         return 0;
     }
 
-    // Whether the character at i is escaped: an odd run of one escape character (\ or `) before it.
     private static bool IsEscaped(string command, int i)
     {
         if (i == 0 || command[i - 1] is not ('\\' or '`'))
@@ -46,8 +44,6 @@ public partial class BashCommandAnalyzer
         return true;
     }
 
-    // How many characters at i an unquoted separator or, with dropComments, a comment consumes;
-    // 0 when neither starts there. A comment stops before its newline, so the newline still splits.
     private static int ConsumeUnquoted(string command, int i, StringBuilder current,
         List<string> parts, bool dropComments, bool posix)
     {
@@ -66,13 +62,6 @@ public partial class BashCommandAnalyzer
         return sepLen;
     }
 
-    /// <summary>
-    /// Splits a command at unquoted separators. A backslash is literal inside single quotes. With
-    /// <paramref name="dropComments"/>, an unquoted <c>#</c> that begins a word drops the rest of
-    /// its line, as a shell comment. pwsh 7.6.9 also ends a command at a bare carriage return, where
-    /// bash goes on with the same command's arguments (DYD-641), so both readings' sub-commands are
-    /// returned: pwsh's, then each of bash's that pwsh's lack.
-    /// </summary>
     internal static IEnumerable<string> SplitCommand(string command, bool dropComments = false)
     {
         var pwsh = SplitCommand(command, dropComments, posix: false);

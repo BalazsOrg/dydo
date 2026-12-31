@@ -75,12 +75,10 @@ function Plate({ node, selected, children }: { node: MapNode; selected: boolean;
   );
 }
 
-/** A started issue carries its status colour for the stylesheet's glow. */
 function started(issue: Issue): React.CSSProperties {
   return issue.state.type === 'started' ? ({ '--status': issue.state.color } as React.CSSProperties) : {};
 }
 
-/** The stylesheet sizes the header by it. */
 function headerHeight(node: MapNode): React.CSSProperties {
   return { '--header': `${String(cardSize(node).height)}px` } as React.CSSProperties;
 }
@@ -127,7 +125,6 @@ function classes(...names: (string | false)[]): string {
   return names.filter(Boolean).join(' ');
 }
 
-/** All a small card says of its ticket: the status as an icon, its labels, key and title, and where it has no line for it, when it is `due`. */
 function Name({ issue, color, due = false }: { issue: Issue; color: string; due?: boolean }) {
   return (
     <>

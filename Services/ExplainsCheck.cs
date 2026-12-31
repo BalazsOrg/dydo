@@ -39,7 +39,6 @@ internal static class ExplainsCheck
         }
     }
 
-    // Found as the scan finds it: a nested repository's scan never reads the file above, so that one explains no failure of it.
     private static bool ReadsAnotherRepositorysBrokenConfig(string directory)
     {
         var project = ConfigService.WithinRepositoryOf(directory).GetProjectRoot();
@@ -67,8 +66,6 @@ internal static class ExplainsCheck
         if (!mergeBase.Ok)
             return [$"explains comparison unavailable against '{baseRef}'; supply --base <merge-target>: {mergeBase.Error}"];
 
-        // Comparing the merge base to the working tree includes committed, staged and unstaged edits.
-        // No rename detection: both the old and new path must participate in the comparison.
         var diff = GitRunner.Run(root, "diff", "--name-only", "--no-renames", "-z", mergeBase.Text.Trim(), "--");
         if (!diff.Ok) return [$"explains comparison unavailable: {diff.Error}"];
         var changed = diff.Entries.ToHashSet(StringComparer.Ordinal);

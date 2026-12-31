@@ -1,10 +1,8 @@
 import type { Theme } from '../theme/theme';
 
-/** The dark theme's card and plate surfaces; styles.css uses the same values. */
 export const DARK_CARD = '#1c1d22';
 const DARK_PLATE = '#141518';
 
-/** How a status colour is drawn on each theme's surfaces. */
 export function statusPalette(hex: string, theme: Theme): StatusPalette {
   if (theme === 'light') {
     const readable = readableColor(hex);
@@ -13,7 +11,6 @@ export function statusPalette(hex: string, theme: Theme): StatusPalette {
   return { readable: readableOnDark(hex), frame: darkWash(hex, 0.45, DARK_PLATE), card: darkWash(hex, 0.1), plate: darkWash(hex, 0.06, DARK_PLATE) };
 }
 
-/** A status colour dark enough to read on a white card: very light colours are mixed toward slate. */
 export function readableColor(hex: string): string {
   const rgb = parseHex(hex);
   if (rgb === null) return '#64748b';
@@ -22,12 +19,10 @@ export function readableColor(hex: string): string {
   return toHex([mix(rgb[0], 100), mix(rgb[1], 116), mix(rgb[2], 139)]);
 }
 
-/** The colour mixed into white at the given strength: an opaque wash for card backgrounds. */
 export function wash(hex: string, strength: number): string {
   return mixInto([255, 255, 255], hex, strength);
 }
 
-/** A status colour light enough to read on a dark card: dark colours are mixed toward pale slate. */
 export function readableOnDark(hex: string): string {
   const rgb = parseHex(hex);
   if (rgb === null) return '#94a3b8';
@@ -36,19 +31,14 @@ export function readableOnDark(hex: string): string {
   return toHex([mix(rgb[0], 203), mix(rgb[1], 213), mix(rgb[2], 225)]);
 }
 
-/** The colour mixed into a dark surface, the dark card by default: a faint tint rather than a pastel. */
 export function darkWash(hex: string, strength: number, base: string = DARK_CARD): string {
   return mixInto(rgbOf(base), hex, strength);
 }
 
 export interface StatusPalette {
-  /** Status text and icons. */
   readable: string;
-  /** A plate's outline and minimap mark: the readable colour on light, a muted one on dark so pale statuses do not glare. */
   frame: string;
-  /** A card's or a plate header's background. */
   card: string;
-  /** An expanded plate's body, fainter than the cards on it. */
   plate: string;
 }
 
@@ -68,7 +58,6 @@ function toHex(rgb: Rgb): string {
   return `#${rgb.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** A malformed colour reads as slate. */
 function rgbOf(hex: string): Rgb {
   return parseHex(hex) ?? [100, 116, 139];
 }

@@ -34,24 +34,16 @@ async function sameDirectory(left, right) {
   }
 }
 
-// Resolves a symlink/junction's raw, unvalidated target: absolute targets (what Windows junctions
-// store) are used as-is, relative ones resolve against the link's own directory. Unlike realpath,
-// this never touches the filesystem past the link itself, so it works for a dangling target too.
 async function rawLinkTarget(linkPath) {
   const raw = await readlink(linkPath);
   return path.isAbsolute(raw) ? raw : path.resolve(path.dirname(linkPath), raw);
 }
 
-// A link is "ours" when its raw target falls under this repository's canonical skills/ tree,
-// whether or not that target still exists: a link left by a moved skill dangles but is still ours.
 function underCanonicalRoot(candidate) {
   const relative = path.relative(canonicalRoot, candidate);
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
-// The walk rule: a folder holding SKILL.md is a skill (its own subfolders are never walked); any
-// other folder under skills/ is a category to walk into, at any depth. Returns the topmost folders
-// that hold no skill at all. One skill name reached through two categories is an error.
 async function walkCategory(categoryRoot, skills, seen) {
   const entries = (await readdir(categoryRoot, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
@@ -104,9 +96,8 @@ async function planProjections(skills) {
         continue;
       }
       if (targetEntry.isSymbolicLink()) {
-        if (await sameDirectory(target, skill.source)) continue; // already correct: nothing to do
+        if (await sameDirectory(target, skill.source)) continue;
         if (underCanonicalRoot(await rawLinkTarget(target))) {
-          // Ours, but stale or dangling (its skill's category likely changed): replace it.
           stale.push(target);
           planned.push({ ...skill, hostRoot, target });
           continue;
@@ -118,8 +109,6 @@ async function planProjections(skills) {
   return { planned, stale };
 }
 
-// A link of ours named for no current skill is dead once it no longer reaches any current skill's
-// folder: its skill was deleted. Foreign links and real directories are never ours, so they stay.
 async function deadLinks(skills) {
   const dead = [];
   for (const hostRoot of hostRoots) {
@@ -138,12 +127,10 @@ async function deadLinks(skills) {
 if (!(await existing(root))?.isDirectory()) throw new Error(`Root is not a directory: ${root}`);
 
 const skills = await canonicalSkills();
-const { planned, stale } = await planProjections(skills); // validates every host root and collision first
+const { planned, stale } = await planProjections(skills);
 const dead = selected ? [] : await deadLinks(skills);
 
 for (const target of [...stale, ...dead]) {
-  // Always a symlink/junction (the only case that reaches `stale` or `dead`), so `force` alone unlinks it;
-  // no `recursive`, since that implies deleting a real directory's contents, which we never do here.
   await rm(target, { force: true });
 }
 

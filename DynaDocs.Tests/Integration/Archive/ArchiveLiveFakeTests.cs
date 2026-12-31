@@ -3,13 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// The fakes part 4b's rows stand on, proved where no area row can show them (DYD-3322 Done-when 5):
-/// in live mode GitHub's listings describe the ref the fake ssh serves, as GitHub describes its own
-/// repository; an answer scripted from GitHub's nth read on changes there and stays changed; and a
-/// rival push lands once, before the next push reaches the served repository, so the pushing
-/// client sees it as it would see a real server's.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveLiveFakeTests : LiveGitHubCaseBase

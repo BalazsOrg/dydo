@@ -4,14 +4,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-/// <summary>
-/// What <c>dydo usage</c> prints: one line per provider, led by the one with room, and its accounts
-/// under it. A provider's state is its best account's, and its return the earliest one they prove.
-/// Times are UTC.
-/// </summary>
 internal sealed class UsageReport(IReadOnlyList<AccountUsage> accounts, DateTimeOffset now)
 {
-    // Accounts come in order, so the groups do too, and each group's first account is its best.
     private readonly List<IGrouping<string, AccountUsage>> _providers = [.. accounts.GroupBy(account => account.Provider)];
 
     public string Text()

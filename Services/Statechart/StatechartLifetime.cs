@@ -19,7 +19,6 @@ internal abstract class StatechartLifetime : IAsyncDisposable
         ? CreateWindowsAsync(executable, parent, state, temp)
         : CreatePosixAsync(executable, parent, state, temp);
 
-    // The Windows arm is its own member, so coverage measures it on Windows, where it executes.
     private static Task<StatechartLifetime> CreateWindowsAsync(ProcessStartInfo executable,
         string parent, string state, string temp) =>
         WindowsStatechartLifetime.StartAsync(executable, parent, state, temp);

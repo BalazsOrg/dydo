@@ -115,7 +115,6 @@ public static class GraphCommand
         if (docs.HasDocsPrefix(root, projectPath, prefix))
             return docs.Find(projectPath[prefix.Length..])?.RelativePath;
 
-        // Check the origin before each parent traversal can erase the docs prefix.
         for (var up = input.IndexOf("/../", StringComparison.Ordinal); up >= 0;
              up = input.IndexOf("/../", up + 3, StringComparison.Ordinal))
         {
@@ -188,7 +187,6 @@ public static class GraphCommand
             return null;
         }
 
-        // The scanner already applies the project's agent workspace exclusion.
         var docs = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(projectRoot)).ScanDirectory(basePath);
         foreach (var doc in docs.Where(doc => doc.ParseError != null))
             Console.Error.WriteLine($"warning: {doc.RelativePath}: {doc.ParseError}");

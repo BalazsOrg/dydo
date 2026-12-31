@@ -6,7 +6,6 @@ internal static class StatechartOuterLifetime
     {
         try
         {
-            // This private channel carries no data: EOF and unexpected bytes both fail closed.
             await input.ReadExactlyAsync(new byte[1]);
         }
         catch (IOException) { }

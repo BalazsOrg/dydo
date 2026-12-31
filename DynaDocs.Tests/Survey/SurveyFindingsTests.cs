@@ -3,12 +3,6 @@ namespace DynaDocs.Tests.Survey;
 using DynaDocs.Tests.Map;
 using static DynaDocs.Tests.Map.LinearJson;
 
-/// <summary>
-/// The findings <c>dydo survey</c> prints for a Project, read through the command from a fake Linear:
-/// <c>unblocked</c>, <c>pickable</c>, <c>uncontracted</c> and <c>question-no-priority</c>, closed meaning
-/// a completed, canceled or duplicate state, sorted by kind and then key (dydo-commands-linear.md dydo
-/// survey; DR 063 §2 §4 as DR 070 §15 leaves them). Each case reads every finding printed.
-/// </summary>
 public sealed class SurveyFindingsTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();

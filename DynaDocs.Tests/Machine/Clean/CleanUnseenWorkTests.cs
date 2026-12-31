@@ -2,10 +2,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using static CleanCase;
 
-/// <summary>
-/// Work that Git's own answers leave out: it is archived or keeps the worktree, and what merely looks changed does neither
-/// (dydo-commands-archive-clean.md, "What is archived" and "Submodules and clones").
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanUnseenWorkTests : IDisposable
 {
@@ -42,7 +38,6 @@ public sealed class CleanUnseenWorkTests : IDisposable
         Assert.Equal("other\n", File.ReadAllText(Path.Combine(tree, "docs", "other.txt")));
     }
 
-    // Once the rest of the file is committed, git status is empty and git worktree remove would take the file.
     [Theory]
     [InlineData("the output changed")]
     [InlineData("the output changed, the length did not")]
@@ -72,7 +67,6 @@ public sealed class CleanUnseenWorkTests : IDisposable
         Assert.Equal(content, File.ReadAllText(Path.Combine(tree, "run.nb")));
     }
 
-    // The twin: Git converts these when it stores them and back when it writes them, so nothing of them is only here.
     [Theory]
     [InlineData("line endings")]
     [InlineData("line endings, by the user's setting")]
@@ -83,7 +77,6 @@ public sealed class CleanUnseenWorkTests : IDisposable
     public void WhatGitOnlyConverts_IsNotWork(string conversion)
     {
         var (text, there) = ("one\ntwo\n", "one\ntwo\n");
-        // As an editor leaves it, or a program that writes the other line endings.
         if (conversion.StartsWith("line endings", StringComparison.Ordinal))
             there = "one\r\ntwo\n";
         switch (conversion)
@@ -124,7 +117,6 @@ public sealed class CleanUnseenWorkTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_case.Root, "downloaded")), "Git LFS was asked for the file");
     }
 
-    // git status is empty in each, and all commits are pushed.
     [Theory]
     [InlineData("submodule", "a rebase that put changes aside", "submodule lib is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
     [InlineData("submodule, not checked out", "a rebase that put changes aside", "is in the middle of a Git operation (rebase-merge) that can hold changes; finish or abort it first")]
@@ -239,7 +231,6 @@ public sealed class CleanUnseenWorkTests : IDisposable
         }
     }
 
-    // The file every repository here starts with.
     private static string FirstFile(string repository) => File.Exists(Path.Combine(repository, "lib.txt")) ? "lib.txt" : "readme.md";
 
     private static void Push(string inner)

@@ -1,6 +1,5 @@
 namespace DynaDocs.Services;
 
-/// <summary>What <c>dydo archive clean</c> tells about one worktree besides its line: everything it archives, and everything that goes without a copy.</summary>
 internal sealed class CleanWarning(TextWriter warnings)
 {
     public void Print(WorktreeWork work, string? entry, bool dryRun)
@@ -28,7 +27,6 @@ internal sealed class CleanWarning(TextWriter warnings)
         warnings.WriteLine($"  Restore: dydo archive restore {Path.GetFileName(entry)}");
     }
 
-    /// <summary>The build output that goes, for the worktree's own line.</summary>
     public static string BuildOutputNote(ArchivePlan plan)
     {
         const int named = 3;

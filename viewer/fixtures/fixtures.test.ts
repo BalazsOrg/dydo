@@ -11,7 +11,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STATE_TYPES = ['triage', 'backlog', 'unstarted', 'started', 'completed', 'canceled', 'duplicate'];
 const graphs = readdirSync(import.meta.dirname).filter((name) => name.startsWith('graph-'));
 
-/** An issue as its file holds it: the contract's fields but the three that `loadGraph` derives. */
 function expectCapturedIssue(issue: Issue): void {
   expect(Object.keys(issue).sort()).toEqual(['assignee', 'id', 'identifier', 'labels', 'parentId', 'project', 'state', 'team', 'title', 'url']);
   expect(issue.id).toMatch(UUID);

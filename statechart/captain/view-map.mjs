@@ -1,10 +1,3 @@
-// Written by hand. How the simple view (chart.mmd) relates to the model (Captain.tla on CaptainBase.tla).
-// The view is a projection: each model state is shown as one chart state, and each model action either
-// stands under one chart arrow or stays inside one chart state. Each chart arrow has the condition its
-// words claim, over the step's two states and its events (the event record). check-chart.mjs tests
-// every reachable step against this map and every step under an arrow against its condition.
-
-// Each model state, and the chart state that shows it. Its words must be true of the model state.
 export const states = {
   Dispatched: "Dispatched",
   Taken: "Taken",
@@ -16,14 +9,10 @@ export const states = {
   Fixing: "Fixing",
   Merging: "Merging",
   Done: "Done",
-  // A proved change that goes back to its officer for its merge, the ticket left open: "Finished", not Done.
   Returned: "Done",
   HandedBack: "HandedBack",
 };
 
-// Each model action: the chart arrows it stands under, as "From --> To", and the chart states it stays
-// inside. Every step the model takes must have its place here, and every place listed must be taken by
-// at least one step.
 export const actions = {
   CannotTake: ["Dispatched --> HandedBack"],
   Take: ["Dispatched --> Taken"],
@@ -69,32 +58,20 @@ export const actions = {
   Repair: ["Merging --> Fixing"],
 };
 
-// "Ended" is the model's stand-still at an end; it is no step. check-chart.mjs checks that every step
-// it names leaves its state unchanged, at an end.
 export const standStill = "Ended";
 
-// The step has the event named n, and every event of that name in it is taken by actor a. `to` is the
-// state the step reaches; its `event` is the set of events of the step.
 const has = (to, n, a) => to.event.some((e) => e.name === n) && to.event.every((e) => e.name !== n || e.by === a);
 const handsBack = (to) => has(to, "hand back", "captain");
-// The result of a ticket not on its own review and merge is in (register FR24).
 const resultIn = (s) => {
   if (s.kind === "change") return s.proved;
   if (s.kind === "verdict") return ["pass", "fail"].includes(s.verdict);
   if (s.kind === "answer") return s.call === "settled";
   return s.written;
 };
-// A condition on nothing but the state the step reaches.
 const reaching = (holds) => (...step) => holds(step[1]);
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-// Nothing of the ticket changed in the step but where the captain is and the step's events.
 const untouched = (a, b) => Object.keys(a).every((k) => k === "state" || k === "event" || JSON.stringify(a[k]) === JSON.stringify(b[k]));
 
-// Each chart arrow's condition: what its words claim of every step under it, in plain words (claim),
-// and as a test over the step's two states (holds). Written from the words, never from the model's
-// actions. A part that changes the model keeps every condition true. Where a ruling he has recorded
-// makes an arrow's words untrue, the agent relabels only those words, re-pins them in check-chart.mjs
-// and lists each old → new wording in the PR body (W45); a chart change no ruling covers goes to him.
 export const conditions = {
   "Dispatched --> HandedBack": {
     claim: "the ticket is held by another agent or closed, so the captain cannot take it and hands it back untouched, with the reason on record",
@@ -223,26 +200,12 @@ export const conditions = {
   },
 };
 
-// The model cases whose chart change needs his approval: no chart state or arrow has words true of
-// them.
-// The chart is his approved view, so its words are not bent to fit. Where a recorded ruling makes
-// words untrue and a relabel of those words alone makes them true, the agent changing the model
-// relabels them, re-pins them in check-chart.mjs and lists each old → new wording in the PR body,
-// and the case is not listed here (W45). A case that needs a new state, a new arrow, or a word whose
-// meaning changes beyond the ruling is placed where it least misleads and brought to him for a view
-// change, even when a ruling settles the process. check-chart.mjs prints them on every run. Each
-// arrow's condition above tests what is still true of its steps; the words listed here are the part
-// that is not. DYD-1657 found nine, from his
-// rulings of 2026-12-02 on DYD-1621; he gave new words for all nine on DYD-1657 ("Chart wording:
-// Balazs's ruling", 2026-12-02), applied at DYD-1721, so none is left.
 export const mismatches = [];
 
-// The chart place of one model step: the chart state it stays inside, or the arrow it stands under.
 export function place(from, to) {
   return states[from] === states[to] ? states[from] : states[from] + " --> " + states[to];
 }
 
-// Whether a model step from one model state to another is one the map gives its action.
 export function mapped(action, from, to) {
   return (actions[action] ?? []).includes(place(from, to));
 }

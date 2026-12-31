@@ -25,9 +25,6 @@ public static class FrontmatterParser
             if (key.Length == 0) continue;
 
             var value = Scalar(line[(colonIndex + 1)..]);
-            // First-wins on a duplicate key (finding 7): UpsertField rewrites the FIRST duplicate line, so the
-            // reader must resolve the first occurrence too - else an upserted value reads back invisible on a
-            // duplicate-key file. The first declaration stays canonical.
             fields.TryAdd(key, value);
         }
 
@@ -72,18 +69,11 @@ public static class FrontmatterParser
         return bounds == null ? null : content[bounds.Value.YamlStart..bounds.Value.CloserStart];
     }
 
-    /// <summary>
-    /// Sets a single top-level frontmatter key to <paramref name="value"/>, preserving every other
-    /// line, the body, and delimiters. Rewrites the line in place when the key exists; otherwise
-    /// appends it as the last frontmatter line. Content with no frontmatter block is returned
-    /// unchanged - the caller decides whether an un-fronted file is an error worth surfacing.
-    /// </summary>
     public static string UpsertField(string content, string key, string value)
     {
         var bounds = Bounds(content);
         if (bounds == null) return content;
 
-        // The yaml region begins at the opener's newline, so lines[0] is that line's remainder.
         var openerLen = bounds.Value.YamlStart - 1;
         var closerStart = bounds.Value.CloserStart;
         var lines = content[openerLen..closerStart].Split('\n').ToList();
@@ -91,8 +81,6 @@ public static class FrontmatterParser
         return content[..openerLen] + string.Join('\n', lines) + content[closerStart..];
     }
 
-    /// <summary>Rewrite the frontmatter line for <paramref name="key"/> in place, or append it inside the block
-    /// (before the trailing blank line that precedes the closing delimiter) when the key is absent.</summary>
     private static void SetKeyLine(List<string> lines, string key, string value)
     {
         for (var i = 0; i < lines.Count; i++)
@@ -104,30 +92,16 @@ public static class FrontmatterParser
             return;
         }
 
-        // lines[0] is the remainder of the OPENING delimiter line (empty for a normal "---\n" open), never a
-        // key line, so the back-scan must stop at index 1 - inserting before it would glue the new key onto
-        // the opening "---" and corrupt a file whose frontmatter block is empty.
         var insertAt = lines.Count;
         while (insertAt > 1 && lines[insertAt - 1].Trim().Length == 0)
             insertAt--;
         lines.Insert(insertAt, $"{key}: {value}");
     }
 
-    /// <summary>The single shared boundary of a leading frontmatter block, resolved identically for every
-    /// frontmatter reader - this parser and the skill-folder readers - so their opener,
-    /// empty-block, and closer semantics can never diverge (finding 8). The opener is <c>---</c> on the first
-    /// line (trailing whitespace tolerated); the closer is the first LATER line that is <c>---</c> with only
-    /// trailing whitespace, so a <c>---</c> inside a value is never the terminator and an EMPTY block
-    /// (<c>---</c> immediately followed by a <c>---</c> line) is valid. Returns null when the content has no
-    /// such block. <c>YamlStart</c> is the index after the opener line's newline; <c>CloserStart</c> is the
-    /// index of the closing <c>---</c> (== <c>YamlStart</c> for an empty block); <c>BodyStart</c> is the index
-    /// after the closing line's newline. Operates on either <c>\n</c> or <c>\r\n</c> line endings.</summary>
     internal static (int YamlStart, int CloserStart, int BodyStart)? Bounds(string content)
     {
         var openerNewline = content.IndexOf('\n');
         if (openerNewline < 0) return null;
-        // As strict as the closer: a body opening with `----` (a horizontal rule) or `--- title`
-        // must not parse as frontmatter.
         if (!IsDelimiterLine(content, 0, openerNewline)) return null;
 
         var lineStart = openerNewline + 1;
@@ -142,9 +116,6 @@ public static class FrontmatterParser
         }
     }
 
-    /// <summary>Whether <c>content[start..end)</c> is a delimiter line: exactly <c>---</c> followed only by
-    /// trailing whitespace (spaces, tabs, or a <c>\r</c>). A longer run of dashes or any other trailing content
-    /// is not a delimiter, so a <c>---</c> inside a value or a horizontal rule is never mistaken for one.</summary>
     private static bool IsDelimiterLine(string content, int start, int end)
     {
         while (end > start && char.IsWhiteSpace(content[end - 1]))

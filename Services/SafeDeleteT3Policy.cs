@@ -20,7 +20,6 @@ internal sealed class SafeDeleteT3Policy(string? settingsPath = null) : ISafeDel
         };
         try
         {
-            // T3's own folder name tells, whatever its settings say or whether they can be read.
             if (Path.GetFullPath(path).Replace('\\', '/').Contains("/.t3/worktrees/", PathContainment.Comparison)) return InFolder;
             if (!Path.IsPathFullyQualified(baseDirectory)) throw new InvalidDataException("T3CODE_HOME is not host-absolute");
             foreach (var settings in settingsFiles.Distinct())

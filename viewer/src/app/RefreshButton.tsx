@@ -31,7 +31,6 @@ export function RefreshButton({ disabled, busy, onRefresh }: RefreshButtonProps)
   );
 }
 
-/** Typing R into a field, or pressing it with a modifier such as the browser's Ctrl+R, is not a refresh. */
 function isShortcut(event: KeyboardEvent): boolean {
   if (event.key.toLowerCase() !== 'r' || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return false;
   if (event.target instanceof HTMLInputElement && event.target.type === 'checkbox') return !event.shiftKey;

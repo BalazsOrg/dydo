@@ -3,11 +3,6 @@ namespace DynaDocs.Tests.Machine.Clean;
 using DynaDocs.Utils;
 using static CleanCase;
 
-/// <summary>
-/// The merge base <c>dydo archive clean</c> gives its squash check in a shallow clone (dydo-commands-archive-clean.md, Branches).
-/// In every case the branch takes a change back that origin still has. Seen from a base older than the real one it
-/// changes nothing, so a base that is not sure would let the branch go.
-/// </summary>
 [Collection("Integration")]
 public sealed class CleanShallowBaseTests : IDisposable
 {
@@ -33,7 +28,6 @@ public sealed class CleanShallowBaseTests : IDisposable
         AssertOutcome(tree, outcome);
     }
 
-    // The git first on PATH changes the clone's shallow file around one of dydo's own calls, as a fetch in another terminal could.
     [SkippableTheory]
     [InlineData("deepened after the base was found", "hiding", "merge-base --all", "", "first")]
     [InlineData("deepened after the walk", "hiding", "rev-list", "", "first")]
@@ -75,7 +69,6 @@ public sealed class CleanShallowBaseTests : IDisposable
         Assert.True(File.Exists(once), $"{change}: the clone never changed");
     }
 
-    // Two lines merged into each other both ways: each of their tips is a best base, and only one has the change that the branch takes back.
     [Theory]
     [InlineData("2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z")]
     [InlineData("2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z")]
@@ -121,7 +114,6 @@ public sealed class CleanShallowBaseTests : IDisposable
 
     private string Shallow => Path.Combine(_case.Main, ".git", "shallow");
 
-    // The real base changes readme.md. Origin reaches it only through Hiding; the first commit is an older base on another way.
     private (string Tree, string First, string Hiding) Revert()
     {
         var main = _case.Main;

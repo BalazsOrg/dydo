@@ -7,14 +7,6 @@ using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// The POSIX lifecycle of a check, at the boundary the checking runtime meets: the built dydo's
-/// independent owner, driven over its control channel the way dydo's public process and, after the exec
-/// handoff, the checking runtime drive it. Expected values come from DR 062 §5 and §6: checking runs
-/// under native ownership with registered scratch and startup gates, only an authoritative drain
-/// authorizes cleanup, and only a drained checker's verdict 0 or 1 completes a request. Linux only.
-/// The publication of the chart itself is the skill's runtime's (<c>posix-lifetime.ts</c>), outside this area.
-/// </summary>
 [Collection("StatechartProcess")]
 public sealed class StatechartPosixOwnerTests : IDisposable
 {
@@ -22,8 +14,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
     private readonly StatechartSandbox _sandbox;
     private readonly string _dydo;
 
-    // An owner a lifetime starts inherits this process's environment, so its request store is the sandbox's. Control
-    // sockets lie in the temp folder both ends share, so that is the sandbox's too.
     public StatechartPosixOwnerTests(EndToEndFixture fixture)
     {
         _sandbox = new StatechartSandbox(fixture.DllPath);
@@ -52,7 +42,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
 
         Assert.True(await lifetime.CompleteAsync());
 
-        // Its durable journals stay; no stage or temp directory does.
         Assert.Empty(StatechartLeftovers.Left(Scratch));
     }
 
@@ -70,7 +59,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.False(Directory.Exists(lifetime.Temp));
     }
 
-    // The exec fails here, so the handoff returns its error and this process keeps the owner to drain and clean up.
     [Fact]
     [Trait("Job", "contract: DR 062 §5 §6 a failed exec handoff is an error, and the owner still drains and cleans")]
     public async Task AFailedHandoff_IsAnError_AndTheOwnerStillCleansUp()
@@ -85,7 +73,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.False(Directory.Exists(lifetime.Temp));
     }
 
-    // A process started after the failed exec stands in for the runtime: the execution lock it would hold is open in it.
     [Fact]
     [Trait("Job", "trap: DYD-548 the execution lock survives exec into the continued runtime")]
     public async Task AContinuedHandoff_HandsTheRuntimeItsExecutionLock_AndAFailedOneRecordsNoVerdict()
@@ -162,7 +149,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
 
         await session.SendAsync($"result:{nonce}:{(kind == "a verdict other than 0 or 1" ? 2 : 1)}");
 
-        // Read before waiting: an owner that wrongly accepted the frame would wait for the next one.
         Assert.Null(store.Completed(path, request));
         Assert.Equal(2, await session.ExitAsync());
         Assert.False(Directory.Exists(session.Stage));
@@ -182,7 +168,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.Equal($"attached:{nonce}:{child.Id}", await session.SendAsync($"attach:{nonce}:{child.Id}"));
         await session.SendAsync("drain:" + nonce);
 
-        // A child the drain did not stop ends at EOF with 0 instead of being killed.
         child.StandardInput.Close();
         await child.WaitForExitAsync();
         Assert.Equal(128 + 9, child.ExitCode);
@@ -222,7 +207,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.False(Directory.Exists(session.Temp));
     }
 
-    // A directory moved away under the owner and a foreign one in its place: only the registered identity may go.
     [Fact]
     [Trait("Job", "trap: a scratch path replaced after registration must be retained, foreign contents included, with a durable reason, even after the drain")]
     public async Task AReplacedScratchPath_IsRetainedWithItsReason_EvenAfterTheDrain()
@@ -327,7 +311,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.Equal(before, _sandbox.Snapshot());
     }
 
-    // The socket path only serves the first connection; the connected pair no longer needs it.
     [Fact]
     [Trait("Job", "trap: a POSIX channel must not leave its socket file in the temp directory")]
     public async Task AConnectedOwner_LeavesNoSocketFileInTheTempDirectory()
@@ -340,12 +323,9 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         Assert.True(Directory.Exists(session.Stage));
     }
 
-    // A handoff enters the runtime's working directory before its exec. When the exec fails this process stays there,
-    // so the row hands off from where it already is: a sandbox folder would vanish from under the test host.
     private ProcessStartInfo Missing() =>
         new(Path.Combine(_sandbox.Root, "missing-runtime")) { WorkingDirectory = Environment.CurrentDirectory };
 
-    // A chart the runtime published into the request's output.
     private void Published(StatechartRequest request)
     {
         Directory.CreateDirectory(_sandbox.Inside(request.Output));
@@ -359,7 +339,6 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         return child.ExitCode == 0;
     }
 
-    // A request the owner's own store, under the sandbox's XDG homes, accepts at handoff.
     private (StatechartRequests Store, StatechartRequest Request, string Path) SavedRequest()
     {
         Model(_sandbox);
@@ -368,6 +347,5 @@ public sealed class StatechartPosixOwnerTests : IDisposable
         return (store, request, _sandbox.Inside(store.Save(request)));
     }
 
-    // The built dydo in a private mode, its control sockets and its anchor's in the row's TMPDIR.
     private ProcessStartInfo Private(params string[] arguments) => _sandbox.Launch(_dydo, arguments);
 }

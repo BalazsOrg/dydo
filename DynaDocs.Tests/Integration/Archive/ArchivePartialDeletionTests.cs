@@ -3,14 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// What a user has after a deletion stops part-way (dydo/reference/dydo-commands-worktrees.md, dydo archive
-/// and archive list: a partial or refused deletion reports what remains and retains the verified archive;
-/// list shows each entry's completeness, deletion progress and every tip with its bundle and recovery refs;
-/// an incomplete entry is listed as such). The remote is ahead of the checkout, so once the run has
-/// deleted it, the remote's own commit lives only in the retained archive, and restoring that archive
-/// is the only way back to it.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed partial class ArchivePartialDeletionTests : LiveGitHubCaseBase

@@ -7,7 +7,6 @@ import { earlier } from "./animatic-record.mjs";
 
 const project = n => ".animatic-packages-" + n;
 
-// Extend the existing offline doubles. No command in this fixture reaches a real installer or encoder.
 function setup(t) {
   const f = fixture(t);
   f.put("tools.mjs", f.read("tools.mjs") + `
@@ -160,7 +159,6 @@ for (const mode of ["empty", "partial", "broken", "core", "transformers", "voice
   test("trap: DYD-2603, an incomplete project must not shadow a working older package or borrow a parent. | npm completion refuses " + mode + " despite exit zero", t => {
     const f = setup(t);
     const name = { core: "playwright", voice: "kokoro-js", transformers: "kokoro-js" }[mode] ?? "shiki";
-    // A selected but damaged numbered project has a usable ancestor in the legacy home.
     f.put(project(1) + "/.complete", name);
     if (mode === "partial") f.hide("node_modules/playwright");
     const before = f.read("node_modules/" + name + (name === "kokoro-js" ? "/package.json" : "/index.js"));

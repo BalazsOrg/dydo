@@ -20,7 +20,6 @@ it('a saved revisit renders the saved map and timestamp while fresh Linear is bl
   expect(await screen.findByText('Issue saved')).toBeTruthy();
 });
 
-/** Two linked cards: ELK is asked only where cards are linked. */
 const linkedPair = (id: string) => makeGraph([makeIssue(id), makeIssue('later')], [blocks(id, 'later')]);
 
 function deferred<T>() {

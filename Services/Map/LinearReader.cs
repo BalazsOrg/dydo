@@ -3,12 +3,6 @@ namespace DynaDocs.Services.Map;
 using System.Text.Json;
 using DynaDocs.Services.Map.Contract;
 
-/// <summary>
-/// Reads teams, a team's projects, and one Project's work from Linear, fresh on every call. The map, the board and
-/// the survey each have their own read. Linear filters the issues of all three, a relation names its far end by id,
-/// every connection passes `first` so one page stays under Linear's 10k complexity cap, and a nested list that
-/// overflows its first page is followed.
-/// </summary>
 internal sealed partial class LinearReader(LinearGraphQL linear)
 {
     private const string IssueFields = """
@@ -76,7 +70,6 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
 
     private sealed class IncompleteReadException(string message) : Exception(message);
 
-    // IDs must be unique within one issue connection, not across independent queries.
     private static Action<JsonElement> UniqueTickets(Action<JsonElement> accept)
     {
         var seen = new HashSet<string>();
@@ -150,7 +143,6 @@ internal sealed partial class LinearReader(LinearGraphQL linear)
             ? [.. labels.GetProperty("nodes").EnumerateArray().Select(label => new MapLabel(Text(label, "name"), Text(label, "color")))]
             : [];
 
-    // Linear always sends priority; the viewer's end-to-end fake Linear does not, so absent reads as none.
     private static double Priority(JsonElement issue) => Optional(issue, "priority")?.GetDouble() ?? 0;
 
     private static bool IsArchived(JsonElement issue) => OptionalText(issue, "archivedAt") != null;

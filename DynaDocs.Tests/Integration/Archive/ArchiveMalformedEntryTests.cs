@@ -3,13 +3,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
 
-/// <summary>
-/// Real archives damaged in their manifest (dydo/reference/dydo-commands-worktrees.md: restore fails
-/// closed before any ref on an archive it cannot trust; a purging run retains a malformed entry with a
-/// diagnostic). Each entry is made by a real run 40 days ago, so it is past expiry, then one manifest
-/// field is damaged; the restore must refuse before creating a ref, and the next real archive run, which
-/// purges expired entries, must keep it and name it.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveMalformedEntryTests : ArchiveCaseBase

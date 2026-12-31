@@ -15,18 +15,15 @@ internal static partial class LinkExtractor
     {
         var links = new List<LinkInfo>();
         var body = FrontmatterExtractor.MarkdownBody(content);
-        // Markdig replaces NUL. Keep the invalid path for the broken-link diagnostic.
         var markdown = body.Replace("\0", "%00", StringComparison.Ordinal);
         var document = Markdown.Parse(markdown, Pipeline);
         var destinations = document.Descendants<LinkInline>().ToLookup(link => link.Line);
         var syntax = WikilinkSyntax(body, markdown == body ? document : Markdown.Parse(body, Pipeline));
-        // A fenced block's opening line is separate from its content lines.
         var codeLines = document.Descendants<CodeBlock>()
             .SelectMany(block => block.Lines.Lines.Take(block.Lines.Count)
                 .Select(line => line.Line).Prepend(block.Line))
             .ToHashSet();
         var lines = body.Split('\n');
-        // MarkdownBody replaces the header with just its line breaks.
         var bodyOffset = content.Length - body.Length;
         var nextLineStart = 0;
 
@@ -37,7 +34,6 @@ internal static partial class LinkExtractor
             var lineStart = nextLineStart;
             nextLineStart += line.Length + 1;
 
-            // The H1 is the title, where link-shaped text is quoted verbatim.
             if (!includeReferences && TitleLineRegex().IsMatch(line)) continue;
 
             foreach (var link in destinations[i])
@@ -66,7 +62,6 @@ internal static partial class LinkExtractor
         var body = FrontmatterExtractor.MarkdownBody(rewritten.ToString());
         var offset = rewritten.Length - body.Length;
         var document = Markdown.Parse(body, Pipeline);
-        // Work backwards so each insertion preserves the remaining source offsets.
         foreach (var link in document.Descendants<LinkInline>().Reverse())
         {
             if (!adjacentLabels.TryGetValue(offset + link.Span.End, out var label)
@@ -95,15 +90,12 @@ internal static partial class LinkExtractor
             : LinkType.Markdown;
         if (linkType == LinkType.Markdown)
         {
-            // Split before unescaping so a literal %23 or %3F stays part of the filename.
             path = Uri.UnescapeDataString(path.Split('?')[0]);
             if (anchor != null) anchor = Uri.UnescapeDataString(anchor);
         }
         links.Add(new LinkInfo(raw, display, path, anchor, linkType, lineNumber));
     }
 
-    // Code can be literal alias text. A Markdown link, including its title, is
-    // a separate token. Mark it as a line break that no wikilink can cross.
     private static char[]? WikilinkSyntax(string body, MarkdownDocument source)
     {
         if (!body.Contains("[[", StringComparison.Ordinal)) return null;
@@ -244,13 +236,9 @@ internal static partial class LinkExtractor
             if (syntax[i] != ']') continue;
 
             var run = syntax[i..].Length - syntax[i..].TrimStart(']').Length;
-            // If the groups cannot consume the whole run, reserve the delimiter.
-            // A nonempty label may also include one literal trailing bracket.
             if (run >= 2 && run > depth)
                 return i + Math.Min(run - 2, depth + (i > start ? 1 : 0));
 
-            // A balanced group like list[i[j]] can continue. Keep the first
-            // possible end if there is no separate delimiter before the next link.
             if (run >= 2 && fallback < 0) fallback = i + run - 2;
             depth = Math.Max(0, depth - run);
             i += run - 1;

@@ -2,14 +2,9 @@ namespace DynaDocs.Tests.Usage;
 
 using System.Text.Json;
 
-/// <summary>
-/// <c>dydo usage</c> as an agent runs it, against a fake proxy: which provider has room, when the rest
-/// come back, and what it says when the proxy does not report something (DYD-1146, DR 065 §8, spec R14).
-/// </summary>
 [Collection("Integration")]
 public sealed class UsageCommandTests : IDisposable
 {
-    // 2026-12-26 12:00 UTC, three days after the case's clock, as Codex and as Claude send it.
     private const string InThreeDays = "1798286400";
     private const string InThreeDaysIso = "2026-12-26T12:00:00+00:00";
 

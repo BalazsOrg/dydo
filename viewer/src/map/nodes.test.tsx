@@ -36,7 +36,6 @@ function drawDark(node: MapNode) {
 }
 
 const base: MapNode = { id: 'a', kind: 'issue', issue: makeIssue('a'), parentId: null, pickable: false, closed: false, inside: null, expanded: null, place: null, linearState: null, signals: NO_SIGNALS };
-/** What makes `base` a plate: two of its four sub-tickets are closed, and it stands expanded. */
 const holding = { kind: 'plate', inside: { closed: 2, review: 0, running: 1, waiting: 1, total: 4, state: base.issue.state }, expanded: true } as const;
 
 describe('map nodes', () => {
@@ -333,7 +332,6 @@ describe('started issues', () => {
   });
 });
 
-/** The colour as the browser reports it back from an inline style. */
 function cssColor(hex: string): string {
   const probe = document.createElement('div');
   probe.style.background = hex;

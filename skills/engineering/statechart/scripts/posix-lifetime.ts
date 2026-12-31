@@ -24,7 +24,6 @@ export class PosixControl {
   constructor(channel: Duplex) {
     this.channel = channel;
     this.lost = new Promise<never>((_, reject) => { this.failLost = reject; });
-    // Loss can arrive between requests, before the public flow starts awaiting it.
     void this.lost.catch(() => {});
     channel.on("data", (chunk: Buffer) => this.receive(chunk));
     channel.on("error", (error: Error) => this.fail(error));
@@ -96,7 +95,6 @@ export function publishPosix(done: string, destination: string): void {
     throw new Error("Statechart output became nonempty; foreign content retained.");
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   plainAncestors(path.dirname(destination));
-  // POSIX rename atomically accepts only a missing or empty destination directory.
   fs.renameSync(done, destination);
 }
 

@@ -52,12 +52,10 @@ function Page({ refresh }: { refresh: boolean }) {
 
 const named = (count: number) => [...Array(count).keys()].map((n) => `T-${String(n + 1)}`).join('\n');
 
-/** jsdom lays nothing out, so the paragraph is told how wide its text is. */
 function cut(text: string, width: number) {
   Object.defineProperty(screen.getByText(text), 'scrollWidth', { configurable: true, value: width });
 }
 
-/** jsdom matches no :focus-visible of its own. */
 function focus(element: Element, byKeyboard = true) {
   vi.spyOn(element, 'matches').mockImplementation((selector) => (selector === ':focus-visible' ? byKeyboard : Element.prototype.matches.call(element.cloneNode(), selector)));
   fireEvent.focusIn(element);

@@ -5,10 +5,6 @@ using DynaDocs.Commands;
 using DynaDocs.Services.Usage;
 using DynaDocs.Tests.Integration.GuardHook;
 
-/// <summary>
-/// One <c>dydo usage</c> case: a fake proxy, a fake key file in scratch and a clock stopped at
-/// 2026-12-23 12:00 UTC. The command's real port and key file are never read: every run is given these.
-/// </summary>
 internal sealed class UsageCase : IDisposable
 {
     public const string Key = "fake-management-key-for-tests";
@@ -43,7 +39,6 @@ internal sealed class UsageCase : IDisposable
         return document.RootElement.Clone();
     }
 
-    /// <summary>The one printed line that starts with this account or provider.</summary>
     public string Line(string start)
     {
         var (code, stdout, stderr) = Run();
@@ -54,11 +49,9 @@ internal sealed class UsageCase : IDisposable
     public static string Claude(double weeklyUsed, string weeklyReset, double shortUsed = 10) =>
         $$$"""{"five_hour":{"utilization":{{{shortUsed}}},"resets_at":"2026-12-23T15:00:00+00:00"},"seven_day":{"utilization":{{{weeklyUsed}}},"resets_at":"{{{weeklyReset}}}"}}""";
 
-    /// <summary>A Codex answer with one weekly window; <paramref name="reset"/> is raw JSON.</summary>
     public static string Codex(int used, string reset) =>
         $$$"""{"rate_limit":{"primary_window":{"used_percent":{{{used}}},"limit_window_seconds":604800,"reset_at":{{{reset}}}},"secondary_window":null}}""";
 
-    /// <summary>An answer whose week and 5h window are each open, spent, endless, passed or missing.</summary>
     public static string Windows(string provider, string week, string fiveHours) => provider == "claude"
         ? $$"""{"seven_day":{{Window(week, "2026-12-26T12:00:00Z")}},"five_hour":{{Window(fiveHours, "2026-12-23T15:00:00Z")}} }"""
         : $$"""{"rate_limit":{"primary_window":{{Window(fiveHours, 1798038000, 18000)}},"secondary_window":{{Window(week, 1798286400, 604800)}} } }""";

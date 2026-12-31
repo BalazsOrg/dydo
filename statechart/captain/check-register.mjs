@@ -1,21 +1,3 @@
-// Written by hand. Checks that the register, every register*.md beside this file, stays the closed list
-// the model is held to, and that the model and its properties rest on it.
-//
-// Usage: node statechart/captain/check-register.mjs   (no arguments). Exit 0 when it holds, 1 with
-// every problem.
-//
-// It fails on:
-// - a register file with no "## " heading, and a row in a section that is not its part's;
-// - a spec rule ID (K1-K34, R1-R34, S1-S26, H1-H24, L1-L23, T1-T23, D1-D12, Y1-Y9, N1-N15), or a
-//   source key the register defines (C, W and G), that no row cites, in a part or under "Not an order";
-// - a row whose ID is not its part's prefix with a number, an ID used twice, a mark other than action
-//   or property, or a source the register does not define;
-// - a row ID outside its part's section, or a source key outside "Sources";
-// - a name in a row's "Built as" that the model or the properties registration lacks;
-// - a property row of part 1 with no registered property, and a registered property whose name does
-//   not start with a property row's ID, or that its row's "Built as" does not name;
-// - an action in the model's Next that no row of part 1 names, or whose comment cites no row;
-// - a row ID cited in the model or the properties that the register lacks.
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -28,7 +10,6 @@ const registered = readFileSync(here("../../verification/statechart/captain/Capt
 const problems = [];
 const say = (text) => problems.push(text);
 
-// The register's sections, by their "## " headings; a file's lines before its first heading are under "".
 const sections = new Map();
 for (const name of readdirSync(here(".")).filter((file) => /^register.*\.md$/i.test(file)).sort()) {
   let heading = "";
@@ -40,7 +21,6 @@ for (const name of readdirSync(here(".")).filter((file) => /^register.*\.md$/i.t
   if (!heading) say(name + " has no ## heading");
 }
 const cells = (line) => line.split("|").slice(1, -1).map((cell) => cell.trim());
-// Markdown reads a row with any indent, and with or without a space after its first pipe.
 const tableRows = (text) => (text ?? "").split("\n").map((line) => line.trim())
   .filter((line) => line.startsWith("|") && !/^\|\s*:?-+/.test(line));
 
@@ -104,7 +84,6 @@ for (const name of registeredProperties) {
   else if (!backticked(row.built).includes(name)) say(id + ": its Built as does not name its property " + name);
 }
 
-// The comment block right above a definition.
 function comment(text, name) {
   const lines = text.split("\n");
   const at = lines.findIndex((line) => line.startsWith(name + " =="));

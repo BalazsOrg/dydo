@@ -4,10 +4,6 @@ using System.CommandLine;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo mode</c>: show and set this machine's mode flags. An agent's <c>dydo mode set</c> meets
-/// the guard's built-in mode-set nudge (GuardCommand.ModeSet.cs); the user's terminal does not.
-/// </summary>
 public static class ModeCommand
 {
     public static Command Create() => Create(new ModeState());
@@ -58,7 +54,6 @@ public static class ModeCommand
         return Print(state);
     }
 
-    // A store that cannot be read is never shown as a default: an officer would record it as the state.
     private static int Print(ModeState state)
     {
         try

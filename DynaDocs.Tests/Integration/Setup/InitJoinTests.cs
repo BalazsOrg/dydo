@@ -2,11 +2,6 @@ namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// <c>dydo init &lt;integration&gt; --join</c> on an initialized project: a fresh clone, or a runtime
-/// added later (dydo-commands-core.md "dydo init"; getting-started.md step 2; dydo-commands-utilities.md
-/// "dydo validate" for the settings join refuses).
-/// </summary>
 [Collection("Integration")]
 public sealed class InitJoinTests : SetupCaseBase
 {
@@ -53,7 +48,6 @@ public sealed class InitJoinTests : SetupCaseBase
     public async Task AConflictingManagedValue_StopsJoinBeforeAnyWrite(string file, string content)
     {
         await InitAsync("none");
-        // A generated CLAUDE.md join would remove, and no AGENTS.md, which join would write.
         File.Move(PathOf("AGENTS.md"), PathOf("CLAUDE.md"));
         WriteText(file, content);
         var before = Snapshot();

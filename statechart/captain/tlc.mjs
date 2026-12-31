@@ -1,9 +1,3 @@
-// Written by hand. Runs TLC on the captain model as it stands in one folder, and reads the state
-// graph it dumps (`-dump dot,actionlabels`): every reachable state with the value of each variable,
-// and every step named by its action. check-chart.mjs and mutants.mjs both use it.
-//
-// Java and the TLC jar come from JAVA and TLA2TOOLS, or else from the copies the dydo statechart
-// capability installed.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -36,9 +30,6 @@ function jarPath() {
 
 const number = (text) => Number(text.replace(/,/g, ""));
 
-// Runs TLC on <spec>.tla with <config> in a new scratch folder holding a copy of every .tla file in
-// `folder` and of `extra` files. With `dump`, it also reads the state graph. Returns TLC's output and
-// counts, the graph, and problems.
 export function runTlc({ folder, spec, config, extra = [], dump = false }) {
   const java = javaPath();
   const jar = jarPath();
@@ -67,8 +58,6 @@ export function runTlc({ folder, spec, config, extra = [], dump = false }) {
   }
 }
 
-// The graph TLC dumps: for each node its variables, parsed into JavaScript values; the initial nodes;
-// and each step as [action, from node, to node].
 function readDot(text) {
   const nodes = new Map();
   const initial = new Set();
@@ -93,7 +82,6 @@ function readDot(text) {
 
 const unescape = (label) => label.replace(/\\(.)/g, (...match) => (match[1] === "n" ? "\n" : match[1]));
 
-// One state's label: "/\ name = value" for each variable, a value possibly over several lines.
 function readState(text) {
   const values = {};
   const parts = ("\n" + text).split(/\n\/\\ /).slice(1);
@@ -106,8 +94,6 @@ function readState(text) {
   return values;
 }
 
-// A TLA+ value as TLC prints it: a string, a Boolean, an integer, a set {..}, a tuple <<..>>, or a
-// record [f |-> v, ..]. A set and a tuple become arrays, a record an object.
 function readValue(text) {
   let i = 0;
   const space = () => {

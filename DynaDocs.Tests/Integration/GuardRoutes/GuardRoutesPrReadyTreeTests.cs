@@ -3,17 +3,9 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using DynaDocs.Commands;
 using Dytest.TestTags;
 
-/// <summary>
-/// <c>dydo pr-ready</c> on a tree, as an agent runs it (dydo/reference/dydo-commands-pr-ready.md,
-/// <c>dydo pr-ready</c>; guard-routes R17-R19, R21). Every row has its own checkout pushed to a local
-/// bare origin. The body's PASS grammar is <see cref="GuardRoutesPrReadyBodyTests"/>.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesPrReadyTreeTests
 {
-    // R17: the current directory's tree, or the tree at <path>. "main" is the project, where the row
-    // runs from; "clone" a second checkout of the same origin; "wt" a git worktree of main on its own
-    // pushed branch.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready checks the current directory's tree, or the tree at <path>")]
     [InlineData("no path, cwd dirty", 1)]
@@ -69,8 +61,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         else run.AssertNotReady(1);
     }
 
-    // R17 with R10's rules: staged, unstaged and untracked files git does not ignore are each a
-    // problem; R19: each prints its own not-ready line.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready refuses staged, unstaged and untracked files, one not-ready line each")]
     public void StagedUnstagedAndUntracked_AreEachAProblem()
@@ -89,8 +79,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains(run.NotReady, line => line.Contains("new.txt"));
     }
 
-    // git status -z lists a rename's source path as an entry of its own; read as a second entry it
-    // made a staged and an unstaged change of a garbled name.
     [Fact]
     [Trait("Job", "trap: a staged rename's source entry was read as a change of its own")]
     public void AStagedRename_IsOneProblem()
@@ -104,7 +92,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains("dydo/renamed.md", run.NotReady[0]);
     }
 
-    // R17: the body file lives in dydo/agents/workspace/, which the project dydo init made ignores.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready, a body file in dydo/agents/workspace/ is no untracked file")]
     public void ABodyFileInTheWorkspace_IsNoUntrackedFile()
@@ -119,7 +106,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         run.AssertReady();
     }
 
-    // R17 with R10's rules: HEAD must have an upstream and equal it.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready refuses a HEAD with no upstream or one that differs from it")]
     [InlineData("no upstream")]
@@ -149,8 +135,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         run.AssertNotReady(1);
     }
 
-    // R17 and R21: the upstream and the --base target are the local remote-tracking refs; nothing is
-    // fetched. The origin has moved past both, and the tree knows nothing of it.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready reads the local remote-tracking refs and fetches nothing")]
     public void AMovedOrigin_IsNotFetched()
@@ -171,7 +155,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.False(row.TryGit(row.Tree, "cat-file", "-e", theirs).Ok, "the origin's new commit was fetched");
     }
 
-    // R18: a path outside a git work tree is a problem, given as <path> or as the current directory.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready, a path outside a git work tree is a problem")]
     [InlineData(true)]
@@ -186,8 +169,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         run.AssertNotReady(1);
     }
 
-    // R18: a folder that is not there holds no work tree, and with no git nobody can tell. Each is the one problem, as a
-    // line of its own: both ended in a stack trace once a git that did not run counted as a tree with a problem.
     [Theory]
     [Feature("dydo"), IntegrationTest(typeof(PrReadyCommand)), Trap("a folder that is not there, or a missing git, ended pr-ready in a stack trace")]
     [Trait("Job", "trap: DYD-4236 pr-ready names a missing folder or a missing git as its one problem")]
@@ -219,10 +200,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.EndsWith(problem, run.Stderr.Trim(), StringComparison.Ordinal);
     }
 
-    // R18, DYD-1743: committed and pushed, so only the config stands between the tree and ready. With
-    // the docs under manual/ and a leftover dydo/ beside them, a config read as absent found the
-    // fallback dydo/ for the changelog check and no docs for the warning scan, and called it ready.
-    // R19: the one problem prints once, though two readers meet it.
     [Theory]
     [Trait("Job", "trap: DYD-1743 a malformed dydo.json read as absent let pr-ready call the tree ready")]
     [InlineData("dydo")]
@@ -312,7 +289,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains(run.NotReady, line => line.Contains("dydo.json"));
     }
 
-    // R19: every problem is listed, the tree's and the body's, on stderr; nothing claims ready.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready prints each problem as one not-ready line on stderr and exits 1")]
     public void EveryProblem_IsListed()
@@ -328,7 +304,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         run.AssertNotReady(5);
     }
 
-    // R19: when all hold, one ready line and exit 0, with a body and without.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready prints one ready line and exits 0 when all hold")]
     [InlineData(false)]
@@ -345,8 +320,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         run.AssertReady();
     }
 
-    // R21: a stale explains: warning never affects readiness, on the not-ready side too. ExplainsTests
-    // pins the ready side.
     [Fact]
     [Trait("Job", "contract: delivery dydo pr-ready --base, explains: warnings never affect readiness")]
     public void AWarning_IsNoProblem()
@@ -364,9 +337,6 @@ public sealed class GuardRoutesPrReadyTreeTests
         Assert.Contains(GuardRoutesPrReadyCase.StaleWarning, run.Output);
     }
 
-    // R21 with R17: the warnings, and the --base or origin/HEAD they compare with, are the checked
-    // tree's, not the current directory's. The row runs from a clean clone that has neither origin/HEAD
-    // nor a seed branch.
     [Theory]
     [Trait("Job", "contract: delivery dydo pr-ready <path> --base, the warnings are the checked tree's")]
     [InlineData(false)]

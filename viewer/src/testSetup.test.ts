@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Each parameterized case has its own storage area, just as a browser window does.
 describe.each(['localStorage', 'sessionStorage'] as const)('%s browser environment', (name) => {
   afterEach(() => {
     vi.unstubAllGlobals();

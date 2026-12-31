@@ -4,11 +4,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using DynaDocs.Commands;
 
-/// <summary>
-/// Runs <c>dydo map</c> through the registered command line, in process, the way a user starts it: it
-/// waits for the printed URL, lets the case browse it, then stops the command as Ctrl+C does and
-/// returns its exit code and output. A run that exits before serving, as without a key, returns at once.
-/// </summary>
 internal static partial class MapRun
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
@@ -47,7 +42,6 @@ internal static partial class MapRun
         return (code, watch.ToString(), stderr);
     }
 
-    /// <summary>Console output that resolves <see cref="Url"/> once the serving line is printed.</summary>
     private sealed partial class LineWatch : TextWriter
     {
         private readonly StringBuilder _text = new();
@@ -76,7 +70,6 @@ internal static partial class MapRun
                 _url.TrySetResult(new Uri(match.Groups[1].Value));
         }
 
-        // The reference promises only that the URL is printed, so the URL alone is looked for.
         [GeneratedRegex(@"(http://localhost:[0-9]+/)")]
         private static partial Regex Serving();
     }

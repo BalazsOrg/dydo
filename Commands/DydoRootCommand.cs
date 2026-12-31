@@ -3,11 +3,6 @@ namespace DynaDocs.Commands;
 using System.CommandLine;
 using DynaDocs.Utils;
 
-/// <summary>
-/// The dydo command tree: every subcommand the CLI registers on its root. Program.cs runs it, and the
-/// tests that must see every registered command (the worker-lane classification, the command
-/// documentation) read it here instead of parsing Program.cs.
-/// </summary>
 public static class DydoRootCommand
 {
     public static RootCommand Create()

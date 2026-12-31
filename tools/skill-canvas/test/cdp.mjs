@@ -1,4 +1,3 @@
-// A headless Chrome driven over the DevTools protocol with Node's built-in WebSocket: no packages.
 import {spawn} from 'node:child_process';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -45,7 +44,6 @@ function devtoolsUrl(proc){
   });
 }
 
-// Launches Chrome with a throwaway profile and returns one page session plus close().
 export async function launch({chrome, width, height}){
   const profile = mkdtempSync(join(tmpdir(), 'skill-canvas-chrome-'));
   const proc = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,

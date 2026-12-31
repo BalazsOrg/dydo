@@ -1,9 +1,5 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
-/// <summary>
-/// Where <c>dydo init</c> puts its keys in host files of an awkward shape: a TOML value that holds a
-/// line like a table header (DYD-4521), and two settings paths that are one file (DYD-4522).
-/// </summary>
 [Collection("Integration")]
 public sealed class InitHostFileEditTests : SetupCaseBase
 {

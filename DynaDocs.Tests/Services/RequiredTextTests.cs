@@ -6,24 +6,16 @@ using System.Text;
 using System.Text.RegularExpressions;
 using DynaDocs.Services;
 
-/// <summary>
-/// The guard skips a pattern when the command lacks text the pattern is said to need
-/// (<see cref="RequiredText"/>), so a wrong claim would switch a rule off without a sign. Each claim is
-/// proved here from the pattern itself: .NET's own parser reads it, and no text it can match may lack
-/// the claimed text.
-/// </summary>
 public sealed class RequiredTextTests
 {
     private const string Claims =
         "trap: DYD-2091 a rule skipped for lacking text its pattern does not need would stop refusing, with no other sign";
 
-    /// <summary>A pattern the guard may skip, and what it is said to need; null when nothing says.</summary>
     public sealed record Claim(string Name, string Pattern, RegexOptions Options, string[][]? Required)
     {
         public override string ToString() => Name;
     }
 
-    // Every rule and shipped nudge is read from the guard's own lists, so one added later is checked too.
     private static IEnumerable<Claim> AllClaims() =>
     [
         .. BashCommandAnalyzer.DangerousRules.Where(rule => rule.Pattern != null).Select(rule =>
@@ -44,7 +36,6 @@ public sealed class RequiredTextTests
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
     }
 
-    // The proof must be able to say no: every claim above with a letter added to each text is false.
     [Fact]
     [Trait("Job", Claims)]
     public void AWrongClaim_IsRefusedForEveryPattern()
@@ -58,20 +49,13 @@ public sealed class RequiredTextTests
 
     [Theory]
     [Trait("Job", "trap: DYD-4893 the proof accepted a nudge that casing outside ASCII lets match without its text")]
-    [InlineData("book|\u0130tem", "book")] // the dotted capital I matches i in most cultures, so item matches
-    [InlineData("book", "boo\u212A")] // the Kelvin sign is no k to the guard's comparison, so book lacks it
+    [InlineData("book|\u0130tem", "book")]
+    [InlineData("book", "boo\u212A")]
     public void AClaimThatOnlyCasingOutsideAsciiHides_IsRefused(string pattern, string text) =>
         Assert.False(Needs(new Claim(pattern, pattern, RegexOptions.IgnoreCase, [[text]]), [text]), $"the proof accepts {text} for {pattern}");
 
-    // IgnoreCase pairs letters by the culture a pattern is built in, and .NET has three sets of pairs:
-    // invariant, Turkish and Azeri, and every other culture. A nudge is built in the user's own culture.
     private static readonly CultureInfo[] Casings = [CultureInfo.InvariantCulture, new("en-US"), new("tr-TR")];
 
-    /// <summary>
-    /// Whether every ASCII text the pattern matches, in every culture the guard may build it in, holds one
-    /// of <paramref name="texts"/>, in any case. The guard compares their letters as they are, so a text
-    /// outside ASCII proves nothing.
-    /// </summary>
     private static bool Needs(Claim claim, string[] texts) =>
         texts.All(text => Ascii.IsValid(text))
         && (claim.Options.HasFlag(RegexOptions.CultureInvariant) ? [CultureInfo.InvariantCulture] : Casings).All(culture =>
@@ -92,12 +76,6 @@ public sealed class RequiredTextTests
     private static object? Get(object owner, string member) =>
         owner.GetType().GetProperty(member, Any) is { } property ? property.GetValue(owner) : owner.GetType().GetField(member, Any)!.GetValue(owner);
 
-    /// <summary>
-    /// Runs a parsed pattern over every ASCII text at once. A state is the end of the text read so far
-    /// that may still grow into one of the texts; a text that already holds one is dropped. What is left
-    /// at the end is a match without any of them. Anchors and lookarounds are read as always true, so
-    /// the search may refuse a true claim and never accepts a false one.
-    /// </summary>
     private sealed class Search(string[] texts)
     {
         public HashSet<string> After(object node, HashSet<string> states)

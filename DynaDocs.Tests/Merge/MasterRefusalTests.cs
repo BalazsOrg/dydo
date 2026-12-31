@@ -6,10 +6,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// The PRs into a default branch that <c>dydo merge</c> leaves to the user's click (4.0.0 spec R27): one-way, not
-/// clearly two-way, or touching what guards master. When it cannot tell, it refuses.
-/// </summary>
 [Collection("Integration")]
 public sealed class MasterRefusalTests : MasterMerge
 {
@@ -78,7 +74,6 @@ public sealed class MasterRefusalTests : MasterMerge
             + "a two-way PR's body opens with '**Door:** two-way', alone or followed by a full stop, and has the words door and two-way nowhere else");
     }
 
-    // The word may sit where its author never looks, such as the title in a ticket's link.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a refusal over the body quotes the line it is about"), Trap("a word in a link's URL")]
     [Trait("Job", "contract: dydo-merge-into-master (a refusal over the body quotes the line it is about); trap: DYD-4066 a word in a link's URL")]
@@ -241,7 +236,6 @@ public sealed class MasterRefusalTests : MasterMerge
         AssertRefused("refused: PR #7 changes what guards master (vendor/guard)");
     }
 
-    // The list fails shut: a slip in it would otherwise guard less than it says, and say nothing.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("an entry that matches no file on master shuts the route and is named"), Trap("an entry that matched no file guarded nothing, unsaid")]
     [Trait("Job", "contract: 4.0.0 spec R27, trap: DYD-4039 (an entry that matches no file on master shuts the route and is named)")]
@@ -303,7 +297,6 @@ public sealed class MasterRefusalTests : MasterMerge
         AssertLands();
     }
 
-    // Direct writes can pass such a rule on an account GitHub lets past it, so the route never leans on GitHub to stop it.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("a rule of master's the command does not check itself is refused, never bypassed")]
     [Trait("Job", "contract: dydo-merge-into-master (a rule of master's the command does not check itself is refused, never bypassed)")]
@@ -319,7 +312,6 @@ public sealed class MasterRefusalTests : MasterMerge
         AssertRefused(refusal);
     }
 
-    // The first read of the rules is the only one that asks for every kind.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Trap("a rule on master that was cut off GitHub's answer was not seen")]
     [Trait("Job", "trap: DYD-4791 (a rule on master that was cut off GitHub's answer was not seen)")]

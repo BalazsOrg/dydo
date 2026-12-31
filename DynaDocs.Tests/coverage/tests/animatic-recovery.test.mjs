@@ -319,7 +319,7 @@ for (const missing of ["pipe:", "frag_keyframe", "empty_moov", "+faststart"]) {
     fs.mkdirSync(scratch);
     const env = {
       MISSING_MEDIA: missing, TMPDIR: scratch, TMP: scratch, TEMP: scratch, PROBE_ROOT: scratch,
-      WPS: "20", EXPECT_FRAMES: "39", // 1 second of speech and a 0.3 second gap at 30 fps.
+      WPS: "20", EXPECT_FRAMES: "39",
     };
     const flags = ["--engine", "espeak", "--target", "0"];
     const before = fs.readdirSync(file("."));

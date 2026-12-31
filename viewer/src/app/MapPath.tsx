@@ -10,19 +10,15 @@ import { StatusIcon } from '../map/StatusIcon';
 import { useTheme } from '../theme/useTheme';
 import { Chevron } from '../ui/Chevron';
 
-/** So many of the tickets a map waits for are named; hovering names them all. */
 const NAMED = 3;
 
 interface MapPathProps {
   graph: Graph;
   at: string | null;
-  /** What the latest refresh changed; it fades after a few seconds. */
   notice: string | null;
-  /** Opens the map of a ticket above, or the Project's, on the ticket the path goes on to. */
   onOpen: (at: string | null, from: string) => void;
 }
 
-/** Where the open map stands in the Project, the way back up, and how far the work on it is. */
 export function MapPath({ graph, at, notice, onOpen }: MapPathProps) {
   const path = pathTo(graph, at);
   const here = path.at(-1);
@@ -67,7 +63,6 @@ function Step({ name, onOpen }: { name: string; onOpen: () => void }) {
   );
 }
 
-/** What the ticket's card says of it, as the card itself is one map up. */
 function Standing({ graph, issue }: { graph: Graph; issue: Issue }) {
   const inside = insideOf(graph).get(issue.id);
   const state = inside?.state ?? issue.state;

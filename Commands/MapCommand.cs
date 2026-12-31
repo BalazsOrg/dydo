@@ -41,7 +41,6 @@ public static class MapCommand
         command.Options.Add(noBrowserOption);
         command.SetAction((parseResult, ct) => RunAsync(
             Environment.GetEnvironmentVariable("LINEAR_API_KEY"),
-            // Test seam: the full-stack e2e points dydo map at a fake Linear.
             Environment.GetEnvironmentVariable("DYDO_LINEAR_ENDPOINT"),
             parseResult.GetValue(noBrowserOption) ? null : url => BrowserLauncher.Open(url, Process.Start),
             ct));

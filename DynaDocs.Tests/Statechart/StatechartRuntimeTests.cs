@@ -5,11 +5,6 @@ using DynaDocs.Services.Statechart;
 using DynaDocs.Tests.EndToEnd;
 using static StatechartRows;
 
-/// <summary>
-/// The runtime name dydo looks its locked components up by, through the built CLI in a
-/// <see cref="StatechartSandbox"/>. <c>DOTNET_RUNTIME_ID</c> makes the .NET host report the name another
-/// build of .NET would, so one machine shows them all.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class StatechartRuntimeTests : IDisposable
 {
@@ -58,7 +53,6 @@ public sealed class StatechartRuntimeTests : IDisposable
         Assert.Empty(SavedRequests(_sandbox));
     }
 
-    // No musl host runs this suite, so the libc's answer is given: a distribution name alone is no evidence of glibc.
     [Theory]
     [InlineData("chimera-x64")]
     [InlineData("postmarketos.25.12-arm64")]

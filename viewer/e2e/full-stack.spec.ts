@@ -10,7 +10,6 @@ import { issue } from './fake-linear/workspace';
 import { node } from './serveFixtures';
 import type { Graph } from '../src/api/types';
 
-// The real `dydo map` binary, published by `dotnet publish DynaDocs.csproj -r <rid> -o artifacts/map-e2e`.
 const VIEWER = fileURLToPath(new URL('..', import.meta.url));
 const BINARY = resolve(VIEWER, process.env['DYDO_E2E_BIN'] ?? '../artifacts/map-e2e/dydo');
 const API_KEY = 'lin_api_fake';
@@ -21,7 +20,6 @@ function startMap(env: Record<string, string>): ChildProcessWithoutNullStreams {
   return spawn(BINARY, ['map', '--no-browser'], { env: { ...inherited, ...env } });
 }
 
-/** The URL `dydo map` prints once it serves; a map that exits first fails with its stderr. */
 function servingUrl(map: ChildProcessWithoutNullStreams): Promise<string> {
   return new Promise((resolveUrl, reject) => {
     let stdout = '';

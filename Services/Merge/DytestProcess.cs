@@ -5,18 +5,12 @@ using System.Diagnostics;
 using System.Text;
 using DynaDocs.Utils;
 
-/// <summary>
-/// Runs the installed <c>dytest</c>, never one the checkout holds, without a shell and without an inherited
-/// <c>GIT_*</c> variable that could point it at another repository.
-/// </summary>
 internal static class DytestProcess
 {
-    // The query took under 10 seconds on dydo itself; it builds nothing and runs no test.
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(10);
 
     private static readonly UTF8Encoding Utf8 = new(false);
 
-    /// <returns>The answer, or null when no <c>dytest</c> is on PATH.</returns>
     public static DytestReply? Run(string directory, IReadOnlyList<string> arguments) => Run(directory, arguments, Limit);
 
     internal static DytestReply? Run(string directory, IReadOnlyList<string> arguments, TimeSpan limit)
@@ -41,7 +35,6 @@ internal static class DytestProcess
             process.StandardInput.Close();
             var error = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEndAsync();
-            // The pipes too: a child that outlives dytest can hold them open.
             if (Task.WhenAll(output, error, process.WaitForExitAsync()).Wait(limit))
                 return new DytestReply(process.ExitCode, output.Result, error.Result.Trim());
             Stop(process);
@@ -62,7 +55,6 @@ internal static class DytestProcess
         }
         catch (InvalidOperationException)
         {
-            // It ended by itself; only its pipes were held.
         }
     }
 }

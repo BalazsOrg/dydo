@@ -4,11 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
 
-/// <summary>
-/// The built dydo on a real .NET 10 without the certificate fix, in a private .NET folder that holds no other runtime: it
-/// starts, its guard answers as on the current one, and nothing in it reaches a network (DYD-4953). SDK 10.0.303, which CI
-/// uses, brings such a runtime.
-/// </summary>
 [Collection("EndToEnd")]
 public sealed class OldRuntimeProcessTests : IDisposable
 {
@@ -74,7 +69,6 @@ public sealed class OldRuntimeProcessTests : IDisposable
     {
         var init = _project.Run("", "init", "none");
         Assert.True(init.ExitCode == 0, init.Stdout + init.Stderr);
-        // The first call of the day also validates the project.
         _project.Run(payload, arguments);
 
         var current = _project.Run(payload, arguments);
@@ -121,7 +115,6 @@ public sealed class OldRuntimeProcessTests : IDisposable
     public void NoDoorOfTheGateOpens()
     {
         UseOldRuntime();
-        // dydo ships with startup hooks off; this copy of its settings differs in that alone.
         var settings = JsonNode.Parse(File.ReadAllText(Path.ChangeExtension(_fixture.DllPath, ".runtimeconfig.json")))!;
         settings["runtimeOptions"]!["configProperties"]!["System.StartupHookProvider.IsSupported"] = true;
         var copy = Path.Combine(_project.Folder, "dydo.runtimeconfig.json");

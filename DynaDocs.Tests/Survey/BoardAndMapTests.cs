@@ -2,7 +2,6 @@ namespace DynaDocs.Tests.Survey;
 
 using DynaDocs.Tests.Map;
 
-/// <summary><c>dydo survey board</c> and <c>dydo map</c> over one Project, side by side.</summary>
 public sealed class BoardAndMapTests : IDisposable
 {
     private const string PassInCode =

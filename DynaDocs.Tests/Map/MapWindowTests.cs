@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Map;
 using System.Net;
 using System.Text.Json;
 
-/// <summary>
-/// Which tickets <c>dydo map</c> shows: a Project's open ones, those closed in the last three days, and every closed
-/// ticket above one of them. Linear does the filtering (dydo 4.0.0 S19, S21; DR 070 §12; DYD-3248).
-/// </summary>
 public sealed class MapWindowTests : IDisposable
 {
     private readonly LinearCase _case = LinearCase.Start();
@@ -66,7 +62,6 @@ public sealed class MapWindowTests : IDisposable
     [Trait("Job", "contract: DYD-3248 Balázs 19 December (every closed ticket above a shown one stays, at any depth and however old; nothing else under them does)")]
     public async Task ClosedTicketsAboveAShownOne_Stay_HoweverOldAndDeep()
     {
-        // DYD-1 is open under a chain of nine long closed tickets, DYD-2 to DYD-10, each with a closed child of its own.
         _board.Add(1);
         for (var n = 2; n <= 10; n++)
             _board.Add(n, "completed").Closed(n, hours: 1000).Under(n, n - 1).Add(n + 20, "completed").Closed(n + 20, hours: 1000).Under(n, n + 20);
@@ -84,8 +79,6 @@ public sealed class MapWindowTests : IDisposable
     [Trait("Job", "contract: DYD-5204, point 5 (how much inside a ticket is closed: every closed ticket the map leaves out counts, at any depth, at the nearest one above it that is shown)")]
     public async Task ClosedTicketsTheMapLeavesOut_AreCounted_WhereTheySit()
     {
-        // Under DYD-1: DYD-2 closed long ago with DYD-3 and DYD-4 in it, and DYD-5 closed just now with DYD-6 in it. DYD-7 is
-        // in another Project, DYD-8 archived, and DYD-9 under no ticket.
         _board.Add(1);
         foreach (var (parent, number) in new[] { (1, 2), (2, 3), (3, 4), (5, 6), (1, 7), (1, 8) })
             _board.Add(number, number == 3 ? "canceled" : "completed", project: number == 7 ? LinearJson.InOther : LinearJson.InMap, archived: number == 8)
@@ -97,7 +90,6 @@ public sealed class MapWindowTests : IDisposable
 
         Assert.Equal(["DYD-1: 3", "DYD-5: 1"],
             graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {issue.GetProperty("closedInside")}").Order());
-        // What a ticket holds is no blocker to name on it: only DYD-9 is, and on DYD-5 its sister's DYD-4.
         Assert.Equal(["DYD-1: DYD-9", "DYD-5: DYD-4"],
             graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {Blockers(issue)}").Order());
     }
@@ -131,7 +123,6 @@ public sealed class MapWindowTests : IDisposable
         Assert.Equal(["DYD-1", "DYD-2", "DYD-5"], Keys(graph));
         Assert.Equal(["DYD-6"], Keys(graph, "external"));
         Assert.Equal(["id-2>id-1", "id-5>id-2", "id-6>id-1"], Links(graph));
-        // DYD-5204, point 7: a closed blocker the map leaves out is still named on what it blocked.
         Assert.Equal(["DYD-1: DYD-3 DYD-7", "DYD-2: ", "DYD-5: DYD-3"],
             graph.GetProperty("issues").EnumerateArray().Select(issue => $"{issue.GetProperty("identifier")}: {Blockers(issue)}").Order());
     }

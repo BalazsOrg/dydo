@@ -5,10 +5,6 @@ using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// How <c>dydo merge</c> reads the Review ticket from Linear (4.0.0 spec R17): whatever it cannot read whole refuses, in a
-/// dry run and a real one, and nothing is written.
-/// </summary>
 [Collection("Integration")]
 public sealed class ReviewTicketReadTests : ReviewTicketCase
 {

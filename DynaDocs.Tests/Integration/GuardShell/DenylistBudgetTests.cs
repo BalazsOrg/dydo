@@ -1,9 +1,5 @@
 namespace DynaDocs.Tests.Integration.GuardShell;
 
-/// <summary>
-/// DYD-610's traps: each run below made a backtracking dangerous rule quadratic, so long literal data
-/// failed closed as too complex, and a rule that stopped early could miss a danger after the run.
-/// </summary>
 [Collection("Integration")]
 public sealed class DenylistBudgetTests : DangerousCaseBase
 {
@@ -11,8 +7,6 @@ public sealed class DenylistBudgetTests : DangerousCaseBase
 
     private static string Repeat(string unit, int count) => string.Concat(Enumerable.Repeat(unit, count));
 
-    // A run of { ! or \ cost every command-shaped rule; a repeated command word cost a rule that
-    // scans the rest of the command after the word.
     public static TheoryData<string> LongLiteralData() =>
     [
         .. new (string Unit, int Count)[]
@@ -33,7 +27,6 @@ public sealed class DenylistBudgetTests : DangerousCaseBase
         await AssertAllowed("Bash", command);
     }
 
-    // After the run each rule still reads to the end and refuses what it refuses on its own.
     public static TheoryData<string> DangerAfterALongRun() =>
     [
         .. new[]

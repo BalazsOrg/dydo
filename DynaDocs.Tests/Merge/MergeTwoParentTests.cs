@@ -7,13 +7,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// The merge where GitHub would fast-forward, the pin an ancestor of the SHA
-/// (dydo/reference/dydo-commands-delivery.md, "Then it merges"; DR 061 §3 and the POST-window
-/// Consequence): <c>dydo merge</c> writes a two-parent commit, the SHA's tree on parents the pin and
-/// the SHA, and moves the base atomically only if it is still at the pin: GraphQL <c>updateRefs</c>
-/// with <c>beforeOid</c> the pin, without force. <see cref="TargetBranch"/> keeps the ref as GitHub does.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeTwoParentTests : IDisposable
 {
@@ -49,7 +42,6 @@ public sealed class MergeTwoParentTests : IDisposable
             (update["name"]!.GetValue<string>(), update["beforeOid"]!.GetValue<string>(), update["afterOid"]!.GetValue<string>(), update["force"]!.GetValue<bool>()));
     }
 
-    // DYD-523 review round 1: an unforced fast-forward would still have taken a tip moved into the SHA's history.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a base that moved meanwhile, even into the SHA's history, fails the move and is refused, nothing merged"), Trap("a base that moved into the history of the merge was moved on unseen")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a base that moved meanwhile, even into the SHA's history, fails the move and is refused, nothing merged); trap: DYD-523 r1")]
@@ -94,7 +86,6 @@ public sealed class MergeTwoParentTests : IDisposable
     public void AFailedMoveFromAnUnmovedBase_IsAToolError(int status, string json, string message)
     {
         var target = _s.FastForwardEligible();
-        // gh exits 1 on every one of these, a whole 200 with errors included.
         _s.GitHub.On("POST", "graphql", Gh(status, json, exit: 1, error: "gh: said elsewhere", graphQl: true));
 
         var (exit, stdout, stderr) = _s.Merge();
@@ -106,7 +97,6 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Equal(Tip, target.Tip);
     }
 
-    // GitHub may have moved the ref before the answer was lost, whether the read after it lags or fails.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a move whose answer was lost was reported as refused, or not at all")]
     [Trait("Job", "trap: DYD-3856 1 (a move whose answer was lost was reported as refused, or not at all)")]
@@ -133,7 +123,6 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Empty(stdout);
     }
 
-    // GitHub did move the ref; only its answer and what could be read after it were lost.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a merge that landed was reported as nothing merged, because its answer was lost and the branch could not be found after it")]
     [Trait("Job", "trap: DYD-4802 (a merge that landed was reported as nothing merged, because its answer was lost and the branch could not be found after it)")]
@@ -164,7 +153,6 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.DoesNotContain("nothing merged", stderr);
     }
 
-    // What GitHub refused stays refused, with its reason, whatever the read after it gives.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a move GitHub refused was said to have perhaps landed, because the read after it failed")]
     [Trait("Job", "trap: DYD-4803 (a move GitHub refused was said to have perhaps landed, because the read after it failed)")]
@@ -181,7 +169,6 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Equal((exit, said), (actual, Lines(stderr).Single()));
     }
 
-    // DYD-535 was found on this path: GitHub had not yet marked the PR merged after the hand-built merge moved the ref.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("after the hand-built merge, PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no"), Trap("a hand-built merge GitHub had not marked yet was reported as not merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (after the hand-built merge, PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no); trap: DYD-535")]
@@ -205,7 +192,6 @@ public sealed class MergeTwoParentTests : IDisposable
             _s.GitHub.Writes.Select(write => $"{write.Method} {(write.Path == Commits ? "git/commits" : write.Path)}"));
     }
 
-    // The re-read finds the ref on the merge commit: the move landed, though its answer was lost.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a merge that succeeded exits 0, read from the ref when the move's answer was lost")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a merge that succeeded exits 0, read from the ref when the move's answer was lost)")]
@@ -221,7 +207,6 @@ public sealed class MergeTwoParentTests : IDisposable
         Assert.Equal([Receipt], Lines(stdout));
     }
 
-    // Another merge landed on top before the re-read: the ref holds the merge commit without being at it.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a move whose answer was lost is read as landed when the ref holds it under a later merge, never as nothing merged)")]

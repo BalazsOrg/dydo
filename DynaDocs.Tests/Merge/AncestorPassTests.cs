@@ -4,11 +4,6 @@ using DynaDocs.Commands;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// A PASS on an ancestor of the head (4.0.0 spec R24, DR 065 §17), on real commits: it stands when every later commit is
-/// a clean sync, a two-parent merge holding git's automatic tree whose second parent is already in the target.
-/// Anything else after the reviewed commit needs a fresh Review.
-/// </summary>
 [Collection("Integration")]
 public sealed class AncestorPassTests : IDisposable
 {
@@ -30,7 +25,6 @@ public sealed class AncestorPassTests : IDisposable
         _m.MergeInto("ticket", Target, hand);
     }
 
-    /// <summary>Refused with this reason, or null when the refusal and the PASS it found are all there is to say.</summary>
     private void AssertRefused(string? why)
     {
         var dry = _m.Merge(dryRun: true);

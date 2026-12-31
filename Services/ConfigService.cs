@@ -89,11 +89,6 @@ public class ConfigService : IConfigService
         }
     }
 
-    /// <summary>
-    /// The nearest dydo.json, or null when there is none. A dydo.json that exists but cannot be
-    /// read or parsed throws: callers such as the guard would otherwise run on defaults, the
-    /// default root's off-limits file among them.
-    /// </summary>
     public DydoConfig? LoadConfig(string? startPath = null) => Load(startPath, validateTesting: false);
 
     /// <summary><see cref="LoadConfig"/>, and the testing section validated as well.</summary>
@@ -105,12 +100,6 @@ public class ConfigService : IConfigService
         return configPath == null ? null : ReadFile(configPath, validateTesting);
     }
 
-    /// <summary>
-    /// The dydo.json at <paramref name="path"/> as a config, by <see cref="Parse"/>. Bytes its
-    /// encoding cannot hold throw, where a lenient read would decode them to other characters,
-    /// and so does a root that runs through a file, which every lookup under it would take for
-    /// a missing folder.
-    /// </summary>
     internal static DydoConfig ReadFile(string path, bool validateTesting = false)
     {
         var config = Parse(Decode(File.ReadAllBytes(path)), validateTesting);
@@ -120,8 +109,6 @@ public class ConfigService : IConfigService
         return config;
     }
 
-    // JSON is UTF-8; a byte-order mark may name UTF-16 or UTF-32 instead. The mark is read here
-    // rather than by a reader, which would swap in its own lenient decoder on finding one.
     internal static string Decode(byte[] bytes)
     {
         (Encoding encoding, int mark) = bytes switch
@@ -143,10 +130,6 @@ public class ConfigService : IConfigService
         }
     }
 
-    /// <summary>
-    /// dydo.json's text as a config. Text that does not parse, a member of the wrong type, or an
-    /// explicit null where the model has a value throws <see cref="InvalidDataException"/>.
-    /// </summary>
     internal static DydoConfig Parse(string json, bool validateTesting = false)
     {
         try
@@ -158,7 +141,6 @@ public class ConfigService : IConfigService
             }
             var config = JsonSerializer.Deserialize(json, DydoConfigJsonContext.Default.DydoConfig)
                 ?? throw new InvalidDataException("dydo.json could not be deserialized.");
-            // Nullable annotations bind members, not list entries.
             if (config.Nudges.Contains(null!) || config.ScanExclude.Contains(null!))
                 throw new InvalidDataException("dydo.json has a null entry in nudges or scanExclude.");
             if (!CanNameAFolder(config.Structure.Root))
@@ -172,12 +154,6 @@ public class ConfigService : IConfigService
         }
     }
 
-    // A root that cannot name a folder names one that never exists, so its off-limits file would
-    // read as missing. Judged on the text, not by a lookup: a lookup stops at the first missing
-    // folder and never reaches a bad part after it. 255 is the name limit of ext4, APFS and NTFS
-    // (bytes on the first two, UTF-16 units on NTFS). A drive ("C:", "C:\") or device ("\\?\")
-    // prefix is not a name and is skipped; a UNC server and share, plain or extended
-    // ("\\?\UNC\"), are names and are judged. An empty root has no parts and is valid.
     private static bool CanNameAFolder(string root)
     {
         if (root.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
@@ -187,7 +163,6 @@ public class ConfigService : IConfigService
             && (OperatingSystem.IsWindows() ? part.Length : Encoding.UTF8.GetByteCount(part)) <= 255);
     }
 
-    // The root with any prefix that is not a name taken off.
     private static string NamedParts(string root)
     {
         const string extendedUnc = @"\\?\UNC\";
@@ -198,19 +173,12 @@ public class ConfigService : IConfigService
         return unc ? root : root[prefix.Length..];
     }
 
-    /// <summary>
-    /// Save configuration to dydo.json as an edit of the existing text: only members the config
-    /// changed are rewritten, and nothing is written when none did. The bytes go to a flushed
-    /// sibling that is then renamed over the target, so a failure at any step leaves the original
-    /// file untouched.
-    /// </summary>
     public void SaveConfig(DydoConfig config, string path)
         => SaveConfig(config, path, ConfigSaveOperations.Default);
 
     // QUIRK(.NET): File.Move is an atomic rename only within one file system.
     internal static string TemporarySiblingPath(string target) => $"{target}.{Guid.NewGuid():N}.tmp";
 
-    // CreateNew refuses an existing name, so a colliding sibling is never opened or overwritten.
     internal static FileStream CreateNewSibling(string path) =>
         new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
@@ -223,8 +191,6 @@ public class ConfigService : IConfigService
         var bytes = JsonText.Encode(original, json);
         var temporaryPath = operations.ChooseTemporaryPath(path);
         FileStream? stream = null;
-        // Only a sibling this invocation created is ours to delete: a collision owns nothing,
-        // and a successful rename has already consumed it.
         var ownsTemporary = false;
         try
         {
@@ -253,8 +219,6 @@ public class ConfigService : IConfigService
         }
     }
 
-    // dydo.json is the user's file: only what changed between the model of the original and the
-    // config being saved touches it, so unknown keys and members the model would default stay out.
     private static JsonNode Patch(string? original, DydoConfig config)
     {
         var updated = JsonSerializer.SerializeToNode(config, DydoConfigJsonContext.Default.DydoConfig)!;

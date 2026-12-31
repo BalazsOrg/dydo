@@ -6,11 +6,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// gh prints GitHub's status line before it reads the body, so a connection that drops in between leaves a 200 with half an
-/// answer. What was cut off may be the one thing that forbids the merge, so half an answer is none (DYD-4791). Each answer
-/// here is gh's output as <see cref="GhApi"/> reads it.
-/// </summary>
 [Collection("Integration")]
 public sealed class CutOffAnswerTests : IDisposable
 {
@@ -85,7 +80,6 @@ public sealed class CutOffAnswerTests : IDisposable
         AssertStopsBeforeTheWrite(CouldNotRead, reason);
     }
 
-    // GitHub counts the rows of all pages on each page.
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a list that GitHub says is longer counted as all there is")]
     [Trait("Job", "trap: DYD-4800 (a list that GitHub says is longer counted as all there is)")]
@@ -104,7 +98,6 @@ public sealed class CutOffAnswerTests : IDisposable
         Assert.Equal(0, _s.Merge().Exit);
     }
 
-    // The answer is whole, but the one field that decides is not there, or says what nobody knows.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a pull request, a rule or a comparison that lacked its deciding field was read as one that forbids nothing")]
     [Trait("Job", "trap: DYD-4801 (a pull request, a rule or a comparison that lacked its deciding field was read as one that forbids nothing)")]
@@ -159,7 +152,6 @@ public sealed class CutOffAnswerTests : IDisposable
         Assert.Equal(exit == 0 ? 1 : 0, _s.GitHub.Writes.Count());
     }
 
-    // These reads, all of them before the write, are cut off one at a time; the line names why.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("every read the merge relies on has to be whole before anything is written")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (every read the merge relies on has to be whole before anything is written)")]
@@ -229,7 +221,6 @@ public sealed class CutOffAnswerTests : IDisposable
         AssertStopsBeforeTheWrite("error: could not compare 0123456789ab with 111111111111: ", "GitHub's answer names no status");
     }
 
-    // gh exits 1 on the second of these, though GitHub's answer is whole.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a whole answer counts, an empty list and a plan without rulesets included")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (a whole answer counts, an empty list and a plan without rulesets included)")]

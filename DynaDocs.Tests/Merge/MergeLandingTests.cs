@@ -7,12 +7,6 @@ using Dytest.TestTags;
 using static FakeGitHub;
 using static MergeScenario;
 
-/// <summary>
-/// The merge itself on GitHub's <c>POST /merges</c> path, where the pin is not an ancestor of the SHA
-/// (dydo/reference/dydo-commands-delivery.md, "Then it merges", the output and the exit codes;
-/// DR 061 §3 and Consequences): it names the validated base and the SHA, re-reads the ref just before,
-/// checks the first parent after, and prints the captain's merge receipt.
-/// </summary>
 [Collection("Integration")]
 public sealed class MergeLandingTests : IDisposable
 {
@@ -51,7 +45,6 @@ public sealed class MergeLandingTests : IDisposable
             + $"Reviewed-Candidate: {Sha}\nTarget-Tip: {Tip}\nReview: DYD-9 {FakeReviews.CommentUrl}", message);
     }
 
-    // Two builds can share a version: the installed 3.6.0 and a later build of the branch both said "dydo 3.6.0".
     [Fact]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("the Dydo-Merge trailer names the build that ran: version, the assembly's own id and its source commit")]
     [Trait("Job", "contract: DYD-903 (the Dydo-Merge trailer names the build that ran: version, the assembly's own id and its source commit)")]
@@ -124,7 +117,6 @@ public sealed class MergeLandingTests : IDisposable
         Assert.Equal([$"error: GitHub refused the merge of PR #7: {message} (HTTP {status})"], Lines(stderr));
     }
 
-    // GitHub may have merged before the answer was lost.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("a merge whose answer was lost was reported as refused by GitHub")]
     [Trait("Job", "trap: DYD-3856 1 (a merge whose answer was lost was reported as refused by GitHub)")]
@@ -211,7 +203,6 @@ public sealed class MergeLandingTests : IDisposable
         Assert.Empty(stdout);
     }
 
-    // GitHub marks a PR merged asynchronously (DYD-535): after a successful write the receipt never says no.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no"), Trap("a merge GitHub had not marked yet was reported as not merged")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge (PR marked merged: yes, pending after about four seconds of rereads, or unverified; never no); trap: DYD-535")]
@@ -232,7 +223,6 @@ public sealed class MergeLandingTests : IDisposable
         AssertLandedOnce();
     }
 
-    /// <summary>What GitHub answers when the PR is read again after the merge, by the row's name for it.</summary>
     internal static void ArrangeRereads(MergeScenario scenario, string rereads)
     {
         var open = Reply(200, scenario.PullJson);
@@ -253,10 +243,6 @@ public sealed class MergeLandingTests : IDisposable
         }
     }
 
-    /// <summary>
-    /// The pauses before each reread: <paramref name="pauses"/> real ones, and rereads that ran out took
-    /// about four seconds in all (delivery: "rereads a few times over about four seconds").
-    /// </summary>
     internal static void AssertRereads(IReadOnlyList<TimeSpan> waits, int pauses, string marked)
     {
         Assert.Equal(pauses, waits.Count);

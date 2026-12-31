@@ -3,10 +3,6 @@ namespace DynaDocs.Tests.Merge;
 using DynaDocs.Services;
 using DynaDocs.Services.Merge;
 
-/// <summary>
-/// The commit graph of <see cref="MergeScenario"/>'s fake SHAs, where the head combines cleanly with the target
-/// and the PR carries no merge. Cases about the graph itself use real commits (<see cref="RealMerge"/>).
-/// </summary>
 internal sealed class FakeCommits : ICommitGraph
 {
     public void Require(params string[] commits)

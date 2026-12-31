@@ -4,11 +4,6 @@ using DynaDocs.Services.Merge;
 using Dytest.TestTags;
 using static MergeScenario;
 
-/// <summary>
-/// A FAIL is read coarsely, so that none is overlooked (DYD-3840, DYD-4673): a line that opens with the word, behind any markup,
-/// refuses every commit it names, on the Review ticket and in the PR's review section, and so does a whole Review comment whose
-/// first line holds the word (DYD-4687). A PASS for the same commit stands beside it in every case.
-/// </summary>
 [Collection("Integration")]
 public sealed class RejectionTests : ReviewTicketCase
 {
@@ -53,7 +48,6 @@ public sealed class RejectionTests : ReviewTicketCase
         AssertRefused($"the review section also holds a FAIL for {Commit}");
     }
 
-    // The openings of the FAILs on DYD-4644, DYD-4543 and DYD-4510, and last those on DYD-3729, DYD-2260, DYD-3068 and DYD-1782.
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Contract("a Review comment whose first line holds the word FAIL rejects every commit it names outside its PASS lines"), Trap("the FAILs reviewers write as a heading over the candidate were not seen")]
     [Trait("Job", "contract: dydo-commands-delivery dydo merge The Review ticket (a Review comment whose first line holds the word FAIL rejects every commit it names outside its PASS lines); trap: DYD-3840, DYD-4673, DYD-4687")]
@@ -90,8 +84,6 @@ public sealed class RejectionTests : ReviewTicketCase
         Assert.StartsWith("refused: Review DYD-9 also holds a FAIL for abcdef012345", stderr, StringComparison.Ordinal);
     }
 
-    // A PR's section tells of earlier rounds in lines that open with other words. On the Review a mention in the first line refuses:
-    // the way out is a fresh Review (the captain's ruling on DYD-4687).
     [Theory]
     [Feature("dydo.merge"), IntegrationTest(typeof(PullRequestMerge)), Trap("text that mentions a FAIL would refuse the commit that answers it, in the PR or below a Review comment's first line")]
     [Trait("Job", "trap: DYD-3840, DYD-4687 (text that mentions a FAIL would refuse the commit that answers it, in the PR or below a Review comment's first line)")]

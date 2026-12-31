@@ -41,8 +41,6 @@ internal sealed partial class SafeDeleteService
         SafeDeleteFiles.RestoreRoot(path, manifest);
     }
 
-    // The copied index's stage and resolve-undo listings must equal the manifest's, whose every
-    // object Import and CheckDependencies already proved present in the fresh proof object store.
     private static void CheckReconstruction(string path, SafeDeleteManifest manifest)
     {
         if (!SafeDeleteFiles.RootMatches(path, manifest) || !SafeDeleteFiles.Capture(path).SequenceEqual(manifest.Files) || SafeDeleteGit.Status(path) != manifest.Status
@@ -51,10 +49,6 @@ internal sealed partial class SafeDeleteService
             throw new InvalidDataException("Reconstructed file/index/status snapshot differs");
     }
 
-    /// <summary>
-    /// The shared settings that differ from the ones the worktree was archived with, or "" when none do. With
-    /// worktree configuration on, a restored worktree gets its own copies, so shared ones do not matter.
-    /// </summary>
     private static string ChangedSettings(string cwd, SafeDeleteManifest manifest, bool storedOnly)
     {
         if (manifest.Worktree == null || HasOwnConfig(cwd)) return "";

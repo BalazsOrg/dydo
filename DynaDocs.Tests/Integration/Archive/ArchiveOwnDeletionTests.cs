@@ -2,15 +2,6 @@ namespace DynaDocs.Tests.Integration.Archive;
 
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// The steps after the remote one (dydo/reference/dydo-commands-worktrees.md, dydo archive): "A
-/// recreated remote ref (even at the old OID), changed metadata or lookup failure stops the
-/// remaining deletions and retains the complete archive. The command never deletes that recreated
-/// ref." After its own leased deletion the run may accept GitHub's absence of the ref, and only
-/// that; an initially absent ref needs closed-world authority at every check, and its own listings
-/// must still prove no PR uses the name. A step is the worktree removal (a worktree target) or the
-/// local branch delete (a branch target).
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveOwnDeletionTests : LiveGitHubCaseBase
@@ -45,7 +36,6 @@ public sealed class ArchiveOwnDeletionTests : LiveGitHubCaseBase
                 case "the ref is recreated at its old commit": PushElsewhere(recreated = tip); break;
                 case "the ref is recreated at another commit": PushElsewhere(recreated = main); break;
                 case "GitHub still shows the deleted ref":
-                    // GitHub's API lags git: its listings still describe topic at its old commit.
                     foreach (var kind in new[] { "heads", "own" })
                         GitHub.AnswerAbsent(kind, "first", FakeGitHub.Listing(RepoId, Slug, "topic", tip, kind == "heads", Last([])));
                     break;
@@ -69,7 +59,6 @@ public sealed class ArchiveOwnDeletionTests : LiveGitHubCaseBase
 
         var result = await RunAsync(step, () =>
         {
-            // Another user pushes topic straight into the served repository, past the logged ssh.
             if (change == "the ref appears")
                 Git("push", "-q", Bare, "refs/heads/topic:refs/heads/topic");
             else

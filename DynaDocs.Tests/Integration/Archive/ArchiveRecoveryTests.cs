@@ -4,12 +4,6 @@ using System.Diagnostics;
 using System.Text.Json.Nodes;
 using DynaDocs.Services;
 
-/// <summary>
-/// The sources of unique work a worktree archive must hold beyond its branch (DYD-1029; dydo archive in
-/// dydo/reference/dydo-commands-worktrees.md: every reachable commit tip, the index, its unmerged stages
-/// and resolve-undo). Each row makes its versions reachable from one source only, proves the source
-/// repository has lost them after the archive and a garbage collection, and then restores them.
-/// </summary>
 [Collection("Integration")]
 [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
 public sealed class ArchiveRecoveryTests : ArchiveCaseBase
@@ -151,7 +145,6 @@ public sealed class ArchiveRecoveryTests : ArchiveCaseBase
 
     private bool HoldsObject(string oid) => GitRunner.Run(TestDir, "cat-file", "-e", oid).Ok;
 
-    // Blobs written to the object store and referenced by nothing yet, one per text.
     private string[] UniqueBlobs(string tree, params string[] texts) =>
         [.. texts.Select((text, i) =>
         {

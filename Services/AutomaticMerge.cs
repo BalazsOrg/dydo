@@ -1,28 +1,12 @@
 namespace DynaDocs.Services;
 
-/// <summary>
-/// git's automatic merge of two commits, <c>git merge-tree --write-tree</c>: the tree it gives, or that it
-/// conflicts. It runs in a scratch bare repository that borrows the real object store, without the
-/// repository's config or attributes or any inherited <c>GIT_*</c> variable, so no merge driver, builtin or
-/// configured, decides and no object is written into the repository.
-/// </summary>
-/// <param name="Tree">The merged tree; null when the merge conflicts or git failed.</param>
-/// <param name="Conflicts">The paths that conflict; empty when the merge is clean or git failed.</param>
-/// <param name="Error">Why git could not tell, such as a git without <c>merge-tree --write-tree</c>; null when it could.</param>
 internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Conflicts, string? Error)
 {
     private static readonly Dictionary<string, string> NoEnvironment = [];
 
-    /// <param name="first">The first parent, a full commit hash.</param>
-    /// <param name="second">The second parent, a full commit hash.</param>
-    /// <param name="mergeBase">Their merge base, for a repository whose history the scratch cannot walk; else git finds it.</param>
     public static AutomaticMerge Of(string repository, string first, string second, string? mergeBase = null) =>
         Read(InScratch(repository, git => git("", ["merge-tree", "--write-tree", "--no-messages", "--name-only", .. mergeBase == null ? Array.Empty<string>() : [$"--merge-base={mergeBase}"], first, second])));
 
-    /// <summary>
-    /// What a clean merge changes on <paramref name="first"/>, each path with git's status letter and a renamed file under both its
-    /// names, and the text of its file at <paramref name="path"/>, null when it holds none. Read here, since its objects go with the scratch.
-    /// </summary>
     public static (IReadOnlyList<(string Status, string Path)> Changes, string? File, string? Error) Contents(string repository, string first, string second, string path)
     {
         IReadOnlyList<(string, string)> changes = [];
@@ -47,10 +31,6 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         return last.Ok ? (changes, file, null) : ([], null, Why(last));
     }
 
-    /// <summary>
-    /// The tree each of <paramref name="on"/> would have after a <c>git revert</c> of <paramref name="commit"/>, whose
-    /// first parent is <paramref name="before"/>; null where that conflicts. Needs git 2.40.
-    /// </summary>
     public static (IReadOnlyList<string?> Trees, string? Error) Undone(string repository, string commit, string before, IReadOnlyList<string> on)
     {
         var merges = InScratch(repository, git => git(string.Concat(on.Select(one => $"{commit} -- {one} {before}\n")), ["merge-tree", "--stdin", "--no-messages", "--name-only"]));
@@ -58,7 +38,6 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         return trees.Count == on.Count ? (trees, null) : ([], Why(merges));
     }
 
-    // Each merge gives 1 and its tree when clean, or 0, a tree and the conflicting paths; an empty entry ends it.
     private static List<string?> TreesOf(string output)
     {
         var trees = new List<string?>();
@@ -75,11 +54,9 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
 
     private static string Why(GitResult merge) => string.IsNullOrEmpty(merge.Error) ? $"git exited {merge.ExitCode}" : merge.Error;
 
-    // Hands git in the scratch repository, called with its input and arguments, to ask; a failure around it reads as git's own.
     private static GitResult InScratch(string repository, Func<Func<string, string[], GitResult>, GitResult> ask)
     {
         var store = GitRunner.RunIsolated(repository, NoEnvironment, "rev-parse", "--path-format=absolute", "--git-path", "objects");
-        // The scratch repository can read the borrowed objects only in their own format, SHA-1 or SHA-256.
         var format = GitRunner.RunIsolated(repository, NoEnvironment, "rev-parse", "--show-object-format");
         if (new[] { store, format }.FirstOrDefault(result => !result.Ok) is { } failed)
             return failed;
@@ -99,7 +76,6 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
         }
     }
 
-    // The tree comes first; a conflicted merge, exit 1, names each conflicting path after it.
     private static AutomaticMerge Read(GitResult merge)
     {
         var lines = merge.Text.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -122,13 +98,11 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
             $"--object-format={objectFormat}", bare);
         if (!init.Ok)
             return init;
-        // One path per line; quoted, a path holding a quote, a backslash or a newline survives intact.
         File.WriteAllText(Path.Combine(bare, "objects", "info", "alternates"), CQuoted(store) + "\n");
         isolated["GIT_DIR"] = bare;
         return ask((input, arguments) => GitRunner.RunIsolatedWithInput(bare, isolated, input, arguments));
     }
 
-    /// <summary>The variables the scratch git runs with, on top of an environment stripped of every <c>GIT_*</c>.</summary>
     private static Dictionary<string, string> ScratchEnvironment(string scratch) => new()
     {
         ["GIT_CONFIG_NOSYSTEM"] = "1",
@@ -140,7 +114,6 @@ internal sealed record AutomaticMerge(string? Tree, IReadOnlyList<string> Confli
     internal static string CQuoted(string path) =>
         "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
 
-    // A scratch directory left behind holds only objects already read; it never changes the answer.
     private static void DeleteScratch(string scratch)
     {
         try

@@ -3,20 +3,11 @@ namespace DynaDocs.Tests.Integration.GuardRoutes;
 using System.Text.RegularExpressions;
 using DynaDocs.Commands;
 
-/// <summary>
-/// The worker lane (dydo/understand/guard-system-hook.md): a call carrying <c>agent_id</c> may run only
-/// the dydo commands on the allowed list (with <c>test</c>'s gate and dashboard verbs, DYD-3245, and
-/// <c>token-limit</c>, the size check pr-ready shares, DYD-342), every registered command sits on exactly one of the two
-/// lists, and the lane holds under every shell tool. DYD-1734's <c>GuardHookCallerTests</c> keeps
-/// <c>check</c>, <c>pr-ready</c>, <c>merge 42</c> and <c>--help</c> allowed, <c>init</c>, <c>index</c>
-/// and <c>guard</c> refused, and the every-token rows; these rows do not repeat them.
-/// </summary>
 [Collection("Integration")]
 public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
 {
     private const string Refusal = "BLOCKED: Sub-agents may run only these dydo commands:";
 
-    // The two lists, copied from the spec's text.
     private static readonly string[] SpecAllowed =
         ["check", "fix", "code-check", "gap-check", "test", "graph", "validate", "mode", "archive", "clean", "pr-ready", "token-limit", "merge", "survey", "statechart", "usage", "help", "version"];
 
@@ -24,8 +15,6 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
 
     private const string Merge =
         "merge 12 --match-head-commit 0123456789abcdef0123456789abcdef01234567 --match-base-commit fedcba9876543210fedcba9876543210fedcba98";
-
-    // ---- R41: who counts as a sub-agent ----
 
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md a call carrying agent_id is a sub-agent (Claude's Agent tool, Codex's spawn_agent); a T3 delegate_task child sends none and is read as top-level (DYD-1072)")]
@@ -47,8 +36,6 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
         Assert.Equal(decision, Decision(result));
         if (decision == "deny") Assert.StartsWith(Refusal, result.AssertPreToolUseDenied());
     }
-
-    // ---- R42, R43: the two lists, and the registry ----
 
     public static TheoryData<string> AllowedCommands => new()
     {
@@ -88,9 +75,6 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
         topLevel.AssertPreToolUseAllowed();
     }
 
-    // The registry test the spec promises: a new command fails here until it is put on one list.
-    // The lists are read from the refusal the guard prints, so a command on both, or on neither,
-    // fails too.
     [Fact]
     [Trait("Job", "contract: guard-system-hook.md every command the CLI registers sits on exactly one of the two lists; a registry test fails on a command on neither")]
     public async Task EveryRegisteredCommand_SitsOnExactlyOneList()
@@ -104,8 +88,6 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
         Assert.All(registered, name => Assert.True(allowed.Contains(name) ^ topOnly.Contains(name),
             $"dydo {name} is on {(allowed.Contains(name) ? "both lists" : "neither list")}"));
     }
-
-    // ---- R44: the 3.3.0 pattern and every shell tool ----
 
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md a command the 3.3.0 pattern does not match (dydo at the start or after ;, & or |) is allowed exactly as in 3.3.0")]
@@ -135,8 +117,6 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
         else result.AssertPreToolUseAllowed();
     }
 
-    // PowerShell joins a backtick-newline continuation and runs ./dydo.exe; the lane reads each as
-    // that shell does, and a merge behind a check still passes (DYD-424's PowerShell row).
     [Theory]
     [Trait("Job", "contract: guard-system-hook.md every dydo token is checked after line continuations are joined, in PowerShell too, so ./dydo.exe merge after a check passes")]
     [InlineData("dydo `\ninit claude", "deny")]
@@ -150,8 +130,6 @@ public sealed class GuardRoutesWorkerLaneTests : GuardRoutesL6CaseBase
         Assert.Equal(decision, Decision(await Shell("claude-powershell", command, SubAgent)));
     }
 
-    // "BLOCKED: Sub-agents may run only these dydo commands: a, b (plus -h/--help/--version)." and
-    // "  These belong to the top-level session that spawned you: c, d."
     private static (string[] Allowed, string[] TopLevel) ListsIn(string reason)
     {
         var allowed = Regex.Match(reason, @"only these dydo commands: (?<list>[^(]+) \(plus");
