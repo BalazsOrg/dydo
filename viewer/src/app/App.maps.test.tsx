@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { blocks, makeGraph, makeIssue } from '../graph/testIssues';
+import { blocks, makeGraph, makeIssue, related } from '../graph/testIssues';
 import { card, json, mapShown, open, restoreAppApi, served, stubAppApi } from './appTestKit';
 
 vi.mock('@xyflow/react', async (original) => (await import('./recordingFlow')).recordingReactFlow(original));
@@ -62,6 +62,25 @@ describe('App maps inside maps (DYD-5204, point 3)', () => {
     open('?team=team-1&project=project-1&focus=E');
     await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
     expect(window.location.search).toBe('?team=team-1&project=project-1&focus=E');
+  });
+
+  it('trap: DYD-5609, a shared link hid the selected card | restores a projectless ticket shown only by Show related', async () => {
+    served.graph = () => json(makeGraph([makeIssue('X')], [related('E', 'X')], [makeIssue('E', { project: null })]));
+    const { unmount } = open('?team=team-1&project=project-1');
+    await mapShown();
+    expect(card('T-E')).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show related' }));
+    await waitFor(() => expect(card('T-E')).not.toBeNull());
+    fireEvent.click(card('T-E')!);
+    await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
+    const shared = window.location.search;
+    unmount();
+
+    open(shared);
+    await mapShown();
+    await waitFor(() => expect(card('T-E')?.className).toContain('selected'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show related' }));
+    await waitFor(() => expect(card('T-E')).toBeNull());
   });
 
   it('goes to an outside ticket where its card stands in the Project', async () => {
