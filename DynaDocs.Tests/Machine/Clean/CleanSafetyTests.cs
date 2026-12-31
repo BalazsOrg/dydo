@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine.Clean;
 
 using DynaDocs.Commands;
 using DynaDocs.Services;
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
@@ -175,6 +176,35 @@ public sealed class CleanSafetyTests : IDisposable
         Assert.Equal(before, Work(tree));
         Assert.Empty(_case.ArchiveEntries());
         Assert.Equal("", Git(_case.Main, "for-each-ref", "refs/dydo-archive").Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A configured filter let restore overwrite a tracked path another writer had just created")]
+    [Trait("Job", "trap: DYD-4889 restore mistook a checkout collision for a failed filter and forced the checkout")]
+    public void AConfiguredFilter_DoesNotLetRestoreOverwriteANewFile(bool laterFilterFails)
+    {
+        var tree = _case.AddWorktree("feature");
+        if (laterFilterFails)
+        {
+            Write(tree, ".gitattributes", "z.txt filter=locked\n");
+            CommitFile(tree, "z.txt", "filtered\n");
+        }
+        Git(_case.Main, "config", "filter.locked.smudge", "false");
+        Git(_case.Main, "config", "filter.locked.required", "true");
+        Git(_case.Main, "config", "filter.locked.clean", "cat");
+        Write(tree, "readme.md", "staged\n");
+        Git(tree, "add", "readme.md");
+        Write(tree, "readme.md", "working\n");
+        Assert.Equal(0, _case.Clean(tree).Code);
+        var id = Path.GetFileName(Assert.Single(_case.ArchiveEntries()));
+
+        var (code, output) = _case.RunAt("before-reconstruct", ["restore", id], () => Write(tree, "readme.md", "someone else's work\n"));
+
+        Assert.True(code == 2, output);
+        Assert.Contains("readme.md", output);
+        Assert.Equal("someone else's work\n", File.ReadAllText(Path.Combine(tree, "readme.md")));
     }
 
     [Fact]
