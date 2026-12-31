@@ -27,6 +27,9 @@ on it.
 
 ## Upgrade steps
 
+Before edits, record `git status --short -uall`. If there's unrelated work, leave the files and
+index untouched and start in a fresh worktree at the intended base, even on a retry.
+
 1. **Install the new dydo.** Until you have it, don't run `dydo clean`: it can lose commits, as the end of
    this step explains.
    - Before updating, switch scripts and CI jobs that install dydo from npm (last version 3.5.1)
