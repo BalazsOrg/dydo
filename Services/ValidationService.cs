@@ -3,7 +3,7 @@ namespace DynaDocs.Services;
 using System.Text.RegularExpressions;
 using DynaDocs.Models;
 
-public class ValidationService : IValidationService
+public class ValidationService(bool checkIgnoredHooks = false) : IValidationService
 {
     public List<ValidationIssue> ValidateSystem(string basePath)
     {
@@ -13,8 +13,30 @@ public class ValidationService : IValidationService
         if (config != null && config.Integrations.GetValueOrDefault("claude") &&
             ClaudeGuardWiring.Check(basePath) is { } unguarded)
             issues.Add(unguarded);
+        if (checkIgnoredHooks && config != null)
+            issues.AddRange(IgnoredHooks(basePath, config.Integrations.Where(pair => pair.Value).Select(pair => pair.Key)));
 
         return issues;
+    }
+
+    internal static IEnumerable<ValidationIssue> IgnoredHooks(string projectRoot, IEnumerable<string> integrations)
+    {
+        foreach (var host in integrations)
+        {
+            var file = host switch
+            {
+                "claude" => ".claude/settings.json",
+                "codex" => ".codex/hooks.json",
+                _ => null
+            };
+            if (file != null && GitRunner.Run(projectRoot, "check-ignore", "--quiet", "--", file).Ok)
+                yield return new ValidationIssue
+                {
+                    Severity = "warning",
+                    File = file,
+                    Message = "Git ignores this file. New clones will lack the hook. Review and commit the file to share it."
+                };
+        }
     }
 
     private static DydoConfig? ValidateDydoJson(string basePath, List<ValidationIssue> issues)

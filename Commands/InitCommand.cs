@@ -92,7 +92,8 @@ public static partial class InitCommand
     private static void ScaffoldProject(DydoConfig config,
         string projectRoot, string[] integrations)
     {
-        WriteEntryPoint(projectRoot);
+        if (!WriteEntryPoint(projectRoot))
+            ConsoleOutput.WriteWarning("  ! Kept your existing AGENTS.md. If it has no link to the docs, add [dydo/index.md](dydo/index.md).");
         if (integrations.Contains("claude"))
             ReconcileClaudeEntryFiles(projectRoot);
 
@@ -115,8 +116,7 @@ public static partial class InitCommand
     private static void PrintInitSummary(string[] integrations)
     {
         Console.WriteLine();
-        Console.WriteLine("Documentation funnel created:");
-        Console.WriteLine("  AGENTS.md -> dydo/index.md (orientation) -> the docs");
+        Console.WriteLine("Documentation starts at dydo/index.md.");
         if (integrations.Contains("claude"))
             Console.WriteLine("  Claude Code 2.1.281 or later reads AGENTS.md; earlier versions may read only CLAUDE.md.");
         Console.WriteLine();
@@ -251,6 +251,8 @@ public static partial class InitCommand
             WriteCodexRules(projectRoot);
             Console.WriteLine("  - Codex hooks configured");
         }
+        foreach (var warning in ValidationService.IgnoredHooks(projectRoot, integrations))
+            ConsoleOutput.WriteWarning($"  ! {warning.File}: {warning.Message}");
     }
 
     private static void WriteHostSetting(HostSetting setting, string projectRoot)
@@ -265,7 +267,7 @@ public static partial class InitCommand
         if (original == null || shared == null)
             return;
         File.WriteAllBytes(setting.Path, Convert.FromBase64String(original));
-        throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file, which cannot hold each host's own guard hook. It is as it was. Make them two files, then run 'dydo init' again with --join.");
+        throw new InvalidDataException($"{Path.GetRelativePath(projectRoot, setting.Path).Replace('\\', '/')} and {shared} are one file, which cannot hold each host's own guard hook. It is as it was. Make them two files, then repeat the same command.");
     }
 
     private static string? ContentOf(string path)
@@ -330,16 +332,16 @@ public static partial class InitCommand
             File.AppendAllText(gitignorePath, content[stored.Length..]);
     }
 
-    private static void WriteIfNotExists(string path, Func<string> contentFactory, string label)
+    private static bool WriteIfNotExists(string path, Func<string> contentFactory, string label)
     {
-        if (!File.Exists(path))
-        {
-            File.WriteAllText(path, contentFactory());
-            Console.WriteLine($"  ✓ {label}");
-        }
+        if (File.Exists(path))
+            return false;
+        File.WriteAllText(path, contentFactory());
+        Console.WriteLine($"  ✓ {label}");
+        return true;
     }
 
-    private static void WriteEntryPoint(string projectRoot) =>
+    private static bool WriteEntryPoint(string projectRoot) =>
         WriteIfNotExists(
             Path.Combine(projectRoot, "AGENTS.md"),
             () => ScaffoldTree.EntryPoint(Path.GetFileName(projectRoot)),
