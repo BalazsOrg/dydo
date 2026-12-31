@@ -6,6 +6,8 @@ using DynaDocs.Services.Statechart;
 
 public static class StatechartCommand
 {
+    internal const string DoctorHelp = "(Windows only) Inspect installed statechart assets and local prerequisites offline";
+
     public static Command Create()
     {
         var command = new ForwardedCommand("statechart", "Check a TLA+ model with managed prerequisites and native process ownership", programTakesHelp: false);
@@ -17,7 +19,7 @@ public static class StatechartCommand
         var install = new ForwardedCommand("install-skill", "Install this release's statechart skill and both project projections", programTakesHelp: false);
         install.Options.Add(new Option<string>("--root") { Required = true });
         command.Subcommands.Add(install);
-        var doctor = new Command("doctor", "Inspect installed statechart assets and local prerequisite candidates offline");
+        var doctor = new Command("doctor", DoctorHelp);
         doctor.SetAction(async _ => await DoctorAsync(Console.Out));
         command.Subcommands.Add(doctor);
         return command;
