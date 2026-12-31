@@ -1,5 +1,6 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
+using System.Text;
 using System.Text.Json.Nodes;
 using DynaDocs.Commands;
 
@@ -13,45 +14,45 @@ public sealed class InitJoinTests : SetupCaseBase
     public void ConcurrentConfigEdit_StopsTheStaleWriter(string operation, string later)
     {
         WriteText("dydo.json", """{"dydoVersion":"3.6.0","integrations":{"claude":true}}""");
+        var expected = Snapshot();
+        expected["dydo.json"] = Encoding.UTF8.GetBytes(later);
         void OtherWriter() => WriteText("dydo.json", later);
 
         var result = ConsoleCapture.All(() => operation == "join"
             ? InitCommand.ExecuteJoin("codex", OtherWriter)
             : AdoptCommand.Execute("4.0.0", OtherWriter));
 
-        Assert.Equal(later, ReadFile("dydo.json"));
+        AssertUnchanged(expected, new CommandResult(result.exitCode, result.stdout, result.stderr));
         Assert.Equal(2, result.exitCode);
         Assert.Contains("dydo.json", result.stderr);
         Assert.Contains("changed", result.stderr);
         Assert.Contains("again", result.stderr);
         Assert.DoesNotContain("Recorded", result.stdout);
-        Assert.Empty(Directory.GetFiles(TestDir, "*.tmp"));
     }
 
     [Theory]
     [InlineData(".gitignore", "# My new rule\r\nprivate/\r\n")]
+    [InlineData(".gitignore", "")]
     [InlineData(".claude/settings.local.json", "{ \"mine\": true }")]
     [InlineData(".claude/settings.json", "{ \"mine\": true }")]
     [InlineData(".codex/config.toml", "model = 'my-model'\r\n")]
     [InlineData(".codex/hooks.json", "{ \"mine\": true }")]
     [InlineData(".codex/rules/dydo.rules", "# My latest rules\r\n")]
     [Trait("Job", "trap: DYD-5483: a completed edit to a host file or .gitignore was overwritten by a pending join")]
-    public void ConcurrentSettingsEdit_LeavesTheOtherWritersFile(string file, string edit)
+    public void ConcurrentSettingsEdit_StopsJoinBeforeAnyWrite(string file, string edit)
     {
-        WriteText("dydo.json", """{"integrations":{"claude":true,"codex":true}}""");
+        WriteText("dydo.json", """{"integrations":{"claude":true}}""");
         if (file.EndsWith(".json", StringComparison.Ordinal))
             WriteText(file, "{}");
-        void OtherWriter(string path)
-        {
-            if (Path.GetRelativePath(TestDir, path).Replace('\\', '/') == file)
-                WriteText(file, edit);
-        }
+        var expected = Snapshot();
+        expected[file] = Encoding.UTF8.GetBytes(edit);
+        void OtherWriter() => WriteText(file, edit);
 
-        var result = ConsoleCapture.All(() => InitCommand.ExecuteJoin("all", beforeWrite: OtherWriter));
+        var result = ConsoleCapture.All(() => InitCommand.ExecuteJoin("all", OtherWriter));
 
-        Assert.Equal(edit, ReadFile(file));
+        AssertUnchanged(expected, new CommandResult(result.exitCode, result.stdout, result.stderr));
         Assert.Equal(2, result.exitCode);
-        Assert.Contains(Path.GetFileName(file), result.stderr);
+        Assert.Contains(file, result.stderr.Replace('\\', '/'));
         Assert.Contains("changed", result.stderr);
         Assert.Contains("again", result.stderr);
     }
