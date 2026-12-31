@@ -31,8 +31,11 @@ producer in the profile, or a method above the complexity limit, keeps the green
 
 Code pasted into an existing file that is not covered is a change to that file, so it is not covered either.
 
-Other edits to the profile, such as a changed test command or producer, are not refused. DYTEST judges by the profile
-in the combined tree, so review such an edit with care.
+Review changes to owners, test commands and producers. For each changed file still covered, `dydo merge`
+takes the `owners` from every matching `gate.sources` entry in the combined tree's profile. It asks DYTEST
+for each distinct owner with `--feature` and checks their top-level families in the receipt unless DYTEST
+required a full run. A PR can change those owners without dropping coverage. The target's old owners
+then need no green of their own.
 
 ## What stops a covered change
 

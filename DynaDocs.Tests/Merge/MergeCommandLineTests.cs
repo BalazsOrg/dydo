@@ -45,8 +45,8 @@ public sealed class MergeCommandLineTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("--dry-run runs every read and check and merges nothing")]
-    [Trait("Job", "contract: dydo-commands-delivery dydo merge (--dry-run runs every read and check and merges nothing)")]
+    [Feature("dydo.merge"), IntegrationTest(typeof(MergeCommand)), Contract("--dry-run reports what would merge and writes nothing")]
+    [Trait("Job", "contract: dydo-commands-delivery dydo merge (--dry-run reports what would merge and writes nothing)")]
     public void TheDryRunOption_WritesNothing()
     {
         var (exit, stdout, stderr) = Invoke("7", "--match-head-commit", Sha, "--match-base-commit", Tip, "--dry-run");
