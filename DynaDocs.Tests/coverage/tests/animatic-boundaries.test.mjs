@@ -228,12 +228,13 @@ for (const verb of ["say", "speak", "build"]) {
       };
     `);
     f.put("story.json", JSON.stringify([{ image: "art.png", say: "A line" }]));
-    f.put("samples/test.wav", "old");
+    succeeds(f.run("say", ["--engine", "espeak", "-o", "samples/test.wav"]), /test\.wav/);
+    const prior = fs.readFileSync(f.file("samples/test.wav"));
     const result = f.run(verb, ["--engine", "sapi", "--target", "0", ...(verb === "say" ? ["-o", "samples/test.wav"] : [])],
       { WSL_DISTRO_NAME: "fixture" });
     stopped(result, /wslpath/i);
     assert.ok(f.read("job-check").startsWith(f.file(verb === "say" ? "samples" : "build/voice")));
-    assert.equal(f.read("samples/test.wav"), "old");
+    assert.deepEqual(fs.readFileSync(f.file("samples/test.wav")), prior);
     clean(f);
   });
 }
