@@ -166,6 +166,21 @@ class FacadeGrammarTests(unittest.TestCase):
         self.assertEqual(0, outcome.code, outcome)
         self.assertEqual({"commit": head, "dirty": False}, outcome.result["candidate"])
 
+    def test_untracked_inputs_count_even_when_git_hides_them(self):
+        """Job: trap: DYD-5457 status.showUntrackedFiles hid an untracked test input from the receipt"""
+        repo = self.facade.repo
+        git(repo, "config", "--local", "status.showUntrackedFiles", "no", environment=self.facade.environment)
+        (repo / ".gitignore").write_text("results/\n")
+        git(repo, "add", ".", environment=self.facade.environment)
+        git(repo, "commit", "--quiet", "-m", "fixture", environment=self.facade.environment)
+
+        before = self.facade.run("test", "--stack", "alpha")
+        (repo / "fixture.txt").write_text("extra input")
+        after = self.facade.run("test", "--stack", "alpha")
+
+        self.assertIs(before.result["candidate"]["dirty"], False, before)
+        self.assertIs(after.result["candidate"]["dirty"], True, after)
+
     def test_a_failed_status_preserves_the_commit_but_cannot_claim_a_clean_tree(self):
         """Job: trap: DYD-4494 an unreadable Git index made a dirty tree look clean in result.json"""
         repo = self.facade.repo
