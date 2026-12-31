@@ -1,0 +1,85 @@
+namespace DynaDocs.Tests.Machine.Clean;
+
+using Dytest.TestTags;
+using static CleanCase;
+
+[Collection("Integration")]
+public sealed class CleanIgnoredPathTests : IDisposable
+{
+    private readonly CleanCase _case = new();
+
+    public void Dispose() => _case.Dispose();
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("An ignored regular file with a build folder's name was discarded as build output")]
+    [Trait("Job", "trap: DYD-4562 a file named obj went as build output even though it was ignored one file at a time")]
+    public void AnIgnoredFileNamedObj_ComesBack()
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", "obj\n");
+        Write(tree, "obj", "only here\n");
+        Write(tree, "notes", "notes\n");
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0 && stderr.Contains("ignored    obj", StringComparison.Ordinal), stdout + stderr);
+        var (restored, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(Assert.Single(_case.ArchiveEntries())));
+        Assert.True(restored == 0, output);
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "obj")));
+    }
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("An ignored folder replacing a tracked file hid work even in a clone inside it")]
+    [Trait("Job", "trap: DYD-5198 an ignored folder that replaced a tracked file went without a word, including any clone inside it")]
+    public void AnIgnoredFolderInPlaceOfAFile_IsCheckedAndNamed()
+    {
+        Write(_case.Main, "bin/tool", "tracked\n");
+        Git(_case.Main, "add", "-f", "bin/tool");
+        Commit(_case.Main, "track a tool");
+        var tree = _case.AddWorktree("feature");
+        File.Delete(Path.Combine(tree, "bin", "tool"));
+        Write(tree, "bin/tool/main", "only here\n");
+        var inside = Path.Combine(tree, "bin", "tool", "inside");
+        Git(tree, "clone", "-q", _case.Origin, inside);
+        Write(inside, "draft", "unsaved\n");
+
+        var blocked = _case.Clean("--dry-run", tree);
+        File.Delete(Path.Combine(inside, "draft"));
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 0 && run.Stderr.Contains("NOT KEPT   bin/tool/", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.False(Directory.Exists(tree));
+        Assert.True(blocked.Code == 2 && blocked.Stdout.Contains("bin/tool/inside/", StringComparison.Ordinal), blocked.Stdout);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("bin/")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A folder name that could not be decoded hid an entire clone")]
+    [Trait("Job", "trap: DYD-5199 a clone below a non-UTF-8 folder went with all its work because the decoded name opened no such folder")]
+    public void AFolderWhoseNameCannotBeRead_KeepsTheWorktree(string prefix)
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var tree = _case.AddWorktree("feature");
+        var inside = Path.Combine(tree, prefix, "cafe", "inside");
+        Git(tree, "clone", "-q", _case.Origin, inside);
+        Write(inside, "draft", "unsaved\n");
+        var name = prefix + "caf$(printf '\\351')";
+        Git(tree, "-c", $"alias.rename=!mv {prefix}cafe {name}", "rename");
+        try
+        {
+            var dry = _case.Clean("--dry-run", tree);
+            var real = _case.Clean(tree);
+
+            Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && run.Stdout.Contains("UTF-8", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        }
+        finally
+        {
+            if (Directory.Exists(tree))
+                Git(tree, "-c", $"alias.rename=!mv {name} {prefix}cafe", "rename");
+        }
+        Assert.Equal("unsaved\n", File.ReadAllText(Path.Combine(inside, "draft")));
+    }
+}
