@@ -177,7 +177,7 @@ class OutsideGitRootTests(unittest.TestCase):
         self.assertEqual(folder.resolve(), Path(fixture.launches()[0]["cwd"]).resolve())
         self.assertEqual(1, len(list((folder / "results").glob("run-*/result.json"))))
         self.assertFalse((fixture.scratch / "loose/results").exists())
-        self.assertEqual({"commit": "unknown", "dirty": False}, outcome.result["candidate"])
+        self.assertEqual({"commit": "unknown", "dirty": "unknown"}, outcome.result["candidate"])
 
 
 if __name__ == "__main__":

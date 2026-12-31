@@ -166,6 +166,23 @@ class FacadeGrammarTests(unittest.TestCase):
         self.assertEqual(0, outcome.code, outcome)
         self.assertEqual({"commit": head, "dirty": False}, outcome.result["candidate"])
 
+    def test_a_failed_status_preserves_the_commit_but_cannot_claim_a_clean_tree(self):
+        """Job: trap: DYD-4494 an unreadable Git index made a dirty tree look clean in result.json"""
+        repo = self.facade.repo
+        tracked = repo / "tracked.txt"
+        tracked.write_text("before")
+        git(repo, "add", ".", environment=self.facade.environment)
+        git(repo, "commit", "--quiet", "-m", "fixture", environment=self.facade.environment)
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True,
+                              check=True, env=self.facade.environment).stdout.strip()
+        tracked.write_text("after")
+        (repo / ".git/index").write_bytes(b"broken index")
+
+        outcome = self.facade.run("all")
+
+        self.assertEqual(0, outcome.code, outcome)
+        self.assertEqual({"commit": head, "dirty": "unknown"}, outcome.result["candidate"])
+
     def test_a_manifest_or_destination_error_starts_nothing(self):
         """Job: contract: testing-facade.md Stable grammar and Manifest and adaptation, a global JSON, schema or destination error starts no adapter and exits 2"""
         (self.facade.repo / "occupied").write_text("a file, not a folder")
