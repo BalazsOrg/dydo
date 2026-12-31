@@ -299,10 +299,11 @@ public static partial class InitCommand
     private static void UpdateGitignore(string projectRoot, string dydoRoot, string[] integrations)
     {
         var gitignorePath = Path.Combine(projectRoot, ".gitignore");
+        var root = PathUtils.CollapseRelativeSegments(dydoRoot);
         var sections = new List<(string Comment, string Entry)>
         {
-            ("# DynaDocs agent workspaces (local state)", $"{dydoRoot}/agents/"),
-            ("# DynaDocs runtime state", $"{dydoRoot}/_system/.local/"),
+            ("# DynaDocs agent workspaces (local state)", $"{root}/agents/"),
+            ("# DynaDocs runtime state", $"{root}/_system/.local/"),
             ("# Claude Code skill projection (machine-local, wired by setup-skills.mjs)", ClaudeSkillsEntry),
             ("# Codex skill projection (machine-local, wired by setup-skills.mjs)", CodexSkillsEntry),
         };
