@@ -13,7 +13,7 @@ public sealed class CleanSafetyTests : IDisposable
     public void Dispose() => _case.Dispose();
 
     [Theory]
-    [Feature("dydo.archive.clean"), EndToEndTest, Trap("its reviews, dydo clean removed each of these with exit 0 and no copy, or one that did not come back; now each comes back from dydo archive restore, after a garbage collection too")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("clean lost work that restore must recover even after Git garbage collection")]
     [InlineData("commit on a detached HEAD")]
     [InlineData("staged version under a newer working one")]
     [InlineData("staged file deleted from the tree")]
@@ -182,7 +182,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.archive.clean"), EndToEndTest, Trap("the rehearsal passed for a worktree restore then refused, because git's own conversions could veto the restore; a filter that cannot run no longer keeps the work back, and restore says so")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("a failed Git filter blocked restore instead of giving a warning")]
     [Trait("Job", "trap: DYD-3882 the rehearsal passed for a worktree restore then refused, because git's own conversions could veto the restore; a filter that cannot run no longer keeps the work back, and restore says so")]
     public void AFilterThatCannotRun_DoesNotKeepTheWorkBack()
     {
@@ -283,7 +283,7 @@ public sealed class CleanSafetyTests : IDisposable
     }
 
     [Fact]
-    [Feature("dydo.archive.clean"), EndToEndTest, Trap("dydo clean ran git worktree prune, which unregistered every worktree whose folder was away for the moment, such as one on an unmounted drive")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("clean pruned another worktree on an unmounted drive")]
     [Trait("Job", "trap: DYD-1261 dydo clean ran git worktree prune, which unregistered every worktree whose folder was away for the moment, such as one on an unmounted drive")]
     public void AnotherTreeWhoseFolderIsAway_KeepsItsRegistration()
     {
