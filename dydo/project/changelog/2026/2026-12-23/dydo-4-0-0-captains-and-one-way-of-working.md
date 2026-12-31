@@ -29,13 +29,14 @@ on it.
 
 1. **Install the new dydo.** Until you have it, don't run `dydo clean`: it can lose commits, as the end of
    this step explains.
-   - Run `dotnet tool update -g dydo`, outside your project, because a `global.json` there can stop it. It
-     needs a .NET SDK, 10 or later. When it is cut off, run it again at once: until then there may be no
-     `dydo`, and without one there is no guard.
-   - Open a new shell. `which -a dydo` lists the new copy alone, and `dydo version` prints `dydo version 4.0.0`.
-   - The native program is for macOS and for Linux with glibc 2.27 or later, on x64 and arm64. Every other machine, Windows
-     and Alpine Linux included, runs dydo on the installed .NET.
-     [The install page](../../../../guides/getting-started.md#1-install-or-update-dydo) says what it needs there.
+   - Before updating, switch scripts and CI jobs that install dydo from npm (last version 3.5.1)
+     to the NuGet tool or a matching GitHub release archive. Check
+     [what the machine needs](../../../../guides/getting-started.md#1-install-or-update-dydo).
+   - On each machine, follow [Update the CLI](https://github.com/BalazsOrg/dydo/blob/v4.0.0/skills/productivity/update-dydo/resources/cli.md)
+     outside the project to avoid its `global.json`. Install 4.0.0 beside the old copy in an empty
+     folder. Replace the working copy only if that folder's `dydo version` prints `dydo version 4.0.0`.
+     Otherwise stop. Retry an interrupted update at once.
+   - In a new shell, check that only the new copy is on `PATH` and `dydo version` still prints 4.0.0.
 
    The new dydo is stricter at once, in every project on the machine. So before agents work again, run
    these two in each project:
@@ -112,7 +113,7 @@ on it.
    | `scout` | the helper prompt under **Native helpers** in `skills/engineering/research/SKILL.md` |
    | `what-would-balazs-do` | `council` |
 
-   New skills: `animatic`, `author-principles`, `coordinator`, `council`, `gg`, `grill-with-docs`,
+   New skills: `animatic`, `author-principles`, `coordinator`, `council`, `grill-with-docs`,
    `implement`, `papercut`, `review`, `setup-animatic`, `tdd`, `tech-principles`, `to-spec` and the moved
    `research`. Keep a project skill already there. Show missing dependencies with that choice.
    The coordinator's `survivors.md` needs `review/resources/break.md` and its `envoy-brief.md`
