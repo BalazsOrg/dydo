@@ -58,6 +58,12 @@ dydo test gate --base <target tip> --feature <feature>
 These steps build and run the PR's code as you, and that code could write DYTEST's evidence itself. Run them only for
 a PR whose code somebody has read; `dydo merge` asks DYTEST only after it has found the review.
 
+Stay detached while running the gate. On a named branch, DYTEST 0.2.0 can use earlier runs
+on that branch to choose the families, even a previous `--full`. A gate widens each feature to
+its top-level family. A skipped case in that selection leaves evidence missing, so the merge
+is refused. See [dydo's own profile](./coverage-tools-running.md#dytest-profile) for the
+platform families we run separately.
+
 Then run `dydo merge` again in the same folder. dydo runs none of this itself.
 
 ## When a green goes stale

@@ -197,26 +197,62 @@ document stands in for a run.
 
 ## DYTEST profile
 
-`dytest.profile.json` at the repository root is dydo's own DYTEST profile (`dytest.profile/v1`),
-read by the pinned DYTEST `v0.2.0` behind [`dydo test`](./dydo-commands-utilities.md#dydo-test). It
-holds the feature registry, one `dotnet-xunit` route over `DynaDocs.Tests`, and a gate block that
-lists owned sources and the C# producer with no thresholds of its own. DYTEST runs only owned
-tests: a test is owned by the `Feature` attribute in `DynaDocs.Tests/DytestTags/`, the
-`dytest template xunit-tags` declarations split one per file with their text unchanged, plus one level and one job attribute. Today
-only the tests of the features `dydo.test` and `dydo.merge` are owned. The rest of the suite still runs through
-`run_tests.py` until it is tagged. DYTEST writes its evidence under the git-ignored `.dytest/`.
-
-The gate checks every test file changed since the base, whatever feature you name. It refuses one
-whose tests lack a level or a job, and it refuses a ticket id in a tag's text.
-
-On Linux, build the test project first (the route runs `--no-build`). Before the first gate after
-any DYTEST install or version change, run `dytest gate setup-producers`:
+On Linux, run dydo's C# tests through [`dydo test`](./dydo-commands-utilities.md#dydo-test).
+Install DYTEST `v0.2.0` as linked there. Use a clean checkout and the .NET 10 SDK.
+Both xUnit routes run with `--no-build`, so build the solution again after edits.
+If you are working on the CLI itself, use `dotnet bin/Debug/net10.0/dydo.dll` in place of
+`dydo` to exercise this checkout.
 
 ```bash
-dotnet build DynaDocs.Tests/DynaDocs.Tests.csproj -c Debug
-dydo test --feature dydo.test
-dydo test gate --base <base> --feature dydo.test
+dytest --version
+dytest gate setup-producers --language csharp   # once per install
+dotnet build DynaDocs.sln -c Debug
+dydo test --feature dydo.completions
+dydo test --feature dydo.test --feature dydo.merge
+reports=$(mktemp -d)
+dytest discover > "$reports/discovery.json"
+python3 DynaDocs.Tests/DytestTags/check_owners.py "$reports/discovery.json"
+dydo test --full --fresh --output "$reports/full.json"
+python3 DynaDocs.Tests/DytestTags/check_owners.py "$reports/discovery.json" "$reports/full.json"
 ```
+
+Look up the changed sources in `gate.sources` in `dytest.profile.json`. Select their owners
+and any other features your change reaches. The `dotnet` route runs `DynaDocs.Tests` and the
+`analyzers` route runs `lint/Dydo.Analyzers.Tests`. There are no Reqnroll scenarios in these
+projects today. Both use the attributes in `DynaDocs.Tests/DytestTags/`.
+Put them directly on each test method, including theories and skippable tests.
+
+```csharp
+[Fact]
+[Feature("dydo.completions"), EndToEndTest, Contract("the shell can ask for commands")]
+```
+
+Choose [one level and at least one job](../guides/turn-on-dytest.md) and give the reason
+in words without a ticket ID. Keep the xUnit job trait. The gate checks levels and jobs in
+changed test files, but 0.2.0 can silently leave out a test without a feature. Give every new
+maintained C# file a source pattern and check the owner. For a test with a line separator or
+supplementary character in its theory data, put a printable name in the row and restore the
+character inside the test so discovery can match the result.
+
+After combining branches, rebuild and repeat discovery. The first check names each refused
+test or method without exactly one registered owner. The second matches the run to discovery
+and lists skipped cases by owner. Run it even if the full command exits 2. A missing result
+or a non-passing run fails the check.
+
+See [platform skips and the merge gate](../guides/testing-strategy.md#platform-skips-and-the-merge-gate)
+for the three separate families, where each runs and how to add a platform test.
+
+To check the count after changing selection, run the following on the same committed tree,
+with a new empty results folder outside the checkout.
+
+```bash
+python3 DynaDocs.Tests/coverage/run_tests.py -- --logger trx --results-directory "$reports/native"
+```
+
+Compare every `UnitTestResult` in both native reports with the TRX files under the fresh
+DYTEST attempt in `.dytest/results/`. Match test IDs, display names and outcomes, including
+skips. xUnit shortens long arguments, so several native cases can share one display name.
+DYTEST lists that name once in `result.json`. The TRX files retain the separate IDs.
 
 ---
 
