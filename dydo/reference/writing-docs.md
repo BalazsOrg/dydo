@@ -36,6 +36,8 @@ type: guide
 |-------|---------------|--------|
 | `status` | type: decision | `proposed`, `accepted`, `deprecated`, `superseded` |
 | `date` | type: decision or changelog | `YYYY-MM-DD` format |
+| `applies` | Every new decision | [Principles, axioms or `new-ground`](../project/decisions/_decisions.md#file-format) |
+| `weighed` | When a decision resolves a tension | [One entry per resolved tension](../project/decisions/_decisions.md#file-format) |
 
 ### Role Context Reads
 
@@ -141,7 +143,7 @@ dydo fix                # Auto-fix what's possible
 
 | Rule | What It Checks |
 |------|----------------|
-| Frontmatter | Required fields present, values valid |
+| Frontmatter | Checks fields and values but skips missing `applies` and `weighed` citations |
 | Naming | Files and folders are kebab-case |
 | Title | H1 title exists |
 | Links | Relative paths, no broken links |
