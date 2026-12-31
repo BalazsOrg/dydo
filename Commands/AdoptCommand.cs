@@ -21,7 +21,7 @@ public static partial class AdoptCommand
         return command;
     }
 
-    private static int Execute(string value)
+    internal static int Execute(string value, Action? beforeConfigCommit = null)
     {
         var version = value.StartsWith('v') ? value[1..] : value;
         if (!ReleaseRegex().IsMatch(version))
@@ -44,6 +44,7 @@ public static partial class AdoptCommand
             var config = configService.LoadConfigStrict(Path.GetDirectoryName(configPath))!;
             added = ApplyMigrations(config, version);
             config.DydoVersion = version;
+            beforeConfigCommit?.Invoke();
             configService.SaveConfig(config, configPath);
         }
         catch (Exception ex)

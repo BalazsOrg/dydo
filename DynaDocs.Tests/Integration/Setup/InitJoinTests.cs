@@ -1,10 +1,33 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
 using System.Text.Json.Nodes;
+using DynaDocs.Commands;
 
 [Collection("Integration")]
 public sealed class InitJoinTests : SetupCaseBase
 {
+    [Theory]
+    [InlineData("join", """{"dydoVersion":"4.0.0","integrations":{"claude":true}}""")]
+    [InlineData("adopt", """{"dydoVersion":"3.6.0","integrations":{"claude":true,"codex":true}}""")]
+    [Trait("Job", "trap: DYD-5483: a join or adoption silently rolled back a completed config edit")]
+    public void ConcurrentConfigEdit_StopsTheStaleWriter(string operation, string later)
+    {
+        WriteText("dydo.json", """{"dydoVersion":"3.6.0","integrations":{"claude":true}}""");
+        void OtherWriter() => WriteText("dydo.json", later);
+
+        var result = ConsoleCapture.All(() => operation == "join"
+            ? InitCommand.ExecuteJoin("codex", OtherWriter)
+            : AdoptCommand.Execute("4.0.0", OtherWriter));
+
+        Assert.Equal(later, ReadFile("dydo.json"));
+        Assert.Equal(2, result.exitCode);
+        Assert.Contains("dydo.json", result.stderr);
+        Assert.Contains("changed", result.stderr);
+        Assert.Contains("again", result.stderr);
+        Assert.DoesNotContain("Recorded", result.stdout);
+        Assert.Empty(Directory.GetFiles(TestDir, "*.tmp"));
+    }
+
     [Theory]
     [InlineData("claude", ".claude/settings.json", "claude")]
     [InlineData("codex", ".codex/hooks.json", "codex")]
