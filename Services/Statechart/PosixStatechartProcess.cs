@@ -20,13 +20,12 @@ internal sealed class PosixStatechartProcess
         RequirePosix();
         using var argv = new PosixStatechartArguments(new[] { file }.Concat(arguments));
         using var env = new PosixStatechartArguments(environment);
-        // Process.Start's reaper cannot own this child: its unreaped PID is the group identity.
+        // QUIRK(.NET): Process.Start reaps its child by itself, and a pid that is free again may name somebody else's group.
         var error = PosixStatechartNative.Spawn(out var pid, file, 0, 0, argv.Pointer, env.Pointer);
         if (error != 0) throw new Win32Exception(error, "Cannot start statechart lifetime owner.");
         return new PosixStatechartProcess(pid);
     }
 
-    // Replaces this process; it returns only when exec failed, with the error for the caller to throw.
     public static Win32Exception Handoff(string file, IEnumerable<string> arguments, IEnumerable<string> environment)
     {
         RequirePosix();
@@ -45,7 +44,6 @@ internal sealed class PosixStatechartProcess
     public static void JoinGroup(int group)
     {
         RequirePosix();
-        // A non-positive group never reaches setpgid; it reports whatever errno stands, as it always has.
         var (result, error) = group <= 0 ? (-1, Marshal.GetLastPInvokeError())
             : (PosixStatechartNative.SetGroup(0, group), Marshal.GetLastPInvokeError());
         if (result != 0) throw new Win32Exception(error, "Cannot join owned statechart group.");
@@ -78,8 +76,8 @@ internal sealed class PosixStatechartProcess
         var information = Marshal.AllocHGlobal(128);
         try
         {
-            // siginfo_t is opaque here. Only waitid's return is consumed; no guessed field offsets.
-            var options = 4 | (OperatingSystem.IsMacOS() ? 0x20 : 0x1000000); // WEXITED | WNOWAIT
+            // QUIRK(POSIX): only WNOWAIT leaves the child unreaped, so that its pid still names the group to stop.
+            var options = 4 | (OperatingSystem.IsMacOS() ? 0x20 : 0x1000000);
             PosixStatechartNative.Check(PosixStatechartNative.WaitId(1, (uint)Id, information, options),
                 Marshal.GetLastPInvokeError());
         }
@@ -94,10 +92,9 @@ internal sealed class PosixStatechartProcess
         RequireChild();
         var target = _groupReady ? -Id : Id;
         var (result, error) = (PosixStatechartNative.Kill(target, 9), Marshal.GetLastPInvokeError());
-        if (result != 0 && error != 3) throw new Win32Exception(error); // ESRCH: already gone
+        if (result != 0 && error != 3) throw new Win32Exception(error);
     }
 
-    // Returns once the group is empty; a group still live at the deadline cancels instead.
     public async Task WaitForEmptyAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
     {
         RequireChild();
@@ -141,7 +138,6 @@ internal sealed class PosixStatechartProcess
     internal static bool ListsLiveMember(string listing, int group) =>
         listing.Split('\n', StringSplitOptions.RemoveEmptyEntries).Any(line => IsLiveMember(line, group));
 
-    // procps prints the pgid unsigned. A task the kernel releases mid-scan reads pgid -1, listed as 4294967295: no member.
     private static bool IsLiveMember(string line, int group)
     {
         var fields = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);

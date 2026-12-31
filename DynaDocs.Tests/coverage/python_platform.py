@@ -1,13 +1,12 @@
-"""Reviewed native callable scopes, with a complete two-platform coverage union."""
+"""Reviewed native callable scopes, with a same-commit two-platform coverage union."""
 import argparse
 import ast
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import sys
 
-from gate_policy import evaluate_policy
+from coverage_union import combine, run
 
 SELECTION = Path('DynaDocs.Tests/coverage/python-platforms.json')
 PLATFORMS = ('linux', 'windows')
@@ -97,19 +96,15 @@ def scope(root, modules, platform, selection=None):
 
 
 def _report_facts(report, platform, stack='python', collector='python-coverage'):
+    """One platform's measured modules and receipt; gaps and failed tests are the union's to judge."""
     if (type(report['schema']) is not int or report['schema'] != 1
-            or report['stack'] != stack or report['gate'] != 'coverage'
-            or report['exitCode'] != 0 or report['measurementComplete'] is not True
-            or report['findings'] or report['gaps'] or report['candidate']['dirty'] is not False
-            or not report['candidate']['commit']):
+            or report['stack'] != stack or report['gate'] != 'coverage'):
         name = 'Python' if stack == 'python' else stack
-        raise ValueError(f'Platform union requires two clean passing {name} coverage gates')
+        raise ValueError(f'Not a {name} coverage report')
     facts = report['collectors'][collector]['facts']
     receipt = facts['platform_selection']
     if type(receipt['schema']) is not int or receipt['schema'] != 1 or receipt['platform'] != platform:
         raise ValueError('Missing or wrong platform coverage receipt')
-    if evaluate_policy(facts['modules']):
-        raise ValueError('Platform coverage does not meet unchanged DR 048 policy')
     return facts['modules'], receipt
 
 
@@ -146,16 +141,12 @@ def _check_points(modules, receipt, platform, source_modules):
         _check_module(module, expected[path], platform, source_methods)
 
 
-def _source_modules(root, commit):
+def _source_modules(root):
+    """The candidate's Python modules; the union has already pinned the clean checkout."""
     from gate_discovery import ordinary_discovery
     from gate_inventory import assemble_inventory
     from inventory import git_file_state
     root = Path(root).resolve()
-    head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-    toplevel = subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=root, text=True).strip()
-    dirty = subprocess.check_output(['git', 'status', '--porcelain'], cwd=root)
-    if head != commit or dirty or Path(toplevel).resolve() != root:
-        raise ValueError('Platform union requires the clean pinned checkout')
     paths, deleted = git_file_state(root)
     python_paths = [path for path in paths if path.lower().endswith('.py') or path.endswith('/SHA256SUMS')]
     inventory = assemble_inventory(root, python_paths, [], ordinary_discovery(root, python_paths), deleted)
@@ -184,26 +175,27 @@ def _source_module(root, path):
             'methods': _methods(source, absolute, counter)}
 
 
-def verify_union(linux, windows, root=Path('.')):
-    """Fail closed unless both gates cover the complete same-candidate denominator."""
-    left, lreceipt = _report_facts(linux, 'linux')
-    right, rreceipt = _report_facts(windows, 'windows')
-    if linux['candidate']['commit'] != windows['candidate']['commit']:
-        raise ValueError('Platform gates measured different candidates')
+def check_portion(platform, facts, partition):
+    """One platform's measured portion against the source-derived partition; a mismatch raises."""
+    modules, receipt = facts
+    authoritative, source_modules = partition
     for key in ('sources', 'selection_sha256', 'denominators'):
-        if not lreceipt[key] or lreceipt[key] != rreceipt[key]:
-            raise ValueError('Platform source or denominator drift')
-    modules = _source_modules(root, linux['candidate']['commit'])
-    _, authoritative = scope(root, modules, 'linux')
-    for key in ('sources', 'selection_sha256', 'denominators'):
-        if lreceipt[key] != authoritative[key]:
+        if receipt[key] != authoritative[key]:
             raise ValueError(f'Source-derived platform {key} differ')
-    source_modules = {module['path']: module for module in modules}
-    _check_points(left, authoritative, 'linux', source_modules)
-    _check_points(right, authoritative, 'windows', source_modules)
-    return {'schema': 1, 'commit': linux['candidate']['commit'],
-            'modules': len(lreceipt['sources']), 'selection_sha256': lreceipt['selection_sha256'],
-            'platforms': list(PLATFORMS), 'exitCode': 0}
+    _check_points(modules, authoritative, platform, source_modules)
+    return {'modules': len(modules), 'selection_sha256': receipt['selection_sha256']}
+
+
+def _partition(root):
+    modules = _source_modules(root)
+    _, authoritative = scope(root, modules, 'linux')
+    return authoritative, {module['path']: module for module in modules}
+
+
+def verify_union(linux, windows, root=Path('.'), notes=()):
+    """Combine one clean commit's platform reports against the complete source-derived partition."""
+    return combine({'linux': linux, 'windows': windows}, root, _report_facts,
+                   lambda: _partition(root), check_portion, notes)
 
 
 def main():
@@ -213,14 +205,8 @@ def main():
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--root', default=Path('.'), type=Path)
     args = parser.parse_args()
-    try:
-        result = verify_union(json.loads(args.linux.read_text(encoding='utf-8')),
-                              json.loads(args.windows.read_text(encoding='utf-8')), args.root)
-    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError) as error:
-        print(error, file=sys.stderr)
-        return 2
-    args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
-    return 0
+    return run(lambda linux, windows, notes: verify_union(linux, windows, args.root, notes),
+               args.linux, args.windows, args.output)
 
 
 if __name__ == '__main__':

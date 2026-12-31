@@ -3,6 +3,7 @@ import { Socket } from "node:net";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 import { worker } from "./lifetime.ts";
+import { closing } from "./passes/scope.ts";
 
 type Pending = {
   expected: string;
@@ -23,7 +24,6 @@ export class PosixControl {
   constructor(channel: Duplex) {
     this.channel = channel;
     this.lost = new Promise<never>((_, reject) => { this.failLost = reject; });
-    // Loss can arrive between requests, before the public flow starts awaiting it.
     void this.lost.catch(() => {});
     channel.on("data", (chunk: Buffer) => this.receive(chunk));
     channel.on("error", (error: Error) => this.fail(error));
@@ -95,7 +95,6 @@ export function publishPosix(done: string, destination: string): void {
     throw new Error("Statechart output became nonempty; foreign content retained.");
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   plainAncestors(path.dirname(destination));
-  // POSIX rename atomically accepts only a missing or empty destination directory.
   fs.renameSync(done, destination);
 }
 
@@ -148,8 +147,9 @@ async function check(input: Configuration, script: string, file: string, control
     publishPosix(done, input.request.Output);
     if (input.completedRequest && (status === 0 || status === 1))
       await control.request(`result:${nonce}:${status}`, `result:${nonce}`);
-    process.stdout.write(fs.readFileSync(path.join(input.request.Output, "report.md")));
-    console.log(`\nWrote ${input.request.Output}`);
+    const report = fs.readFileSync(path.join(input.request.Output, "report.md"), "utf8");
+    process.stdout.write(report);
+    console.log(closing(report, input.request.Output));
     return signalCode || status;
   } finally {
     process.off("SIGINT", interrupt);

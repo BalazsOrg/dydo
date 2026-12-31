@@ -5,8 +5,8 @@ internal sealed record LinearCall(
     string Query,
     Dictionary<string, string?> Variables,
     string? Authorization,
-    HttpMethod Method,
-    string? MediaType)
+    string Method,
+    string? ContentType)
 {
     public string? Var(string name) => Variables.GetValueOrDefault(name);
 }

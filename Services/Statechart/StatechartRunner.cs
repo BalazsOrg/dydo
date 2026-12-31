@@ -2,6 +2,7 @@ namespace DynaDocs.Services.Statechart;
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 internal static class StatechartRunner
 {
@@ -34,7 +35,6 @@ internal static class StatechartRunner
         }
     }
 
-    // Publishes only a complete verdict the checker's exit agrees with, unless the renderer recorded why it could not.
     internal static async Task<int> PublishAsync(string stage, int status, string destination, TextWriter output, CancellationToken token)
     {
         var done = Path.Combine(stage, "done");
@@ -44,8 +44,11 @@ internal static class StatechartRunner
         if (verdict is not (0 or 1) || status != verdict && !File.Exists(Path.Combine(done, "render-error.json"))) return 2;
         token.ThrowIfCancellationRequested();
         Publish(done, destination);
-        await output.WriteLineAsync(await File.ReadAllTextAsync(Path.Combine(destination, "report.md"), CancellationToken.None));
+        var report = await File.ReadAllTextAsync(Path.Combine(destination, "report.md"), CancellationToken.None);
+        await output.WriteLineAsync(report);
         await output.WriteLineAsync("Wrote " + destination);
+        if (Regex.Match(report, @"^(?:No rule was checked|Only the deadlock check ran)\.", RegexOptions.Multiline) is { Success: true } said)
+            await output.WriteLineAsync(said.Value);
         return status;
     }
 

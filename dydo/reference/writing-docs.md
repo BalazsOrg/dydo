@@ -1,6 +1,7 @@
 ---
 area: reference
 type: reference
+explains: ["Rules/**", "Services/DocScanner.cs", "Services/Explains*.cs", "Commands/Check*.cs"]
 ---
 
 # Writing Documentation
@@ -102,6 +103,12 @@ End every doc with a Related section:
 ```
 
 This enables navigation through the documentation.
+
+---
+
+## One Home per Claim
+
+Every claim has one home; everything else points to it. A summary or a built copy names its source, and a change is made at the source.
 
 ---
 

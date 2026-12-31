@@ -1,6 +1,7 @@
 namespace DynaDocs.Services.Statechart;
 
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Text;
 
 internal sealed class PosixStatechartChannel : IDisposable
@@ -20,15 +21,22 @@ internal sealed class PosixStatechartChannel : IDisposable
 
     public static PosixStatechartChannel Listen(string name) => Listen(name, Path.GetTempPath());
 
-    // The connector derives the same socket from the temp root it inherits.
     public static PosixStatechartChannel Listen(string name, string temp)
     {
+        if (!Path.IsPathFullyQualified(temp))
+            throw PosixStatechartFiles.UnusableTemp(Path.TrimEndingDirectorySeparator(temp), "it is not an absolute path");
         var socket = PosixStatechartSocket.For(name, temp);
-        return new(new NamedPipeServerStream(socket, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly), socket);
+        try
+        {
+            return new(new NamedPipeServerStream(socket, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly), socket);
+        }
+        catch (SocketException error) when (socket.StartsWith(temp, StringComparison.Ordinal))
+        {
+            throw PosixStatechartFiles.UnusableTemp(Path.TrimEndingDirectorySeparator(temp), error.Message);
+        }
     }
 
-    // The path only admits the first connection; a run that ends by exec never disposes the listener to remove it.
     public async Task AcceptAsync()
     {
         try { await ((NamedPipeServerStream)_pipe).WaitForConnectionAsync().WaitAsync(TimeSpan.FromSeconds(30)); }

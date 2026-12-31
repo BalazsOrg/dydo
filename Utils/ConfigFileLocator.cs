@@ -1,7 +1,5 @@
 namespace DynaDocs.Utils;
 
-using System.Text.Json;
-
 internal static class ConfigFileLocator
 {
     internal const string FileName = "dydo.json";
@@ -31,21 +29,15 @@ internal static class ConfigFileLocator
         return config == null ? null : Path.GetDirectoryName(config);
     }
 
-    internal static string GetDydoRoot(string projectRoot)
+    internal static string? FileInTheWay(string folder)
     {
-        var root = DefaultRoot;
-        try
+        for (var path = folder; !string.IsNullOrEmpty(path); path = Path.GetDirectoryName(path))
         {
-            using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(projectRoot, FileName)));
-            if (document.RootElement.TryGetProperty("structure", out var structure)
-                && structure.TryGetProperty("root", out var configured)
-                && configured.GetString() is { Length: > 0 } value)
-                root = value;
+            if (Directory.Exists(path)) return null;
+            if (File.Exists(path)) return path;
         }
-        catch (JsonException) { }
-        catch (IOException) { }
-        catch (InvalidOperationException) { }
-        catch (UnauthorizedAccessException) { }
-        return Path.Combine(projectRoot, root);
+        return null;
     }
+
+    internal static string RootFolder(string root) => root is { Length: > 0 } ? root : DefaultRoot;
 }

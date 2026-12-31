@@ -1,31 +1,38 @@
 namespace DynaDocs.Services;
 
-/// <summary>
-/// Decides whether a removed worktree's local branch may go: when its tip is reachable from
-/// <c>origin/&lt;default&gt;</c>, or when merging the tip into it changes nothing, as after a squash or rebase
-/// merge (<c>git merge-tree --write-tree</c> prints exactly origin's tree). That merge runs in a scratch bare
-/// repository that borrows the real object store, without the repository's config or attributes or any inherited
-/// <c>GIT_*</c> variable, so no merge driver, builtin or configured, decides and no verdict writes an object into the repository; a git without
-/// <c>merge-tree --write-tree</c>, or one that fails, keeps the branch. A real run fetches with <c>--prune</c> once, before the first verdict, and
-/// keeps every branch when the fetch fails; a dry run fetches nothing and judges the last fetch. The
-/// default branch is the one origin advertises now (<c>git ls-remote --symref origin HEAD</c>), so a
-/// stale local <c>origin/HEAD</c> never decides; only when origin cannot answer does the local
-/// <c>origin/HEAD</c>, then <c>origin/main</c> or <c>origin/master</c>, stand in.
-/// </summary>
 internal sealed class MergedBranchJudge(string repository, bool dryRun)
 {
     private string? _target;
     private string? _unavailable;
     private bool _prepared;
 
-    /// <summary>The verdict and its reason, such as <c>merged into origin/master</c>.</summary>
+    public string? DefaultCopy
+    {
+        get
+        {
+            Prepare();
+            return _target != null && (dryRun || OriginAnswered) ? "refs/remotes/" + _target : null;
+        }
+    }
+
+    public string? DefaultBranchName
+    {
+        get
+        {
+            Prepare();
+            return _target?["origin/".Length..];
+        }
+    }
+
+    public bool OriginAnswered { get; private set; }
+
     public (bool Delete, string Reason) Judge(string tip)
     {
         Prepare();
         if (_target == null)
             return (false, _unavailable!);
 
-        if (GitRunner.Run(repository, "merge-base", "--is-ancestor", tip, _target).Ok)
+        if (Git("merge-base", "--is-ancestor", tip, _target).Ok)
             return (true, $"merged into {_target}{Staleness}");
         var unavailable = MergeChangesNothing(tip, out var contentMerged);
         if (unavailable != null)
@@ -35,96 +42,55 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             : (false, $"not merged into {_target}{Staleness}");
     }
 
-    // Whether merging tip (a full hash) into the target yields the target's own tree; the reason when git cannot tell.
     private string? MergeChangesNothing(string tip, out bool unchanged)
     {
         unchanged = false;
-        var target = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{commit}}");
-        var targetTree = GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", $"{_target}^{{tree}}");
-        var store = GitRunner.Run(repository, "rev-parse", "--path-format=absolute", "--git-path", "objects");
-        // The scratch repository can read the borrowed objects only in their own format, SHA-1 or SHA-256.
-        var format = GitRunner.Run(repository, "rev-parse", "--show-object-format");
-        var failed = new[] { target, targetTree, store, format }.FirstOrDefault(result => !result.Ok);
-        if (failed != null)
-            return failed.Error;
+        var target = Git("rev-parse", "--verify", "--quiet", $"{_target}^{{commit}}");
+        var targetTree = Git("rev-parse", "--verify", "--quiet", $"{_target}^{{tree}}");
+        if (new[] { target, targetTree }.FirstOrDefault(result => !result.Ok) is { } failed)
+            return failed.ErrorLine;
 
-        var scratch = Path.Combine(Path.GetTempPath(), "dydo-merge-tree-" + Guid.NewGuid().ToString("N"));
+        string? mergeBase = null;
+        if (Git("rev-parse", "--is-shallow-repository").Text.Trim() != "false")
+        {
+            (mergeBase, var unsure) = SureBase(target.Text.Trim(), tip);
+            if (mergeBase == null)
+                return unsure;
+        }
+
+        var merge = AutomaticMerge.Of(repository, target.Text.Trim(), tip, mergeBase);
+        unchanged = merge.Tree == targetTree.Text.Trim();
+        return merge.Error == null ? null : string.Join(' ', merge.Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    }
+
+    private (string? Base, string? Unsure) SureBase(string target, string tip)
+    {
+        string[] Lines(params string[] args) => Git(args) is { Ok: true } found
+            ? found.Text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
+
+        var path = Lines("rev-parse", "--path-format=absolute", "--git-path", "shallow").SingleOrDefault();
+        var ends = Ends(path);
+        var bases = Lines("merge-base", "--all", target, tip);
+        var since = bases is [var only] ? Lines("rev-list", target, tip, "--not", only) : [];
+        if (ends == null || ends != Ends(path))
+            return (null, "a fetch changed where this shallow clone's history ends while it ran");
+        return since.Length > 0 && !since.Intersect(ends.Value.Commits.Split('\n')).Any() ? (bases[0], null)
+            : (null, "this shallow clone lacks history it needs, which git fetch --unshallow origin brings");
+    }
+
+    private static (DateTime Written, string Commits)? Ends(string? shallow)
+    {
         try
         {
-            var merge = IsolatedMergeTree(scratch, store.Text.Trim(), format.Text.Trim(), target.Text.Trim(), tip);
-            // Exit 1 is a conflicted merge: the tip holds changes origin does not.
-            if (merge.ExitCode is not (0 or 1))
-                return string.IsNullOrEmpty(merge.Error) ? $"git exited {merge.ExitCode}" : merge.Error;
-            // A clean merge with --no-messages prints only the merged tree.
-            unchanged = merge.ExitCode == 0 && merge.Text.Trim() == targetTree.Text.Trim();
+            return shallow == null ? null : (File.GetLastWriteTimeUtc(shallow), File.ReadAllText(shallow));
+        }
+        catch (FileNotFoundException)
+        {
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return $"its scratch repository {scratch} failed: {ex.Message}";
-        }
-        finally
-        {
-            DeleteScratch(scratch);
-        }
     }
 
-    // git merge-tree in a scratch bare repository that borrows the real object store as an alternate, so
-    // the objects it writes go with the scratch directory, and no config or attributes but its own reach it:
-    // a merge driver, even a builtin one such as union that needs no config, cannot resolve the tip's changes away.
-    // The scratch repository takes the real one's object format, or a SHA-1 scratch could not read SHA-256 objects.
-    // Every source git consults, and how it is shut:
-    // - environment: every inherited GIT_* is dropped (GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT command-line
-    //   config, GIT_CONFIG, GIT_CONFIG_SYSTEM, GIT_ATTR_SOURCE, GIT_TEMPLATE_DIR, GIT_DIR and the like); no -c is passed.
-    // - system config ($(prefix)/etc/gitconfig, and Git for Windows' ProgramData config): GIT_CONFIG_NOSYSTEM=1.
-    // - system attributes ($(prefix)/etc/gitattributes): GIT_ATTR_NOSYSTEM=1.
-    // - global config (~/.gitconfig, $XDG_CONFIG_HOME/git/config): GIT_CONFIG_GLOBAL names an empty file in scratch.
-    // - core.attributesFile: no config read sets it, and its default $XDG_CONFIG_HOME/git/attributes is in scratch,
-    //   where no git directory exists.
-    // - local config: only what git init writes into the scratch repository; worktree config is never read, as
-    //   extensions.worktreeConfig is unset; includes come only from config files, and every one read is empty or init's.
-    // - templates: --template= copies none, so no hooks, info/exclude or info/attributes land in $GIT_DIR/info.
-    // - in-tree .gitattributes: the repository is bare with an unborn HEAD and no index, and attr.tree is unset,
-    //   so no tree, index or worktree supplies attributes.
-    private static GitResult IsolatedMergeTree(string scratch, string store, string objectFormat, string target, string tip)
-    {
-        var bare = Path.Combine(scratch, "repo.git");
-        Directory.CreateDirectory(scratch);
-        var isolated = ScratchEnvironment(scratch);
-        File.WriteAllText(isolated["GIT_CONFIG_GLOBAL"], "");
-        var init = GitRunner.RunIsolated(scratch, isolated, "init", "--bare", "--quiet", "--template=",
-            $"--object-format={objectFormat}", bare);
-        if (!init.Ok)
-            return init;
-        // One path per line; quoted, a path holding a quote, a backslash or a newline survives intact.
-        File.WriteAllText(Path.Combine(bare, "objects", "info", "alternates"), CQuoted(store) + "\n");
-        isolated["GIT_DIR"] = bare;
-        return GitRunner.RunIsolated(bare, isolated, "merge-tree", "--write-tree", "--no-messages", target, tip);
-    }
-
-    /// <summary>The variables the scratch git runs with, on top of an environment stripped of every <c>GIT_*</c>.</summary>
-    internal static Dictionary<string, string> ScratchEnvironment(string scratch) => new()
-    {
-        ["GIT_CONFIG_NOSYSTEM"] = "1",
-        ["GIT_ATTR_NOSYSTEM"] = "1",
-        ["GIT_CONFIG_GLOBAL"] = Path.Combine(scratch, "config"),
-        ["XDG_CONFIG_HOME"] = scratch
-    };
-
-    private static string CQuoted(string path) =>
-        "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
-
-    // A scratch directory left behind holds only objects already judged; it never changes the verdict.
-    private static void DeleteScratch(string scratch)
-    {
-        try
-        {
-            LinkSafeDelete.DeleteTree(scratch);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
-    }
+    private GitResult Git(params string[] args) => GitRunner.RunAsWritten(repository, args);
 
     private string Staleness => dryRun ? " as of the last fetch" : "";
 
@@ -134,40 +100,80 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
             return;
         _prepared = true;
 
-        if (!GitRunner.Run(repository, "remote", "get-url", "origin").Ok)
+        if (Git("remote", "get-url", "origin") is { Ok: false } address)
         {
-            _unavailable = "no origin remote";
+            _unavailable = address.ExitCode == 2 ? "no origin remote" : $"git cannot read origin's settings: {address.ErrorLine}";
             return;
         }
 
+        var copies = Git("config", "--get-all", "remote.origin.fetch").Text
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(setting => setting.StartsWith('^') || setting.Contains(":refs/remotes/origin/", StringComparison.Ordinal)).ToArray();
+        if (copies.All(setting => setting.StartsWith('^')))
+        {
+            _unavailable = $"origin's fetch setting keeps no copy of its branches in refs/remotes/origin/{NextStep}";
+            return;
+        }
+
+        var advertised = RemoteGit.Ask(repository, isolated: false, "ls-remote", "--symref", "origin", "HEAD");
+        OriginAnswered = advertised.Ok;
         if (!dryRun)
         {
-            var fetch = GitRunner.Run(repository, "fetch", "--prune", "origin");
+            if (advertised.TimedOut)
+            {
+                _unavailable = $"origin did not answer ({advertised.ErrorLine})";
+                return;
+            }
+
+            var fetch = RemoteGit.Fetch(repository, isolated: false, ["-c", "gc.auto=0", "-c", "maintenance.auto=false", "fetch", "--no-prune", "--no-tags",
+                "--refmap=", "--no-write-fetch-head", "--no-recurse-submodules", "origin", .. copies]);
             if (!fetch.Ok)
             {
-                _unavailable = $"git fetch --prune origin failed: {fetch.Error}";
+                _unavailable = $"git fetch origin failed: {fetch.ErrorLine}";
                 return;
             }
         }
 
-        _target = DefaultBranch();
-        if (_target == null)
-            _unavailable = "origin has no default branch (origin/HEAD, origin/main or origin/master)";
+        var target = DefaultBranch(advertised);
+        if (target == null)
+            _unavailable = advertised.Ok ? "origin has no default branch that has a copy here"
+                : $"origin did not answer ({advertised.ErrorLine}), and no origin/HEAD here says which branch is its default";
+        else if (!Taken(copies, target))
+            _unavailable = $"origin's fetch setting does not take its default branch, so {target} here may be out of date{NextStep}";
+        else
+            _target = target;
     }
 
-    private string? DefaultBranch()
+    private const string NextStep = "; delete the branch yourself once origin has its commits";
+
+    private static bool Taken(string[] settings, string target)
     {
-        var advertised = GitRunner.Run(repository, "ls-remote", "--symref", "origin", "HEAD");
+        var branch = "refs/heads/" + target[(target.IndexOf('/') + 1)..];
+        return !settings.Any(setting => setting.StartsWith('^') && Matched(setting[1..], branch) != null)
+            && settings.Any(setting => Brings(setting, branch, "refs/remotes/" + target));
+    }
+
+    private static bool Brings(string setting, string branch, string copy) =>
+        (setting.StartsWith('+') ? setting[1..] : setting).Split(':') is [var source, var destination]
+        && source.Contains('*') == destination.Contains('*')
+        && Matched(source, branch) is { } part && destination.Replace("*", part, StringComparison.Ordinal) == copy;
+
+    private static string? Matched(string side, string name)
+    {
+        if (side.Split('*') is not [var before, var after])
+            return side == name ? "" : null;
+        return name.Length >= before.Length + after.Length && name.StartsWith(before, StringComparison.Ordinal) && name.EndsWith(after, StringComparison.Ordinal)
+            ? name[before.Length..^after.Length] : null;
+    }
+
+    private string? DefaultBranch(GitResult advertised)
+    {
         if (advertised.Ok)
             return AdvertisedHead(advertised.Text);
-        var head = GitRunner.Run(repository, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
-        if (head.Ok)
-            return head.Text.Trim();
-        return new[] { "origin/main", "origin/master" }
-            .FirstOrDefault(Exists);
+        var head = Git("symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD");
+        return head.Ok ? head.Text.Trim() : null;
     }
 
-    // "ref: refs/heads/main<TAB>HEAD" names the default; origin answering without it has none.
     private string? AdvertisedHead(string listing)
     {
         const string prefix = "ref: refs/heads/";
@@ -181,5 +187,5 @@ internal sealed class MergedBranchJudge(string repository, bool dryRun)
     }
 
     private bool Exists(string reference) =>
-        GitRunner.Run(repository, "rev-parse", "--verify", "--quiet", reference).Ok;
+        Git("rev-parse", "--verify", "--quiet", reference).Ok;
 }

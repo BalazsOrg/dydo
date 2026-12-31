@@ -1,0 +1,85 @@
+{
+  "schema": "dytest.profile/v1",
+  "project": {"id": "dydo", "repository": "BalazsOrg/dydo", "root": "."},
+  "registry": [
+    {"id": "dydo", "parent": null, "symbol": "Dydo"},
+    {"id": "dydo.test", "parent": "dydo", "symbol": "DydoTest"},
+    {"id": "dydo.merge", "parent": "dydo", "symbol": "DydoMerge"}
+  ],
+  "routes": [{
+    "id": "dotnet", "adapter": "dotnet-xunit", "stack_group": "dotnet",
+    "command": {"argv": ["dotnet", "test", "DynaDocs.Tests/DynaDocs.Tests.csproj", "--no-build"], "cwd": ".", "timeout_s": 1800},
+    "test_roots": ["DynaDocs.Tests"], "config_path": "DynaDocs.Tests/DynaDocs.Tests.csproj", "prerequisites": ["dotnet"], "tier": "light",
+    "mutation": {
+      "format": "mutation-testing-elements",
+      "producer": {"name": "Stryker.NET", "framework": "absent"},
+      "producing_stage": 0, "tool": "dotnet-stryker", "runtime": "stryker-runtime",
+      "identity": {
+        "launcher": ["dotnet"],
+        "tool": {"version": "(?m)^Stryker\\.NET version (\\d+\\.\\d+\\.\\d+)\\r?$",
+                 "absent": "Run .dotnet tool restore",
+                 "stage_version": "(?m)^Version: (\\d+\\.\\d+\\.\\d+)\\r?$",
+                 "stage_target": "(?m)^Stryker\\.NET host ([^\\r\\n]+)\\r?$",
+                 "filter_reason": "Removed by mutate filter"},
+        "runtime": {"version": "(?m)^Stryker\\.NET runtime (\\d+\\.\\d+\\.\\d+)\\r?$",
+                    "stage_version": "(?m)^Stryker\\.NET runtime (\\d+\\.\\d+\\.\\d+)\\r?$"}
+      },
+      "environment_inputs": ["DOTNET_ROOT", "DOTNET_ROLL_FORWARD"], "preconditions": ["mutation-shield", "stryker-cache"],
+      "stages": [{"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "produce", "{request}", "{output}", "--project-dir", "..", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache", "{mutate}"],
+                  "cwd": "DynaDocs.Tests"}],
+      "mutate_arguments": {"each": ["{path}"]},
+      "report": {"path": "reports/mutation-report.json"}, "sidecar": {"path": "reports/dytest-sidecar.json"},
+      "config_files": ["DynaDocs.Tests/.config/dotnet-tools.json", "Directory.Build.props", "DynaDocs.csproj",
+                       "DynaDocs.Tests/DynaDocs.Tests.csproj", "DynaDocs.Tests/packages.lock.json",
+                       "DynaDocs.Tests/mutation/stryker-config.json", "DynaDocs.Tests/mutation/NuGet.Config", "DynaDocs.Tests/mutation/check-shield.sh"],
+      "prepared_paths": [".dytest/mutation-cache", "bin", "DynaDocs.Tests/bin"],
+      "disabled_mutators": [], "timeout_s": 3600
+    }
+  }],
+  "prerequisites": [{
+    "tool": "dotnet", "version_constraint": "10.0.x",
+    "check": {"argv": ["dotnet", "--list-sdks"], "cwd": ".", "timeout_s": 30},
+    "install_instruction": "Install the .NET 10 SDK, then build DynaDocs.Tests/DynaDocs.Tests.csproj before each run."
+  }, {
+    "tool": "dotnet-stryker", "version_constraint": "5.2.x",
+    "check": {"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "probe", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache"],
+              "cwd": "DynaDocs.Tests", "timeout_s": 60},
+    "install_instruction": "Prepare the machine as dydo/guides/testing-mutation.md says."
+  }, {
+    "tool": "stryker-runtime", "version_constraint": "10.0.x",
+    "check": {"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "probe", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache"],
+              "cwd": "DynaDocs.Tests", "timeout_s": 60},
+    "install_instruction": "Install the .NET 10 runtime."
+  }, {
+    "tool": "mutation-shield", "version_constraint": "1.0",
+    "check": {"argv": ["bash", "mutation/check-shield.sh"], "cwd": "DynaDocs.Tests", "timeout_s": 10},
+    "install_instruction": "Start the campaign with DynaDocs.Tests/mutation/run.sh BASE."
+  }, {
+    "tool": "stryker-cache", "version_constraint": "1.0",
+    "check": {"argv": ["dotnet", "{connectors}/dotnet/out/StrykerConnector.dll", "check-cache", "--config", "mutation/stryker-config.json", "--nuget-config", "mutation/NuGet.Config", "--lock", "packages.lock.json", "--cache", "../.dytest/mutation-cache"],
+              "cwd": "DynaDocs.Tests", "timeout_s": 60},
+    "install_instruction": "Prepare the machine as dydo/guides/testing-mutation.md says."
+  }],
+  "evidence": {
+    "results_dir": ".dytest/results", "history_dir": ".dytest/history",
+    "cache_dir": ".dytest/cache", "scratch_dir": ".dytest/scratch",
+    "namespace": "project/host", "scratch_ownership": "run-attempt-marker"
+  },
+  "ripple": {
+    "enabled": false, "list_path": null, "fallback": "disabled", "max_cache_age_s": null,
+    "policy": {"status": "unselected", "admission_window": null, "silence_window": null,
+      "runtime_budget_s": null, "admission_batch_limit": null}
+  },
+  "gate": {
+    "enabled": true,
+    "sources": [
+      {"pattern": "Commands/TestCommand.cs", "owners": ["dydo.test"]},
+      {"pattern": "Commands/MergeCommand.cs", "owners": ["dydo.merge"]},
+      {"pattern": "Services/Merge/*.cs", "owners": ["dydo.merge"]}
+    ],
+    "producers": {
+      "csharp": {"argv": ["dotnet", "{producers}/csharp/out/Dytest.GateProducer.dll", "{request}", "{response}"],
+                 "cwd": ".", "timeout_s": 120}
+    }
+  }
+}

@@ -1,5 +1,6 @@
 namespace DynaDocs.Rules;
 
+using System.Globalization;
 using DynaDocs.Models;
 using DynaDocs.Services;
 using DynaDocs.Utils;
@@ -18,7 +19,6 @@ public class FrontmatterRule : RuleBase
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
-        // Skip files-off-limits.md which uses type: config
         if (doc.FileName.Equals("files-off-limits.md", StringComparison.OrdinalIgnoreCase))
         {
             yield break;
@@ -72,5 +72,13 @@ public class FrontmatterRule : RuleBase
         {
             yield return CreateError(doc, "Changelog documents require 'date' field (YYYY-MM-DD)");
         }
+
+        if (fm.Type is "decision" or "changelog" && !string.IsNullOrEmpty(fm.Date) && !IsDate(fm.Date))
+        {
+            yield return CreateError(doc, $"Invalid date value '{fm.Date}'. Must be a day written YYYY-MM-DD");
+        }
     }
+
+    private static bool IsDate(string value) =>
+        DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
 }

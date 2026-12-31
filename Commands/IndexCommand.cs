@@ -1,6 +1,8 @@
 namespace DynaDocs.Commands;
 
 using System.CommandLine;
+using DynaDocs.Models;
+using DynaDocs.Serialization;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
@@ -33,22 +35,38 @@ public static class IndexCommand
             var basePath = ResolvePath(path);
             if (basePath == null)
             {
-                ConsoleOutput.WriteError("Could not find docs folder.");
+                ConsoleOutput.WriteError(DocsFolder.Problem(Environment.CurrentDirectory, "no index was written") ?? "Could not find docs folder.");
+                return ExitCodes.ToolError;
+            }
+
+            DocsFolder.RequireWritableRoot(basePath);
+            var scanner = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(Environment.CurrentDirectory));
+            var indexPath = Path.Combine(basePath, "index.md");
+            if (scanner.Excluded(basePath, indexPath) || new FileInfo(indexPath).LinkTarget != null)
+                throw new InvalidDataException($"Refusing excluded or linked index: {indexPath}");
+            var previous = StoredText.Read(indexPath);
+            if (previous is { Exact: false } stored)
+            {
+                ConsoleOutput.WriteError($"{indexPath} was left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8 or move it away, then run 'dydo index' again.");
                 return ExitCodes.ToolError;
             }
 
             Console.WriteLine("Generating index.md...");
             Console.WriteLine();
 
-            var parser = new MarkdownParser();
-            var scanner = new DocScanner(parser);
             var generator = new IndexGenerator();
 
             var docs = scanner.ScanDirectory(basePath);
             var content = generator.Generate(docs, basePath);
 
-            var indexPath = Path.Combine(basePath, "index.md");
-            File.WriteAllText(indexPath, content);
+            var generated = Stamp(content);
+            if (previous != null && previous.Text != content && !IsGenerated(previous.Text) && !IndexGenerator.IsLegacyIndex(previous.Text))
+            {
+                ReportNavigation(indexPath, content, docs, basePath);
+                return ExitCodes.ToolError;
+            }
+            if (previous?.Text != generated)
+                StoredText.Replace(indexPath, previous, generated);
 
             var sections = new[] { "understand", "guides", "reference", "project" };
             Console.WriteLine("Scanned documentation sections:");
@@ -71,14 +89,47 @@ public static class IndexCommand
         }
     }
 
+    private static void ReportNavigation(string indexPath, string content, List<DocFile> docs, string basePath)
+    {
+        var index = new DocumentLookup(docs, basePath).Find("index.md");
+        if (index == null || index.ParseError != null)
+        {
+            ConsoleOutput.WriteError($"Kept {indexPath}. Could not read its navigation.");
+            return;
+        }
+
+        var resolver = new LinkResolver();
+        DocFile? Destination(LinkInfo link) => resolver.ResolveDocument(index, link, docs, basePath);
+        var linked = index.Links.Where(link => link.Type == LinkType.Markdown && !Path.IsPathRooted(link.Target))
+            .Select(Destination).OfType<DocFile>().ToHashSet();
+        var missing = LinkExtractor.Extract(content).Where(link => !linked.Contains(Destination(link)!)).ToList();
+        if (missing.Count == 0)
+        {
+            ConsoleOutput.WriteError($"Kept {indexPath}. No missing navigation links.");
+            return;
+        }
+        ConsoleOutput.WriteError($"Kept {indexPath}. Ask the owner to review the navigation.");
+        foreach (var link in missing)
+            ConsoleOutput.WriteError($"Suggested addition: {link.RawText}");
+    }
+
+    private const string Marker = "<!-- dydo index ";
+
+    private static string Stamp(string body) =>
+        body + Marker + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(body.ReplaceLineEndings("\n")))) + " -->\n";
+
+    private static bool IsGenerated(string text)
+    {
+        var marker = text.LastIndexOf(Marker, StringComparison.Ordinal);
+        return marker >= 0 && text.ReplaceLineEndings("\n") == Stamp(text[..marker].ReplaceLineEndings("\n"));
+    }
+
     private static string? ResolvePath(string? path)
     {
-        if (!string.IsNullOrEmpty(path))
-        {
-            if (Directory.Exists(path))
-                return Path.GetFullPath(path);
-            return null;
-        }
-        return PathUtils.FindDocsFolder(Environment.CurrentDirectory);
+        var start = Environment.CurrentDirectory;
+        var root = DocsFolder.Find(start) ?? DocsFolder.WithoutIndex(start);
+        if (root != null && !string.IsNullOrEmpty(path) && !PathContainment.Same(root, path))
+            throw new InvalidDataException($"Index path must be the project's docs folder {root}: {path}");
+        return root;
     }
 }

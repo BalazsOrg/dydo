@@ -41,7 +41,6 @@ describe('the pre-paint script in index.html', () => {
   const html = readFileSync(resolve(import.meta.dirname, '../../index.html'), 'utf-8');
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? '';
 
-  /** Runs the inline script against a stored value and an OS scheme, returning what it put on the root. */
   function prePaint(stored: string | null, systemDark: boolean, localStorage: Pick<Storage, 'getItem'> = { getItem: (key) => (key === THEME_KEY ? stored : null) }): [string | undefined, string] {
     const root = document.createElement('html');
     runInNewContext(script, {

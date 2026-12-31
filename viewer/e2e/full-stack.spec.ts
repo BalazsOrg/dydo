@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { test as base, expect, type Page } from '@playwright/test';
 import { startFakeLinear, type FakeLinear } from './fake-linear/server';
+import { issue } from './fake-linear/workspace';
 import { node } from './serveFixtures';
 import type { Graph } from '../src/api/types';
 
-// The real `dydo map` binary, published by `dotnet publish DynaDocs.csproj -r <rid> -o artifacts/map-e2e`.
 const VIEWER = fileURLToPath(new URL('..', import.meta.url));
 const BINARY = resolve(VIEWER, process.env['DYDO_E2E_BIN'] ?? '../artifacts/map-e2e/dydo');
 const API_KEY = 'lin_api_fake';
@@ -20,7 +20,6 @@ function startMap(env: Record<string, string>): ChildProcessWithoutNullStreams {
   return spawn(BINARY, ['map', '--no-browser'], { env: { ...inherited, ...env } });
 }
 
-/** The URL `dydo map` prints once it serves; a map that exits first fails with its stderr. */
 function servingUrl(map: ChildProcessWithoutNullStreams): Promise<string> {
   return new Promise((resolveUrl, reject) => {
     let stdout = '';
@@ -36,12 +35,7 @@ function servingUrl(map: ChildProcessWithoutNullStreams): Promise<string> {
 }
 
 const test = base.extend<{ linear: FakeLinear; map: string }>({
-  // Playwright requires the first fixture argument to be an object destructuring
-  // pattern (a rest-only pattern is rejected too), but `linear` has no fixture
-  // dependencies of its own. `browserName` is a plain string read from worker
-  // config, not something that launches a browser or page, so naming it here
-  // costs nothing and keeps the pattern non-empty for `no-empty-pattern`; `void`
-  // marks it deliberately unused for `no-unused-vars`.
+  // QUIRK(Playwright): the first fixture argument has to be an object pattern, and ESLint's no-empty-pattern refuses an empty one.
   linear: async ({ browserName }, provide) => {
     void browserName;
     const linear = await startFakeLinear(API_KEY);
@@ -76,7 +70,7 @@ test('a team and a Project are chosen and their graph is drawn from Linear', asy
   await page.getByRole('combobox').first().selectOption({ label: 'Dydo (DYD)' });
   await expect.poll(() => search(page).get('team')).toBe('team-dyd');
   await page.getByRole('button', { name: 'Project Choose a Project' }).click();
-  await expect(page.getByRole('option', { name: /^Project map/ })).toContainText('Oct 3');
+  await expect(page.getByRole('option', { name: /^Project map/ })).toContainText('3 Oct');
   await page.getByRole('option', { name: /^Project map/ }).click();
   await expect(page.getByRole('button', { name: 'Project Project map' })).toBeVisible();
   await expect.poll(() => search(page).get('project')).toBe('project-map');
@@ -103,6 +97,58 @@ test('labels come from Linear in its colours, by name, beside the identifier lin
   await expect(card.locator('.label-chip')).toHaveCount(0);
 });
 
+test('a ticket just closed is faded, one closed long ago is only counted, and open work stays under its old closed parent', async ({ page, map, linear }) => {
+  const done = { name: 'Done', type: 'completed', color: '#5e6ad2' };
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  linear.workspace.issues.push(
+    issue('DYD-4', 'Closed lately', 'project-map', { state: done, closedAt: daysAgo(2) }),
+    issue('DYD-5', 'Closed long ago', 'project-map', { state: done, closedAt: daysAgo(4) }),
+    issue('DYD-6', 'Old parent', 'project-map', { state: done, closedAt: daysAgo(40) }),
+    issue('DYD-7', 'Open should', 'project-map', { parentId: 'issue-DYD-6' }),
+    issue('DYD-8', 'Closed lately too', 'project-map', { state: done, closedAt: daysAgo(1), parentId: 'issue-DYD-6' }),
+    issue('DYD-9', 'Closed long ago too', 'project-map', { state: done, closedAt: daysAgo(30), parentId: 'issue-DYD-6' }),
+  );
+  await openProjectMap(page, map);
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toHaveCSS('opacity', '1');
+  await expect(node(page, 'DYD-4').locator('.issue-card')).toHaveCSS('opacity', '0.55');
+  await expect(node(page, 'DYD-5')).toHaveCount(0);
+  await expect(node(page, 'DYD-6').locator('.plate-header')).toHaveCSS('opacity', '1');
+  await expect(node(page, 'DYD-6').getByRole('img')).toHaveAccessibleName('3 inside: 2 closed, 1 not started');
+  await page.getByRole('button', { name: 'Expand DYD-6' }).click();
+  await expect(node(page, 'DYD-7').locator('.issue-card')).toHaveCSS('opacity', '1');
+  await expect(node(page, 'DYD-8').locator('.issue-card')).toHaveCSS('opacity', '0.55');
+  await expect(node(page, 'DYD-9')).toHaveCount(0);
+});
+
+test('contract: DYD-5204, Balázs 30 December 2026 (verdicts and quiet work stay on the board) | cards say what runs now and when it is due, and warn of shoulds and a blocker outside the group, and of nothing else', async ({ page, map, linear }) => {
+  const started = { name: 'In Progress', type: 'started', color: '#f2c94c' };
+  const done = { name: 'Done', type: 'completed', color: '#5e6ad2' };
+  const should = { name: 'should', color: '#f5a623' };
+  const review = { name: 'Review', color: '#5e6ad2' };
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
+  linear.workspace.issues.push(
+    issue('DYD-4', 'Lay out the map', 'project-map', { state: started, dueDate: '2026-12-01' }),
+    issue('DYD-5', 'Route the edges', 'project-map', { state: started, parentId: 'issue-DYD-4', updatedAt: minutesAgo(121) }),
+    issue('DYD-6', 'Reword a line', 'project-map', { labels: [should], parentId: 'issue-DYD-4' }),
+    issue('DYD-7', 'Drop a helper', 'project-map', { labels: [should], parentId: 'issue-DYD-4' }),
+    issue('DYD-8', 'Review r2: DYD-4', 'project-map', { state: started, labels: [review] }),
+    issue('DYD-9', 'Review DYD-4', 'project-map', { state: done, labels: [review], closedAt: minutesAgo(9 * 24 * 60), comments: ['FAIL - rubric/type: code; one blocker'] }),
+  );
+  linear.workspace.relations.push({ id: 'relation-1-6', type: 'blocks', from: 'issue-DYD-1', to: 'issue-DYD-6' });
+  await openProjectMap(page, map);
+  const card = node(page, 'DYD-4').locator('.plate-header');
+  await expect(card.locator('.card-now')).toHaveText('now: DYD-5 Route the edges+1');
+  await expect(card.locator('.card-now')).toHaveAttribute('data-tip', 'DYD-5 Route the edges\nDYD-8 Review r2: DYD-4');
+  await expect(card.locator('.work-chip')).toHaveText(['2 shoulds']);
+  await expect(card.locator('.due.overdue')).toHaveText(/^Due 1 Dec/);
+  await expect(node(page, 'DYD-1').locator('.due')).toHaveCount(0);
+  await expect(node(page, 'DYD-9')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expand DYD-4' }).click();
+  await expect(node(page, 'DYD-5').locator('.work-chip')).toHaveCount(0);
+  await expect(node(page, 'DYD-6').locator('.work-chip')).toHaveText(['⛓ DYD-1']);
+  await expect(node(page, 'DYD-1').locator('.card-now, .card-chips')).toHaveCount(0);
+});
+
 test('a blocker in another Project links to Linear and opens its Project, focused', async ({ page, map }) => {
   await openProjectMap(page, map);
   const external = node(page, 'DYD-2');
@@ -117,7 +163,8 @@ test('a blocker in another Project links to Linear and opens its Project, focuse
 
 test('a reload shows what Linear answers now (AC5)', async ({ page, map, linear }) => {
   await openProjectMap(page, map);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   const drawTheMap = linear.workspace.issues.find((issue) => issue.identifier === 'DYD-1');
   if (drawTheMap === undefined) throw new Error('no DYD-1 in the fake workspace');
   drawTheMap.assignee = 'Grace';
@@ -152,7 +199,8 @@ test('actual process restart on a different port retains the saved map while fre
   try {
     const first = await servingUrl(map);
     await openProjectMap(page, first);
-    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+    await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
     map.kill(); await exited;
     const issue = linear.workspace.issues.find((item) => item.identifier === 'DYD-1');
     if (issue === undefined) throw new Error('missing DYD-1');
@@ -165,7 +213,8 @@ test('actual process restart on a different port retains the saved map while fre
     await page.route('**/api/graph?*', async (route) => { await held; await route.continue(); });
     await page.goto(`${second}?team=team-dyd&project=project-map`);
     await expect(page.getByText(/Saved map/)).toBeVisible();
-    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+    await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+    await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
     resume();
     await expect(node(page, 'DYD-1').locator('.assignee').first()).toHaveText('After restart');
     await expect(page.getByText(/Saved map/)).toHaveCount(0);
@@ -178,7 +227,8 @@ test('actual process restart on a different port retains the saved map while fre
 
 test('saved lookup captures the old server snapshot before a fast fresh fetch replaces it', async ({ page, map, linear }) => {
   await openProjectMap(page, map);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   const previous = await (await page.request.get(`${map}api/saved?project=project-map`)).json() as { snapshot: { fetchedAt: string } };
   const issue = linear.workspace.issues.find((item) => item.identifier === 'DYD-1');
   if (issue === undefined) throw new Error('missing DYD-1');
@@ -201,10 +251,12 @@ test('saved lookup captures the old server snapshot before a fast fresh fetch re
     await page.clock.runFor(16);
     return node(page, 'DYD-1').isVisible();
   }).toBe(true);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
-  await expect(page.getByText(/Saved map/)).toContainText(previous.snapshot.fetchedAt);
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
+  await expect(page.locator('.saved-map time')).toHaveAttribute('datetime', previous.snapshot.fetchedAt);
   await page.clock.runFor(1900);
-  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveText('unassigned');
+  await expect(node(page, 'DYD-1').locator('.issue-card')).toBeVisible();
+  await expect(node(page, 'DYD-1').locator('.assignee')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Refresh' })).toBeDisabled();
   await page.clock.runFor(600);
   await page.clock.resume();

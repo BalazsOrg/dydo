@@ -22,8 +22,8 @@ public partial class MarkdownParser : IMarkdownParser
 
         var docFile = new DocFile
         {
-            FilePath = Utils.PathUtils.NormalizePath(filePath),
-            RelativePath = Utils.PathUtils.NormalizePath(relativePath),
+            FilePath = Utils.PathUtils.DocumentPath(filePath),
+            RelativePath = Utils.PathUtils.DocumentPath(relativePath),
             FileName = Path.GetFileName(filePath),
             Content = content
         };
@@ -32,8 +32,14 @@ public partial class MarkdownParser : IMarkdownParser
         docFile.HasFrontmatter = docFile.Frontmatter != null;
         docFile.Title = ExtractTitle(content);
         docFile.SummaryParagraph = ExtractSummaryParagraph(content);
-        docFile.Links = ExtractLinks(content);
-        docFile.Anchors = ExtractAnchors(content);
+        try
+        {
+            (docFile.Links, docFile.Anchors) = (ExtractLinks(content), ExtractAnchors(content));
+        }
+        catch (ArgumentException error)
+        {
+            docFile.ParseError = $"dydo cannot parse this file, so it does not know its links: {error.Message}";
+        }
 
         return docFile;
     }
@@ -79,7 +85,8 @@ public partial class MarkdownParser : IMarkdownParser
         return summaryLines.Count > 0 ? string.Join(" ", summaryLines) : null;
     }
 
-    public List<string> ExtractAnchors(string content) => AnchorExtractor.Extract(content, _pipeline);
+    public List<string> ExtractAnchors(string content) =>
+        AnchorExtractor.Extract(FrontmatterExtractor.MarkdownBody(content), _pipeline);
 
     [GeneratedRegex(@"^#\s+(.+)$", RegexOptions.Multiline)]
     private static partial Regex TitleRegex();

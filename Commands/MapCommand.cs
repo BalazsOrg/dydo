@@ -2,6 +2,7 @@ namespace DynaDocs.Commands;
 
 using System.CommandLine;
 using System.Diagnostics;
+using DynaDocs.Services;
 using DynaDocs.Services.Map;
 using DynaDocs.Utils;
 
@@ -40,7 +41,6 @@ public static class MapCommand
         command.Options.Add(noBrowserOption);
         command.SetAction((parseResult, ct) => RunAsync(
             Environment.GetEnvironmentVariable("LINEAR_API_KEY"),
-            // Test seam: the full-stack e2e points dydo map at a fake Linear.
             Environment.GetEnvironmentVariable("DYDO_LINEAR_ENDPOINT"),
             parseResult.GetValue(noBrowserOption) ? null : url => BrowserLauncher.Open(url, Process.Start),
             ct));
@@ -56,13 +56,16 @@ public static class MapCommand
     internal static async Task<int> RunAsync(
         string? apiKey, string? endpoint, Action<Uri>? openBrowser, CancellationToken ct)
     {
+        if (NetworkGate.Refuses("map"))
+            return ExitCodes.ToolError;
+
         if (string.IsNullOrWhiteSpace(apiKey))
         {
             Console.Error.Write(MissingKeyHelp);
             return ExitCodes.ToolError;
         }
 
-        using var http = new HttpClient();
+        using var http = NetworkGate.Client();
         var effectiveEndpoint = new Uri(string.IsNullOrEmpty(endpoint) ? LinearEndpoint : endpoint);
         var linear = new LinearGraphQL(http, effectiveEndpoint, apiKey);
         var cache = new MapSnapshotCache(effectiveEndpoint, apiKey, Environment.GetEnvironmentVariable("DYDO_MAP_CACHE_DIR"));

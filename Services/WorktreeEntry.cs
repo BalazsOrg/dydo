@@ -1,9 +1,18 @@
 namespace DynaDocs.Services;
 
-/// <summary>One worktree from <c>git worktree list --porcelain</c>; the first listed is the main checkout.</summary>
+using System.Globalization;
+
 internal sealed record WorktreeEntry(string Path, string? Head, string? Branch, bool Locked, bool IsMain)
 {
     public string Label => Branch ?? $"detached-{Head?[..Math.Min(7, Head.Length)]}";
+
+    public string LeftOver(string reason) =>
+        $"left over: worktree {OneLine(Path)}, {(Branch == null ? $"detached HEAD at {Head}" : $"branch refs/heads/{OneLine(Branch)}")}, "
+        + $"because {OneLine(reason)}; whether a remote branch is left was not checked";
+
+    public static string OneLine(string text) => string.Concat(text.Select(c =>
+        char.IsControl(c) || char.GetUnicodeCategory(c) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Format
+            ? $"\\u{(int)c:x4}" : c.ToString()));
 
     public static List<WorktreeEntry> Parse(string porcelain)
     {

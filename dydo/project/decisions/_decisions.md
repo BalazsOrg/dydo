@@ -28,6 +28,10 @@ Required frontmatter:
 - `status: proposed | accepted | deprecated | superseded`
 - `date: YYYY-MM-DD`
 - `area: <category>` (optional, for filtering)
+- `applies: [<slug>, ...]`, the principles or axioms the record applies, or `new-ground`
+  ([DR 066](./066-the-law-councils-and-the-tribunal.md) rule 4)
+- `weighed:`, one `<slug> over <slug>, because <reason>` for each tension the record resolved
+  (DR 066 rule 4)
 - `ratification: pending` (only on a `proposed` record a tribunal decided while the user was away;
   removed when he ratifies or overturns it)
 

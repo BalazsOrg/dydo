@@ -28,19 +28,19 @@
   },
   "native": {
     "skills/engineering/statechart/scripts/statechart.ts": {
-      "sha256": "7c914559ddc6faa545e6595a218940d21b6691c7a524c70fb84b57c03be0d7ba",
+      "sha256": "06b157092da4ecdb6dc89a754b83841ba7fda70c06cabbd6fd73c81bccbc97d0",
       "windows": [
-        "superviseOnWindows:182:0",
-        "cleanupOnWindows:188:0",
+        "superviseOnWindows:183:0",
+        "cleanupOnWindows:189:0",
         "temp:222:2",
-        "replaceEmpty:227:2",
-        "cleaned:229:2"
+        "replaceEmpty:226:2",
+        "cleaned:228:2"
       ]
     },
     "skills/engineering/statechart/scripts/windows.ts": {
-      "sha256": "44066ef21999bb6cf6667fb747a94e2e75280d65aa89a48cfb822194a5112b90",
+      "sha256": "ff7ee27fac315439e41899a92aa08c9a7dbd40f8c7c6d76ad7728e8e904adcf1",
       "windows": [
-        "guardWorker:6:7"
+        "guardWorker:7:7"
       ]
     }
   }

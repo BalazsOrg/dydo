@@ -13,13 +13,20 @@ This folder answers "What IS this?" - the foundational context that agents need 
 
 ## Contents
 
-- **axioms.md** - The seven axioms every dydo rule follows from, and every change is judged against
+- [axioms.md](./axioms.md) - Pointer to dydo law, retained doc rules and implementation facts
 - **about.md** - Project overview, purpose, and scope
 - **architecture.md** - Technical structure and key components
 - **guard-system.md** - Hook enforcement: off-limits, dangerous bash, nudges
 - **task-lifecycle.md** - Task states from creation through completion
 - **documentation-model.md** - JITI philosophy and doc structure
 - **scaffold-and-customization.md** - Skill folders, the `Scaffold/` source, and role customization
+- [Guard System: Hook and Integration](./guard-system-hook.md)
+- [Guard System: Path Tiers](./guard-system-paths.md)
+- [Guard System: Bash Command Analysis](./guard-system-bash.md)
+- [Guard System: Denylist Audit](./guard-system-denylist.md)
+- [Guard System: Nudges](./guard-system-nudges.md)
+- [Guard System: Additional Enforcement](./guard-system-enforcement.md)
+
 
 ## When to Add Docs Here
 

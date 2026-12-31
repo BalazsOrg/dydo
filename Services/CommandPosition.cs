@@ -2,27 +2,11 @@ namespace DynaDocs.Services;
 
 using System.Text.RegularExpressions;
 
-/// <summary>A command string a shell or eval is given, and the dialect that shell reads it in.</summary>
-internal sealed record ShellScript(string Text, ShellDialect Dialect, bool Encoded = false)
-{
-    public (ShellReader.Command Command, int Word, int Offset, ShellReader.Position Source)? Origin { get; init; }
-}
-
-/// <summary>
-/// Where the program sits in one command's words, shared by the scanners that read shell command
-/// lines (<see cref="DydoInvocationScanner"/>, <see cref="PrCallScanner"/>): past VAR=value words,
-/// shell keywords and the programs that run their remaining words (env, sudo, nohup, time,
-/// timeout, ...) with their options, and with any path, case or executable suffix. It also finds
-/// the command string a shell is given (bash -c, cmd /c, eval, env -S, pwsh -Command or -EncodedCommand,
-/// and the remote command of ssh or the command watch runs) with the dialect that string is read in, and Codex's shell envelope: an argv array that is a
-/// shell, its options, its script flag and one script.
-/// </summary>
 internal static partial class CommandPosition
 {
     private static readonly HashSet<string> Keywords =
         new(StringComparer.Ordinal) { "!", "if", "then", "else", "elif", "do", "while", "until", "call", "." };
 
-    // Programs that run their remaining words as a command, with the options that take a value.
     private static readonly Dictionary<string, HashSet<string>> Runners = new(StringComparer.Ordinal)
     {
         ["env"] = ["-u", "--unset", "-C", "--chdir"],
@@ -45,19 +29,15 @@ internal static partial class CommandPosition
         ["wsl"] = ["-d", "--distribution", "-u", "--user", "--cd"],
     };
 
-    // ssh's options that take a value; its first operand is the host, and the words after it (and any options) the remote command.
     private static readonly HashSet<string> SshValueOptions =
         ["-B", "-b", "-c", "-D", "-E", "-e", "-F", "-I", "-i", "-J", "-L", "-l", "-m", "-O", "-o", "-P", "-p", "-Q", "-R", "-S", "-W", "-w"];
 
-    // watch's options that take a value; the words after them are the command it runs through sh -c.
     private static readonly HashSet<string> WatchValueOptions = ["-n", "--interval", "-q", "--equexit", "-s", "--shotsdir"];
 
-    /// <summary>The name <see cref="Skip"/> reports for env -i, which clears every variable.</summary>
     public const string AllVariables = "*";
 
     internal static readonly HashSet<string> PosixShells = new(StringComparer.Ordinal) { "bash", "sh", "zsh", "dash", "ksh" };
 
-    // The shells whose argv envelope Codex sends (admiral ruling 2026-10-27).
     private static readonly HashSet<string> EnvelopeShells =
         new(StringComparer.Ordinal) { "bash", "sh", "zsh", "pwsh", "powershell" };
 
@@ -65,31 +45,20 @@ internal static partial class CommandPosition
         ["-executionpolicy", "-ep", "-ex", "-windowstyle", "-workingdirectory", "-wd", "-configurationname",
          "-version", "-inputformat", "-if", "-outputformat", "-of", "-settingsfile", "-psconsolefile", "-custompipename"];
 
-    /// <summary>How pwsh or powershell is told what to run: the words after that choice are its tail.</summary>
     internal enum PwshMode
     {
-        /// <summary>-Command: the tail is the command string.</summary>
         Command,
 
-        /// <summary>-EncodedCommand: the tail's first word is the encoded command.</summary>
         Encoded,
 
-        /// <summary>-File: a script file, no command string.</summary>
         File,
 
-        /// <summary>No mode flag: Windows PowerShell runs its positional words (the tail) as a command.</summary>
         Positional,
     }
 
-    /// <summary>
-    /// The index of the program word in <paramref name="words"/> (the count when there is none). Each
-    /// VAR=value word skipped is added to <paramref name="assignments"/> when it is given, in order with
-    /// env's own changes: -u/--unset NAME as (NAME, ""), -i as (<see cref="AllVariables"/>, ""). env
-    /// -S/--split-string runs a string, so env is then the program (<see cref="ScriptOf"/>).
-    /// </summary>
-    public static int Skip(IReadOnlyList<string> words, List<(string Name, string Value)>? assignments = null)
+    public static int Skip(IReadOnlyList<string> words, List<(string Name, string Value)>? assignments = null, int from = 0, bool stopAtEnv = false)
     {
-        var at = 0;
+        var at = from;
         while (at < words.Count)
         {
             var name = ProgramName(words[at]);
@@ -101,7 +70,7 @@ internal static partial class CommandPosition
             }
             else if (Keywords.Contains(name))
                 at++;
-            else if (name == "env" && EnvSplitString(words, at + 1) != null)
+            else if (name == "env" && (stopAtEnv || EnvSplitString(words, at + 1) != null))
                 break;
             else if (Runners.TryGetValue(name, out var valueOptions))
                 at = SkipRunnerOptions(words, at + 1, valueOptions, takesOperand: name == "timeout", name == "env" ? assignments : null);
@@ -112,8 +81,6 @@ internal static partial class CommandPosition
         return at;
     }
 
-    // takesOperand skips the one operand the command follows (timeout's duration, ssh's host);
-    // envChanges, given for env, receives its -u/--unset and -i changes.
     private static int SkipRunnerOptions(IReadOnlyList<string> words, int at, HashSet<string> valueOptions, bool takesOperand,
         List<(string Name, string Value)>? envChanges = null)
     {
@@ -129,15 +96,12 @@ internal static partial class CommandPosition
         return at + (takesOperand ? 1 : 0);
     }
 
-    // ssh's remote command: past its options, its host and the options it also takes after the host.
     private static string? SshCommand(IReadOnlyList<string> rest) =>
         WordsFrom(rest, SkipRunnerOptions(rest, SkipRunnerOptions(rest, 0, SshValueOptions, takesOperand: true), SshValueOptions, takesOperand: false));
 
-    // The words from at on, as one command string; null when there are none.
     private static string? WordsFrom(IReadOnlyList<string> rest, int at) =>
         at < rest.Count ? string.Join(' ', rest.Skip(at)) : null;
 
-    // The variable an env option at words[at] removes: -u NAME, --unset NAME, --unset=NAME, or every one for -i.
     private static string? EnvChange(IReadOnlyList<string> words, int at) => words[at] switch
     {
         "-i" or "--ignore-environment" => AllVariables,
@@ -146,10 +110,6 @@ internal static partial class CommandPosition
         _ => null,
     };
 
-    /// <summary>
-    /// The string env -S (or --split-string) splits into the command it runs, with env's remaining
-    /// words after it; null when env is given no -S.
-    /// </summary>
     public static string? EnvSplitString(IReadOnlyList<string> rest, int from = 0)
     {
         var valueOptions = Runners["env"];
@@ -170,17 +130,12 @@ internal static partial class CommandPosition
         return null;
     }
 
-    /// <summary>A program word's name: no directory, lower case, no executable suffix.</summary>
     public static string ProgramName(string word)
     {
         var name = word[(word.LastIndexOfAny(['/', '\\']) + 1)..].ToLowerInvariant();
         return ExecutableSuffixRegex().Replace(name, "");
     }
 
-    /// <summary>
-    /// The command string <paramref name="program"/> runs given <paramref name="rest"/>, its words,
-    /// or null when it is no shell, eval, ssh or watch or names no command string (a script file, stdin).
-    /// </summary>
     public static ShellScript? ScriptOf(string program, IReadOnlyList<string> rest)
     {
         if (program is "pwsh" or "powershell")
@@ -199,8 +154,6 @@ internal static partial class CommandPosition
         return string.IsNullOrEmpty(text) ? null : new ShellScript(text, dialect);
     }
 
-    // Transport one selected occurrence through the same extraction used by the shared scanners.
-    // The marker is an occurrence identity, not a search for an equal source string.
     public static ShellScript? ScriptOf(ShellReader.Command command, string marker)
     {
         var at = Skip(command.Words);
@@ -234,11 +187,6 @@ internal static partial class CommandPosition
         };
     }
 
-    /// <summary>
-    /// Codex's shell envelope: <c>[shell, options..., script flag, script]</c> with the shell bash, sh,
-    /// zsh, pwsh or powershell. Its script runs as that shell's direct command line; null for any
-    /// other array.
-    /// </summary>
     public static ShellScript? Envelope(IReadOnlyList<string> argv)
     {
         if (argv.Count < 3 || !EnvelopeShells.Contains(ProgramName(argv[0])))
@@ -255,7 +203,6 @@ internal static partial class CommandPosition
         return commandMode && at == rest.Count - 1 ? new ShellScript(rest[at], ShellDialect.Posix) : null;
     }
 
-    /// <summary>cmd's command string: the words after /c or /k (//c from Git Bash, which would rewrite /c as a path).</summary>
     public static string? CmdString(IReadOnlyList<string> rest)
     {
         var at = rest.ToList().FindIndex(word => CmdSwitchLength(word) > 0);
@@ -268,10 +215,6 @@ internal static partial class CommandPosition
         return word.Length > slashes && word[0] == '/' && char.ToLowerInvariant(word[slashes]) is 'c' or 'k' ? slashes + 1 : 0;
     }
 
-    /// <summary>
-    /// A POSIX shell's command string with -c; "" when it runs a script file or -c has no operand;
-    /// null when it reads its commands from stdin.
-    /// </summary>
     public static string? PosixShellString(IReadOnlyList<string> rest)
     {
         var (commandMode, at) = PosixShellOperands(rest);
@@ -280,7 +223,6 @@ internal static partial class CommandPosition
         return at < rest.Count ? "" : null;
     }
 
-    // The shell's options, and whether one of them (-c, -lc, ...) makes its first operand the command string.
     private static (bool CommandMode, int At) PosixShellOperands(IReadOnlyList<string> rest)
     {
         var commandMode = false;
@@ -297,14 +239,12 @@ internal static partial class CommandPosition
         return (commandMode, at);
     }
 
-    /// <summary>eval's (or Invoke-Expression's) command string: its words joined.</summary>
     public static string? EvalString(IReadOnlyList<string> rest)
     {
         var words = rest.Count > 0 && IsPrefixOption(rest[0].ToLowerInvariant(), "-command") ? rest.Skip(1).ToList() : [.. rest];
         return words.Count == 0 ? null : string.Join(' ', words);
     }
 
-    /// <summary>What pwsh or powershell runs given <paramref name="rest"/>, its words past the program.</summary>
     public static (PwshMode Mode, List<string> Tail) ReadPwsh(IReadOnlyList<string> rest)
     {
         var at = 0;
@@ -324,7 +264,6 @@ internal static partial class CommandPosition
         return (PwshMode.Positional, rest.Skip(at).ToList());
     }
 
-    /// <summary>PowerShell takes any unambiguous prefix of a parameter name; -c and -co read as -Command.</summary>
     public static bool IsPrefixOption(string option, string name) =>
         option.Length >= 2 && name.StartsWith(option, StringComparison.Ordinal);
 

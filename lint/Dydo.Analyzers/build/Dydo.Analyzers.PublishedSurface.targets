@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <DydoAnalyzersReadAfterDirectoryBuildTargets>true</DydoAnalyzersReadAfterDirectoryBuildTargets>
+    <DydoAnalyzersIsPackable>$(IsPackable)</DydoAnalyzersIsPackable>
+    <DydoAnalyzersPackageId>$(PackageId)</DydoAnalyzersPackageId>
+  </PropertyGroup>
+</Project>

@@ -25,16 +25,11 @@ public class OffLimitsService : IOffLimitsService
         _configService = configService ?? new ConfigService();
     }
 
-    // Machine-managed state no agent may even read, whatever files-off-limits.md says:
-    // prevents self-escalation (Decision 024).
     private static readonly (string Pattern, Regex Compiled)[] SystemOffLimits =
     [
         ("dydo/_system/**", CompileGlobToRegex("dydo/_system/**")),
     ];
 
-    // dydo.json carries the guard's own nudges, so it must never be agent-writable whatever
-    // files-off-limits.md says. Agents do read it to orient, so it sits in the protected tier
-    // rather than off-limits (DR 045 §10), and no whitelist entry can lift it.
     private static readonly (string Pattern, Regex Compiled)[] SystemProtected =
     [
         ("dydo.json", CompileGlobToRegex("dydo.json")),
@@ -51,10 +46,18 @@ public class OffLimitsService : IOffLimitsService
         _protectedCompiled.Clear();
 
         var offLimitsPath = GetOffLimitsPath(_basePath);
-        if (offLimitsPath == null || !File.Exists(offLimitsPath))
+        if (offLimitsPath == null)
             return;
 
-        var content = File.ReadAllText(offLimitsPath);
+        string content;
+        try
+        {
+            content = File.ReadAllText(offLimitsPath);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return;
+        }
         var (patterns, whitelist, protectedPaths) = ParseSections(content);
 
         _patterns = patterns;
@@ -73,31 +76,20 @@ public class OffLimitsService : IOffLimitsService
 
     public string? IsPathOffLimits(string path)
     {
-        // Claude Code delivers absolute tool paths; off-limits patterns are repo-relative.
-        // Relativize to the project root first, or none of the path-anchored patterns
-        // (dydo/_system/**, dydo/index.md, …) would ever match in production.
         var normalizedPath = PathUtils.NormalizeForPattern(RelativizeToProjectRoot(path));
 
-        // Hardcoded system patterns - always enforced, not whitelistable
         foreach (var (pattern, compiled) in SystemOffLimits)
         {
             if (compiled.IsMatch(normalizedPath))
                 return pattern;
         }
 
-        // Whitelist - if matched, allow past user-defined off-limits patterns
         if (FindMatchingPattern(normalizedPath, _whitelistPatterns, _whitelistCompiled) != null)
             return null;
 
         return FindMatchingPattern(normalizedPath, _patterns, _compiledPatterns);
     }
 
-    /// <summary>
-    /// Check if a path is protected: readable by every tool, writable by none (DR 045 §10).
-    /// Returns the matched pattern if protected, null otherwise. Callers apply it on
-    /// write/delete paths only - reading an orientation file is the point of the tier.
-    /// The whitelist does not apply: protected members are dydo's own system files.
-    /// </summary>
     public string? IsPathProtected(string path)
     {
         var normalizedPath = PathUtils.NormalizeForPattern(RelativizeToProjectRoot(path));
@@ -111,11 +103,6 @@ public class OffLimitsService : IOffLimitsService
         return FindMatchingPattern(normalizedPath, _protectedPatterns, _protectedCompiled);
     }
 
-    /// <summary>
-    /// Maps an absolute tool path back to a project-root-relative path so it can match
-    /// repo-relative off-limits patterns. Worktree paths use the main project root.
-    /// Relative paths and paths outside the project are returned unchanged.
-    /// </summary>
     private string RelativizeToProjectRoot(string path)
     {
         if (!Path.IsPathRooted(path))
@@ -127,9 +114,6 @@ public class OffLimitsService : IOffLimitsService
             return path;
 
         var relative = Path.GetRelativePath(root, path);
-        // Outside the project root (GetRelativePath yields a rooted path or a leading '..'
-        // segment): leave it absolute so it simply won't match any repo-relative pattern.
-        // Match '..' as a whole segment only - a dir literally named '..foo' is inside the root.
         var firstSegment = relative.Replace('\\', '/').Split('/', 2)[0];
         if (Path.IsPathRooted(relative) || firstSegment == "..")
             return path;
@@ -164,7 +148,6 @@ public class OffLimitsService : IOffLimitsService
     public IEnumerable<string> ValidateLiteralPaths(string basePath)
     {
         var missing = new List<string>();
-        // Protected patterns are checked too: a typo there silently protects nothing.
         foreach (var pattern in _patterns.Concat(_protectedPatterns))
         {
             if (!ContainsWildcard(pattern))
@@ -187,12 +170,6 @@ public class OffLimitsService : IOffLimitsService
         return Path.Combine(dydoRoot, OffLimitsFileName);
     }
 
-    /// <summary>
-    /// Parse patterns from markdown content into the off-limits, whitelist and protected sets.
-    /// Supports patterns in code blocks (```...```) or list items (- or *).
-    /// Section is determined by headers containing "whitelist"/"exception", "protected",
-    /// or "off-limits".
-    /// </summary>
     private static (List<string> patterns, List<string> whitelist, List<string> protectedPaths) ParseSections(string content)
     {
         var patterns = new List<string>();
@@ -279,8 +256,6 @@ public class OffLimitsService : IOffLimitsService
 
     private static bool LooksLikePattern(string text)
     {
-        // If text contains multiple spaces, it's likely a descriptive sentence, not a pattern
-        // e.g., "Glob patterns supported: `*` matches within directory"
         var spaceCount = text.Count(c => c == ' ');
         if (spaceCount >= 2)
             return false;
@@ -289,8 +264,8 @@ public class OffLimitsService : IOffLimitsService
                text.Contains('\\') ||
                text.Contains('*') ||
                text.Contains('?') ||
-               text.StartsWith('.') ||  // .env, .gitignore, etc.
-               (text.Contains('.') && !text.Contains(' '));  // file.ext but not "a sentence."
+               text.StartsWith('.') ||
+               (text.Contains('.') && !text.Contains(' '));
     }
 
     public IEnumerable<FormatValidationIssue> ValidateFormat(string? basePath = null)
@@ -352,11 +327,9 @@ public class OffLimitsService : IOffLimitsService
 
         var afterPrefix = pattern[3..];
 
-        // **/.*  matches only dotfiles (files starting with .) - this is specific enough
         if (afterPrefix == ".*")
             return false;
 
-        // If everything after **/ is wildcards + extension, it's too broad
         return afterPrefix.StartsWith('*') || afterPrefix.StartsWith('.');
     }
 }

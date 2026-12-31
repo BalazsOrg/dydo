@@ -1,7 +1,6 @@
 import { BaseEdge, getSmoothStepPath, type EdgeProps, type XYPosition } from '@xyflow/react';
 import { EDGE_COLORS, type MapFlowEdge } from '../layout/toFlow';
 
-/** Draws ELK's orthogonal route with rounded corners; an unrouted edge falls back to a smooth step. */
 export function RoutedEdge(props: EdgeProps<MapFlowEdge>) {
   const { id, data, style, markerEnd, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition } = props;
   const path =
@@ -20,10 +19,6 @@ export function RoutedEdge(props: EdgeProps<MapFlowEdge>) {
       style={{ ...style, stroke: color, strokeWidth: related ? 1.4 : 1.8, ...(related ? { strokeDasharray: '6 4' } : {}) }}
     />
   );
-}
-
-function edgeColor(muted: boolean): string {
-  return muted ? EDGE_COLORS.muted : EDGE_COLORS.blocks;
 }
 
 const RADIUS = 8;
@@ -49,6 +44,10 @@ export function roundedPath(points: XYPosition[]): string {
     path += ` L ${before.x} ${before.y} Q ${point.x} ${point.y} ${after.x} ${after.y}`;
   });
   return path;
+}
+
+function edgeColor(muted: boolean): string {
+  return muted ? EDGE_COLORS.muted : EDGE_COLORS.blocks;
 }
 
 export const edgeTypes = { routed: RoutedEdge };

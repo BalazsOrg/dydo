@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../api/types';
-import { pickerSections, rowKey, targetLabel, type ListState, type Row } from './projectList';
+import { pickerSections, rowKey, type ListState, type Row } from './projectList';
 
+const closedState: ListState = { query: '', closedExpanded: false, showAllClosed: false };
+const view = (projects: Project[], state: Partial<ListState> = {}) =>
+  pickerSections(projects, { ...closedState, ...state }).map((section) => [section.label, names(section.rows)]);
+const names = (rows: Row[]) => rows.map((row) => (row.kind === 'project' ? row.project.name : rowKey(row)));
+
+const completed = (name: string, day: number) => project(name, 'completed', { completedAt: `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z` });
 function project(name: string, type: string, dates: Partial<Pick<Project, 'targetDate' | 'completedAt' | 'canceledAt'>> = {}, status = type): Project {
   return { id: name, name, url: `u/${name}`, status: { name: status, type }, targetDate: null, completedAt: null, canceledAt: null, ...dates };
 }
 
-const closedState: ListState = { query: '', closedExpanded: false, showAllClosed: false };
-const names = (rows: Row[]) => rows.map((row) => (row.kind === 'project' ? row.project.name : rowKey(row)));
-const view = (projects: Project[], state: Partial<ListState> = {}) =>
-  pickerSections(projects, { ...closedState, ...state }).map((section) => [section.label, names(section.rows)]);
-
-const completed = (name: string, day: number) => project(name, 'completed', { completedAt: `2026-09-${String(day).padStart(2, '0')}T12:00:00.000Z` });
 const sevenDone = [3, 9, 1, 7, 5, 2, 8].map((day) => completed(`Done ${String(day)}`, day));
 
 describe('pickerSections', () => {
@@ -85,24 +85,5 @@ describe('rowKey', () => {
   it('keys a Project by its id and a control by its kind', () => {
     expect(rowKey({ kind: 'project', project: project('Run', 'started'), cue: false })).toBe('Run');
     expect(rowKey({ kind: 'showAll', count: 7 })).toBe('#showAll');
-  });
-});
-
-describe('targetLabel', () => {
-  const today = new Date(2026, 8, 27, 23, 30);
-
-  it.each([
-    ['2026-10-03', 'Oct 3', false],
-    ['2026-09-27', 'Sep 27', false],
-    ['2026-09-26', 'Sep 26', true],
-    ['2027-01-15', 'Jan 15, 2027', false],
-    ['2025-12-31', 'Dec 31, 2025', true],
-  ])('%s reads %s, overdue %s', (targetDate, text, overdue) => {
-    expect(targetLabel(targetDate, today)).toEqual({ text, overdue });
-  });
-
-  it('compares against the local date, padding month and day', () => {
-    expect(targetLabel('2026-02-08', new Date(2026, 1, 9)).overdue).toBe(true);
-    expect(targetLabel('2026-02-09', new Date(2026, 1, 9)).overdue).toBe(false);
   });
 });

@@ -3,8 +3,8 @@
 ## Sub-features
 
 `Commands/InitCommand.cs` scaffolds the docs and installs the chosen host's guard.
-`Commands/CheckCommand.cs` validates the documentation graph. Existing init and check acceptance
-scenarios under `DynaDocs.Tests/Features/` remain the broader contract.
+`Commands/CheckCommand.cs` validates the documentation graph. The tests under
+`DynaDocs.Tests/Integration/Setup/` and `DynaDocs.Tests/Docs/` hold the broader contract.
 
 ## How to get to it (user POV)
 

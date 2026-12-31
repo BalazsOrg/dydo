@@ -4,8 +4,9 @@
 attempts, and download-artifact resolves a duplicate name by the largest artifact ID, which is not the
 newest. Leg artifacts are therefore named per attempt. The run's own job record says in which attempt each
 leg last executed: a rerun copies a leg it does not rerun into the new attempt with that attempt's number
-but the original start time. The union requires exactly that attempt's artifact, and its identity and
-report must name the candidate the union expects.
+but the original start time. The union takes exactly that attempt's artifact, and its identity and
+report must name the candidate the union expects. Coverage is a metric (DR 068 G1, DYD-2355): a leg that
+left no execution, artifact or readable report is a note in the receipt, never a refusal.
 """
 import argparse
 from datetime import datetime
@@ -22,7 +23,11 @@ STACKS = ('python', 'dotnet', 'statechart')
 
 
 class SelectionError(ValueError):
-    """A leg's execution or artifact is missing, duplicated or does not match its leg, attempt or candidate."""
+    """A leg's execution or artifact is duplicated or does not match its leg, attempt or candidate."""
+
+
+class MissingLeg(SelectionError):
+    """A leg left no execution, artifact or readable report: a note, not a refusal."""
 
 
 def artifact_name(stack, platform, attempt):
@@ -60,7 +65,8 @@ def _latest_legs(jobs, stack):
 
 
 def leg_attempts(jobs, attempts, stack, run_attempt):
-    """Each platform leg's executing attempt, from the run's latest job records and every attempt's start."""
+    """Each platform leg's executing attempt, from the run's latest job records and every attempt's start;
+    None for a leg that never started. A leg that failed still executed: its report says why."""
     starts = {attempt['run_attempt']: _time(attempt['run_started_at']) for attempt in attempts}
     if sorted(starts) != list(range(1, run_attempt + 1)) or len(attempts) != run_attempt:
         raise SelectionError(f'Attempt record {sorted(starts)} does not list attempts 1..{run_attempt} once each')
@@ -68,10 +74,9 @@ def leg_attempts(jobs, attempts, stack, run_attempt):
     executions = {}
     for platform in PLATFORMS:
         job = legs.get(platform)
-        if job is None:
-            raise SelectionError(f'The job record has no latest {stack} {platform} leg')
-        if job['conclusion'] != 'success':
-            raise SelectionError(f'The latest {stack} {platform} leg {job["name"]!r} concluded {job["conclusion"]}')
+        if job is None or not job.get('started_at'):
+            executions[platform] = None
+            continue
         executed = [attempt for attempt, start in starts.items() if start <= _time(job['started_at'])]
         if not executed:
             raise SelectionError(f'The latest {stack} {platform} leg started at {job["started_at"]}, before attempt 1')
@@ -99,14 +104,16 @@ def _json(path, artifact):
     try:
         return json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
-        raise SelectionError(f'{artifact} has no readable {path.name}: {error}') from error
+        raise MissingLeg(f'{artifact} has no readable {path.name}: {error}') from error
 
 
 def _verified(attempts, stack, platform, run_id, attempt, commit):
+    if attempt is None:
+        raise MissingLeg(f'The job record has no started {stack} {platform} leg')
     name = artifact_name(stack, platform, attempt)
     if attempt not in attempts:
-        raise SelectionError(f'Missing {name}, the artifact of the {platform} leg\'s latest execution '
-                             f'(staged {platform} attempts: {sorted(attempts)})')
+        raise MissingLeg(f'Missing {name}, the artifact of the {platform} leg\'s latest execution '
+                         f'(staged {platform} attempts: {sorted(attempts)})')
     newer = [artifact_name(stack, platform, later) for later in sorted(attempts) if later > attempt]
     if newer:
         raise SelectionError(f'{newer} are newer than the {platform} leg\'s latest execution, attempt {attempt}')
@@ -125,15 +132,20 @@ def _verified(attempts, stack, platform, run_id, attempt, commit):
 
 
 def select(staging, stack, run_id, run_attempt, commit, executions, destinations):
-    """Move each leg's latest-execution artifact to its destination and return the selection receipt."""
+    """Move each leg's latest-execution artifact to its destination and return the selection receipt;
+    a leg with no usable artifact is a receipt note and moves nothing."""
     legs = _staged(staging, stack)
-    chosen = {platform: _verified(legs[platform], stack, platform, run_id, executions[platform], commit)
-              for platform in PLATFORMS}
+    chosen, notes = {}, []
+    for platform in PLATFORMS:
+        try:
+            chosen[platform] = _verified(legs[platform], stack, platform, run_id, executions[platform], commit)
+        except MissingLeg as error:
+            notes.append({'platform': platform, 'message': str(error)})
     occupied = [str(path) for path in destinations.values() if path.exists()]
     if occupied:
         raise SelectionError(f'Selected artifact destinations already exist: {occupied}')
-    receipt = {'schema': 2, 'stack': stack, 'run_id': run_id, 'run_attempt': run_attempt, 'commit': commit,
-               'legs': {}}
+    receipt = {'schema': 3, 'stack': stack, 'run_id': run_id, 'run_attempt': run_attempt, 'commit': commit,
+               'legs': {}, 'notes': notes}
     for platform, artifact in chosen.items():
         destinations[platform].parent.mkdir(parents=True, exist_ok=True)
         shutil.move(artifact, destinations[platform])

@@ -20,20 +20,25 @@ public static class CheckCommand
         };
 
         var command = new Command("check", "Validate documentation and report violations");
+        var baseOption = new Option<string?>("--base")
+        {
+            Description = "Warn when explained code changed since the merge base with this ref"
+        };
         command.Arguments.Add(pathArgument);
         command.Options.Add(rootOption);
+        command.Options.Add(baseOption);
 
         command.SetAction(parseResult =>
         {
             var path = parseResult.GetValue(pathArgument);
             var root = parseResult.GetValue(rootOption);
-            return Execute(path, root);
+            return Execute(path, root, parseResult.GetValue(baseOption));
         });
 
         return command;
     }
 
-    private static int Execute(string? path, string? root)
+    private static int Execute(string? path, string? root, string? baseRef)
     {
         try
         {
@@ -41,16 +46,19 @@ public static class CheckCommand
             if (projectRoot == null)
                 return ExitCodes.ToolError;
 
-            var configService = new ConfigService();
+            var configService = ConfigService.WithinRepositoryOf(projectRoot);
             var config = configService.LoadConfigStrict(projectRoot);
             var configHasErrors = ValidateConfig(config);
+            var evidenceProblems = PrReadyCheck.EvidenceProblems(projectRoot);
+            foreach (var problem in evidenceProblems)
+                ConsoleOutput.WriteError(problem);
 
-            var docsOutcome = ValidateDocs(path, projectRoot);
+            var docsOutcome = ValidateDocs(path, projectRoot, baseRef, configService);
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
             return WriteSummary(
-                configHasErrors || docsOutcome.HasErrors,
+                configHasErrors || docsOutcome.HasErrors || evidenceProblems.Count > 0,
                 docsOutcome.HasWarnings);
         }
         catch (Exception ex)
@@ -74,9 +82,15 @@ public static class CheckCommand
 
     private record DocsOutcome(bool IsToolError, bool HasErrors, bool HasWarnings);
 
-    private static DocsOutcome ValidateDocs(string? path, string projectRoot)
+    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
     {
-        var basePath = PathUtils.FindDocsFolder(projectRoot);
+        if (DocsFolder.Problem(projectRoot, "no document was checked") is { } problem)
+        {
+            ConsoleOutput.WriteError(problem);
+            return new DocsOutcome(false, true, false);
+        }
+
+        var basePath = DocsFolder.Find(projectRoot);
         var reportScope = ResolveReportScope(path);
 
         if (!string.IsNullOrEmpty(path) && reportScope == null)
@@ -86,9 +100,9 @@ public static class CheckCommand
         }
         if (basePath != null && reportScope != null)
         {
-            if (CheckDocValidator.IsUnderScope(basePath, reportScope))
+            if (PathContainment.ScopeWithin(basePath, reportScope))
                 reportScope = null;
-            else if (!CheckDocValidator.IsUnderScope(reportScope, basePath))
+            else if (!PathContainment.ScopeWithin(reportScope, basePath))
             {
                 ConsoleOutput.WriteError($"Path is outside the docs tree: {path}");
                 return new DocsOutcome(true, false, false);
@@ -102,7 +116,7 @@ public static class CheckCommand
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
-        var result = CheckDocValidator.Validate(basePath, reportScope);
+        var result = CheckDocValidator.Validate(basePath, config, reportScope, baseRef);
         ConsoleOutput.WriteViolations(result);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }

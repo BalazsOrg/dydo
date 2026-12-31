@@ -11,14 +11,14 @@ function pending<T>() {
   const promise = new Promise<T>((done) => { resolve = done; });
   return { promise, resolve };
 }
+async function save(graph: Graph = old) { saved.resolve(json({ snapshot: { graph, fetchedAt: stamp } })); await flush(); }
+async function answer(graph: Graph = fresh) { fetched.resolve(json(graph)); await flush(); }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 let saved: ReturnType<typeof pending<Response>>;
 let fetched: ReturnType<typeof pending<Response>>;
 let state: VisitState;
 let visit: ProjectVisit;
 const flush = async () => { await vi.advanceTimersByTimeAsync(0); };
-async function save(graph: Graph = old) { saved.resolve(json({ snapshot: { graph, fetchedAt: stamp } })); await flush(); }
-async function answer(graph: Graph = fresh) { fetched.resolve(json(graph)); await flush(); }
 const shown = () => valueOf(state.graph)!;
 
 beforeEach(() => {
@@ -106,6 +106,13 @@ describe('one project visit', () => {
   it('a saved layout failure before fresh finishes leaves normal loading', async () => {
     await save(); visit.layoutFailed(fresh); expect(shown()).toEqual(old);
     visit.layoutFailed(shown()); expect(state.graph).toBeNull(); await answer(); expect(shown()).toEqual(fresh);
+  });
+  it('trap: DYD-5030, the last failure vanished while the retry ran | a saved map that cannot be drawn during the retry leaves loading, with the failure still told', async () => {
+    const offline = { code: 'linear_error', message: 'offline' };
+    await save(); fetched.resolve(json({ error: offline }, 502)); await flush();
+    fetched = pending<Response>(); visit.refresh(); expect(state.refreshFailure).toEqual(offline);
+    visit.layoutFailed(shown()); expect(state.graph).toBeNull(); expect(state.refreshing).toBe(true); expect(state.refreshFailure).toEqual(offline);
+    await answer(); expect(shown()).toEqual(fresh); expect(state.refreshFailure).toBeNull();
   });
   it.each(['fetch', 'hold', 'layout'])('leaving during %s cancels this visit, including when the next visit is A again', async (stage) => {
     await save();

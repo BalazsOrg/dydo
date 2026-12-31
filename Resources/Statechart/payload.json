@@ -2,16 +2,16 @@
   "schema": 1,
   "protocol": 1,
   "sourceBase": "7ba426604d7870f6596b2946c3255d1604618bfe",
-  "release": "3.6.0",
-  "upstream": "1ba91fc25c0977741dd0e267849e6234b037ed0a",
+  "release": "4.0.0",
+  "upstream": "eb55343ae3a4756eb49fee9367d1e870992414b4",
   "dependencyLockSha256": "3ad231072bddc04588d0f2cf1b61a3e62fc38b4ff400ccea5c3b5d41409575ab",
   "supportedLegacyAdaptersRetained": true,
   "files": [
     {
       "path": "setup-skills.mjs",
       "resource": "Statechart/payload/setup-skills.mjs",
-      "bytes": 6877,
-      "sha256": "6e7f66f3df14f7c8f60619e426d3a617fcaa6c810cebac13d89f57984252a36d"
+      "bytes": 5902,
+      "sha256": "ac7c4f9ba8a803f8fc702805e42bbc41cf976f6eeb77751d0e47e3523bfa3821"
     },
     {
       "path": "skills/engineering/statechart/LICENSE",
@@ -22,32 +22,32 @@
     {
       "path": "skills/engineering/statechart/PROVENANCE.md",
       "resource": "Statechart/payload/skills/engineering/statechart/PROVENANCE.md",
-      "bytes": 8794,
-      "sha256": "94bd4882414f1b3f116b5c04089f823147d45995d9895915a29662bb90d525f8"
+      "bytes": 11657,
+      "sha256": "7195baa2442b6876f5112d58b50e07c27830f032b61125abbf5105f342d1d762"
     },
     {
       "path": "skills/engineering/statechart/SKILL.md",
       "resource": "Statechart/payload/skills/engineering/statechart/SKILL.md",
-      "bytes": 10746,
-      "sha256": "e1ddd4529cf459dfe3760a6e831800e9f1fbff18f5fa944f298cc6f9ed9791f2"
+      "bytes": 10585,
+      "sha256": "1480124415959f2503342d88ad39557b5cadca6d48c8b49206f4d2f8285fbc93"
     },
     {
       "path": "skills/engineering/statechart/agents/openai.yaml",
       "resource": "Statechart/payload/skills/engineering/statechart/agents/openai.yaml",
-      "bytes": 43,
-      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+      "bytes": 42,
+      "sha256": "8619a54e8c098122a7f3881394f84ca89b684366e848233a29ad18b6ec363935"
     },
     {
       "path": "skills/engineering/statechart/references/render.md",
       "resource": "Statechart/payload/skills/engineering/statechart/references/render.md",
-      "bytes": 3716,
-      "sha256": "8cca446eb0c8f87f2ef7b97c4b149f59aacdc153134b4217c4bcde09b10ac3c4"
+      "bytes": 3276,
+      "sha256": "85f8fa2585daf5cc1d29181eb23f7442027f1aade1331bd6489278d596ee1f3b"
     },
     {
       "path": "skills/engineering/statechart/references/runtime.md",
       "resource": "Statechart/payload/skills/engineering/statechart/references/runtime.md",
       "bytes": 3103,
-      "sha256": "670b3fdee5943f1c22e8852a95c73fa1feb229efe9f658ae3afd6514fe1229cb"
+      "sha256": "fcf0cb8b237f5af36201855e9499bad8260f521676ec2d42927372c1dea9cdfe"
     },
     {
       "path": "skills/engineering/statechart/scripts/backends/cfg.ts",
@@ -58,8 +58,8 @@
     {
       "path": "skills/engineering/statechart/scripts/backends/mermaid.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/backends/mermaid.ts",
-      "bytes": 7437,
-      "sha256": "75704b2704a9399a39479ff704a580d5b9a1d0fede01fe771df28bf799b434b6"
+      "bytes": 9170,
+      "sha256": "ce293d34ce3928d93329bd6d1a889d5722620008dae4339add79ef226c3f9b88"
     },
     {
       "path": "skills/engineering/statechart/scripts/backends/plain-text.ts",
@@ -88,8 +88,8 @@
     {
       "path": "skills/engineering/statechart/scripts/frontends/dot.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/frontends/dot.ts",
-      "bytes": 2563,
-      "sha256": "867c2548b727f850934386963c45570baeec49e0e7492d748d5eb9936f863efa"
+      "bytes": 2675,
+      "sha256": "76d3ce31a9fde5ce95b5c1255e5ede4fe40ca50a8b59cd6e64b712ab8996c948"
     },
     {
       "path": "skills/engineering/statechart/scripts/frontends/marks.ts",
@@ -164,10 +164,16 @@
       "sha256": "1772e71e2d82f470f115fa7e6d63205c388f84a0fa55537f120b9d53f3d3fbfa"
     },
     {
+      "path": "skills/engineering/statechart/scripts/kill.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/kill.ts",
+      "bytes": 421,
+      "sha256": "058df69d1184029e55d7e81b4fd37a6dc8557c9208979fb7032482d5ab0db448"
+    },
+    {
       "path": "skills/engineering/statechart/scripts/lifetime.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/lifetime.ts",
-      "bytes": 3152,
-      "sha256": "29c98a05d7e70b7ef0ad7e34fdab2acf75f0f5522da2df121c2f5536ebde91b1"
+      "bytes": 3071,
+      "sha256": "c524db1b34f53144abe15861b21fb6ef8d319117faceb96c995fc39bf8f1e8ae"
     },
     {
       "path": "skills/engineering/statechart/scripts/native-entry.ts",
@@ -202,8 +208,14 @@
     {
       "path": "skills/engineering/statechart/scripts/passes/loop-check.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/loop-check.ts",
-      "bytes": 2149,
-      "sha256": "07d459385849aa35834040bf34e279c39baba68244ec9da17c57703a6ee8e2d4"
+      "bytes": 1818,
+      "sha256": "e744fa1adfa437fe5d81ed894487b6ea7620b1d002f1d8ba98fe18762e7219d3"
+    },
+    {
+      "path": "skills/engineering/statechart/scripts/passes/path-evidence.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/path-evidence.ts",
+      "bytes": 3475,
+      "sha256": "f26f73bc3f48552399ecf404cfb5d21c35f5e296511b0d731f069c46922471bc"
     },
     {
       "path": "skills/engineering/statechart/scripts/passes/paths.ts",
@@ -220,8 +232,8 @@
     {
       "path": "skills/engineering/statechart/scripts/passes/region-check.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/region-check.ts",
-      "bytes": 3525,
-      "sha256": "8a6e0618740a14bb7048f6563b4324958177f4685d4d6d90364cc6245b1498b4"
+      "bytes": 3987,
+      "sha256": "486de047b26f5ad6e8d19fdbda610c2a94fbdb62933e29dade4f768d4dd6130a"
     },
     {
       "path": "skills/engineering/statechart/scripts/passes/regions.ts",
@@ -230,16 +242,28 @@
       "sha256": "d740ebfdbb5ec7b4984412a635a596b43af7a77b8bcb49a1463c8afa75299f72"
     },
     {
+      "path": "skills/engineering/statechart/scripts/passes/scope.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/scope.ts",
+      "bytes": 936,
+      "sha256": "1e1a74f57ed40a7fa859f28797e5eca617224dbd8e8ad9e078a984fc01327a7e"
+    },
+    {
+      "path": "skills/engineering/statechart/scripts/passes/step-notes.ts",
+      "resource": "Statechart/payload/skills/engineering/statechart/scripts/passes/step-notes.ts",
+      "bytes": 1707,
+      "sha256": "016a26f592475d7a02c75e380584db64d31d31f1c79779f7468b0f994548b750"
+    },
+    {
       "path": "skills/engineering/statechart/scripts/pipeline.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/pipeline.ts",
-      "bytes": 2931,
-      "sha256": "8aa8d9295ab6762f7f2ffae91a0aee98b1a1314747c875edba4598fdab8ed543"
+      "bytes": 3602,
+      "sha256": "4b1478006a0dc22aff03807a23ec09a8324a58c36cbbf353122f0f9e41c9012a"
     },
     {
       "path": "skills/engineering/statechart/scripts/posix-lifetime.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/posix-lifetime.ts",
-      "bytes": 7323,
-      "sha256": "2d7e11485f6bdef35219151c5cf7795048e9b27f20f7488c98f6f6e030290774"
+      "bytes": 7239,
+      "sha256": "4cea9d9a123bf92e5874519cf93d18f77bfd999ebdb4d3630320cb4af181f482"
     },
     {
       "path": "skills/engineering/statechart/scripts/render.ts",
@@ -250,8 +274,8 @@
     {
       "path": "skills/engineering/statechart/scripts/run.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/run.ts",
-      "bytes": 18646,
-      "sha256": "74b2ef81ced82373e2d6147f4d181da75ac81026bd4dd8b7af67e3d10d7a3365"
+      "bytes": 19235,
+      "sha256": "046b15fdf38b22fbfaa53011d8587ed065b94dba21895d9950725f4c13fa868f"
     },
     {
       "path": "skills/engineering/statechart/scripts/statechart",
@@ -268,14 +292,14 @@
     {
       "path": "skills/engineering/statechart/scripts/statechart.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/statechart.ts",
-      "bytes": 11334,
-      "sha256": "7c914559ddc6faa545e6595a218940d21b6691c7a524c70fb84b57c03be0d7ba"
+      "bytes": 11143,
+      "sha256": "06b157092da4ecdb6dc89a754b83841ba7fda70c06cabbd6fd73c81bccbc97d0"
     },
     {
       "path": "skills/engineering/statechart/scripts/windows-cleanup.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/windows-cleanup.ts",
-      "bytes": 681,
-      "sha256": "1aca0b790955d4f5a116b910e2252000f18fdf56a901e75fcaf20244e4c2db62"
+      "bytes": 633,
+      "sha256": "261ab0116fb6fa1b1f45c4307be050288dd7eca259fc2daf6c5ac3cc4279d8ed"
     },
     {
       "path": "skills/engineering/statechart/scripts/windows-job.ps1",
@@ -286,8 +310,8 @@
     {
       "path": "skills/engineering/statechart/scripts/windows.ts",
       "resource": "Statechart/payload/skills/engineering/statechart/scripts/windows.ts",
-      "bytes": 2071,
-      "sha256": "44066ef21999bb6cf6667fb747a94e2e75280d65aa89a48cfb822194a5112b90"
+      "bytes": 1994,
+      "sha256": "ff7ee27fac315439e41899a92aa08c9a7dbd40f8c7c6d76ad7728e8e904adcf1"
     },
     {
       "path": "skills/engineering/statechart/scripts/worker.ts",

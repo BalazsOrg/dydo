@@ -9,6 +9,8 @@ participants: [balazs, Claude (Fable)]
 
 # 046 - Executable Specifications, the Specifier, and Commit-Addressed Hops
 
+> **Amended 2026-12-09:** [the amendment below](#amendment-2026-12-09---coverage-is-a-metric) removes "the coverage bar" from Context's examples of a gate: coverage is a metric. The rest remains in force.
+
 Makes the Issue contract runnable and the delivery chain traceable: acceptance criteria become Gherkin
 scenarios where they can, a **specifier** writes the just-in-time spec and route that the Issue Planner
 used to write half of, every worker hop ends on a commit the next hop and the reviewer read, and the
@@ -114,7 +116,8 @@ Pipeline Specification's Babashka and Go toolchain is not imported. The format a
   an internal seam gets a test, never a scenario.
 - Issue branches carry more commits, and history reads as hops.
 - Templates: specifier and the `spec` rubric replace issue-planner and `issue-plan`; implementer,
-  hardener, reviewer, the code and merge rubrics, issue-captain, project-planner, coding-standards §6,
+  hardener, reviewer, the code and merge rubrics, issue-captain, project-planner, coding-standards §6 (retired by DYD-1684: its testing rules now
+  live in `/tdd` and the testing guide),
   the working-tree contract, and the glossary carry the rules above. The DynaDocs acceptance runner
   and the first feature files are a separate Issue and the dogfood of this decision.
 
@@ -133,6 +136,20 @@ required where a reproduction exists before the fix, which is every Bug; a Featu
 with the code and proves after green that they fail without it. The separate specify commit and the
 posted Spec and Plan are retired.
 
+## Amendment 2026-12-09 - coverage is a metric
+
+Context's example of a gate, "the coverage bar", no longer names a gate. Balazs's ruling, relayed by
+the HRSI envoy on 2026-12-09 for [DYD-2355](https://linear.app/bodnar-balazs/issue/DYD-2355):
+
+> Coverage is a metric, not a gate. A gate decides pass or fail, and coverage no longer does that,
+> so calling it a "coverage gate" is now misleading. His words: "In 4.0.0 we won't have that."
+> Files a coverage tool can't measure (CSS, HTML, icons, JSON data) are not a problem either: being
+> invisible to the tool is fine, and they don't count as failures.
+
+The mutation run and the docs check remain Context's examples of gates. The coordinator's decisions on
+[DYD-2358](https://linear.app/bodnar-balazs/issue/DYD-2358), which Balazs may overrule, are recorded
+in [DR 048's 2026-12-09 amendment](./048-one-level-static-gates-certainly-wrong-no-escape-hatch.md#amendment-2026-12-09---coverage-is-a-metric).
+
 ---
 
 ## Affects
@@ -140,9 +157,9 @@ posted Spec and Plan are retired.
 - [Work Model](../../understand/work-model.md)
 - [Linear Issue Lifecycle](../../understand/task-lifecycle.md)
 - [dydo Glossary](../../reference/dydo-glossary.md)
-- [Working-Tree Contract](../../guides/working-tree-contract.md)
-- [Coding Standards](../../guides/coding-standards.md)
+- [Working-Tree Contract](../../guides/working-tree-standard.md)
+- Coding Standards, retired by DYD-1684
 - [Testing Strategy](../../guides/testing-strategy.md)
 - [Writing Good Briefs](../../guides/writing-good-briefs.md)
-- [Harmonize the skill system](../plans/dydo-3-skill-harmonization.md)
+- [Harmonize the skill system](https://github.com/BalazsOrg/dydo/blob/b995a1927c9ad29a78f35fc9ee1d5f82ee3b358c/dydo/project/plans/dydo-3-skill-harmonization.md)
 - [DR 045 - Flow Map, Hats and Workers, Review Tiers, and the Working-Tree Contract](./045-flow-map-hats-review-tiers-and-working-tree-contract.md)

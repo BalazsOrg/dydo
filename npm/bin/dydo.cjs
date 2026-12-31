@@ -28,7 +28,6 @@ function main() {
     windowsHide: statechart,
     ...(statechart ? { env: { ...process.env, DYDO_STATECHART_NPM_LIFETIME: '1' } } : {})
   });
-  // Only this shim owns the writer. Kernel pipe EOF survives abrupt shim death.
   if (statechart) child.stdin.on('error', () => {});
 
   child.on('error', (err) => {

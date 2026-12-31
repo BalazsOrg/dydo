@@ -1,0 +1,70 @@
+name: statechart-tests
+description: Prepare the locked statechart test environment
+inputs:
+  python:
+    description: Path to the pinned Python interpreter
+    required: true
+  platform:
+    description: Matrix platform (linux or windows)
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version-file: DynaDocs.Tests/coverage/.python-version
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        version: 11
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '26.13.0'
+        cache: pnpm
+        cache-dependency-path: DynaDocs.Tests/coverage/pnpm-lock.yaml
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      env:
+        DOTNET_INSTALL_DIR: ${{ runner.temp }}/dydo-assurance-dotnet
+      with:
+        dotnet-version: '10.0.303'
+
+    - name: Provision patched .NET runtime
+      shell: pwsh
+      run: ./.github/workflows/provision-dotnet-runtime.ps1
+
+    - name: Prepare pinned Python assurance environment
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: python -m venv .static-gates/python
+
+    - name: Install locked Python dependencies
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: ${{ inputs.python }} -m pip install -r DynaDocs.Tests/coverage/requirements.lock
+
+    - name: Install locked assurance dependencies
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: pnpm -C DynaDocs.Tests/coverage install --frozen-lockfile
+
+    # The statechart typecheck tests compile with the viewer's locked TypeScript and node types,
+    # and the package's own test files import its locked dependencies.
+    - name: Install viewer dependencies
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: pnpm -C viewer install --frozen-lockfile
+
+    - name: Install statechart test dependencies
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: pnpm -C skills/engineering/statechart/scripts install --frozen-lockfile
+
+    - name: Project canonical skills
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: node setup-skills.mjs
+
+    - name: Restore locked .NET packages
+      shell: ${{ inputs.platform == 'windows' && 'pwsh' || 'bash -e {0}' }}
+      run: |
+        dotnet restore --locked-mode
+        dotnet restore DynaDocs.Tests/coverage/metrics/GateMetrics.csproj --locked-mode

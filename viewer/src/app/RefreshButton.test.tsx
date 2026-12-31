@@ -9,6 +9,7 @@ function renderButton(props: { disabled?: boolean; busy?: boolean } = {}) {
       <input aria-label="Search" />
       <textarea aria-label="Notes" />
       <select aria-label="Pick" />
+      <input type="checkbox" aria-label="Show related" />
       <RefreshButton disabled={props.disabled ?? false} busy={props.busy ?? false} onRefresh={onRefresh} />
     </>,
   );
@@ -22,7 +23,7 @@ describe('RefreshButton', () => {
     const onRefresh = renderButton();
     fireEvent.click(button());
     expect(onRefresh).toHaveBeenCalledOnce();
-    expect(button().title).toBe('Refresh the map in place (R)');
+    expect(button().getAttribute('data-tip')).toBe('Refresh the map in place (R)');
     expect(button().getAttribute('aria-busy')).toBe('false');
   });
 
@@ -49,6 +50,16 @@ describe('RefreshButton', () => {
     const onRefresh = renderButton();
     fireEvent.keyDown(screen.getByLabelText(field), { key: 'r' });
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it('trap: DYD-5069, R did nothing while a checkbox had the focus | R refreshes from a checkbox, and with Shift it is left alone', () => {
+    const onRefresh = renderButton();
+    const box = screen.getByLabelText('Show related');
+    expect(fireEvent.keyDown(box, { key: 'r', shiftKey: true })).toBe(true);
+    expect(onRefresh).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: 'r' });
+    fireEvent.keyDown(box, { key: 'R' });
+    expect(onRefresh).toHaveBeenCalledTimes(2);
   });
 
   it('is disabled, shortcut included, without a Project', () => {

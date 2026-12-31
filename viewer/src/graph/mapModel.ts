@@ -1,12 +1,9 @@
-import type { ElkNode } from 'elkjs/lib/elk-api';
-import type { Graph, Issue, Relation } from '../api/types';
-import { isClosed, pickableIds } from './rules';
-
-const CARD = { width: 280, height: 96 } as const;
-const EXTERNAL = { width: 230, height: 70 } as const;
-const PLATE_HEADER = 96;
-// The header plus room for the collapse pill sits above the sub-issues.
-const PLATE_PADDING = `[top=${String(PLATE_HEADER + 34)},left=18,bottom=18,right=18]`;
+import type { Graph, Issue, Part, Relation } from '../api/types';
+import type { SiblingLink } from './columns';
+import { insideOf, stageOf, type Inside, type Stage } from './inside';
+import { mapOrder, type MapGroup, type MapOrder } from './mapOrder';
+import { isClosed, isShould, pickableIds } from './rules';
+import { IssueTree } from './tree';
 
 export type MapNodeKind = 'issue' | 'plate' | 'external';
 
@@ -14,14 +11,24 @@ export interface MapNode {
   id: string;
   kind: MapNodeKind;
   issue: Issue;
-  /** The visible plate holding this node, or null at top level. */
   parentId: string | null;
   pickable: boolean;
   closed: boolean;
-  collapsed: boolean;
-  /** Sub-issues at any depth, for plates. */
-  descendants: number;
+  inside: Inside | null;
+  expanded: boolean | null;
+  place: string | null;
+  linearState: string | null;
+  signals: Signals;
 }
+
+export interface Signals {
+  shoulds: number;
+  blockers: Issue[];
+  blocks: Issue[];
+  passed: Part[];
+}
+
+export const NO_SIGNALS: Signals = { shoulds: 0, blockers: [], blocks: [], passed: [] };
 
 export interface MapEdge {
   id: string;
@@ -31,59 +38,152 @@ export interface MapEdge {
   muted: boolean;
 }
 
+export interface MapLevel {
+  plate: string | null;
+  order: MapOrder;
+  links: LevelLink[];
+}
+
+export interface LevelLink extends SiblingLink {
+  edge: MapEdge;
+  source: EdgeEnd;
+  target: EdgeEnd;
+}
+
+export interface EdgeEnd {
+  edge: string;
+  side: 'source' | 'target';
+  path: string[];
+}
+
 export interface MapModel {
-  /** Parents precede their children, as React Flow requires. */
   nodes: MapNode[];
   edges: MapEdge[];
-  elk: ElkNode;
+  levels: MapLevel[];
 }
 
 export interface ViewOptions {
-  collapsed: ReadonlySet<string>;
+  at: string | null;
+  expanded: ReadonlySet<string>;
   showRelated: boolean;
 }
 
-/** Turns a contract Graph into the visible map: plates, re-anchored edges and the ELK input. */
-export function buildMapModel(graph: Graph, view: ViewOptions): MapModel {
+export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
+  const whole = inOneOrder(answered);
+  const { graph, passed } = withoutClosedOutside(levelOf(whole, view.at));
   const tree = new IssueTree(graph.issues);
-  const pickable = pickableIds(graph);
-  const edges = visibleEdges(graph, view, tree);
+  const everywhere = new IssueTree(whole.issues);
+  const issueOf = new Map(whole.issues.map((issue) => [issue.id, issue]));
+  const pickable = pickableIds(whole);
+  const inside = insideOf(whole);
+  const cards = new Cards(tree, view.expanded);
+  const edges = visibleEdges(graph, view, cards);
+  const blockers = blockersElsewhere(graph, cards);
+  const around = linksAround(whole, everywhere, cards);
   const linkedExternal = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
 
-  const nodes: MapNode[] = [];
-  const visit = (issue: Issue, parentId: string | null): void => {
-    const children = tree.children(issue.id);
-    const collapsed = children.length > 0 && view.collapsed.has(issue.id);
-    nodes.push({
+  const shown = (issue: Issue): Issue => ({ ...issue, state: inside.get(issue.id)?.state ?? issue.state });
+  const visit = (issue: Issue, parentId: string | null): MapNode[] => {
+    const under = tree.descendants(issue.id);
+    const own = inside.get(issue.id) ?? null;
+    const drawn = shown(issue);
+    const expanded = parentId === null && under.length > 0 ? view.expanded.has(issue.id) : null;
+    const node: MapNode = {
       id: issue.id,
-      kind: children.length > 0 ? 'plate' : 'issue',
-      issue,
+      kind: own === null ? 'issue' : 'plate',
+      issue: drawn,
       parentId,
-      pickable: pickable.has(issue.id),
-      closed: isClosed(issue),
-      collapsed,
-      descendants: tree.descendantCount(issue.id),
-    });
-    if (!collapsed) children.forEach((child) => visit(child, issue.id));
+      pickable: pickable.has(issue.id) && drawn.state.type === 'unstarted',
+      closed: isClosed(drawn) && (own === null || own.closed === own.total),
+      inside: own,
+      expanded,
+      place: null,
+      linearState: drawn.state.name === issue.state.name ? null : issue.state.name,
+      signals: {
+        shoulds: under.filter((one) => !isClosed(one) && isShould(one)).length,
+        blockers: [...(blockers.get(issue.id) ?? []), ...(around.blockers.get(issue.id) ?? [])],
+        blocks: around.blocks.get(issue.id) ?? [],
+        passed: [...(issue.closedBlockers ?? []), ...(passed.get(issue.id) ?? [])],
+      },
+    };
+    return [node, ...(expanded === true ? tree.children(issue.id).flatMap((child) => visit(child, issue.id)) : [])];
   };
-  tree.roots().forEach((root) => visit(root, null));
-  graph.external
-    .filter((issue) => linkedExternal.has(issue.id))
-    .forEach((issue) =>
-      nodes.push({ id: issue.id, kind: 'external', issue, parentId: null, pickable: false, closed: isClosed(issue), collapsed: false, descendants: 0 }),
-    );
-
-  return { nodes, edges, elk: elkGraph(nodes, edges, tree) };
+  const placeOf = (issue: Issue): string => {
+    const parent = issueOf.get(everywhere.parentOf(issue.id) ?? '');
+    return parent === undefined ? (issue.project?.name ?? 'No project') : `${parent.identifier} ${parent.title}`;
+  };
+  const nodes = [
+    ...tree.roots().flatMap((root) => visit(root, null)),
+    ...graph.external
+      .filter((issue) => linkedExternal.has(issue.id))
+      .map((issue): MapNode => {
+        const drawn = shown(issue);
+        return { id: issue.id, kind: 'external', issue: drawn, parentId: null, pickable: false, closed: isClosed(drawn), inside: null, expanded: null, place: placeOf(issue), linearState: null, signals: NO_SIGNALS };
+      }),
+  ];
+  return { nodes, edges, levels: levelsOf(nodes, edges, cards) };
 }
 
-function visibleEdges(graph: Graph, view: ViewOptions, tree: IssueTree): MapEdge[] {
+export function homeOf(graph: Graph, id: string): string | null {
+  return new IssueTree(graph.issues).parentOf(id);
+}
+
+export function platesOn(graph: Graph, at: string | null): string[] {
+  const tree = new IssueTree(graph.issues);
+  const cards = at === null ? tree.roots() : tree.children(at);
+  return cards.filter((issue) => tree.children(issue.id).length > 0).map((issue) => issue.id);
+}
+
+export function waitsFor(graph: Graph, at: string): Issue[] {
+  const tree = new IssueTree(graph.issues);
+  const frame = new Set(tree.path(at));
+  const holdsUp = ({ type, from, to }: Relation) => type === 'blocks' && (to === at || (frame.has(to) && !tree.path(from).includes(to)));
+  const blockers = new Set(graph.relations.filter(holdsUp).map(({ from }) => from));
+  return oldestFirst([...graph.issues, ...graph.external].filter((issue) => blockers.has(issue.id) && !isClosed(issue)));
+}
+
+export function pathTo(graph: Graph, at: string | null): Issue[] {
+  const issues = new Map(graph.issues.map((issue) => [issue.id, issue]));
+  return at === null || !issues.has(at) ? [] : new IssueTree(graph.issues).path(at).flatMap((id) => issues.get(id) ?? []);
+}
+
+function inOneOrder(graph: Graph): Graph {
+  const [issues, external] = [oldestFirst(graph.issues), oldestFirst(graph.external)];
+  const places = new Map([...issues, ...external].map((issue, place) => [issue.id, place]));
+  const placeOf = (id: string) => places.get(id) ?? places.size;
+  const relations = [...graph.relations].sort((a, b) => placeOf(a.from) - placeOf(b.from) || placeOf(a.to) - placeOf(b.to) || byId(a, b));
+  return { ...graph, issues, external, relations };
+}
+
+function withoutClosedOutside(level: Graph): { graph: Graph; passed: Map<string, Part[]> } {
+  const gone = new Map(level.external.filter(isClosed).map((issue) => [issue.id, issue]));
+  const passed = new Map<string, Part[]>();
+  for (const { type, from, to } of level.relations) {
+    const blocker = gone.get(from);
+    if (type === 'blocks' && blocker !== undefined) passed.set(to, [...(passed.get(to) ?? []), blocker]);
+  }
+  const relations = level.relations.filter(({ from, to }) => !gone.has(from) && !gone.has(to));
+  return { graph: { ...level, external: level.external.filter((issue) => !gone.has(issue.id)), relations }, passed };
+}
+
+function levelOf(graph: Graph, at: string | null): Graph {
+  if (at === null) return graph;
+  const tree = new IssueTree(graph.issues);
+  const issues = tree.descendants(at).map((issue) => (issue.parentId === at ? { ...issue, parentId: null } : issue));
+  const held = new Set(issues.map((issue) => issue.id));
+  const frame = new Set(tree.path(at));
+  const external = [...graph.issues, ...graph.external].filter((issue) => !held.has(issue.id) && !frame.has(issue.id));
+  const relations = graph.relations.filter(({ from, to }) => (held.has(from) || held.has(to)) && !frame.has(from) && !frame.has(to));
+  return { ...graph, issues, external, relations };
+}
+
+function visibleEdges(graph: Graph, view: ViewOptions, cards: Cards): MapEdge[] {
   const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
   const edges = new Map<string, MapEdge>();
   for (const relation of graph.relations) {
     if (relation.type === 'related' && !view.showRelated) continue;
-    const source = tree.anchor(relation.from, view.collapsed);
-    const target = tree.anchor(relation.to, view.collapsed);
-    if (source === target) continue;
+    const [source, target] = [cards.cardOf(relation.from), cards.cardOf(relation.to)];
+    if (source === target || cards.plateOf(source) === target || cards.plateOf(target) === source) continue;
     const blocker = byId.get(relation.from);
     const muted = relation.type === 'blocks' && blocker !== undefined && isClosed(blocker);
     const id = edgeId(relation.type, source, target);
@@ -97,136 +197,105 @@ export function edgeId(type: Relation['type'], source: string, target: string): 
   return `${type}:${source}->${target}`;
 }
 
-const LAYERED: Record<string, string> = {
-  'elk.algorithm': 'layered',
-  'elk.direction': 'RIGHT',
-  'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
-  'elk.edgeRouting': 'ORTHOGONAL',
-  'elk.layered.mergeEdges': 'true',
-  'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
-  'elk.layered.compaction.postCompaction.strategy': 'EDGE_LENGTH',
-  'elk.layered.spacing.nodeNodeBetweenLayers': '56',
-  'elk.layered.spacing.edgeNodeBetweenLayers': '14',
-  'elk.layered.spacing.edgeEdgeBetweenLayers': '6',
-  'elk.spacing.nodeNode': '18',
-  'elk.spacing.edgeNode': '16',
-  'elk.spacing.edgeEdge': '8',
-};
-
-/**
- * Each connected group of top-level nodes is one layered layout (plates included); the groups are
- * then packed into rows. A single layered run would stack every unconnected issue in one column.
- */
-function elkGraph(nodes: MapNode[], edges: MapEdge[], tree: IssueTree): ElkNode {
-  const elkNodes = new Map<string, ElkNode>();
-  for (const node of nodes) {
-    const elkNode: ElkNode =
-      node.kind === 'plate' && !node.collapsed
-        ? { id: node.id, layoutOptions: { 'elk.padding': PLATE_PADDING }, children: [] }
-        : { id: node.id, ...(node.kind === 'external' ? EXTERNAL : CARD) };
-    elkNodes.set(node.id, elkNode);
-    if (node.parentId !== null) elkNodes.get(node.parentId)?.children?.push(elkNode);
+function blockersElsewhere(graph: Graph, cards: Cards): Map<string, Issue[]> {
+  const byId = new Map([...graph.issues, ...graph.external].map((issue) => [issue.id, issue]));
+  const found = new Map<string, Issue[]>();
+  for (const { type, from, to } of graph.relations) {
+    const [blocker, blocked] = [byId.get(from), byId.get(to)];
+    if (type !== 'blocks' || blocker === undefined || blocked === undefined || isClosed(blocker) || isClosed(blocked)) continue;
+    const card = cards.cardOf(to);
+    const plate = cards.plateOf(card);
+    if (plate !== null && cards.topOf(from) !== plate) found.set(card, [...new Set([...(found.get(card) ?? []), blocker])]);
   }
-  // ELK cannot route an edge between a plate and its own descendant; such edges are drawn unrouted.
-  const routable = edges.filter((edge) => !tree.isAncestor(edge.source, edge.target) && !tree.isAncestor(edge.target, edge.source));
-  const groups = connectedGroups(
-    nodes.filter((node) => node.parentId === null).map((node) => node.id),
-    routable.map((edge) => [tree.top(edge.source), tree.top(edge.target)]),
-  );
-  const groupOf = new Map(groups.flatMap((group, index) => group.map((id) => [id, index] as const)));
-  const components = groups.map(
-    (group, index): ElkNode => ({
-      id: `${COMPONENT_PREFIX}${String(index)}`,
-      layoutOptions: { ...LAYERED, 'elk.padding': '[top=0,left=0,bottom=0,right=0]' },
-      children: group.flatMap((id) => elkNodes.get(id) ?? []),
-      edges: [],
-    }),
-  );
-  for (const edge of routable) {
-    const component = components[groupOf.get(tree.top(edge.source)) ?? 0];
-    component?.edges?.push({ id: edge.id, sources: [edge.source], targets: [edge.target] });
-  }
-  return {
-    id: 'root',
-    layoutOptions: {
-      'elk.algorithm': 'rectpacking',
-      'elk.aspectRatio': '1.7',
-      'elk.spacing.nodeNode': '60',
-      'elk.json.edgeCoords': 'ROOT',
-      'elk.json.shapeCoords': 'PARENT',
-    },
-    children: components,
-  };
+  return found;
 }
 
-export const COMPONENT_PREFIX = 'component:';
+function linksAround(whole: Graph, tree: IssueTree, cards: Cards): Record<'blockers' | 'blocks', Map<string, Issue[]>> {
+  const open = new Map(whole.issues.filter((issue) => !isClosed(issue)).map((issue) => [issue.id, issue]));
+  const found = { blockers: new Map<string, Issue[]>(), blocks: new Map<string, Issue[]>() };
+  const name = (sign: keyof typeof found, card: string, issue: Issue) => found[sign].set(card, [...new Set([...(found[sign].get(card) ?? []), issue])]);
+  const isAround = (id: string, inner: string) => id !== inner && tree.path(inner).includes(id);
+  for (const { type, from, to } of whole.relations) {
+    const [blocker, blocked] = [open.get(from), open.get(to)];
+    if (type !== 'blocks' || blocker === undefined || blocked === undefined) continue;
+    if (isAround(to, from)) {
+      name('blockers', to, blocker);
+      if (isAround(to, cards.cardOf(from))) name('blocks', cards.cardOf(from), blocked);
+    } else if (isAround(from, to) && isAround(from, cards.cardOf(to))) name('blockers', cards.cardOf(to), blocker);
+  }
+  return found;
+}
 
-/** Groups of ids joined by links, biggest first; ties keep input order. */
-export function connectedGroups(ids: string[], links: [string, string][]): string[][] {
-  const root = new Map(ids.map((id) => [id, id]));
-  const find = (id: string): string => {
-    const up = root.get(id) ?? id;
-    if (up === id) return id;
-    const top = find(up);
-    root.set(id, top);
-    return top;
-  };
-  links.forEach(([a, b]) => root.set(find(a), find(b)));
-  const groups = new Map<string, string[]>();
-  ids.forEach((id) => {
-    const key = find(id);
-    groups.set(key, [...(groups.get(key) ?? []), id]);
+function levelsOf(nodes: MapNode[], edges: MapEdge[], cards: Cards): MapLevel[] {
+  const ages = new Map(oldestFirst(nodes.map((node) => node.issue)).map(({ id }, age) => [id, age]));
+  const ageOf = (id: string) => ages.get(id) ?? ages.size;
+  const links = new Map<string | null, LevelLink[]>();
+  for (const edge of edges) {
+    const shared = cards.plateOf(edge.source) !== null && cards.plateOf(edge.source) === cards.plateOf(edge.target);
+    const end = (side: EdgeEnd['side'], id: string): EdgeEnd => {
+      const plate = shared ? null : cards.plateOf(id);
+      return { edge: edge.id, side, path: plate === null ? [id] : [plate, id] };
+    };
+    const [source, target] = [end('source', edge.source), end('target', edge.target)];
+    const [from, to] = [source.path[0] ?? edge.source, target.path[0] ?? edge.target];
+    const link = { from, to, blocks: edge.type === 'blocks', edge, source, target };
+    const plate = shared ? cards.plateOf(edge.source) : null;
+    links.set(plate, [...(links.get(plate) ?? []), link.blocks || ageOf(from) < ageOf(to) ? link : turned(link)]);
+  }
+  const linked = new Set(edges.flatMap((edge) => [edge.source, edge.target, cards.topOf(edge.source), cards.topOf(edge.target)]));
+  const looseDays = new Map(nodes.flatMap(({ id, issue }) => (linked.has(id) ? [] : [[id, dayOf(issue) ?? id] as const])));
+  const expanded = nodes.filter((node) => node.expanded === true).map((node) => node.id);
+  const stages = new Map(nodes.map(({ id, closed, issue }) => [id, FIRST.indexOf(closed ? 'closed' : stageOf(issue.state))]));
+  const movingFirst = (group: MapGroup): MapGroup => (group.loose ? { ...group, ids: [...group.ids].sort((a, b) => (stages.get(a) ?? 0) - (stages.get(b) ?? 0)) } : group);
+  return [...expanded, null].map((plate) => {
+    const own = links.get(plate) ?? [];
+    const order = mapOrder(nodes.filter((node) => node.parentId === plate).map((node) => node.id), own, looseDays);
+    const columns = new Map([...(order.mainline === null ? [] : [order.mainline]), ...order.rest].flatMap((group) => [...group.columns]));
+    const goesLeft = ({ from, to }: LevelLink) => (columns.get(from) ?? 0) > (columns.get(to) ?? 0);
+    return { plate, order: { ...order, rest: order.rest.map(movingFirst) }, links: own.map((link) => (!link.blocks && goesLeft(link) ? turned(link) : link)) };
   });
-  return [...groups.values()].sort((a, b) => b.length - a.length);
 }
 
-class IssueTree {
-  private readonly parent = new Map<string, string>();
-  private readonly childMap = new Map<string, Issue[]>();
-  private readonly issues: Issue[];
+const FIRST: Stage[] = ['running', 'review', 'waiting', 'closed'];
 
-  constructor(issues: Issue[]) {
-    this.issues = issues;
-    const ids = new Set(issues.map((issue) => issue.id));
-    for (const issue of issues) {
-      if (issue.parentId === null || !ids.has(issue.parentId)) continue;
-      this.parent.set(issue.id, issue.parentId);
-      this.childMap.set(issue.parentId, [...(this.childMap.get(issue.parentId) ?? []), issue]);
-    }
+function oldestFirst(issues: Issue[]): Issue[] {
+  const opened = (issue: Issue) => {
+    const time = Date.parse(issue.createdAt);
+    return Number.isNaN(time) ? Number.MAX_VALUE : time;
+  };
+  return [...issues].sort((a, b) => opened(a) - opened(b) || byId(a, b));
+}
+
+const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : 1);
+
+function turned({ from, to, source, target, ...link }: LevelLink): LevelLink {
+  return { ...link, from: to, to: from, source: { ...target, side: 'source' }, target: { ...source, side: 'target' } };
+}
+
+function dayOf(issue: Issue): string | null {
+  const opened = new Date(issue.createdAt);
+  return Number.isNaN(opened.getTime()) ? null : opened.toDateString();
+}
+
+class Cards {
+  private readonly tree: IssueTree;
+  private readonly expanded: ReadonlySet<string>;
+
+  constructor(tree: IssueTree, expanded: ReadonlySet<string>) {
+    this.tree = tree;
+    this.expanded = expanded;
   }
 
-  roots(): Issue[] {
-    return this.issues.filter((issue) => !this.parent.has(issue.id));
+  cardOf(id: string): string {
+    const [top = id, held = top] = this.tree.path(id);
+    return this.expanded.has(top) ? held : top;
   }
 
-  children(id: string): Issue[] {
-    return this.childMap.get(id) ?? [];
+  plateOf(card: string): string | null {
+    return this.tree.parentOf(card);
   }
 
-  descendantCount(id: string): number {
-    return this.children(id).reduce((sum, child) => sum + 1 + this.descendantCount(child.id), 0);
-  }
-
-  /** The node an issue is drawn as: itself, or its outermost collapsed ancestor. */
-  anchor(id: string, collapsed: ReadonlySet<string>): string {
-    let anchor = id;
-    for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) {
-      if (collapsed.has(up)) anchor = up;
-    }
-    return anchor;
-  }
-
-  /** The top-level issue an issue sits under, or the issue itself. */
-  top(id: string): string {
-    let top = id;
-    for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) top = up;
-    return top;
-  }
-
-  isAncestor(ancestor: string, id: string): boolean {
-    for (let up = this.parent.get(id); up !== undefined; up = this.parent.get(up)) {
-      if (up === ancestor) return true;
-    }
-    return false;
+  topOf(id: string): string {
+    return this.tree.path(id)[0] ?? id;
   }
 }

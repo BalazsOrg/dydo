@@ -7,7 +7,6 @@ internal static class StatechartSkill
 {
     private const string Receipt = ".statechart-skill.json";
 
-    // The installed skill a chart invocation names: this release's, holding the files dydo installed.
     public static string Validate(string directory, StatechartAssets assets)
     {
         var info = new DirectoryInfo(directory);
@@ -15,8 +14,9 @@ internal static class StatechartSkill
         var identity = Identity(directory);
         if (Current(identity, assets)) Verify(directory, assets);
         else if (Change(directory, identity, assets) is { } change) throw new IOException(Edited(directory, change));
-        else throw new IOException($"The statechart skill in {directory} is unchanged since an earlier dydo release installed it; " +
-            $"update it with: dydo statechart install-skill --root {Project(directory)}");
+        else throw new IOException($"The statechart skill in {directory} is unchanged since an earlier dydo release installed it. " +
+            $"Run this command to update it.{Environment.NewLine}" +
+            $"dydo statechart install-skill --root \"{Project(directory)}\"");
         return directory;
     }
 
@@ -46,7 +46,6 @@ internal static class StatechartSkill
         }
     }
 
-    // The project's canonical skill: installed when absent, replaced when an earlier release left it unchanged.
     internal static string Place(string project, string payload, StatechartAssets assets)
     {
         var target = Path.Combine(project, "skills", "engineering", "statechart");
@@ -81,7 +80,6 @@ internal static class StatechartSkill
         finally
         {
             if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
-            // A failed restore leaves the earlier skill only here, so it goes once a skill is back in place.
             if (Directory.Exists(replaced) && Directory.Exists(target)) Directory.Delete(replaced, recursive: true);
         }
         return target;
@@ -117,14 +115,15 @@ internal static class StatechartSkill
             catch (Exception error) when (error is JsonException or InvalidOperationException) { }
         }
         throw new IOException($"{directory} holds no statechart skill receipt that dydo wrote, so dydo leaves it untouched. " +
-            $"Move it aside, then run: dydo statechart install-skill --root {Project(directory)}");
+            "Move the whole folder outside skills/ and keep it for comparison. " +
+            $"Then run this command to install the skill.{Environment.NewLine}" +
+            $"dydo statechart install-skill --root \"{Project(directory)}\"");
     }
 
     private static bool Current(JsonObject identity, StatechartAssets assets) =>
         identity["protocol"]?.GetValue<int>() == 1 && identity["release"]?.GetValue<string>() == assets.Release &&
         identity["payload"]?.GetValue<string>() == assets.Digest && identity["lock"]?.GetValue<string>() == assets.LockDigest;
 
-    // Null while the files are those dydo installed. Without a recorded inventory only this release's bytes qualify.
     private static string? Change(string directory, JsonObject identity, StatechartAssets assets)
     {
         try
@@ -154,16 +153,19 @@ internal static class StatechartSkill
 
     private static string Edited(string directory, string change) =>
         $"The statechart skill in {directory} differs from what dydo installed ({change}); dydo leaves it untouched. " +
-        $"Move it aside, run dydo statechart install-skill --root {Project(directory)}, then re-apply your edits.";
+        "Move the whole folder outside skills/ and keep it for comparison. " +
+        $"Run this command, then leave the newly installed files unchanged.{Environment.NewLine}" +
+        $"dydo statechart install-skill --root \"{Project(directory)}\"";
 
-    // install-skill places the skill at PROJECT/skills/engineering/statechart.
     private static string Project(string directory)
     {
         var engineering = Path.GetDirectoryName(directory) ?? "";
         var skills = Path.GetDirectoryName(engineering) ?? "";
         var placed = Path.GetFileName(directory) == "statechart" && Path.GetFileName(engineering) == "engineering" &&
             Path.GetFileName(skills) == "skills";
-        return placed ? Path.GetDirectoryName(skills) ?? "PROJECT" : "PROJECT";
+        var project = placed ? Path.GetDirectoryName(skills) : null;
+        if (OperatingSystem.IsWindows() && project is [var drive, ':', '\\']) return $"{drive}:/";
+        return project ?? "PROJECT";
     }
 
     private static void Copy(string source, string target)

@@ -9,6 +9,8 @@ using Markdig.Syntax;
 
 public sealed class FutureFeatureRule : RuleBase
 {
+    private readonly DocumentSpelling _spelling = new();
+
     private static readonly HashSet<string> DeliveryFields = new(
         ["assigned", "assignee", "priority", "blocked-by", "blocks", "dependency", "dependencies",
          "project", "initiative", "cycle", "milestone", "sprint", "campaign", "slice", "task", "issue", "ticket",
@@ -24,7 +26,7 @@ public sealed class FutureFeatureRule : RuleBase
 
     public override IEnumerable<Violation> Validate(DocFile doc, List<DocFile> allDocs, string basePath)
     {
-        if (!IsFutureFeature(doc))
+        if (!IsFutureFeature(doc, basePath))
             yield break;
 
         var fields = FrontmatterParser.ParseFields(doc.Content) ?? [];
@@ -48,6 +50,9 @@ public sealed class FutureFeatureRule : RuleBase
         foreach (var field in fields.Keys.Where(DeliveryFields.Contains))
             yield return CreateError(doc, $"FutureFeatures must not have delivery field: {field}");
 
+        if (doc.ParseError != null)
+            yield break;
+
         if (!HasContentSection(doc.Content, "Rationale"))
             yield return CreateError(doc, "FutureFeatures require a non-empty ## Rationale section");
 
@@ -68,14 +73,10 @@ public sealed class FutureFeatureRule : RuleBase
             yield return CreateError(doc, "FutureFeatures require a ## Related section with a resolving repository link");
     }
 
-    private static bool IsFutureFeature(DocFile doc)
+    private bool IsFutureFeature(DocFile doc, string basePath)
     {
-        const string folder = "project/future-features/";
-        var path = PathUtils.NormalizeForKey(PathUtils.CollapseRelativeSegments(doc.RelativePath));
-        if (!path.StartsWith(folder, StringComparison.Ordinal) || doc.FileName.StartsWith("_", StringComparison.Ordinal))
-            return false;
-
-        return !path[folder.Length..].Contains('/');
+        return !doc.FileName.StartsWith("_", StringComparison.Ordinal)
+            && _spelling.MatchesFile(basePath, "project/future-features/" + doc.FileName, doc.RelativePath);
     }
 
     private static string? Value(Dictionary<string, string> fields, string key)
@@ -89,12 +90,16 @@ public sealed class FutureFeatureRule : RuleBase
         if (yaml == null)
             return [];
 
-        return yaml.Split('\n')
-            .Select(line => line.Split(':', 2))
-            .Where(parts => parts.Length == 2 && parts[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
-            .Select(parts => parts[1].Trim())
+        var lines = yaml.Split('\n');
+        return lines.Index()
+            .Select(line => (line.Index, Parts: line.Item.Split(':', 2)))
+            .Where(field => field.Parts.Length == 2 && field.Parts[0].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
+            .Where(field => HasText(field.Parts[1]) || lines.Skip(field.Index + 1).FirstOrDefault(HasText) is [' ' or '\t' or '-', ..])
+            .Select(field => FrontmatterParser.Scalar(field.Parts[1]))
             .ToList();
     }
+
+    private static bool HasText(string line) => !string.IsNullOrWhiteSpace(FrontmatterParser.WithoutComment(line));
 
     private static bool HasContentSection(string content, string title)
     {
@@ -111,7 +116,7 @@ public sealed class FutureFeatureRule : RuleBase
     private static (int StartLine, int EndLine)? GetSection(string content, string title)
     {
         var lines = content.Split('\n');
-        var headings = GetHeadings(Markdown.Parse(content))
+        var headings = GetHeadings(Markdown.Parse(FrontmatterExtractor.MarkdownBody(content)))
             .Where(heading => heading.Level <= 2)
             .OrderBy(heading => heading.Line)
             .ToList();

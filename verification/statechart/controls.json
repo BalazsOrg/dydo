@@ -1,0 +1,25 @@
+{
+  "captain": {
+    "from": "Leaf",
+    "to": "InReview",
+    "variables": {
+      "event": "{[name |-> \"hand the mergeable change back In Review\", by |-> \"captain\"], [name |-> \"open a new Review ticket\", by |-> \"officer\"], [name |-> \"dispatch a reviewer\", by |-> \"officer\"]}",
+      "ticket": "\"free\"",
+      "scope": "\"leaf\"",
+      "kind": "\"verdict\"",
+      "merges": "FALSE",
+      "proved": "FALSE",
+      "written": "FALSE",
+      "call": "\"none\"",
+      "asked": "\"none\"",
+      "part": "\"none\"",
+      "contract": "\"unchecked\"",
+      "verdict": "\"none\"",
+      "blockers": "{}",
+      "gates": "\"none\"",
+      "landed": "\"no\"",
+      "ci": "\"none\""
+    },
+    "property": "FR28_AVerdictIsNotReviewedAgain"
+  }
+}

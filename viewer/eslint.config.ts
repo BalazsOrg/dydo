@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import dydo from 'eslint-plugin-dydo';
 import reactHooks from 'eslint-plugin-react-hooks';
 import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
@@ -8,6 +9,9 @@ export default tseslint.config(
   { ignores: ['dist', 'coverage', 'node_modules', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
+  dydo.configs.recommended,
+  // TODO(remove-when: DYD-2086 purges dydo's comments)
+  { rules: { 'dydo/comment-forms': 'off' } },
   {
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },

@@ -1,0 +1,11 @@
+#!/usr/bin/env -S python3 -I -B
+"""Build the skill canvas; skillcanvas/cli.py holds the command, so the repository's Python gates read it.
+
+  tools/skill-canvas/build [--out PATH] [--cache DIR]
+"""
+import runpy
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+runpy.run_module("skillcanvas.cli", run_name="__main__")

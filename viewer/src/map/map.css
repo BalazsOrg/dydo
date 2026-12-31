@@ -1,0 +1,648 @@
+.issue-card,
+.plate-header,
+.external-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 11px 8px 12px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.issue-card {
+  width: 100%;
+  height: 100%;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-left: 5px solid;
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+  cursor: pointer;
+}
+
+.card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+
+.labels {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
+}
+
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  height: 18px;
+  padding: 0 7px 0 6px;
+  border: 1px solid var(--label-border);
+  border-radius: 999px;
+  background: var(--label-surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.label-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-strong);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 0;
+}
+
+button.title {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plate-header:hover button.title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.card-bottom > .due {
+  margin-left: auto;
+}
+
+.card-now,
+.card-chips {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  white-space: nowrap;
+}
+
+.card-now {
+  color: var(--text-secondary);
+}
+
+.work-chip,
+.more {
+  flex: none;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--label-border);
+  border-radius: 5px;
+  background: var(--label-surface);
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.work-chip.outside {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.work-chip.good {
+  background: var(--pickable-surface);
+  color: var(--pickable-text);
+}
+
+.card-inside {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 8px;
+  height: 28px;
+}
+
+.inside {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.inside-bar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.inside-bar > span {
+  min-width: 3px;
+  background: var(--stage);
+}
+
+.inside-counts {
+  display: flex;
+  gap: 10px;
+  height: 18px;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.stage-closed {
+  --stage: var(--stage-closed);
+}
+
+.stage-review {
+  --stage: var(--stage-review);
+}
+
+.stage-running {
+  --stage: var(--stage-running);
+}
+
+.stage-waiting {
+  --stage: var(--stage-waiting);
+}
+
+.stage-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stage-count::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stage);
+}
+
+.stage-count.stage-waiting::before {
+  background: none;
+  border: 1.5px solid var(--text-faint);
+}
+
+.day {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* QUIRK(React Flow): it adds 1000 to the z-index of a selected node, and the days have to stay over that. */
+.react-flow__viewport-portal {
+  z-index: 1001;
+}
+
+.work-chip.passed {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-icon {
+  flex: none;
+}
+
+.assignee {
+  color: var(--text-secondary);
+}
+
+.linear-link {
+  flex: none;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-label);
+  text-decoration: none;
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.linear-link:hover {
+  background: var(--link-hover-surface);
+  border-color: var(--link-hover-border);
+  color: var(--link-hover-text);
+}
+
+.pickable-badge {
+  flex: none;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--pickable-surface);
+  color: var(--pickable-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.issue-card.pickable,
+.plate.pickable > .plate-header {
+  box-shadow:
+    0 0 0 3px var(--pickable),
+    0 4px 14px var(--pickable-glow);
+}
+
+[data-theme='dark'] .issue-card.started,
+[data-theme='dark'] .plate.started > .plate-header {
+  --glow:
+    0 0 0 1px color-mix(in srgb, var(--status) 38%, transparent),
+    0 0 18px -3px color-mix(in srgb, var(--status) 55%, transparent);
+  box-shadow: var(--glow);
+}
+
+[data-theme='dark'] .issue-card.started.pickable,
+[data-theme='dark'] .plate.started.pickable > .plate-header {
+  box-shadow:
+    0 0 0 3px var(--pickable),
+    var(--glow);
+}
+
+.closed.issue-card,
+.closed.external-card,
+.plate.closed > .plate-header {
+  opacity: 0.55;
+}
+
+.selected.issue-card,
+.selected.external-card,
+.plate.selected > .plate-header {
+  outline: 3px solid var(--selected);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+.plate {
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid;
+  border-radius: 12px;
+  position: relative;
+}
+
+.plate-header {
+  height: var(--header);
+  background: var(--card);
+  border-bottom: 1px solid var(--border-subtle);
+  border-left: 5px solid;
+  border-radius: 11px 11px 0 0;
+  cursor: pointer;
+}
+
+.plate.collapsed {
+  background: var(--card);
+  box-shadow:
+    4px 4px 0 -1px var(--card),
+    4px 4px 0 0 var(--border),
+    8px 8px 0 -1px var(--card),
+    8px 8px 0 0 var(--border);
+}
+
+.plate.collapsed .plate-header {
+  border-bottom: none;
+  border-radius: 11px;
+}
+
+.plate-toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--card);
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.plate-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+
+.external-card {
+  width: 100%;
+  height: 100%;
+  gap: 3px;
+  padding: 7px 10px;
+  background: var(--external-surface);
+  border: 1.5px dashed var(--external-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.issue-card.closed .title {
+  -webkit-line-clamp: 1;
+}
+
+.external-card .title {
+  font-size: 12px;
+  -webkit-line-clamp: 1;
+  min-height: 0;
+}
+
+.card-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card-name > .title {
+  min-width: 0;
+}
+
+.external-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 14px;
+}
+
+.external-foot > .due {
+  height: 14px;
+  font-size: 10.5px;
+}
+
+.external-project {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hidden-handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.legend {
+  padding: 0 8px 0 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.legend[open] {
+  padding-bottom: 8px;
+}
+
+.legend summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.legend summary::-webkit-details-marker {
+  display: none;
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 16px;
+  margin-top: 4px;
+}
+
+.legend-swatch {
+  width: 34px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.pickable-swatch {
+  border: 2px solid var(--pickable);
+  background: var(--pickable-surface);
+}
+
+.external-swatch {
+  border: 1.5px dashed var(--external-border);
+  background: var(--external-surface);
+}
+
+.legend-stages {
+  gap: 10px;
+}
+
+.chain-swatch {
+  height: auto;
+  text-align: center;
+}
+
+.legend-swatch.due {
+  height: 16px;
+  padding: 0;
+  text-align: center;
+}
+
+.react-flow {
+  --xy-background-color: transparent;
+}
+
+.react-flow.dark {
+  --xy-controls-button-background-color: var(--surface-raised);
+  --xy-controls-button-background-color-hover: var(--surface-hover);
+  --xy-controls-button-color: var(--text-secondary);
+  --xy-controls-button-color-hover: var(--text-strong);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: 0 0 2px 1px rgba(0, 0, 0, 0.4);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: rgba(15, 16, 17, 0.72);
+  --xy-minimap-mask-stroke-color: var(--border);
+  --xy-attribution-background-color: rgba(20, 21, 23, 0.6);
+}
+
+.react-flow.dark .react-flow__attribution a {
+  color: var(--text-faint);
+}
+
+.refresh-glide .react-flow__node {
+  transition:
+    transform var(--refresh-glide) ease-in-out,
+    width var(--refresh-glide) ease-in-out,
+    height var(--refresh-glide) ease-in-out;
+}
+
+.refresh-glide .react-flow__edges {
+  animation: refresh-links-return calc(var(--refresh-glide) + 250ms) ease-out both;
+}
+
+@keyframes refresh-links-return {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.react-flow__node.refresh-removed,
+.react-flow__edge.refresh-removed {
+  animation: refresh-fade-out var(--refresh-exit) ease-in forwards;
+}
+
+.react-flow__node.refresh-added {
+  animation: refresh-enter var(--refresh-crossFade) cubic-bezier(0.2, 0.8, 0.3, 1.15) var(--refresh-delay) both;
+}
+
+.react-flow__edge.refresh-added .react-flow__edge-path {
+  animation: refresh-link-enter var(--refresh-crossFade) ease-out var(--refresh-delay) both;
+}
+
+@keyframes refresh-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes refresh-enter {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+}
+
+@keyframes refresh-link-enter {
+  from {
+    opacity: 0;
+    stroke-width: 5px;
+  }
+}
+
+.refresh-ghost {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: refresh-fade-out var(--refresh-crossFade) ease-in-out var(--refresh-delay) both;
+}
+
+.refresh-ring {
+  position: absolute;
+  inset: -5px;
+  border: 3px solid var(--ring);
+  border-radius: 12px;
+  pointer-events: none;
+  opacity: 0;
+  animation: refresh-pulse var(--refresh-pulse) ease-out calc(var(--refresh-delay) + var(--refresh-crossFade) / 2) forwards;
+}
+
+.refresh-ring.refresh-header {
+  inset: -4px -4px auto;
+  height: calc(var(--header) + 11px);
+}
+
+@keyframes refresh-pulse {
+  0% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 60%, transparent);
+  }
+  20% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+  21% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 45%, transparent);
+  }
+  45% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-icon.spinning,
+  .refresh-glide .react-flow__edges,
+  .react-flow__node.refresh-added,
+  .react-flow__edge.refresh-added .react-flow__edge-path {
+    animation: none;
+  }
+
+  .refresh-glide .react-flow__node {
+    transition: none;
+  }
+
+  .react-flow__node.refresh-removed,
+  .react-flow__edge.refresh-removed {
+    animation: none;
+    opacity: 0;
+  }
+
+  .refresh-ring {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.saved-map {
+  align-content: center;
+  height: 28px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}

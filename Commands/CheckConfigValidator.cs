@@ -3,10 +3,6 @@ namespace DynaDocs.Commands;
 using DynaDocs.Models;
 using DynaDocs.Services;
 
-/// <summary>
-/// Every entry in <see cref="ConfigFactory.DydoInternalScanExclude"/> must be present in
-/// <c>config.ScanExclude</c>. <c>dydo fix</c> restores missing entries.
-/// </summary>
 internal static class CheckConfigValidator
 {
     public static List<string> Validate(DydoConfig config)
@@ -17,7 +13,7 @@ internal static class CheckConfigValidator
         foreach (var entry in missing)
         {
             errors.Add(
-                $"dydo.json scanExclude is missing required entry '{entry}'. Run 'dydo fix' to restore it.");
+                $"Ask the owner to add '{entry}' to scanExclude in dydo.json.");
         }
 
         return errors;

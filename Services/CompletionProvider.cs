@@ -7,18 +7,20 @@ public static class CompletionProvider
     private static readonly string[] TopLevelCommands =
     [
         "check", "fix", "index", "init", "adopt", "graph", "guard",
-        "completions", "complete", "validate", "gap-check", "map", "survey", "clean", "pr-ready", "merge",
-        "version", "help"
+        "completions", "validate", "code-check", "test", "map", "survey", "clean", "pr-ready", "token-limit", "merge",
+        "archive", "mode", "statechart", "usage", "version", "help"
     ];
 
     private static readonly string[] GuardActions = ["edit", "write", "delete", "read"];
 
-    // Position 2: command → list of subcommands
     private static readonly Dictionary<string, string[]> SubcommandLists = new()
     {
         ["init"] = ["claude", "codex", "all", "none"],
         ["completions"] = ["bash", "zsh", "powershell"],
         ["graph"] = ["stats"],
+        ["test"] = ["gate", "dashboard"],
+        ["archive"] = ["branch", "worktree", "clean", "list", "restore"],
+        ["survey"] = ["board"],
     };
 
     private static readonly Dictionary<string, Func<IEnumerable<string>>> OptionValueHandlers = new()

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="VSTestCLIRunSettings;VSTestResultsDirectory">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+
+  <PropertyGroup Label="A filter for the solution's other test project may match nothing here" Condition="'$(VSTestTestCaseFilter)' != ''">
+    <VSTestCLIRunSettings>$(VSTestCLIRunSettings.Replace('RunConfiguration.TreatNoTestsAsError=true', 'RunConfiguration.TreatNoTestsAsError=false'))</VSTestCLIRunSettings>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Its results file never replaces the other test project's of the same name" Condition="'$(VSTestResultsDirectory)' != ''">
+    <VSTestResultsDirectory>$([System.IO.Path]::Combine('$(VSTestResultsDirectory)', 'Dydo.Analyzers.Tests'))</VSTestResultsDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
+    <PackageReference Update="StyleCop.Analyzers" GeneratePathProperty="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Dydo.Analyzers/Dydo.Analyzers.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../comment-cases/*.json" Link="comment-cases/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../Dydo.Analyzers/build/*.targets" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PkgStyleCop_Analyzers)/analyzers/dotnet/cs/StyleCop.Analyzers.dll" Link="Speed/StyleCop.Analyzers.dll" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Speed/Fixture/*.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

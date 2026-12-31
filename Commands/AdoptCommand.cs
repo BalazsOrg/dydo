@@ -6,11 +6,6 @@ using DynaDocs.Models;
 using DynaDocs.Services;
 using DynaDocs.Utils;
 
-/// <summary>
-/// <c>dydo adopt &lt;version&gt;</c>: record the dydo release whose skills and documents the project
-/// has adopted. dydo.json is off limits to guarded agents, so the update-dydo skill needs a dydo
-/// command to write it.
-/// </summary>
 public static partial class AdoptCommand
 {
     public static Command Create()
@@ -28,7 +23,6 @@ public static partial class AdoptCommand
 
     private static int Execute(string value)
     {
-        // Release tags carry a leading v; dydo.json records the bare version `dydo version` prints.
         var version = value.StartsWith('v') ? value[1..] : value;
         if (!ReleaseRegex().IsMatch(version))
         {
@@ -47,7 +41,6 @@ public static partial class AdoptCommand
         List<NudgeConfig> added;
         try
         {
-            // Strict, so a dydo.json that fails to parse is reported rather than overwritten.
             var config = configService.LoadConfigStrict(Path.GetDirectoryName(configPath))!;
             added = ApplyMigrations(config, version);
             config.DydoVersion = version;
@@ -65,11 +58,6 @@ public static partial class AdoptCommand
         return ExitCodes.Success;
     }
 
-    /// <summary>
-    /// Nudges a release adds to existing projects, once: when the recorded dydoVersion is below
-    /// the release (or absent) and the adopted version is at or above it, and the config holds no
-    /// nudge with the same match and pattern. A later edit or removal stands.
-    /// </summary>
     private static readonly (string Release, NudgeConfig Nudge)[] Migrations =
     [
         ("3.5.0", ConfigFactory.DocsOutsideDydoNudge),
@@ -94,11 +82,6 @@ public static partial class AdoptCommand
         return added;
     }
 
-    /// <summary>
-    /// Orders versions by major.minor.patch only: a prerelease counts as its release, so
-    /// 3.5.0-beta.3 crosses 3.5.0 and adopting 3.5.0 afterwards adds nothing again. A recorded
-    /// value that is not a version sorts below every release.
-    /// </summary>
     internal static int CompareCore(string a, string b) => ParseCore(a).CompareTo(ParseCore(b));
 
     private static Version ParseCore(string value)

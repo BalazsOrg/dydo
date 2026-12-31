@@ -1,19 +1,22 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Project } from '../api/types';
-import { pickerSections, rowKey, targetLabel, type ListState, type Row } from './projectList';
+import { Chevron } from '../ui/Chevron';
+import { plannedDay } from '../ui/days';
+import { pickerSections, rowKey, type ListState, type Row } from './projectList';
+
+export type ProjectList = 'loading' | 'failed' | 'ready';
 
 interface ProjectPickerProps {
   projects: Project[];
+  read: ProjectList;
   value: string | null;
   disabled: boolean;
   onSelect: (id: string) => void;
 }
 
-// Every open starts here: no search, Closed collapsed. Nothing carries over between opens.
 const FRESH: ListState = { query: '', closedExpanded: false, showAllClosed: false };
 
-/** The Project choice: a button naming the selection that opens a searchable, status-grouped listbox. */
-export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPickerProps) {
+export function ProjectPicker({ projects, read, value, disabled, onSelect }: ProjectPickerProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [list, setList] = useState(FRESH);
@@ -34,7 +37,6 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
     const onOutside = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
-    // Capture: the map's pan handler stops mousedown from bubbling to the document.
     document.addEventListener('mousedown', onOutside, true);
     return () => document.removeEventListener('mousedown', onOutside, true);
   }, [open]);
@@ -55,7 +57,6 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
     trigger.current?.focus();
   };
 
-  // A control row that disappears hands the active mark to the row now in its place.
   const relist = (next: ListState, at: number) => {
     setList(next);
     const nextRows = pickerSections(projects, next).flatMap((section) => section.rows);
@@ -96,7 +97,9 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
   const selected = projects.find((project) => project.id === value);
   return (
     <div className="picker" ref={root}>
-      <span id={`${id}-label`}>Project</span>
+      <span id={`${id}-label`} className="line">
+        Project
+      </span>
       <button
         ref={trigger}
         type="button"
@@ -112,17 +115,14 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
           show();
         }}
       >
-        <span id={`${id}-value`} className="picker-value">
+        <span id={`${id}-value`} className="picker-value" data-tip-full={selected?.name}>
           {selected?.name ?? 'Choose a Project'}
         </span>
-        <span className="picker-caret" aria-hidden="true">
-          ▾
-        </span>
+        <Chevron open={open} />
       </button>
       {open && (
         <div className="picker-popup">
           <input
-            // The popup exists only while open, so mounting it is the moment to take focus.
             autoFocus
             className="picker-search"
             role="combobox"
@@ -154,7 +154,6 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
                     role="option"
                     aria-selected={row.kind === 'project' && row.project.id === value}
                     className={`picker-row picker-${row.kind}${row === activeRow ? ' active' : ''}`}
-                    // Keeps focus in the search field, so the list stays open and keyboard-driven.
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => activate(row)}
                   >
@@ -164,7 +163,7 @@ export function ProjectPicker({ projects, value, disabled, onSelect }: ProjectPi
               </div>
             ))}
           </div>
-          {rows.length === 0 && <p className="picker-empty">{list.query.trim() === '' ? 'This team has no Projects.' : 'No Projects match.'}</p>}
+          {rows.length === 0 && <p className="picker-empty">{emptyText(read, projects, list.query)}</p>}
         </div>
       )}
     </div>
@@ -175,21 +174,28 @@ function RowContent({ row, today }: { row: Row; today: Date }) {
   if (row.kind === 'closed') {
     return (
       <>
-        <span className="picker-caret" aria-hidden="true">
-          {row.expanded ? '▾' : '▸'}
-        </span>
         <span className="picker-name">Closed ({row.count})</span>
+        <Chevron open={row.expanded} />
       </>
     );
   }
   if (row.kind === 'showAll') return <span className="picker-name">Show all {row.count}</span>;
   const { project } = row;
-  const date = project.targetDate === null ? null : targetLabel(project.targetDate, today);
+  const date = project.targetDate === null ? null : plannedDay(project.targetDate, today);
   return (
     <>
-      <span className="picker-name">{project.name}</span>
+      <span className="picker-name" data-tip-full={project.name}>
+        {project.name}
+      </span>
       {row.cue && <span className={`picker-cue cue-${project.status.type}`}>{project.status.name}</span>}
-      {date !== null && <span className={`picker-date${date.overdue ? ' overdue' : ''}`}>{date.text}</span>}
+      {date !== null && <span className={`picker-date${date.past ? ' overdue' : ''}`}>{date.text}</span>}
     </>
   );
+}
+
+function emptyText(read: ProjectList, projects: Project[], query: string): string {
+  if (read === 'loading') return 'Loading the Projects…';
+  if (read === 'failed') return 'The Projects could not be read.';
+  if (query.trim() !== '') return 'No Projects match.';
+  return projects.length === 0 ? 'This team has no Projects.' : 'This team has only canceled Projects. Search to find one.';
 }

@@ -1,0 +1,254 @@
+---
+area: reference
+type: reference
+---
+
+# CLI Commands: Setup and Documentation
+
+[CLI Commands Reference](./dydo-commands.md)
+
+## Setup Commands
+
+### dydo init
+
+Create the project's durable knowledge tree and wire a runtime's guard hook.
+
+```bash
+dydo init <integration>              # claude, codex, all, or none
+dydo init <integration> --join       # wire this machine, or an added runtime, into an existing project
+```
+
+Every mode writes `dydo.json`, scaffolds the `dydo/` folders with their framework documents,
+`files-off-limits.md` and `_system/types.json`, writes the `AGENTS.md` entry point (never `CLAUDE.md`), and adds
+`dydo/agents/`, `dydo/_system/.local/`, `/.claude/skills/` and `/.agents/skills/` to `.gitignore`. A
+documentation or entry-point file that already exists is left as it is. A fresh init records the
+running dydo version in `dydo.json` as `dydoVersion`. `none` stops there: no runtime integration.
+The runtime modes add, per selected host:
+
+| Host | Files | What they carry |
+|---|---|---|
+| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
+| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
+| `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
+| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools |
+| `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join` |
+| `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
+| `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
+
+`all` selects both hosts. Only tool calls the hook's matcher names reach `dydo guard`. The guard
+hook is committed for both hosts, so a fresh clone is guarded; `settings.local.json` holds only
+this machine's allow list. Init keeps one dydo guard entry where dydo's earlier one stood, removes other dydo guard entries,
+a Stop entry running `dydo guard --stop` and any dydo hook in `settings.local.json`, and leaves
+hooks it did not write alone. A JSON file init or `adopt` edits keeps its text: unchanged values
+keep their bytes, key order and unknown keys, the file keeps its BOM, line endings and trailing
+newline, and a file with nothing to change is not written. When
+`.claude/settings.json` or `.codex/config.toml` already holds a conflicting value for a key init
+manages, init stops with an error before it writes anything. Init and `--join` also append a
+`dydo completions` line to the shell profile they detect, when they detect one.
+
+`--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
+writes the selected hosts' rows above, and the entry point when it is missing, without re-scaffolding
+or overwriting the tree, and records the integration in `dydo.json`. It leaves `dydoVersion` alone and
+never adds it: a teammate's newer CLI has not adopted that release's skills and documents. `dydo adopt`
+records it.
+
+Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way. With `claude` or
+`all`, init and `--join` therefore remove a `CLAUDE.md` that is dydo's own generated copy (equal to
+`AGENTS.md` or the template). A `CLAUDE.md` you wrote is kept, with a warning that it hides
+`AGENTS.md`; move its content into `AGENTS.md`, or put `@AGENTS.md` at its top. `CLAUDE.local.md` and `.claude/CLAUDE.md` are never removed, and each gets its own warning:
+`CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
+`claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
+
+A skill is a folder under `skills/<category>/<name>/`. There is no compile step.
+`dydo init` leaves skill installation to you. Copy the ordinary skills from the repository.
+Install `statechart` separately on supported Windows and Linux systems. On macOS, set up
+the ordinary skills directly.
+
+On Windows, use Git Bash for this recipe. PowerShell's `pwd` doesn't support `-P`.
+
+For a fresh copy, run these commands from your project root. Replace `<clone>` with a new
+directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
+If you already copied the skills, skip this command block to preserve your local edits.
+
+```bash
+git clone https://github.com/BalazsOrg/dydo "<clone>"
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
+tar -xf "<clone>/dydo-skills.tar"
+```
+
+Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
+`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
+upstream skill. Keep the tests of any skill unique to your project.
+
+If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
+receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
+every skill it finds but cannot create the receipt. The installer refuses to overwrite a
+copy without one.
+
+Run only the setup instructions for your platform from the project root.
+
+**macOS.** Skip `dydo statechart install-skill`. It can write the receipt before it fails
+to link the skill. If a failed attempt created `skills/engineering/statechart/`, move that
+whole folder outside `skills/` and keep it, even if it has a receipt. Leave an existing
+project installation intact. Setup can link it, but `dydo statechart` cannot check models
+on macOS.
+
+After moving a copied or stranded `statechart`, check `skills/engineering/` before running
+setup. If it still contains other skills, even in nested categories, leave it in place.
+Otherwise, move the entire `engineering/` folder, including its README and any local files,
+to a separate unused location outside `skills/`. Setup stops at a category with no
+subdirectories, even if it contains files.
+
+```bash
+node setup-skills.mjs
+```
+
+**Windows x64, Linux x64 and Linux Arm64.** The CLI installs its bundled `statechart` skill
+and writes the receipt, and verifies both when you use the skill to check a model.
+
+- Leave an unchanged installation in place. The CLI verifies the current version or updates
+  an older one whose files still match its receipt.
+- If dydo reports local edits, it leaves them untouched. Move the whole folder outside
+  `skills/` and keep it for comparison before trying again.
+
+From the project root, pass its absolute path to the dydo CLI that matches the copied release.
+The installer links only `statechart` for both hosts. Once it succeeds, run setup for all skills.
+
+**Windows x64 (Git Bash).** `cygpath -am` converts the physical path, such as
+`/c/Work/My Project`, to the drive-qualified `C:/Work/My Project`. Keep the quotes.
+
+```bash
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**Linux x64 and Linux Arm64.**
+
+```bash
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+**After setup succeeds**, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`.
+If `statechart` is installed, include its receipt and keep its files unchanged. Editing them
+breaks verification.
+
+The setup script creates both `.claude/skills/` and `.agents/skills/`. Init adds both to
+`.gitignore` in every mode, including `none`.
+
+### dydo adopt
+
+Record the dydo release whose skills and documents the project has adopted.
+
+```bash
+dydo adopt 3.5.0                     # or v3.5.0; the leading v is dropped
+```
+
+Sets `dydoVersion` in `dydo.json`, rewriting the file the way `--join` does. The `update-dydo` skill
+runs it once an update is proven. The value is a release like `3.5.0` or `3.5.0-beta.3`. Anything else, a missing
+`dydo.json`, or one that does not parse, exits `2` and leaves the file as it was.
+
+---
+
+## Documentation Commands
+
+### dydo check
+
+Validate documentation naming, frontmatter, titles, links, and project-specific rules. It also validates
+the off-limits file, legacy FutureFeature shape under `project/future-features/`, uncustomized
+foundation docs (warning), and `dydo.json` itself; config errors count toward exit `1`. A doc dydo
+cannot parse, such as one nested too deep, is an error, and every other doc is still checked. The folder
+that `structure.root` in `dydo.json` names must be there and have an `index.md`: otherwise `check` reads no doc, whatever path
+it was given, says which folder or file is missing and exits `1`. `fix`, `index` and `graph` then stop with exit `2` and change
+nothing, and none of them turns to another folder. A missing `index.md` alone is what `dydo index` writes. When no root is named, dydo looks for the project's
+`dydo/index.md`, then `docs/index.md`, then a single indexed child of `docs/`. Multiple candidates at that last step
+require an explicit `structure.root`. A component folder cannot shadow the project's docs.
+Relative links to evidence files such as `run.log` pass when the file exists. Missing targets still fail.
+
+```bash
+dydo check
+dydo check <path>
+dydo check --root <dir>          # check the project containing <dir>, not the current one
+dydo check --root <dir> <path>   # <path>: absolute or cwd-relative (not root-relative), inside that docs tree
+```
+
+For each decision record it checks, `check` looks up the slugs in `applies:` and on both sides of each
+`weighed:` entry. It leaves missing fields alone and accepts `new-ground` in `applies:`. The slugs of
+`<name>` are declared in three places, which count even when you check a single file:
+
+- the entries of `skills/engineering/<name>-principles/SKILL.md`
+- the second-level headings of the document titled `<name> Axioms`
+- the table in the document titled `<name> Retired Principles`
+
+An unknown slug is an error only when all three are there, dydo reads every part of them, none
+mentions the slug and no `resources/<slug>.md` sits beside the index. Otherwise it is a warning that
+says why dydo cannot be sure. In the index, dydo reads `## ` groups that hold nothing but
+`- [<slug>](resources/<slug>.md)` entries. A retired slug passes in `applies:` and warns in
+`weighed:`. The shipped `dydo Principles` reference confirms a `dydo-` slug but never rules one out.
+
+With `--base <ref>`, compare changes since the merge base with that ref and warn when
+declared `explains:` paths changed without their explanatory doc. Warnings name the doc
+and paths and do not change the exit code.
+
+Exit `0` means no errors, `1` validation errors and `2` a tool error, such as a `<path>` outside
+the docs tree or a `--root` in no dydo project.
+
+### dydo fix
+
+Apply supported documentation repairs.
+
+```bash
+dydo fix
+dydo fix <path>
+```
+
+Fix normalizes filenames and converts wikilinks. Before renaming, it looks for incoming links in project Markdown,
+including pages outside the docs. It keeps linked names and lists the referring files and lines (exit 1).
+At the project root, `dydo fix .` selects all docs. Other project folders containing the docs also select all docs.
+A named file outside the docs, an unrelated folder or an excluded path is refused (exit 2). The scanner skips symbolic links.
+Fix warns when a project file or folder cannot be checked for incoming links. Review those paths before committing a rename.
+Required exclusions apply even when missing from `dydo.json`. Ask the owner to add entries reported by `check` or `fix`.
+Fix and index leave undecodable files alone. Review the Git diff afterward.
+
+### dydo index
+
+Generate the project's root `index.md`. A supplied path must name that same docs folder.
+Index refreshes its own unchanged output and accepts an exact match for the page it would generate.
+It keeps authored pages, including edits to generated pages, and exits 2. It suggests only destinations without a working link
+and says when none are missing. Unedited pages generated by 3.5 and 3.6 also refresh. Navigation links appear only for pages in the scan.
+
+```bash
+dydo index
+dydo index <path>
+```
+
+### dydo graph
+
+Show incoming and outgoing documentation links for one file. An existing path from the current folder takes precedence over project and docs paths.
+
+```bash
+dydo graph <file>
+dydo graph <file> --incoming
+dydo graph <file> --degree 2
+dydo graph <file> --root <dir>
+```
+
+### dydo graph stats
+
+Show repository-wide documentation graph statistics.
+
+```bash
+dydo graph stats
+dydo graph stats --top 20
+dydo graph stats --root <dir>
+```
+
+---
+
+## Related
+
+- [CLI Commands Reference](./dydo-commands.md)

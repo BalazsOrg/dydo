@@ -1,0 +1,118 @@
+namespace DynaDocs.Commands;
+
+using System.ComponentModel;
+using System.Diagnostics;
+using System.CommandLine;
+using DynaDocs.Services;
+using DynaDocs.Utils;
+
+public static class CodeCheckCommand
+{
+    private const string Name = "code-check";
+    private const string CompatibilityAlias = "gap-check";
+    private const string Description = "Run the project's configured check runner";
+
+    public static Command Create() => new ForwardedCommand(Name, Description);
+
+    public static Command CreateAlias() => new ForwardedCommand(CompatibilityAlias, Description) { Hidden = true };
+
+    internal static bool IsInvocation(string[] args) => args.Length > 0 && args[0] is Name or CompatibilityAlias;
+
+    internal static async Task<int> ExecuteAsync(
+        string spelling,
+        IReadOnlyList<string> callerArguments,
+        string startPath,
+        CancellationToken cancellationToken)
+    {
+        string? absoluteConfigPath = null;
+        try
+        {
+            var configService = new ConfigService();
+            var configPath = configService.FindConfigFile(startPath);
+            if (configPath == null)
+                return Error(spelling, $"dydo.json testing.runner is required; no dydo.json was found from {Path.GetFullPath(startPath)}.");
+
+            absoluteConfigPath = Path.GetFullPath(configPath);
+            var config = configService.LoadConfigStrict(startPath)!;
+            var runner = config.Testing?.Runner;
+            if (runner == null)
+                return Error(spelling, $"dydo.json testing.runner is required in {absoluteConfigPath}.");
+            var configDirectory = Path.GetDirectoryName(absoluteConfigPath)!;
+            var runnerPath = Path.GetFullPath(runner[0], configDirectory);
+            var start = new ProcessStartInfo
+            {
+                WorkingDirectory = configDirectory,
+                UseShellExecute = false
+            };
+            foreach (var argument in runner.Skip(1))
+                start.ArgumentList.Add(argument);
+            foreach (var argument in callerArguments)
+                start.ArgumentList.Add(argument);
+
+            Process? process;
+            try
+            {
+                var advice = File.Exists(runnerPath) ? $"; to run the project's own file, write ./{runner[0]}" : "";
+                start.FileName = IsExplicitPath(runner[0]) ? runnerPath : InstalledProgram.Require(runner[0], advice);
+                process = Process.Start(start);
+            }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return Error(spelling, $"dydo.json testing.runner could not start {runnerPath} from {absoluteConfigPath}: {ex.Message}");
+            }
+
+            if (process == null)
+                return Error(spelling, $"dydo.json testing.runner could not start {runnerPath} from {absoluteConfigPath}.");
+
+            using (process)
+            {
+                try
+                {
+                    await process.WaitForExitAsync(cancellationToken);
+                    return process.ExitCode;
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                    catch (InvalidOperationException) when (process.HasExited)
+                    {
+                    }
+
+                    await process.WaitForExitAsync(CancellationToken.None);
+                    return Error(spelling, $"dydo.json testing.runner was cancelled after starting {runnerPath} from {absoluteConfigPath}.");
+                }
+            }
+        }
+        catch (InvalidDataException ex)
+        {
+            return Error(spelling, $"dydo.json testing.runner is invalid in {absoluteConfigPath ?? "the selected configuration"}: {ex.Message}");
+        }
+        catch (IOException ex)
+        {
+            return Error(spelling, $"dydo.json testing.runner could not read {absoluteConfigPath ?? "the selected configuration"}: {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Error(spelling, $"dydo.json testing.runner could not read {absoluteConfigPath ?? "the selected configuration"}: {ex.Message}");
+        }
+        catch (ArgumentException ex)
+        {
+            return Error(spelling, $"dydo.json testing.runner could not resolve the start or runner path: {ex.Message}");
+        }
+    }
+
+    private static bool IsExplicitPath(string executable) =>
+        Path.IsPathRooted(executable)
+        || executable.StartsWith(".", StringComparison.Ordinal)
+        || executable.Contains(Path.DirectorySeparatorChar)
+        || executable.Contains(Path.AltDirectorySeparatorChar);
+
+    private static int Error(string spelling, string message)
+    {
+        Console.Error.WriteLine($"{spelling}: {message}");
+        return ExitCodes.ToolError;
+    }
+}

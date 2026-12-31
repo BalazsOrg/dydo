@@ -4,12 +4,6 @@ using DynaDocs.Models;
 
 public static class ConsoleOutput
 {
-    public static void WriteHeader(string text)
-    {
-        Console.WriteLine(text);
-        Console.WriteLine();
-    }
-
     public static void WriteError(string text)
     {
         Console.ForegroundColor = ConsoleColor.Red;
@@ -38,7 +32,9 @@ public static class ConsoleOutput
 
         if (errors.Count > 0)
         {
-            WriteError("ERRORS:");
+            Console.ForegroundColor = ConsoleColor.Red;
+            Console.WriteLine("ERRORS:");
+            Console.ResetColor();
             foreach (var fileGroup in errors.GroupBy(v => v.FilePath).OrderBy(g => g.Key))
             {
                 Console.WriteLine($"  {fileGroup.Key}");

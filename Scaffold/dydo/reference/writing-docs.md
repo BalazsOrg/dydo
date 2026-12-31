@@ -105,6 +105,12 @@ This enables navigation through the documentation.
 
 ---
 
+## One Home per Claim
+
+Every claim has one home; everything else points to it. A summary or a built copy names its source, and a change is made at the source.
+
+---
+
 ## Links
 
 - **Always use relative paths:** `../folder/file.md`

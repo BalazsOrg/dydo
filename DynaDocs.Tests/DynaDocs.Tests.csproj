@@ -5,13 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ReqnrollUseIntermediateOutputPathForCodeBehind>true</ReqnrollUseIntermediateOutputPathForCodeBehind>
-  </PropertyGroup>
-
-  <!-- The repeated performance proofs are dormant (DYD-859). VSTest joins this filter to any filter
-       given on the command line, so filtered runs leave them out too; release_proof.py run opts in. -->
-  <PropertyGroup Condition="'$(PerformanceProofs)' != 'true'">
-    <RunSettingsFilePath>$(MSBuildThisFileDirectory)DynaDocs.Tests.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <ItemGroup>
