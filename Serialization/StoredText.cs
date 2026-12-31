@@ -16,11 +16,21 @@ internal sealed record StoredText(string Text, Encoding Encoding, bool Exact)
         new UnicodeEncoding(bigEndian: true, byteOrderMark: true),
     ];
 
-    public static StoredText? Read(string path)
+    public static StoredText? Read(string path) => FromBytes(ReadBytes(path));
+
+    internal static byte[]? ReadBytes(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
+
+    internal static void RequireUnchanged(string path, byte[]? original)
     {
-        if (!File.Exists(path))
+        var current = ReadBytes(path);
+        if (original == null ? current != null : current == null || !original.AsSpan().SequenceEqual(current))
+            throw new IOException($"{path} changed since dydo read it. Review the change and run the same command again.");
+    }
+
+    internal static StoredText? FromBytes(byte[]? bytes)
+    {
+        if (bytes == null)
             return null;
-        var bytes = File.ReadAllBytes(path);
         var encoding = BomEncodings.FirstOrDefault(candidate => bytes.AsSpan().StartsWith(candidate.Preamble)) ?? Utf8;
         var text = encoding.GetString(bytes);
         return new StoredText(text, encoding, encoding.GetBytes(text).AsSpan().SequenceEqual(bytes));

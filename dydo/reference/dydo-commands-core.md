@@ -82,6 +82,11 @@ before it writes anything. This includes JSON with comments or trailing commas. 
 turn native memory off even if set to `true` for either host. They also add a `dydo completions`
 line to the detected shell profile.
 
+Before the first write, init and `--join` recheck `dydo.json`, `.gitignore` and the selected
+hosts' settings, hooks and rules. `dydo adopt` rechecks `dydo.json`. If a file changed,
+dydo names it and stops with exit code 2. Review the change and run the same command again.
+Avoid editing these files during setup. An edit between the last check and a write can still be lost.
+
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
 writes the selected hosts' rows above and a missing entry point linking to the configured docs
 root's `index.md`, without re-scaffolding
@@ -108,8 +113,9 @@ directory outside the project and `<tag>` with the release tag that matches your
 If you already copied the skills, skip this command block to preserve your local edits.
 
 This checks every destination before extracting. If it lists conflicts, stop before linking.
-Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
-choose what to keep, take or merge.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
 
 ```bash
 git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&

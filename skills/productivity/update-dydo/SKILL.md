@@ -17,14 +17,12 @@ user to handle, like protected files, and continue.
 Run this in the user's own top-level session, never a sub-agent: the guard denies sub-agents
 `dydo adopt`, and the CLI install and protected-file merges need the user.
 
-**Choose the safe way yourself.** Where a step leaves a choice, keep what the project has: its edited
-text, its files and folders, its settings. Say so in the report and go on; the user can change it any
-time. Ask only for what is theirs: applying a change to a protected file, the entry file and
-`dydo.json` included, trusting changed hooks, their own files over the token limit, and a change
-outside the project, such as a shared host profile. Ask for these together, in as few turns as the
-steps allow. **In Linear,** add missing labels and label groups yourself, and the Linear projects an
-Upgrade step tells you to create, and report them. Ask before you rename, delete or move anything
-there, and leave the ticket statuses to the user.
+**Choose the safe way yourself.** By default keep the project's edits, files, folders and
+settings. Report and continue. Ask only about step 4 collisions, principle drafts, local rule
+destinations, protected edits (including the entry file and `dydo.json`), hook trust,
+over-limit files and changes outside the project, such as a shared host profile.
+**In Linear,** add missing labels and label groups. Create projects only as Upgrade steps
+direct. Report both. Ask before renaming, deleting or moving anything. Leave statuses to the user.
 
 Report to the user even if you stop early. In every report, including step 4's "current" message,
 name the comparison release or explain why you couldn't identify it. Use only the evidence you
@@ -97,17 +95,15 @@ changes as outstanding. Limit "current" to files you proved current against that
    Nothing at the path, at a rename's source or in their history: new upstream if new holds it;
    else skip it.
 
-   **Collision.** Check actual destinations before writing, including untracked and ignored
-   paths. For each file at new, find the first tag shipping it, even a skipped release.
-   A project file already there before that tag, or with no history, collides unless a
-   proven base or a record establishes the user's choice and how it was applied. Include
-   unresolved collisions from earlier updates. List them before merging.
-   Keep the project's file. A collision on `SKILL.md` holds the whole folder, including new
-   resources. A collision on one resource in an adopted skill holds just that file. Carry a
-   folder decision into later updates. Keep means skip every path in it until the user changes
-   their choice. Take or merge applies to the whole folder. Show each missing dependency
-   beside the instruction that needs it. In step 9 record the choice and outcome for each path,
-   including those held pending a decision.
+   **Collision.** Check destinations before writing, including untracked and ignored paths.
+   Find the first tag shipping each file at new, even a skipped release. A project file predating
+   it or without history collides unless it has a proven base or a record of what the user chose
+   and how it was applied. List collisions before merging, including unresolved ones from earlier updates.
+   Keep the project's file until the owner decides. A `SKILL.md` collision holds the whole folder,
+   new resources included. In an adopted skill a resource collision holds just that file.
+   Carry folder decisions into later updates. Keep skips every path until the user changes
+   their choice. Take or merge covers the whole folder. Show each missing dependency beside the
+   instruction that needs it. In step 9 record each path's choice and outcome or mark it pending.
 
    Leave any other project file with no proven ancestor alone and list it for manual
    reconciliation, base unknown. If every base is new and there are no additions or collisions,
@@ -122,8 +118,12 @@ changes as outstanding. Limit "current" to files you proved current against that
    merge results, after step 6; on `init` output or the new wiring, after step 7; else before step 6.
 6. **Merge** file by file. Skip all paths step 4 holds or the user chose to keep.
 
-   Merge files with a proven base three ways. Use the file's step 4 base, the project as ours
-   and the new tag as theirs. Upstream deletions are in the set, so the deletion rules fire.
+   **Principles.** Verbatim imports and unchanged local text are automatic. If you compose
+   principle text during the merge, keep the draft outside the project. Get the project owner's
+   approval of its exact text before writing it, activating or adopting the update.
+
+   Merge each proven file three ways using step 4's base, the project as ours and the new tag
+   as theirs. Include upstream deletions.
 
    Normalise line endings to LF first; a CRLF checkout against `git show`'s LF otherwise reads as
    an edit on every line. Write each result back with the project file's line endings.
@@ -141,8 +141,10 @@ changes as outstanding. Limit "current" to files you proved current against that
    - Add files step 4 classified as new upstream.
    - Upstream deleted it: remove it if the project never edited it; otherwise keep it and list it.
    - Project deleted a file upstream changed: leave it deleted and list it.
-   - Either deletion an Upgrade step of a release after the file's base settles (it retires, moves
-     or deletes the file): follow the step instead, and list it.
+   - Follow and list any later Upgrade step settling a deletion. Before removing a retired skill,
+     compare the whole folder with its base. Show each local rule and proposed destination with
+     step 6's questions. Keep the source and both versions of a colliding successor until the
+     user decides each rule's fate and you verify the result. Defer activation while unresolved.
    - Test tree files (step 4) the project tracks: compare each with every version dydo's tags hold
      at its path, line endings aside. `git rm` one that equals any of them, and list it. Any other
      holds the project's text: keep it and list it.
@@ -173,16 +175,19 @@ changes as outstanding. Limit "current" to files you proved current against that
    Then run the Upgrade steps step 5 put after the merge.
 
    **Files over the token limit.** Run `dydo token-limit --base <the branch the update merges into>`.
-   It passes over a skill file held as dydo ships it, so what it names holds the project's own text.
-   Never exempt such a file yourself. First ask whether the update has to touch it at all: take back
-   a change it doesn't need, and make the others as small as they can be. For each file still named,
-   propose one answer: split it later, with a ticket, or exempt it for good. Until they split it, both
-   need an entry in the ignore file the command's message names: the file's exact path under a `#` line
-   with the ticket or the reason. Write an entry only on the user's yes. Move or drop, without
-   asking, the entry of a file the update moved or removed.
+   It skips unchanged skills shipped by dydo. Undo needless edits and minimise the rest.
+   Propose splitting hand-written files, including tests and tailored skills. An exception
+   needs a separate ticket, council review and then the project owner's approval. This PR
+   cannot grant it, even with a ticket to split later. List pending or declined decisions.
 
-   **Ask once.** In one turn, show the user the diff of each protected file to apply, and each file
-   over the limit with its size and your proposed answer. Then carry on.
+   Only files nobody writes by hand can get a new entry in this PR. With the user's OK,
+   put the exact path under a `#` reason in the ignore file the command names. Have the
+   reviewer check it. Move or drop existing entries for files the update moves or removes.
+
+   **Ask once.** Group principle drafts, rule choices, protected diffs and over-limit files
+   with sizes and proposals. For each collision, show the path and both versions. Ask the owner
+   whether to keep the project's, take upstream's or merge. Apply only their decision and
+   repeat the affected checks.
 7. **Activate** the update's own checkout. In every checkout, including after landing, if
    `AGENTS.md` is absent by choice or awaiting a decision, defer activation and adoption.
    `--join` would recreate it. Report the block and stop.
@@ -197,14 +202,11 @@ changes as outstanding. Limit "current" to files you proved current against that
    directly on macOS, run `node setup-skills.mjs` from the root. A duplicate skill name across
    categories or a conflicting host path stops even unrelated links. Show both paths, keep both
    copies and defer adoption until the user resolves the conflict. Rerun setup and prove the links.
-   Defer every other checkout in `git worktree list` unless the user names it. `--join` writes the
-   committed `.claude/settings.json` (DR 056), so on a branch lacking the update it edits that
-   branch. List each deferred checkout with what to run there once it holds the update: its
-   `git -C <checkout> show HEAD:dydo.json` records `dydoVersion` new, without its `v`, or later.
-   Step 8's `dydo adopt` writes that and the update's commit carries it, so the test holds under
-   any merge style. Codex wired: ask the user to open Codex in the project and trust the changed
-   hooks; an untrusted hook leaves every session unguarded. Then run the Upgrade steps step 5 put
-   after activation.
+   Defer other checkouts in `git worktree list` unless the user names them. Join edits committed
+   files. From the project root set `prefix=$(git rev-parse --show-prefix)`. For each checkout
+   list what to run in that same subfolder once `git -C "<checkout>" show "HEAD:${prefix}dydo.json"`
+   records `dydoVersion` new (without `v`) or later. For Codex, ask the user to reopen the project
+   and trust the changed hooks before they can run. Then run step 5's post-activation steps.
 8. **Prove.** The update is done only when all of these hold:
    - where the installer ran, stage the entire statechart folder, including `.statechart-skill.json`,
      unchanged. Preserve its line endings on every checkout.
@@ -213,8 +215,8 @@ changes as outstanding. Limit "current" to files you proved current against that
    - each host links every new skill (including renames) outside step 4's exclusions, every
      project skill and `statechart` where installed;
    - every skill the entry file names, backticked or in prose, exists under `skills/`;
-   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**"` lists is the
-     project's own (step 4) or a changed copy step 6 kept: none equals a version dydo shipped there;
+   - every file `git ls-files ":(glob)skills/**/test/**" ":(glob)skills/**/tests/**" ":(exclude)skills/engineering/statechart" ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo"`
+     lists is the project's own or an edited copy kept in step 6. None matches a shipped version.
    - each protected file the user applied equals its merge result, line endings aside;
    - every file step 6 gave a mode has it, and each one without project edits has new's blob too.
      Compare a rendered file, such as the entry file, with its rendering. Stage the update, then
@@ -234,7 +236,8 @@ changes as outstanding. Limit "current" to files you proved current against that
      each untracked leftover of a path upstream removed is listed for the user to delete.
 
    With every proof holding, run `dydo adopt <new>`. Then stage the version change without
-   staging unrelated edits. Verify `git show :dydo.json` has `dydoVersion` new without its `v`.
+   staging unrelated edits. From the project root verify `git show :./dydo.json` has
+   `dydoVersion` new without its `v`.
    If the user must stage it, report the block and wait for that proof before handoff.
 9. **Report** to the user: old, new and CLI versions; files taken from upstream; files merged with
    both sides' edits; files with base unknown, to reconcile; protected files they applied;

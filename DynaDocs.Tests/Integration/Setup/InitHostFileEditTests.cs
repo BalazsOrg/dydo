@@ -62,6 +62,23 @@ public sealed class InitHostFileEditTests : SetupCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4754: the error for dotted keys also rejected a table whose parent is implicit")]
+    public async Task CodexFeaturesSubtable_AllowsAnExplicitParent()
+    {
+        const string file = ".codex/config.toml";
+        const string child = "[features.example]\r\nenabled = true\r\n";
+        WriteText(file, child);
+
+        await InitAsync("codex");
+        var installed = ReadFile(file);
+        await InitAsync("codex", "--join");
+
+        Assert.StartsWith(child, installed);
+        Assert.Contains("[features]\r\nmemories = false\r\n", installed);
+        Assert.Equal(installed, ReadFile(file));
+    }
+
+    [Fact]
     [Trait("Job", "trap: DYD-4755: adding a second limit silently overrode the user's lower max_threads")]
     public async Task CodexLegacyLimitBelowMinimum_StopsBeforeWriting()
     {

@@ -29,8 +29,9 @@ dydo is not published to npm after 3.5.1. Install it from NuGet.
 dotnet tool install -g dydo
 ```
 
-Read [what your machine needs](https://github.com/BalazsOrg/dydo#installation) first: on some, dydo runs on
-your .NET. It needs a .NET 10 runtime to start, and 10.0.16 or a later 10.x for the commands that use the network.
+Read [what your machine needs](https://github.com/BalazsOrg/dydo#installation) first. On macOS and Linux
+with glibc 2.27 or later, on x64 or arm64, the tool has .NET built in. Elsewhere, including Windows and
+Alpine, it needs a .NET 10 runtime to start and 10.0.16 or a later 10.x for network commands.
 
 ## Quick start
 

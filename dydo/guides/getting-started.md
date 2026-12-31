@@ -12,32 +12,37 @@ half set up.
 
 ## Prerequisites
 
-- a Git repository for durable knowledge and reviewable proof;
-- Claude Code or Codex, or both;
-- Node.js, to run `setup-skills.mjs`;
-- a Linear workspace with one team for the project's work.
+- A Git repository for durable knowledge and reviewable proof.
+- Claude Code or Codex, or both.
+- Node.js to run `setup-skills.mjs`.
+- A Linear workspace with one team for the project's work.
+- T3 Code for ticket dispatch and the thread link each captain puts on their ticket.
+  You can install and run the local CLI without T3.
 
 ## 1. Install or update dydo
 
-```bash
-dotnet --list-runtimes        # must show Microsoft.NETCore.App 10.0.16 or a later 10.x
-dotnet tool install -g dydo   # to update: dotnet tool update -g dydo
-dydo version
-```
+**Updating?** Start the new version in an empty folder before replacing your working copy.
+Follow [Update the CLI](https://github.com/BalazsOrg/dydo/blob/master/skills/productivity/update-dydo/resources/cli.md).
 
-This needs a .NET SDK, 10 or later. What you get depends on the machine:
+For a fresh install from NuGet, you need .NET SDK 10 or later.
 
 | Machine | Program | Also needs |
 |---|---|---|
 | macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
-| Windows, Alpine Linux, and every other | runs on your .NET | a .NET 10 runtime; for the network commands, 10.0.16 or a later 10.x |
+| Windows, Alpine Linux, and every other | runs on your .NET | .NET 10 to start, 10.0.16 or a later 10.x for network commands |
 
-**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` should show
-Microsoft.NETCore.App 10.0.16 or a later 10.x; SDK 10.0.405 and 10.0.116 are the first to bring it. An older .NET 10 has a
-hole in its certificate checks. dydo starts on it and the guard works, but dydo warns, and the commands that use the network
-refuse to run: `dydo map`, `survey`, `usage`, `merge` and `statechart resume`. With no .NET 10 runtime at all,
-`dotnet tool` reports success, but dydo does not start and the guard is off. Afterwards, `dydo version` must print the new
-version. When an update was cut off, there may be no `dydo` at all: run `dotnet tool update -g dydo` again.
+Where dydo runs on your .NET, check `dotnet --list-runtimes` first. Look for Microsoft.NETCore.App
+10.0.16 or a later 10.x. SDK 10.0.405 and 10.0.116 are the first to bring it. Without a .NET 10
+runtime on those machines, installation can succeed but dydo will not start and the guard is off.
+An older .NET 10 has a hole in its certificate checks. The guard works, but dydo warns and
+`dydo map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run.
+
+```bash
+dotnet tool install -g dydo
+dydo version
+```
+
+Check that the new version prints. Retry an interrupted update at once, as it can leave you without `dydo`.
 
 The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's
 `dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
@@ -46,9 +51,11 @@ platform that it names, such as `dydo.linux-x64` or `dydo.any`.
 A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
 dydo when one says so. Where dydo runs on your .NET, update .NET.
 
-Without the SDK, take the archive for your platform from the
-[latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
-on your `PATH`.
+Without the SDK, use a self-contained archive from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest) on Windows x64, or on macOS
+or Linux with glibc 2.27 or later on x64 or arm64. Put `dydo` on your `PATH`.
+There is no Alpine archive. On Alpine, use the .NET SDK and runtime above to install the tool.
+
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
 is in place, and open a new shell.
 
@@ -89,8 +96,9 @@ outside the project for `<clone>` and the release matching `dydo version` for `<
 use the `update-dydo` skill instead.
 
 This checks every destination before extracting. If it lists conflicts, stop before linking.
-Keep your files, including uncommitted work. Use `update-dydo` to compare the two copies and
-choose what to keep, take or merge.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
 
 ```bash
 git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
@@ -133,7 +141,7 @@ OpenCode may read those roots as well; that is untested, and dydo has no OpenCod
 ## 4. Connect Linear
 
 Agents reach Linear through its official MCP server, which writes as the user who authorized it.
-Check first: list the team's tickets over the MCP. If that answers, go to step 5.
+List the team's tickets over the MCP. If the request succeeds, go to step 5. An empty list is fine.
 
 Claude Code:
 
@@ -169,11 +177,13 @@ user through it.
    yours to choose. Keep any other label the team uses.
 3. **Priority.** Nothing to create; the standard's guide says how the map holder uses it.
 
-Done when the MCP read-back shows the standard's seven ticket statuses in order and its four label
-groups. dydo asks for no ticket templates and no Project statuses of its own.
+Done when the MCP read-back shows the seven ticket statuses in order, the four label groups and
+both Linear projects for this team, `CI findings` and `Papercuts`. Create whichever is missing.
+If `Agent friction` awaits its rename to `Papercuts`, leave that to the upgrade and avoid a duplicate.
+dydo asks for no ticket templates and no Project statuses of its own.
 
 An existing team can complete setup while it still keeps whichever of `Implementing`, `In Review` and
-`Ready to Merge` it already has. No other extra ticket statuses are allowed.
+`Ready to Merge` it already has. The owner can keep the team's custom statuses.
 
 ## 6. Fill in the project's context
 
@@ -205,9 +215,12 @@ dydo check
 dydo fix
 ```
 
-Both clean. Then one live check: assign an existing ticket to yourself over the MCP and unassign it,
-and read the team's statuses back. That proves the claim, the write path and the status set without
-touching a status, which only a captain sets.
+Once both are clean, read the team's statuses over the MCP. This checks read access only.
+Leave tickets and assignments alone during setup.
+
+Check writes when a captain takes the first real ticket. Read it back and confirm it is
+`In Progress` with the captain's thread link titled `T3 · <role> · <model>`. If Linear
+cannot attach the link, look for it alone in a top-level comment.
 
 ## Run work through Linear
 
