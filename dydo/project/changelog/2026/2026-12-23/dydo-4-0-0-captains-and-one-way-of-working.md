@@ -132,14 +132,14 @@ on it.
      another `docs/` folder before, or none, and said that all was well. `dydo index` writes a missing index.
    - A folder name is read whole, so `1. Getting Started` or `api.V2_Draft` is an error now.
    - The `date` of a decision or changelog page has to be a real day, written `YYYY-MM-DD`.
-7. **After the merge, ask about the project's own large files.** dydo passes over the skill files it
-   ships, as long as the project hasn't edited them. `dydo token-limit --base <branch>` names the
-   project's own files over the limit, if the update changed as little as one link in them, and dydo's
-   files that carry the project's rules. `dydo pr-ready` refuses the update's pull
-   request while one is left. Exempt none of them yourself. Take back a change the update doesn't need, and
-   keep the others small. Put each file still named, with its size and your proposed answer, before the
-   user together with the protected files: split it later, with a ticket, or exempt it. On their yes, add it
-   with that ticket or reason to the ignore file the command names.
+7. **After the merge, check large files.** `dydo token-limit --base <branch>` skips unchanged
+   skills shipped by dydo. Even a link edit can put a project file in scope. Undo needless
+   edits and minimise the rest. Show the user each remaining file, size and proposed fix with
+   the protected files. Propose splitting hand-written files, including tests and tailored skills.
+   An exception needs a separate ticket, council review and then the project owner's approval.
+   This PR cannot grant it. Only files nobody writes by hand can get a new ignore entry in
+   this PR, with the user's OK, a reason and review. Report declined or pending decisions.
+   `dydo pr-ready` still refuses the PR while any file fails the limit.
 8. **After the merge, take out exceptions for dydo's old tests.** If the project's own test or lint
    settings make an exception for `skills/engineering/statechart/scripts/test`, remove it and list it.
 9. **After the merge, leave your feature specs where they are.** dydo no longer ships

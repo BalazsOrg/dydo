@@ -177,13 +177,14 @@ changes as outstanding. Limit "current" to files you proved current against that
    Then run the Upgrade steps step 5 put after the merge.
 
    **Files over the token limit.** Run `dydo token-limit --base <the branch the update merges into>`.
-   It passes over a skill file held as dydo ships it, so what it names holds the project's own text.
-   Never exempt such a file yourself. First ask whether the update has to touch it at all: take back
-   a change it doesn't need, and make the others as small as they can be. For each file still named,
-   propose one answer: split it later, with a ticket, or exempt it for good. Until they split it, both
-   need an entry in the ignore file the command's message names: the file's exact path under a `#` line
-   with the ticket or the reason. Write an entry only on the user's yes. Move or drop, without
-   asking, the entry of a file the update moved or removed.
+   It skips unchanged skills shipped by dydo. Undo needless edits and minimise the rest.
+   Propose splitting hand-written files, including tests and tailored skills. An exception
+   needs a separate ticket, council review and then the project owner's approval. This PR
+   cannot grant it, even with a ticket to split later. List pending or declined decisions.
+
+   Only files nobody writes by hand can get a new entry in this PR. With the user's OK,
+   put the exact path under a `#` reason in the ignore file the command names. Have the
+   reviewer check it. Move or drop existing entries for files the update moves or removes.
 
    **Ask once.** Group principle drafts, rule choices, protected diffs and over-limit files
    with sizes and proposals.
