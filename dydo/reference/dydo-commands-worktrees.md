@@ -24,12 +24,19 @@ dydo archive restore <id> [--branch <new-name>] [--path <new-path>] [--remote]
 ```
 
 `branch` and `worktree` keep everything for 30 days and delete the branch too, locally and on the remote. `clean` removes
-worktrees in bulk, keeps their uncommitted work for 90 days, keeps unmerged branches and never touches a remote;
-[its own page](./dydo-commands-archive-clean.md) has its rules. The rest of this section is about `branch` and `worktree`.
+worktrees in bulk, keeps their uncommitted work for 90 days, keeps unmerged branches and never changes a remote.
+It names ignored files and folders it leaves out of clones and submodules. An unpushed annotated tag or local Git LFS
+objects that would go with one of those repositories keep the worktree. When `clean` keeps the worktree's branch,
+it leaves commits named in that branch's reflog to Git. To keep an earlier version of an amended commit, give it a branch
+or tag before the reflog expires. See [the rules for clean](./dydo-commands-archive-clean.md).
+The rest of this section is about `branch` and `worktree`.
 
 The selected upstream chooses only the remote. Only the local branch's **same-name** remote ref is
 targeted; a differently named integration upstream is reported as kept. With no upstream, select
 origin, the sole remote, or require `--remote` when ambiguous. Local repositories need no remote.
+With a remote, **`branch` and `worktree` require github.com**, even for a branch you have never pushed.
+A local path, GitLab, Gitea, Bitbucket or a GitHub Enterprise Server on another host will be refused.
+You can still use `dydo archive clean` for worktrees. It leaves unmerged branches for you to handle.
 The remote's live default, `feature/*` branches and open PR heads/bases are protected. The accepted
 `gh` dependency must establish complete PR eligibility; offline, failed or unsupported lookups retain
 the local target. Public GitHub repositories use the exact remote ref's complete open-PR head
@@ -144,6 +151,7 @@ Archive and delete the named local branch and its selected same-name remote ref.
 ### dydo archive worktree
 
 Archive every file and index version before removing one registered linked worktree and its branch.
+Requires Linux or Windows and either no remote or a selected remote on github.com.
 The path must be the registered one. A path that differs from it only in letter case counts when the file system says both are one
 directory; otherwise the run refuses and names both.
 

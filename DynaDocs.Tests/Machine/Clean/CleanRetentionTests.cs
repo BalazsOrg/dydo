@@ -103,7 +103,8 @@ public sealed class CleanRetentionTests : IDisposable
             Assert.StartsWith($"skipped {big}: its uncommitted work takes 2.0 MB, and the archive already holds 0.0 MB of the 1.0 MB that clean.archiveSizeCapMb allows", line);
             Assert.Contains("weights.bin 2.0 MB", line);
             Assert.Contains("raise clean.archiveSizeCapMb in dydo.json", line);
-            Assert.Contains($"dydo archive worktree {big}", line);
+            Assert.Contains("Commit or move", line);
+            Assert.DoesNotContain("dydo archive worktree", line);
             Assert.EndsWith("branch big kept (worktree not removed)", line);
         });
         Assert.Equal((true, false, false), (Directory.Exists(big), Directory.Exists(small), Directory.Exists(clean)));

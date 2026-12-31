@@ -37,21 +37,23 @@ internal sealed record ArchivePlan(
             WithoutLinks(worktree, kept, links),
             [.. others[true]],
             links,
-            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false], .. NestedRepositories.IgnoredInSubmodules(worktree)],
+            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false]],
             evidence.Entries.Length - kept.Length,
             [.. ignored[true], .. made.Select(folder => folder.Key).OfType<string>()]);
     }
 
+    // QUIRK(Git): --directory omits an ignored folder in place of a tracked file unless --killed is also given.
     internal static GitResult IgnoredTops(string worktree) =>
-        GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
+        GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--killed", "-z");
 
     internal static List<string> IgnoredIn(string worktree)
     {
         var tops = IgnoredTops(worktree);
         if (!tops.Ok)
             throw new InvalidDataException($"git could not list its changes: {tops.ErrorLine}");
-        var holders = tops.Entries.SelectMany(Above).ToHashSet(StringComparer.Ordinal);
-        return [.. tops.Entries.Where(path => !holders.Contains(path))];
+        var entries = tops.Entries.Distinct(StringComparer.Ordinal).ToList();
+        var holders = entries.SelectMany(Above).ToHashSet(StringComparer.Ordinal);
+        return [.. entries.Where(path => !holders.Contains(path))];
     }
 
     private static IEnumerable<string> Above(string path)

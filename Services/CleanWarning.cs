@@ -18,9 +18,7 @@ internal sealed class CleanWarning(TextWriter warnings)
         if (plan.SkippedBuildOutput > 0)
             warnings.WriteLine($"  {UnderAgents(plan)}");
         if (plan.LeftOut.Count > 0)
-            warnings.WriteLine(NestedRepositories.Any(work.Tree.Path)
-                ? "  To keep any of these, copy it out first; dydo archive worktree does not take a worktree with a repository inside"
-                : $"  To keep every file: dydo archive worktree {path}");
+            warnings.WriteLine("  To keep any of these, copy it out first.");
         if (entry == null)
             return;
         warnings.WriteLine($"  Archive: {entry}");

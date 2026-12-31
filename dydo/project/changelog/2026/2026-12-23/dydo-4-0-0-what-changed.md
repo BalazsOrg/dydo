@@ -64,10 +64,11 @@ What is different once you run 4.0.0. The steps to get there are in the
     merge, one that was locked after the command started, or a submodule with work its remote lacks.
     It never deletes the default branch.
   - **`archive clean` doesn't save everything.** It leaves out folders that Git ignores as a whole, ignored links, what a
-    submodule ignores, its `.env` included, and clones whose remotes hold their commits. The warning names these as `NOT KEPT`.
-    Build folders such as `node_modules` are only summed up on the worktree's line. `dydo archive worktree <path>` keeps every
-    file, but refuses a worktree with a submodule or clone set up inside: copy what you need out of it first.
-    [Some rare losses](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) come without a clear warning.
+    clone or submodule ignores, its `.env` included, and clean clones whose remotes hold their commits and annotated tags.
+    The warning names these as `NOT KEPT`. Build folders such as `node_modules` are an exception.
+    `dydo archive worktree <path>` keeps every file, but refuses a worktree with a submodule or clone set up inside.
+    Copy what you need out of it first.
+    [Stop other writers first](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) to avoid losing work during cleanup or restore.
 - **T3 worktrees.** If you use T3 Code, dydo leaves the worktrees in T3's folder alone and says that T3
   cleans them up. T3 does that only when you turn it on, under **Settings, Worktrees, Cleanup**. T3's
   cleanup keeps a worktree with uncommitted changes. It deletes ignored files, such as `.env`, without

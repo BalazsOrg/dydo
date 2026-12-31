@@ -14,12 +14,12 @@ internal sealed record WorktreeWork(WorktreeEntry Tree, string Directory, Uncomm
                 ? SafeDeleteGit.Require(directory, "rev-parse", "--verify", "HEAD") != tree.Head
                 : SafeDeleteGit.Read(directory, "symbolic-ref", "-q", "HEAD").Text.Trim() != "refs/heads/" + tree.Branch)
             throw new InvalidDataException("its HEAD moved while it was being read; run this again");
-        var (onlyLogged, nested) = NestedRepositories.Read(folder ? tree.Path : null, SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir"));
+        var (leftOut, nested) = NestedRepositories.Read(folder ? tree.Path : null, SafeDeleteGit.Require(directory, "rev-parse", "--absolute-git-dir"));
         var snapshot = folder ? UncommittedSnapshot.Take(directory, tree.Head!) : UncommittedSnapshot.Staged(directory, tree.Head!);
         try
         {
             var plan = folder ? ArchivePlan.Collect(directory, snapshot.Tracked, evidenceRoots) : new ArchivePlan(snapshot.Tracked, [], [], [], [], [], 0, []);
-            plan = plan with { LeftOut = [.. plan.LeftOut, .. onlyLogged, .. branchGoes ? Description(directory, tree.Branch!) : []] };
+            plan = plan with { LeftOut = [.. plan.LeftOut, .. leftOut, .. branchGoes ? Description(directory, tree.Branch!) : []] };
             return new WorktreeWork(tree, directory, snapshot, plan, holders.Unheld(Own(tree, directory, branchGoes)), nested);
         }
         catch

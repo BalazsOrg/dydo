@@ -1,13 +1,172 @@
 namespace DynaDocs.Tests.Machine.Clean;
 
+using Dytest.TestTags;
 using static CleanCase;
 
 [Collection("Integration")]
 public sealed class CleanUnseenWorkTests : IDisposable
 {
+    private const string LfsId = "a0ed8d261744889f04abc380dce6136d41946b10be0d7e5b567f0c2cefcb9026";
+
     private readonly CleanCase _case = new();
 
     public void Dispose() => _case.Dispose();
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("An ignored regular file with a build folder's name was discarded as build output")]
+    [Trait("Job", "trap: DYD-4562 a file named obj went as build output even though it was ignored one file at a time")]
+    public void AnIgnoredFileNamedObj_ComesBack()
+    {
+        var tree = _case.AddWorktree("feature");
+        Write(tree, ".gitignore", "obj\n");
+        Write(tree, "obj", "only here\n");
+        Write(tree, "notes", "notes\n");
+
+        var (code, stdout, stderr) = _case.Clean(tree);
+
+        Assert.True(code == 0 && stderr.Contains("ignored    obj", StringComparison.Ordinal), stdout + stderr);
+        Restore();
+        Assert.Equal("only here\n", File.ReadAllText(Path.Combine(tree, "obj")));
+    }
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("An ignored folder replacing a tracked file hid work even in a clone inside it")]
+    [Trait("Job", "trap: DYD-5198 an ignored folder that replaced a tracked file went without a word, including any clone inside it")]
+    public void AnIgnoredFolderInPlaceOfAFile_IsCheckedAndNamed()
+    {
+        Write(_case.Main, "bin/tool", "tracked\n");
+        Git(_case.Main, "add", "-f", "bin/tool");
+        Commit(_case.Main, "track a tool");
+        var tree = _case.AddWorktree("feature");
+        File.Delete(Path.Combine(tree, "bin", "tool"));
+        Write(tree, "bin/tool/main", "only here\n");
+        var inside = Path.Combine(tree, "bin", "tool", "inside");
+        Git(tree, "clone", "-q", _case.Origin, inside);
+        Write(inside, "draft", "unsaved\n");
+
+        var blocked = _case.Clean("--dry-run", tree);
+        File.Delete(Path.Combine(inside, "draft"));
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 0 && run.Stderr.Contains("NOT KEPT   bin/tool/", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.False(Directory.Exists(tree));
+        Assert.True(blocked.Code == 2 && blocked.Stdout.Contains("bin/tool/inside/", StringComparison.Ordinal), blocked.Stdout);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("bin/")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A folder name that could not be decoded hid an entire clone")]
+    [Trait("Job", "trap: DYD-5199 a clone below a non-UTF-8 folder went with all its work because the decoded name opened no such folder")]
+    public void AFolderWhoseNameCannotBeRead_KeepsTheWorktree(string prefix)
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        var tree = _case.AddWorktree("feature");
+        var inside = Path.Combine(tree, prefix, "cafe", "inside");
+        Git(tree, "clone", "-q", _case.Origin, inside);
+        Write(inside, "draft", "unsaved\n");
+        var name = prefix + "caf$(printf '\\351')";
+        Git(tree, "-c", $"alias.rename=!mv {prefix}cafe {name}", "rename");
+        try
+        {
+            var dry = _case.Clean("--dry-run", tree);
+            var real = _case.Clean(tree);
+
+            Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && run.Stdout.Contains("UTF-8", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        }
+        finally
+        {
+            if (Directory.Exists(tree))
+                Git(tree, "-c", $"alias.rename=!mv {name} {prefix}cafe", "rename");
+        }
+        Assert.Equal("unsaved\n", File.ReadAllText(Path.Combine(inside, "draft")));
+    }
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A clone's ignored files went without being named")]
+    [Trait("Job", "trap: DYD-5200 the warning named only the clone, so its ignored files went without a word")]
+    public void WhatACloneIgnores_IsNamedAsNotKept()
+    {
+        var tree = _case.AddWorktree("feature");
+        var clone = Inner("clone", tree);
+        Write(clone, ".git/info/exclude", "*.local\n");
+        Write(clone, "config/private.local", "only here\n");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 0 && run.Stderr.Contains("NOT KEPT   clone/config/private.local", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.False(Directory.Exists(tree));
+    }
+
+    [Theory]
+    [InlineData("clone")]
+    [InlineData("submodule")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("The pushed commit did not include the tag message")]
+    [Trait("Job", "trap: DYD-5200 a pushed commit did not save the message of an unpushed annotated tag on it")]
+    public void AnAnnotatedTag_KeepsTheTreeUntilTheTagItselfIsPushed(string kind)
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = Inner(kind, tree);
+        Git(inner, "tag", "-a", "v1", "-m", "release notes");
+
+        var kept = _case.Clean(tree);
+
+        Assert.True(kept.Code == 2 && kept.Stdout.Contains("tag v1", StringComparison.Ordinal), kept.Stdout + kept.Stderr);
+        Assert.Contains("release notes", Git(inner, "tag", "-l", "-n", "v1").Text);
+        Git(inner, "push", "-q", "origin", "v1");
+        var removed = _case.Clean(tree);
+        Assert.True(removed.Code == 0 && !Directory.Exists(tree), removed.Stdout + removed.Stderr);
+    }
+
+    [Theory]
+    [InlineData("clone")]
+    [InlineData("submodule")]
+    [InlineData("submodule, not checked out")]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("Pushing a Git LFS pointer did not prove the file was uploaded")]
+    [Trait("Job", "trap: DYD-5244 pushing a Git LFS pointer without its object lost the only copy when the inner repository went")]
+    public void ALocalLfsObject_KeepsTheWorktreeEvenWhenThePointerWasPushed(string kind)
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = Inner(kind, tree);
+        var store = Git(inner, "rev-parse", "--absolute-git-dir").Text.Trim();
+        var path = Path.Combine("lfs", "objects", "a0", "ed", LfsId);
+        Write(store, path, "ONLY COPY\n");
+        CommitFile(inner, "large.bin", $"version https://git-lfs.github.com/spec/v1\noid sha256:{LfsId}\nsize 10\n");
+        Push(inner);
+        if (kind.EndsWith("not checked out", StringComparison.Ordinal))
+            Git(tree, "submodule", "-q", "deinit", "-f", "lib");
+
+        var dry = _case.Clean("--dry-run", tree);
+        var real = _case.Clean(tree);
+
+        Assert.All(new[] { dry, real }, run => Assert.True(run.Code == 2 && run.Stdout.Contains("Git LFS", StringComparison.Ordinal), run.Stdout + run.Stderr));
+        Assert.Equal("ONLY COPY\n", File.ReadAllText(Path.Combine(store, path)));
+    }
+
+    [Fact]
+    [Feature("dydo.archive.clean"), EndToEndTest, Trap("A clone could hold the last checked-out copy of a Git LFS file")]
+    [Trait("Job", "trap: DYD-5244 a matching Git LFS pointer did not prove another copy existed after the local object went")]
+    public void ACheckedOutLfsFile_StaysUntilItsBytesAreSafeOutsideTheClone()
+    {
+        var tree = _case.AddWorktree("feature");
+        var inner = Inner("clone", tree);
+        var store = Path.Combine(_case.Root, "shared objects");
+        Git(inner, "config", "lfs.storage", store);
+        Git(inner, "config", "filter.lfs.clean", $"cat >/dev/null; printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:{LfsId}\\nsize 10\\n'");
+        Write(inner, ".gitattributes", "large.bin filter=lfs -text\n");
+        CommitFile(inner, "large.bin", "ONLY COPY\n");
+        Push(inner);
+
+        var kept = _case.Clean(tree);
+
+        Assert.True(kept.Code == 2 && kept.Stdout.Contains("large.bin", StringComparison.Ordinal), kept.Stdout + kept.Stderr);
+        Write(store, $"objects/a0/ed/{LfsId}", File.ReadAllText(Path.Combine(inner, "large.bin")));
+        var removed = _case.Clean(tree);
+        Assert.True(removed.Code == 0 && !Directory.Exists(tree), removed.Stdout + removed.Stderr);
+    }
 
     [Theory]
     [InlineData("a folder left out", "--cone")]

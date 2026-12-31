@@ -124,7 +124,8 @@ public sealed class CleanContentsTests : IDisposable
         Assert.All(new[] { dry.Stderr, real.Stderr }, warning =>
         {
             Assert.Contains("NOT KEPT   keep/", warning);
-            Assert.Contains($"dydo archive worktree {tree}", warning);
+            Assert.Contains("copy it out first", warning);
+            Assert.DoesNotContain("dydo archive worktree", warning);
             Assert.DoesNotContain("bin/", warning);
         });
         Assert.Empty(_case.ArchiveEntries());

@@ -1,5 +1,6 @@
 namespace DynaDocs.Services;
 
+using System.Text.Unicode;
 using DynaDocs.Utils;
 
 internal static class NestedRepositories
@@ -14,12 +15,13 @@ internal static class NestedRepositories
                 ? $"it contains {unlisted}, which is no repository that Git accepts, and Git lists nothing in it; move or delete it first" : null);
     }
 
-    public static (IReadOnlyList<string> OnlyLogged, IReadOnlyList<string> State) Read(string? worktree, string record)
+    public static (IReadOnlyList<string> LeftOut, IReadOnlyList<string> State) Read(string? worktree, string record)
     {
         var (found, stored, going) = All(worktree, record);
         var repositories = found.Where(inner => inner.IsRepository).Select(inner => (inner.Path, Repository: new InnerRepository(inner.Folder, stored: false, going)))
             .Concat(stored.Select(folder => (Path: folder, Repository: new InnerRepository(folder, stored: true, going)))).ToList();
-        return ([.. repositories.SelectMany(inner => inner.Repository.OnlyLogged().Select(commit => $"{inner.Path}: commit {commit}, which only its log names"))],
+        return ([.. found.Where(inner => inner.HasWorktree).SelectMany(Ignored),
+                .. repositories.SelectMany(inner => inner.Repository.OnlyLogged().Select(commit => $"{inner.Path}: commit {commit}, which only its log names"))],
             [.. found.Where(inner => !inner.IsRepository).Select(inner => inner.Path), .. repositories.Select(inner => $"{inner.Path}\n{inner.Repository.State()}")]);
     }
 
@@ -37,7 +39,7 @@ internal static class NestedRepositories
     {
         if (path.Length > 0 && Path.Exists(Path.Combine(folder.FullName, ".git")) && !IsRepository(folder.FullName))
             yield return path + ".git";
-        foreach (var child in folder.EnumerateDirectories().Where(child => !LinkSafeDelete.IsLink(child) && !child.Name.Equals(".git", PathContainment.Comparison)))
+        foreach (var child in Children(folder).Where(child => !LinkSafeDelete.IsLink(child) && !child.Name.Equals(".git", PathContainment.Comparison)))
             foreach (var found in Unlisted(child, $"{path}{child.Name}/"))
                 yield return found;
     }
@@ -54,16 +56,11 @@ internal static class NestedRepositories
     private static string? Told(string name, (string? Problem, string? Advice) work, string usual) =>
         work.Problem == null ? null : $"{name} {work.Problem}; {work.Advice ?? usual}";
 
-    public static bool Any(string worktree) => In(worktree, "").Any();
-
-    public static IEnumerable<string> IgnoredInSubmodules(string worktree) =>
-        Submodules(worktree).Where(path => IsRepository(Path.Combine(worktree, path))).SelectMany(path =>
-        {
-            var folder = Path.Combine(worktree, path);
-            var build = new BuildOutput(folder);
-            return ArchivePlan.IgnoredIn(folder).Where(entry => !build.Is(entry)).Concat(IgnoredInSubmodules(folder))
-                .Select(entry => $"{path}/{entry}");
-        });
+    private static IEnumerable<string> Ignored(Inner inner)
+    {
+        var build = new BuildOutput(inner.Folder);
+        return ArchivePlan.IgnoredIn(inner.Folder).Where(entry => !build.Is(entry)).Select(entry => $"{inner.Path.TrimEnd('/')}/{entry}");
+    }
 
     // QUIRK(Git): it lists an ignored folder without looking inside, and says nothing of what is in a submodule's.
     private static IEnumerable<Inner> In(string repository, string prefix)
@@ -74,29 +71,43 @@ internal static class NestedRepositories
             if (!folder.Exists || !folder.EnumerateFileSystemInfos().Any())
                 continue;
             var set = IsRepository(folder.FullName);
-            yield return new Inner(prefix + path, folder.FullName, Submodule: true, set);
+            yield return new Inner(prefix + path, folder.FullName, Submodule: true, set, HasWorktree: set);
             foreach (var found in set ? In(folder.FullName, $"{prefix}{path}/") : [])
                 yield return found;
         }
 
         var others = GitRunner.Run(repository, "ls-files", "--others", "--exclude-standard", "-z");
-        foreach (var path in Listed(others).Concat(Listed(ArchivePlan.IgnoredTops(repository))).Where(path => path.EndsWith('/')).Concat(TrackedFoldersWithAGitOfTheirOwn(repository)))
+        var folders = Listed(others).Concat(Listed(ArchivePlan.IgnoredTops(repository))).Where(path => path.EndsWith('/'));
+        foreach (var path in folders.Union(TrackedFoldersWithAGitOfTheirOwn(repository), StringComparer.Ordinal))
             foreach (var found in Under(new DirectoryInfo(Path.Combine(repository, path)), prefix + path))
                 yield return found;
     }
 
     private static IEnumerable<Inner> Under(DirectoryInfo folder, string path)
     {
-        if (!folder.Exists || LinkSafeDelete.IsLink(folder))
+        if (!folder.Exists)
+            throw new InvalidDataException($"could not open the listed folder {path} to check for repositories");
+        if (LinkSafeDelete.IsLink(folder))
             yield break;
         var repository = IsRepository(folder.FullName);
-        if (repository)
-            yield return new Inner(path, folder.FullName, Submodule: false, IsRepository: true);
         var listed = repository && SafeDeleteGit.Read(folder.FullName, "rev-parse", "--show-cdup") is { Ok: true } up && up.Text.Trim().Length == 0
             && SafeDeleteGit.Read(folder.FullName, "rev-parse", "--is-inside-work-tree").Text.Trim() == "true";
+        if (repository)
+            yield return new Inner(path, folder.FullName, Submodule: false, IsRepository: true, HasWorktree: listed);
         foreach (var found in listed ? In(folder.FullName, path)
-                     : folder.EnumerateDirectories().Where(child => child.Name != ".git").SelectMany(child => Under(child, $"{path}{child.Name}/")))
+                     : Children(folder).Where(child => child.Name != ".git").SelectMany(child => Under(child, $"{path}{child.Name}/")))
             yield return found;
+    }
+
+    private static IEnumerable<DirectoryInfo> Children(DirectoryInfo folder)
+    {
+        HashSet<string>? decoded = null;
+        foreach (var child in folder.EnumerateDirectories())
+        {
+            if (child.Name.Contains('\uFFFD') && (!Directory.Exists(child.FullName) || !(decoded ??= []).Add(child.Name)))
+                throw new InvalidDataException($"a folder under {folder.FullName} has a name that is not valid UTF-8");
+            yield return child;
+        }
     }
 
     private static IEnumerable<string> Stored(string modules)
@@ -104,7 +115,7 @@ internal static class NestedRepositories
         var folder = new DirectoryInfo(modules);
         if (!folder.Exists || LinkSafeDelete.IsLink(folder))
             yield break;
-        foreach (var child in folder.EnumerateDirectories())
+        foreach (var child in Children(folder))
         {
             var repository = IsRepository(child.FullName);
             if (repository)
@@ -129,8 +140,14 @@ internal static class NestedRepositories
         return folders.Where(folder => Path.Exists(Path.Combine(repository, folder, ".git")) && ArchivePlan.LinkOnPath(repository, folder) == null);
     }
 
-    private static string[] Listed(GitResult result) =>
-        result.Ok ? result.Entries : throw new InvalidDataException($"git could not list its files: {result.ErrorLine}");
+    private static string[] Listed(GitResult result)
+    {
+        if (!result.Ok)
+            throw new InvalidDataException($"git could not list its files: {result.ErrorLine}");
+        if (!Utf8.IsValid(result.Output))
+            throw new InvalidDataException("git listed a path that is not valid UTF-8, so its contents cannot be checked");
+        return result.Entries;
+    }
 
     private static bool IsRepository(string folder)
     {
@@ -140,5 +157,5 @@ internal static class NestedRepositories
         return SafeDeleteGit.Read(folder, "rev-parse", "--resolve-git-dir", Path.Exists(own) ? own : folder).Ok;
     }
 
-    private sealed record Inner(string Path, string Folder, bool Submodule, bool IsRepository);
+    private sealed record Inner(string Path, string Folder, bool Submodule, bool IsRepository, bool HasWorktree);
 }
