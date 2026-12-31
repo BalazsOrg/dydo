@@ -9,7 +9,8 @@ type: reference
 
 ## Setting up
 
-- Seven statuses only: FutureFeature, Backlog, Todo, In Progress, Done, Canceled, Duplicate. `Implementing`, `In Review` and `Ready to Merge` are retired: the workspace owner deletes each once no ticket is in it and no skill the team uses names it. Sub-issue auto-close stays off.
+- The seven required statuses, in order, are FutureFeature, Backlog, Todo, In Progress, Done, Canceled, Duplicate. The owner can keep statuses the team added.
+- The workspace owner deletes each retired status (`Implementing`, `In Review` and `Ready to Merge`) once no ticket is in it and no skill the team uses names it. Sub-issue auto-close stays off.
 - Each project (team) gets its continuous pair, `CI findings` and `Papercuts`: a Linear grouping of tickets, not a Project with an outcome; nobody oversees it or sends envoys for it.
 
 ## Statuses

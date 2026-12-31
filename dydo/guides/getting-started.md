@@ -12,10 +12,12 @@ half set up.
 
 ## Prerequisites
 
-- a Git repository for durable knowledge and reviewable proof;
-- Claude Code or Codex, or both;
-- Node.js, to run `setup-skills.mjs`;
-- a Linear workspace with one team for the project's work.
+- A Git repository for durable knowledge and reviewable proof.
+- Claude Code or Codex, or both.
+- Node.js to run `setup-skills.mjs`.
+- A Linear workspace with one team for the project's work.
+- T3 Code for ticket dispatch and the thread link each captain puts on their ticket.
+  You can install and run the local CLI without T3.
 
 ## 1. Install or update dydo
 
@@ -134,7 +136,7 @@ OpenCode may read those roots as well; that is untested, and dydo has no OpenCod
 ## 4. Connect Linear
 
 Agents reach Linear through its official MCP server, which writes as the user who authorized it.
-Check first: list the team's tickets over the MCP. If that answers, go to step 5.
+List the team's tickets over the MCP. If the request succeeds, go to step 5. An empty list is fine.
 
 Claude Code:
 
@@ -174,7 +176,7 @@ Done when the MCP read-back shows the standard's seven ticket statuses in order 
 groups. dydo asks for no ticket templates and no Project statuses of its own.
 
 An existing team can complete setup while it still keeps whichever of `Implementing`, `In Review` and
-`Ready to Merge` it already has. No other extra ticket statuses are allowed.
+`Ready to Merge` it already has. The owner can keep the team's custom statuses.
 
 ## 6. Fill in the project's context
 
@@ -206,9 +208,12 @@ dydo check
 dydo fix
 ```
 
-Both clean. Then one live check: assign an existing ticket to yourself over the MCP and unassign it,
-and read the team's statuses back. That proves the claim, the write path and the status set without
-touching a status, which only a captain sets.
+Once both are clean, read the team's statuses over the MCP. This checks read access only.
+Leave tickets and assignments alone during setup.
+
+Check writes when a captain takes the first real ticket. Read it back and confirm it is
+`In Progress` with the captain's thread link titled `T3 · <role> · <model>`. If Linear
+cannot attach the link, look for it alone in a top-level comment.
 
 ## Run work through Linear
 
