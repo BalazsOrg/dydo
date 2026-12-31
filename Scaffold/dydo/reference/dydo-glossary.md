@@ -169,8 +169,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   slices of its own (N5).
 - **Wiring** - combining parts that have passed their own checks into one change.
   Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
-- **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
-  by `dydo merge`: into a `feature/*` branch, or into master for a two-way change. A merge holds
+- **Merge** - a change is Done only when merged. After a PASS on any target, only the user merges one-way or reserved PRs.
+  The writer's officer merges the rest. A merge holds
   when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a
   green receipt on the merge tree.
 - **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
