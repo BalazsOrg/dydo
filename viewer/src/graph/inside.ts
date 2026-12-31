@@ -21,7 +21,9 @@ export function projectTotals(graph: Graph): Pick<Inside, Stage> {
 }
 
 export function insideOf(graph: Graph): Map<string, Inside> {
-  const tree = new IssueTree(graph.issues);
+  const parents = new Set(graph.issues.map(({ id }) => id));
+  const children = graph.external.filter((issue) => !isClosed(issue) && issue.parentId !== null && parents.has(issue.parentId));
+  const tree = new IssueTree([...graph.issues, ...children]);
   const found = new Map<string, Inside>();
   const visit = (issue: Issue): Issue['state'][] => {
     const states = tree.children(issue.id).flatMap((child) => {

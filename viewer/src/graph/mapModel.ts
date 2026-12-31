@@ -115,7 +115,7 @@ export function buildMapModel(answered: Graph, view: ViewOptions): MapModel {
   const nodes = [
     ...tree.roots().flatMap((root) => visit(root, null)),
     ...graph.external
-      .filter((issue) => linkedExternal.has(issue.id))
+      .filter((issue) => linkedExternal.has(issue.id) || (view.at !== null && issue.parentId === view.at))
       .map((issue): MapNode => {
         const drawn = shown(issue);
         return { id: issue.id, kind: 'external', issue: drawn, parentId: null, pickable: false, closed: isClosed(drawn), inside: null, expanded: null, place: placeOf(issue), linearState: null, signals: NO_SIGNALS };

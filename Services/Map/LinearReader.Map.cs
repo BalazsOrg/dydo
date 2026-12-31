@@ -38,16 +38,16 @@ internal sealed partial class LinearReader
         var parts = new WorkParts();
         await AddWorkAsync(parts, drawn, ct);
         var work = await CompleteAsync(parts, ct);
-        var closedInside = await ClosedInsideAsync(Text(project, "id"), shown, ct);
+        var (closedInside, outside) = await InsideAsync(Text(project, "id"), shown, ct);
         var parents = work.Issues.Where(issue => shown.Contains(issue.Id)).ToDictionary(issue => issue.Id, issue => issue.ParentId);
         var closedAt = closedInside.Keys.CountBy(id => Above(id).First(parents.ContainsKey)).ToDictionary();
 
-        var running = new RunningWork(work, now);
+        var running = new RunningWork(work, outside, now);
         var issues = work.Issues.Where(issue => shown.Contains(issue.Id))
             .Select(issue => issue with { Now = NowOn(issue, running), ClosedInside = closedAt.GetValueOrDefault(issue.Id) }).ToList();
         var relations = work.Relations.Where(relation => shown.Contains(relation.From) || shown.Contains(relation.To)).ToList();
-        var linked = relations.SelectMany(relation => new[] { relation.From, relation.To }).Except(work.Issues.Select(issue => issue.Id)).ToHashSet();
-        var external = (await IssuesByIdAsync("MapLinkedIssues", 100, linked, "...IssueFields", ct, $"or: [{MapWindow}]")).Select(ToIssue).ToList();
+        var linked = relations.SelectMany(relation => new[] { relation.From, relation.To }).Except(shown).Except(outside.Select(issue => issue.Id)).ToHashSet();
+        var external = outside.Concat((await IssuesByIdAsync("MapLinkedIssues", 100, linked, "...IssueFields", ct, $"or: [{MapWindow}]")).Select(ToIssue)).ToList();
         shown.UnionWith(external.Select(issue => issue.Id));
         var closedBlockers = await ClosedBlockersAsync([.. relations.Where(relation => !Above(relation.From).Contains(relation.To))], shown, ct);
         return new MapGraph(
@@ -77,28 +77,43 @@ internal sealed partial class LinearReader
             .ToDictionary(blocked => blocked.Key, blocked => blocked.OrderBy(blocker => blocker.Identifier, StringComparer.Ordinal).ToList());
     }
 
-    private async Task<Dictionary<string, string>> ClosedInsideAsync(string projectId, HashSet<string> shown, CancellationToken ct)
+    private async Task<(Dictionary<string, string> Closed, List<MapIssue> Outside)> InsideAsync(
+        string projectId, HashSet<string> shown, CancellationToken ct)
     {
         var found = new Dictionary<string, string>();
+        var outside = new HashSet<string>();
+        var closed = $$"""{ project: { id: { eq: "{{projectId}}" } } }, {{ClosedTickets}}""";
+        var elsewhere = $$"""{ project: { id: { nin: ["{{projectId}}"] } } }, {{OpenTickets}}""";
+        var children = $$"""{ or: [{ and: [{{closed}}] }, { and: [{{elsewhere}}] }] }""";
         for (var parents = shown; parents.Count > 0;)
         {
             var inside = new HashSet<string>();
             foreach (var asked in parents.Chunk(250))
             {
-                var closed = await IssuesAsync("ClosedInside", 250, $$"""
-                    { project: { id: { eq: "{{projectId}}" } } }, {{ClosedTickets}}, { parent: { id: { in: [{{Quoted(asked)}}] } } }
-                    """, "id parent { id }", ct);
-                foreach (var issue in closed.Where(issue => !shown.Contains(Text(issue, "id")) && !found.ContainsKey(Text(issue, "id"))))
+                var rows = await IssuesAsync("ClosedInside", 250, $$"""
+                    {{children}}, { parent: { id: { in: [{{Quoted(asked)}}] } } }
+                    """, "id parent { id } project { id }", ct);
+                foreach (var issue in rows.Where(issue => !shown.Contains(Text(issue, "id"))))
                 {
-                    found.Add(Text(issue, "id"), Text(issue.GetProperty("parent"), "id"));
-                    inside.Add(Text(issue, "id"));
+                    var id = Text(issue, "id");
+                    if (ProjectOf(issue) != projectId)
+                        outside.Add(id);
+                    else if (found.TryAdd(id, Text(issue.GetProperty("parent"), "id")))
+                        inside.Add(id);
                 }
             }
 
             parents = inside;
+            children = closed;
         }
 
-        return found;
+        var parts = new List<MapIssue>();
+        foreach (var batch in outside.Chunk(100))
+            parts.AddRange((await IssuesByIdAsync("OutsideChildren", 100, [.. batch], "...IssueFields", ct)).Select(ToIssue));
+        if (!outside.SetEquals(parts.Where(issue => issue.IsOpen() && issue.Project?.Id != projectId && issue.ParentId is { } parent && shown.Contains(parent))
+            .Select(issue => issue.Id)))
+            throw new IncompleteReadException("The open children outside the Project changed during the read.");
+        return (found, parts);
     }
 
     private async Task<List<JsonElement>> WithAncestorsAsync(string projectId, List<JsonElement> window, CancellationToken ct)
