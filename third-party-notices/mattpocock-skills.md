@@ -78,6 +78,12 @@ the setup-animatic seed.
 | `skills/in-progress/animatic` | `skills/productivity/animatic/SKILL.md`, `skills/productivity/animatic/PR.md`, `skills/productivity/animatic/STYLE.md`, `skills/productivity/animatic/FRAMES.md`, `skills/productivity/animatic/OWN-MEDIA.md`, `skills/productivity/animatic/agents/openai.yaml`, `skills/productivity/animatic/kit/`, `skills/productivity/animatic/scripts/` |
 | `skills/in-progress/setup-animatic` | `skills/productivity/setup-animatic/SKILL.md`, `skills/productivity/setup-animatic/VOICE.md`, `skills/productivity/setup-animatic/RENDERER.md`, `skills/productivity/setup-animatic/animatic.md`, `skills/productivity/setup-animatic/agents/openai.yaml`, `Scaffold/dydo/reference/animatic.md`, `dydo/reference/animatic.md` |
 
+## Comment Sicko
+
+Decision 074 §10 credits Matt Pocock for the two sentences about a workaround's “fig leaf” in
+`skills/engineering/tech-principles/resources/comment-sicko.md`. The leaf also adapts
+[Cursor's pstack](cursor-pstack.md).
+
 ## Credit lines moved from the skill files
 
 Each adapted file carried one of these lines as an HTML comment until it moved here.

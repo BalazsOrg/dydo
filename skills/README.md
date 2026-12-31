@@ -10,8 +10,8 @@ The 48 canonical dydo skills, sorted by kind:
 - [`productivity/`](productivity/README.md) - 24 skills. Thinking, writing, and moving work along
   with the user.
 
-3 + 21 + 24 = 48, the full canonical set. A project copies 47 of them: `dydo-principles` is
-dydo's own law, and never a project's skill.
+A project copies 45 of the 48 skills. On supported Linux and Windows systems, the CLI installs
+`statechart` separately. Only this repository needs `dydo-principles` and `verify-dydo`.
 
 `setup-skills.mjs` walks the tree by rule, not by depth: a folder holding `SKILL.md` is a skill, and
 any other folder under `skills/` is a category to walk into. It still projects every skill flat into
@@ -20,6 +20,6 @@ convenience only; each host still sees one flat entry per skill with no category
 
 Each skill's frontmatter carries `disable-model-invocation: true` when it is **user-invoked** (the
 user names it explicitly); otherwise it is **model-invoked** (an agent may load it on its own
-judgment). Each category README lists its skills with their invocation mode and one-line
-description, taken from the skill's own frontmatter; `roles/README.md` lists the officers under
+judgment). Category READMEs give the invocation mode and one-line description of each listed
+skill from its frontmatter. `roles/README.md` lists the officers under
 their own heading.

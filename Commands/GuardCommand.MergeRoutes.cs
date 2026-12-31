@@ -16,15 +16,16 @@ public static partial class GuardCommand
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.Merge) is { } merge)
             return RefusePr("BLOCKED: Agents merge PRs only through dydo merge, never with gh or the GitHub API (DR 061).",
                 $"  Detected: {merge.Form}",
-                "  Run dydo merge <pr> --match-head-commit <PR head sha40> --match-base-commit <base-tip sha40>,",
-                "  which merges a reviewed PR into its feature/* branch. Read the base's tip from the branch ref",
+                "  Only the user merges one-way or reserved PRs on any target.",
+                "  Run dydo merge <pr> --match-head-commit <PR head sha40> --match-base-commit <base-tip sha40>",
+                "  for a reviewed, unreserved two-way PR into feature/* or the default branch. Read the base's tip from the branch ref",
                 "  (git ls-remote origin refs/heads/<base>), never from the PR's baseRefOid.",
                 "  Into the default branch it lands only a two-way PR. A one-way PR, or one it cannot judge, waits for",
                 "  the user's click; any other refusal says what to fix before a rerun.");
         if (routes.FirstOrDefault(r => r.Kind == MergeRouteKind.DefaultBranchChange) is { } change)
             return RefusePr("BLOCKED: Agents do not change the repository's default branch; the default branch is the user's (DR 061).",
                 $"  Detected: {change.Form}",
-                "  Integrate reviewed work into its feature/* branch with dydo merge instead.");
+                "  Use dydo merge for a reviewed, unreserved two-way PR into feature/*.");
 
         if (routes.Count > 0 && NoGitAnswer(directory) is { } silent)
             return RefusePr("BLOCKED: The guard cannot tell whether this git push updates the default branch, which is the user's (DR 061).",
@@ -35,7 +36,7 @@ public static partial class GuardCommand
             if (PushedBranch(push.Destination!, tree) is { } branch && DefaultBranchMatch(branch, tree) is { } target)
                 return RefusePr($"BLOCKED: This git push updates {target}, the default branch, and the default branch is the user's (DR 061).",
                     $"  Detected: {push.Form}",
-                    "  Push your own branch, open a PR from it and merge that with dydo merge.");
+                    "  Push your own branch and open a PR. Use dydo merge only for a reviewed, unreserved two-way PR.");
         }
         return null;
     }

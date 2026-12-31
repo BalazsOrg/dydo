@@ -1,15 +1,11 @@
 # Too big for one agent
 
-## Too big: re-cut
+Save the hand-back on the captain's ticket.
 
-Arrivals:
+## More depth
 
-- A captain's `handed back <KEY>: needs level <m>` comes to you when you cannot raise its level yourself, but the cut is never yours: open a Wayfinding ticket for it and put a fresh captain on it, who decides; you only sequence what that ticket files.
+On `handed back <KEY>: needs level <m>` with the contracts unchanged, grant the requested level to the captain you dispatched. Resume the same captain with `t3_thread_send` by “One dispatcher” in `/wayfinder`. Each captain can then grant its child up to its own level minus one.
 
-Exits:
+## A new cut
 
-- Once its captain files the children, sequence them and put a captain on each ready one.
-
-## Save, resume and end
-
-- Save the hand-back on the captain's ticket and resume from the children its Wayfinding captain files; end resolved once they are staffed, or escalated as a `research` Question when its captain passes a need up.
+If the cut must change a contract or move work between siblings within an outcome, open a Wayfinding ticket for a fresh captain to decide it. Sequence the children it files and staff each ready one. Route a need it passes up as a `research` Question.

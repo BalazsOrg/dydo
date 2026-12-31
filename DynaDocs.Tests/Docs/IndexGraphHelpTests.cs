@@ -150,6 +150,18 @@ public sealed partial class IndexGraphHelpTests
         Assert.All(documented, name => Assert.Contains(listed, line => line.StartsWith(name + " ", StringComparison.Ordinal)));
     }
 
+    [Theory]
+    [InlineData("help")]
+    [InlineData("statechart --help")]
+    [Trait("Job", "trap: DYD-4541 help offered statechart doctor on hosts where it can only refuse")]
+    public void Help_LabelsStatechartDoctorAsWindowsOnly(string command)
+    {
+        var (code, stdout, _) = DydoCli.Run(command.Split(' '));
+
+        Assert.Equal(0, code);
+        Assert.Matches(@"\bdoctor\s+\(Windows only\)", stdout);
+    }
+
     private static DocsCase Linked()
     {
         var docs = new DocsCase();

@@ -48,22 +48,40 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
         if (!asked.Ok)
             return ($"could not be checked ({asked.ErrorLine})", null);
         var own = asked.Text.TrimEnd('\r', '\n');
-        if (ReadsAnothersRefs(own))
+        var common = Git("rev-parse", "--path-format=absolute", "--git-common-dir").Text.TrimEnd('\r', '\n');
+        if (common.Length == 0 || !PathContainment.Same(own, common) && !PathContainment.Same(Path.GetDirectoryName(own)!, Path.Combine(common, "worktrees")))
             return (elsewhere, null);
         if (LinkedWorktree.Records(own).Prepend(own).Select(SafeDeleteRepository.InProgress).FirstOrDefault(found => found != null) is { } operation)
             return ($"is in the middle of a Git operation ({operation}) that can hold changes", "finish or abort it first");
         if (File.Exists(Path.Combine(own, "locked")))
             return ("is a locked worktree of another repository", "unlock it there first");
+        var standard = Path.Combine(common, "lfs");
+        var storage = LfsStorage(common) ?? standard;
+        if (HoldsObjects(standard) || storage != standard && HoldsObjects(storage))
+            return ("has local Git LFS objects whose upload cannot be verified", "move the LFS objects folder outside this worktree and set lfs.storage in that repository to the folder's new parent");
         if (Changes(elsewhere) is { } changes)
             return (changes, null);
-        return !stored && UnstoredBytes.In(folder, Git).FirstOrDefault() is { } file
-            ? ($"has a part of {file} that is not committed, since a Git filter leaves it out", "copy that file out, then delete it and check it out again, first") : (null, null);
+        if (stored || UnstoredBytes.In(folder, Git, storage).FirstOrDefault() is not { } item)
+            return (null, null);
+        return item.Lfs
+            ? ($"has no verified copy of {item.Name} in its Git LFS store", "save the file outside this worktree and set lfs.storage to an outside store with the matching object")
+            : ($"has a part of {item.Name} that is not committed, since a Git filter leaves it out", "copy that file out, then delete it and check it out again, first");
     }
 
-    private bool ReadsAnothersRefs(string own)
+    private string? LfsStorage(string common)
     {
-        var common = Git("rev-parse", "--path-format=absolute", "--git-common-dir").Text.TrimEnd('\r', '\n');
-        return common.Length > 0 && !PathContainment.Same(own, common) && !PathContainment.Same(Path.GetDirectoryName(own)!, Path.Combine(common, "worktrees"));
+        var storage = Git("config", "--path", "--get", "lfs.storage");
+        if (storage.ExitCode is not (0 or 1))
+            throw new InvalidDataException($"git could not read lfs.storage: {storage.ErrorLine}");
+        var path = storage.Text.TrimEnd('\r', '\n');
+        return path.Length == 0 ? null : Path.GetFullPath(path, common);
+    }
+
+    private bool HoldsObjects(string storage)
+    {
+        var objects = Path.Combine(storage, "objects");
+        return Directory.Exists(objects) && Goes(PathContainment.Real(objects)) && Directory.EnumerateFiles(objects, "*",
+            new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint }).Any();
     }
 
     private string? Changes(string elsewhere)
@@ -140,6 +158,11 @@ internal sealed class InnerRepository(string folder, bool stored, IReadOnlyList<
 
         if (tips.Count == 0)
             return (null, null);
+        // QUIRK(Git): rev-list peels an annotated tag to its commit, losing the tag's own message.
+        var tag = Lines("for-each-ref", "--format=%(objectname) %(objecttype) %(refname:strip=2)", "refs/tags")
+            .Select(line => line.Split(' ', 3)).FirstOrDefault(entry => entry[1] == "tag" && tips.Contains(entry[0]));
+        if (tag != null)
+            return ($"has an annotated tag {tag[2]} that its remotes do not hold", "push the tag or save it elsewhere first");
         try
         {
             for (var i = 0; i < remotes.Length; i++)

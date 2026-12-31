@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { approval, fixture, stopped, succeeds } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 const command = ["--tts-command", "synthesize {out}", "--target", "0"];
 const noTarget = ["--target", "0"];
@@ -67,7 +67,8 @@ for (const verb of ["say", "speak", "build"]) {
   for (const mode of ["retry", "failure", "short"]) {
     test("trap: DYD-2618, a nonzero converter exit can leave a perfectly readable short WAV. | conversion outcome " + verb + " " + mode, t => {
       const f = converter(t);
-      const previous = ["sample.wav", "sheet.png", "animatic.mp4", "build/timeline.json"];
+      const prior = earlierSample(f);
+      const previous = ["sheet.png", "animatic.mp4", "build/timeline.json"];
       for (const output of previous) f.put(output, "previous");
       earlier(f, ...previous);
       const result = f.run(verb, command, { WPS: "20", EXPECT_FRAMES: "78", CONVERSION: mode });
@@ -80,6 +81,7 @@ for (const verb of ["say", "speak", "build"]) {
         assert.equal(f.read("conversions").length, lines + 1);
       } else {
         stopped(result, /failed 4 times/);
+        assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);
         for (const output of previous) assert.equal(f.read(output), "previous");
         if (verb !== "say") assert.deepEqual(fs.readdirSync(f.file("build/voice")), []);
         assert.equal(f.read("conversions").length, lines * 4);
@@ -103,9 +105,9 @@ test("trap: DYD-3715, only the failed member of a mixed batch may be voiced agai
 for (const mode of ["half sample", "short container"]) {
   test("trap: DYD-2618, a probeable duration cannot validate an incomplete take. | conversion outcome rejects " + mode + " despite a reported duration", t => {
     const f = converter(t);
-    f.put("sample.wav", "previous");
+    const prior = earlierSample(f);
     stopped(f.run("say", command, { WPS: "20", CONVERSION: mode }), /failed 4 times/);
-    assert.equal(f.read("sample.wav"), "previous");
+    assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);
     assert.equal(f.read("conversions"), "xxxx");
     clean(f);
   });

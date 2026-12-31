@@ -3,22 +3,24 @@ namespace DynaDocs.Services;
 using System.Security.Cryptography;
 using System.Text;
 
-internal static class UnstoredBytes
+internal sealed record UnstoredBytes(string Name, bool Lfs)
 {
     private const string LfsPointer = "version https://git-lfs.github.com/spec/";
 
-    public static IEnumerable<string> In(string folder, Func<string[], GitResult> git)
+    public static IEnumerable<UnstoredBytes> In(string folder, Func<string[], GitResult> git, string? innerLfsStorage = null)
     {
         var listed = git(["ls-files", "--stage", "-z"]);
         if (!listed.Ok)
             throw new InvalidDataException($"git could not list its files: {listed.ErrorLine}");
-        return listed.Entries.Where(entry => entry.StartsWith("100", StringComparison.Ordinal)).Select(entry => entry.Split('\t', 2))
-            .Where(entry => Holds(folder, entry[1], entry[0].Split(' ')[1], git)).Select(entry => entry[1]);
+        foreach (var entry in listed.Entries.Where(entry => entry.StartsWith("100", StringComparison.Ordinal)).Select(entry => entry.Split('\t', 2)))
+            if (Holds(folder, entry[1], entry[0].Split(' ')[1], git, innerLfsStorage, out var lfs))
+                yield return new UnstoredBytes(entry[1], lfs);
     }
 
     // QUIRK(Git): it calls a file unchanged even when its clean filter left a part out, so only the bytes decide.
-    private static bool Holds(string folder, string path, string blob, Func<string[], GitResult> git)
+    private static bool Holds(string folder, string path, string blob, Func<string[], GitResult> git, string? innerLfsStorage, out bool lfs)
     {
+        lfs = false;
         var file = new FileInfo(LinkSafeDelete.Extended(Path.Combine(folder, path)));
         if (!file.Exists || LinkSafeDelete.IsLink(file) || IsBlob(file, blob, unixLines: false) || IsBlob(file, blob, unixLines: true) || ArchivePlan.LinkOnPath(folder, path) != null)
             return false;
@@ -26,7 +28,16 @@ internal static class UnstoredBytes
             return git(["hash-object", "--path=" + path, "--", path]).Text.Trim() != blob;
         // QUIRK(Git LFS): cat-file --filters can make it download the file, so the hash in its pointer is compared instead.
         if (git(["cat-file", "blob", blob]) is { Ok: true } stored && stored.Text.StartsWith(LfsPointer, StringComparison.Ordinal))
-            return !stored.Text.Contains("oid sha256:" + SafeDeletePaths.Hash(file.FullName).ToLowerInvariant(), StringComparison.Ordinal);
+        {
+            lfs = true;
+            var oid = SafeDeletePaths.Hash(file.FullName).ToLowerInvariant();
+            if (!stored.Text.Contains("oid sha256:" + oid, StringComparison.Ordinal))
+                return true;
+            if (innerLfsStorage == null)
+                return false;
+            var copy = Path.Combine(innerLfsStorage, "objects", oid[..2], oid[2..4], oid);
+            return !File.Exists(copy) || !SafeDeletePaths.Hash(copy).Equals(oid, StringComparison.OrdinalIgnoreCase);
+        }
         var written = git(["cat-file", "--filters", "--path=" + path, blob]);
         if (!written.Ok)
             return true;

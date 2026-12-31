@@ -4,7 +4,8 @@ This example runs in the dydo repository, on its own suite and runner. In anothe
 
 ## The test
 
-`DynaDocs.Tests/Docs/CheckCommandTests.cs` guards `dydo check` on the off-limits file. Its tests drive the product boundary, the `dydo check` command, through `DocsCase`, and assert the exit code and the finding a user sees. Abridged:
+The 25 December run used xUnit traits. For new tests use [dydo's job tags](#dydos-job-tags).
+`DynaDocs.Tests/Docs/CheckCommandTests.cs` drives `dydo check` through `DocsCase` and asserts the exit code and finding. Abridged:
 
 ```csharp
 public sealed class CheckCommandTests
@@ -109,10 +110,16 @@ Had the severity bug shipped, the same test is the reproduction: red as in run 2
 
 | Language | Tag |
 |---|---|
-| C# | `[Trait("Job", "<trap\|contract\|edge>: <cite>")]` on the test or its class |
+| C# | Add `using Dytest.TestTags;`. On the test method, give the owning feature, exactly one level and at least one named job. Keep ticket IDs out of tag text. |
 | Python | a `Job: <kind>: <cite>` line in the test's docstring |
 | Gherkin | a `# Job:` comment heading the feature file |
 | Node | the start of the test's name: `test('<kind>: <cite> \| <what it shows>', …)`. A loop puts it in the name of each test it registers |
+
+The pass-through test in `DynaDocs.Tests/EndToEnd/TestPassThroughProcessTests.cs` uses these attributes.
+
+```csharp
+[Feature("dydo.test"), EndToEndTest, Contract("dydo test passes arguments, output and exit code through to dytest unchanged")]
+```
 
 ## dydo's boundaries
 

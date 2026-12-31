@@ -94,15 +94,18 @@ flowchart TD
   TP --> AD[map holder: the captain on the governing Wayfinding ticket]:::officer
   AD -->|Project Planning| PP[the Wayfinding captain charts with wayfinder: the map, first tickets]:::officer
   PP -->|route charted| H1([user approves, Project Planned]):::human
-  H1 --> OP[coordinator commissions first captain to open feature; wires merge order]:::officer
+  H1 --> OP[coordinator opens the feature branch, then dispatches captains and sets merge order]:::officer
   OP <-->|"one captain per pickable AFK ticket: commission · done &lt;key&gt;: merged"| IC[ticket-captain]:::officer
   OP -->|all merged: the coordinator opens the Inquisition ticket| IQ[ticket-captain of the inquisition: rounds from zero until one finds no blocker and no should]:::officer
   IQ --> OP
-  OP -->|landing: main merged into the feature, gates, a Merge-confidence council| LM[ticket-captain of the landing]:::officer
+  OP -->|landing: default branch merged into the feature, gates, a Merge-confidence council| LM[ticket-captain of the landing]:::officer
   LM -->|the coordinator opens the landing walkthrough| WT[Walkthrough Ticket: the user walks the landing candidate, with its ticket captain]:::officer
   WT -->|not accepted: findings become tickets, a fix captain re-cuts, another landing follows| OP
-  WT -->|accepted| MR[the landing captain merges into main: AFK when two-way, on the user's click when one-way]:::officer
-  MR --> END([done]):::human
+  WT -->|accepted| MR{Who merges into the default branch?}
+  MR -->|one-way or reserved| UM([user merges]):::human
+  MR -->|otherwise| OM[writer's officer merges the two-way PR on the coordinator's turn]:::officer
+  UM --> END([done]):::human
+  OM --> END
 ```
 
 One ticket, inside its captain's loop:
@@ -116,7 +119,7 @@ flowchart TD
   AD[coordinator]:::officer <-->|"commission, then done &lt;key&gt;: merged"| IC[ticket-captain: claims, cuts parts that carry its Type, posts every SHA]:::officer
   IC <-->|"1 the change"| CW
   IC <-->|"2 a Review ticket beside the work, one per round; a FAIL's blockers become Bugs under the ticket judged"| RC
-  IC -->|"3 on a PASS the captain runs dydo merge; no ticket and no review for the merge"| MG[Done on green hosted CI on the merge SHA and, for source DYTEST covers, its green receipt on the merge tree]:::officer
+  IC -->|"3 after PASS the user merges one-way or reserved PRs, the officer runs dydo merge for the rest"| MG[Done on green hosted CI on the merge SHA and, for source DYTEST covers, its green receipt on the merge tree]:::officer
   subgraph SUB [the sub-captains]
     CW[1 writer captain<br>builds and proves the contract<br>returns its commit SHA, red proof, gates]:::subcaptain
     RC{{2 reviewer: code or docs<br>returns review block}}:::reviewer
@@ -127,23 +130,28 @@ and here's the Linear setup dydo and the agents expect: [Linear Workspace Standa
 
 ## Installation
 
-```bash
-dotnet tool install -g dydo
-```
+**Updating?** Start the new version in an empty folder before replacing your working copy.
+Follow [Update the CLI](https://github.com/BalazsOrg/dydo/blob/master/skills/productivity/update-dydo/resources/cli.md).
 
-This needs a .NET SDK, 10 or later. What you get depends on the machine:
+For a fresh install from NuGet, you need .NET SDK 10 or later.
 
 | Machine | Program | Also needs |
 |---|---|---|
 | macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
-| Windows, Alpine Linux, and every other | runs on your .NET | a .NET 10 runtime; for the network commands, 10.0.16 or a later 10.x |
+| Windows, Alpine Linux, and every other | runs on your .NET | .NET 10 to start, 10.0.16 or a later 10.x for network commands |
 
-**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` should show
-Microsoft.NETCore.App 10.0.16 or a later 10.x; SDK 10.0.405 and 10.0.116 are the first to bring it. An older .NET 10 has a
-hole in its certificate checks. dydo starts on it and the guard works, but dydo warns, and the commands that use the network
-refuse to run: `dydo map`, `survey`, `usage`, `merge` and `statechart resume`. With no .NET 10 runtime at all,
-`dotnet tool` reports success, but dydo does not start and the guard is off. Afterwards, `dydo version` must print the new
-version. When an update was cut off, there may be no `dydo` at all: run `dotnet tool update -g dydo` again.
+Where dydo runs on your .NET, check `dotnet --list-runtimes` first. Look for Microsoft.NETCore.App
+10.0.16 or a later 10.x. SDK 10.0.405 and 10.0.116 are the first to bring it. Without a .NET 10
+runtime on those machines, installation can succeed but dydo will not start and the guard is off.
+An older .NET 10 has a hole in its certificate checks. The guard works, but dydo warns and
+`dydo map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run.
+
+```bash
+dotnet tool install -g dydo
+dydo version
+```
+
+Check that the new version prints. Retry an interrupted update at once, as it can leave you without `dydo`.
 
 The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's
 `dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
@@ -152,9 +160,11 @@ platform that it names, such as `dydo.linux-x64` or `dydo.any`.
 A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
 dydo when one says so. Where dydo runs on your .NET, update .NET.
 
-Without the SDK, take the archive for your platform from the
-[latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
-on your `PATH`.
+Without the SDK, use a self-contained archive from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest) on Windows x64, or on macOS
+or Linux with glibc 2.27 or later on x64 or arm64. Put `dydo` on your `PATH`.
+There is no Alpine archive. On Alpine, use the .NET SDK and runtime above to install the tool.
+
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
 is in place, and open a new shell.
 
@@ -170,11 +180,13 @@ dydo check            # validate the documentation tree
 dydo fix              # repair supported documentation issues
 ```
 
-Every mode writes `dydo.json`, the `dydo/` documentation tree and `AGENTS.md`, the one entry file Claude Code and Codex both read. The `claude`, `codex`
-and `all` modes also wire `dydo guard` as a hook for the chosen hosts, set the host's agent spawn
-depth, and add the host's skill folder to `.gitignore`. `none`
-wires no host. Initialization creates durable Decisions, changelog and pitfalls documentation;
-live work, FutureFeatures included, stays in Linear.
+Every mode writes `dydo.json` and creates the `dydo/` documentation tree. If you already have
+`AGENTS.md`, init leaves it alone. Make sure it links to `dydo/index.md`. Otherwise init writes
+that entry file for Claude Code and Codex. Live work, FutureFeatures included, stays in Linear.
+
+`claude`, `codex` and `all` wire the selected hosts and set their agent spawn depth. Commit the
+hook files init writes so teammates get them. Everyone using Codex must open or reopen the
+project, review the new or changed hooks and trust them before the guard runs. `none` wires no host.
 
 Fill in `dydo/understand/about.md` and `dydo/understand/architecture.md`, then adapt
 `dydo.json` to the project. Use `dydo init <integration> --join`
@@ -184,28 +196,65 @@ and host configuration included, is
 
 ## Install the skills
 
-The skills do not come with the package, and `dydo init` does not write them. Each skill
-is one plain `skills/<category>/<name>/` folder in the [dydo repository](https://github.com/BalazsOrg/dydo).
-Before the first agent session:
+Install skills before the first agent session. `dydo init` leaves this to you. For a fresh install,
+run the following from the project root in Bash (Git Bash on Windows). Use a new directory outside
+the project for `<clone>` and the release matching `dydo version` for `<tag>`. For updates, use
+`update-dydo` to keep your edits.
 
-1. Copy `skills/`, `setup-skills.mjs` and `third-party-notices/` from the dydo repository into
-   the project root, leaving out each skill's test tree. The notices carry the MIT licences of the
-   adapted skills and travel with them. Clone the repository outside the project, then run from
-   the project root, `<tag>` being the release to install:
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
 
-   ```bash
-   git clone https://github.com/BalazsOrg/dydo <clone>
-   git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-   tar -xf <clone>/dydo-skills.tar
-   ```
+```bash
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
+git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
+  ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
+```
 
-   A skill's test tree is any `test` or `tests` folder inside its `skills/<category>/<name>/`
-   folder. dydo keeps the trees of its own skills in its repository and runs them there; a skill
-   only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill.
-2. Commit them. They are the project's own from then on: edit them in place. To update them
-   later, load the `update-dydo` skill.
-3. Run `node setup-skills.mjs`. It links every skill folder, flat, into `.claude/skills/` and
-   `.agents/skills/`.
+Keep the MIT notices with the adapted skills. The archive leaves out `dydo-principles` and
+`verify-dydo` (both specific to this repository), upstream test trees and the separately installed
+`statechart`. Keep your own skills' tests.
+
+**Linux x64 or Arm64 and Windows x64.** The CLI installs `statechart` with the receipt it checks
+on use. If you already copied that folder without a receipt, move the whole folder outside
+`skills/` and keep it for comparison. Leave an unchanged installation in place. If the installer
+reports edits, keep the edited folder outside `skills/` before retrying.
+
+```bash
+# Linux
+dydo statechart install-skill --root "$(pwd -P)" &&
+  node setup-skills.mjs
+```
+
+```bash
+# Windows (Git Bash)
+project_root=$(pwd -P) &&
+  windows_root=$(cygpath -am "$project_root") &&
+  dydo statechart install-skill --root "$windows_root" &&
+  node setup-skills.mjs
+```
+
+**macOS.** Skip the statechart installer. Run `node setup-skills.mjs` for the ordinary skills.
+
+After setup succeeds, commit `skills/`, `setup-skills.mjs` and `third-party-notices/`. Keep
+`skills/engineering/statechart/` and its `.statechart-skill.json` receipt unchanged. Edit the
+other skills in place. The script links them into `.claude/skills/` and `.agents/skills/`.
 
 The script always creates both folders, and `dydo init` and every `dydo init <integration> --join`
 add both to `.gitignore` in every mode - `/.claude/skills/` for Claude Code and `/.agents/skills/`

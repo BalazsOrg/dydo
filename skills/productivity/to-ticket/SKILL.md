@@ -66,9 +66,9 @@ Break the work into **tracer bullet** tickets.
 
 </vertical-slice-rules>
 
-In a Project, only its outcomes stand at the top level. Every slice goes below one. Group the outcomes into its Milestones: few and meaningful, the walking skeleton first, the landing last, each with its Walkthrough ticket.
+In a Project, only its outcomes stand at the top level. Every slice goes below one. Group outcomes into a few meaningful Milestones, walking skeleton first and landing last, each with its Walkthrough. Apply the walking skeleton's blocking rule in “Tickets”.
 
-Give each ticket its Type, its Mode where a captain holds the Type, and its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
+Give each ticket its Type, its Mode where a captain holds the Type, and its **blocking edges**: the other tickets that must complete before it can start.
 
 **Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand–contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. Regroup any batch that cannot pass alone until each batch does.
 
@@ -92,7 +92,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to Linear
 
-Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. Each slice is a native sub-ticket of one parent: the source, when that is a ticket; otherwise, in a Project, the outcome it serves. Publish the outcomes and Walkthroughs the Project still lacks first. Two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise, unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths: pickable by construction once in `Todo`.
+Publish one ticket per approved slice in dependency order (blockers first), so each ticket's blocking edges can reference real keys, and wire every edge as Linear's native blocked-by relation. Each slice is a native sub-ticket of one parent: the source, when that is a ticket; otherwise, in a Project, the outcome it serves. Publish the outcomes and Walkthroughs the Project still lacks first. Two exceptions. A Bug found by a Review goes under the ticket that Review judged, never under the Review. A Review of a ticket's work is not published here: the work's officer opens it beside that work when it dispatches the reviewer, and a sub-review goes under its Review, with its Review's Scope. Create each ticket in `Todo` unless a status rule says otherwise, unassigned, with its Type label, its Scope label on a Review, its Mode label where a captain holds the Type, its Milestone in a Project, and settled owned paths.
 
 The coordinator opens the root Review at Inquisition scope, under the landing.
 For the first round only, that Review starts in `Backlog` if unconfirmed.
@@ -138,7 +138,7 @@ Name missing support and any active gates needing explicit reconciliation.
 
 ## Base branch
 
-The branch it starts from: the Project's feature branch, or `main` for an atomic ticket.
+The branch it starts from: the Project's feature branch, or the default branch for an atomic ticket.
 
 </ticket-template>
 

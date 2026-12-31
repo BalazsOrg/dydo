@@ -81,8 +81,11 @@ Add `/.dytest/`, `bin/` and `obj/` to `.gitignore`.
 dytest template xunit-tags > Tests/DytestTags.cs
 ```
 
-The file needs `<ImplicitUsings>enable</ImplicitUsings>` in the test project, which `dotnet new xunit` sets. Then
-tag each test of that source file with its feature, one level and at least one job:
+If your project enforces [one top-level type per file](../reference/stacks/dotnet.md), split
+`DytestTags.cs` into eight files, one per attribute class. Keep `namespace Dytest.TestTags;` in each.
+
+The tags need `<ImplicitUsings>enable</ImplicitUsings>`, which `dotnet new xunit` sets.
+Tag each test of that source file with its feature, one level and at least one job:
 
 ```csharp
 using Dytest.TestTags;

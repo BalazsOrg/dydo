@@ -7,9 +7,9 @@ using DynaDocs.Utils;
 
 internal static class FixFileHandler
 {
-    public static (int renamed, List<string> conflicts) FixNaming(List<DocFile> docs, string root, DocScanner scanner)
+    public static (List<string> renamed, List<string> conflicts) FixNaming(List<DocFile> docs, string root, DocScanner scanner)
     {
-        var renamed = 0;
+        var renamed = new List<string>();
         var conflicts = new List<string>();
 
         var inbound = new Lazy<ILookup<string, string>>(InboundLinks);
@@ -24,7 +24,11 @@ internal static class FixFileHandler
                 continue;
             }
 
-            var newName = PathUtils.ToKebabCase(Path.GetFileNameWithoutExtension(doc.FileName)) + ".md";
+            if (PathUtils.SuggestFileName(doc.FileName) is not { } newName)
+            {
+                conflicts.Add($"{doc.RelativePath} - Choose a kebab-case filename manually.");
+                continue;
+            }
             var newPath = Path.Combine(Path.GetDirectoryName(doc.FilePath)!, newName);
 
             if (scanner.Excluded(root, newPath))
@@ -41,7 +45,7 @@ internal static class FixFileHandler
                 continue;
             }
 
-            if (File.Exists(newPath))
+            if (File.Exists(newPath) && !PathContainment.ScopeSame(doc.FilePath, newPath))
             {
                 conflicts.Add($"{doc.RelativePath} - Rename conflict: {newName} already exists");
                 continue;
@@ -51,7 +55,7 @@ internal static class FixFileHandler
             {
                 File.Move(doc.FilePath, newPath);
                 ConsoleOutput.WriteSuccess($"  ✓ Renamed {doc.FileName} -> {newName}");
-                renamed++;
+                renamed.Add(newPath);
             }
             catch (IOException ex)
             {
@@ -123,7 +127,8 @@ internal static class FixFileHandler
         var linkResolver = new LinkResolver();
         var linksConverted = 0;
         var manualFixes = new List<string>();
-        var linked = docsToFix.Where(doc => doc.Links.Any(l => l.Type == LinkType.Wikilink)).ToList();
+        var linked = docsToFix.Where(doc => PathUtils.IsKebabCase(doc.FileName)
+            && doc.Links.Any(l => l.Type == LinkType.Wikilink)).ToList();
         var undecodable = linked.Select(Undecodable).OfType<string>().ToList();
 
         foreach (var doc in linked.Where(doc => Undecodable(doc) == null))
@@ -136,13 +141,8 @@ internal static class FixFileHandler
 
             foreach (var link in wikilinks)
             {
-                var resolvedPath = linkResolver.FindFileByName(link.Target + ".md", resolutionCorpus);
-                if (resolvedPath != null)
+                if (WikilinkDestination(doc, link, resolutionCorpus, linkResolver) is { } destination)
                 {
-                    var relativePath = PathUtils.GetRelativePath(doc.RelativePath, resolvedPath);
-                    var destination = string.Join('/', relativePath.Split('/').Select(Uri.EscapeDataString));
-                    if (link.Anchor != null)
-                        destination += "#" + Uri.EscapeDataString(link.Anchor);
                     var label = string.Concat(link.DisplayText.Select(c =>
                         @"\[]*_`<&".Contains(c) ? "\\" + c : c.ToString()));
                     rewritten.Append(doc.Content, unchangedStart, link.WikilinkOffset - unchangedStart);
@@ -156,7 +156,8 @@ internal static class FixFileHandler
                 else
                 {
                     unresolvedEnd = link.WikilinkOffset + link.RawText.Length;
-                    manualFixes.Add($"{doc.RelativePath} - Ambiguous wikilink: {link.RawText}");
+                    var reason = link.Anchor == null ? "Ambiguous wikilink" : "Cannot resolve wikilink to heading";
+                    manualFixes.Add($"{doc.RelativePath} - {reason}: {link.RawText}");
                 }
             }
 
@@ -171,6 +172,19 @@ internal static class FixFileHandler
         return (linksConverted, manualFixes, undecodable);
     }
 
+    private static string? WikilinkDestination(DocFile source, LinkInfo link, List<DocFile> docs, LinkResolver resolver)
+    {
+        var path = resolver.FindFileByName(link.Target + ".md", docs);
+        if (path == null) return null;
+        var relative = PathUtils.GetRelativePath(source.RelativePath, path);
+        var destination = string.Join('/', relative.Split('/').Select(Uri.EscapeDataString));
+        if (link.Anchor == null) return destination;
+
+        var anchor = AnchorExtractor.GenerateAnchor(link.Anchor);
+        var target = docs.First(doc => doc.RelativePath == path);
+        return target.Anchors.Contains(anchor) ? destination + "#" + Uri.EscapeDataString(anchor) : null;
+    }
+
     private static void WriteRepair(DocFile doc, string text)
     {
         var original = StoredText.Read(doc.FilePath);
@@ -181,7 +195,7 @@ internal static class FixFileHandler
 
     private static string? Undecodable(DocFile doc) =>
         StoredText.Read(doc.FilePath) is { Exact: false } stored
-            ? $"{doc.RelativePath} - Left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8, then run 'dydo fix' again"
+            ? $"{doc.RelativePath} - Left as it was: it holds bytes that are not {stored.Encoding.WebName}. Save it as UTF-8, then repeat your original 'dydo fix' command in the same directory, keeping the same file or folder argument if you gave one."
             : null;
 
     public static List<string> FindManualFixes(List<DocFile> docs)

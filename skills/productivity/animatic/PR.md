@@ -59,7 +59,9 @@ Save each PR's diff as `pr-<n>.diff` (for a merged one, `git diff <commit>^1 <co
 
 ## Hand it over
 
-The animatic goes on the PR as a comment with the MP4 attached, posted as SKILL.md step 6 says, with a one-line body: "A 90-second animatic of this PR: why, the shape, where to start reading."
+Attach the MP4 as in SKILL.md step 6. Use the run time from the `verified` line of `build` in the one-line comment.
+
+> Animatic of this PR (RUN TIME) — why it matters, what changed and where to start reading.
 
 - **When the user asks you to post it**, post it and give them the comment's link.
 - **Otherwise**, give them the MP4's path, and the `gh pr comment` command of SKILL.md step 6 filled in for this PR, its `-R <owner>/<repo>` and quoted MP4 path included, ready to run from any folder.

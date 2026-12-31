@@ -3,6 +3,7 @@ namespace DynaDocs.Commands;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using DynaDocs.Serialization;
 using DynaDocs.Utils;
 
 /// <summary>
@@ -11,6 +12,7 @@ using DynaDocs.Utils;
 public static partial class InitCommand
 {
     private const string CodexHooks = ".codex/hooks.json";
+    private const string CodexRulesPath = ".codex/rules/dydo.rules";
 
     // QUIRK(Codex): it trusts a hook by the hash of its definition, and skips a changed one until somebody trusts it again.
     private static string? EditCodexHooks(JsonObject settings)
@@ -21,18 +23,21 @@ public static partial class InitCommand
         return null;
     }
 
-    private static void WriteCodexRules(string projectRoot)
+    private static void WriteCodexRules(string projectRoot, byte[]? source)
     {
-        const string relativePath = ".codex/rules/dydo.rules";
-        var path = Path.Combine(projectRoot, relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var existing = File.Exists(path) ? File.ReadAllText(path) : "";
+        var path = Path.Combine(projectRoot, CodexRulesPath);
+        var existing = StoredText.FromBytes(source)?.Text.TrimStart('\uFEFF') ?? "";
         var text = existing.ReplaceLineEndings("\n");
         if (text == CodexRules)
             return;
 
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (!string.IsNullOrWhiteSpace(text) && !ReleasedRulesHashes.Contains(Sha256(text)))
-            ConsoleOutput.WriteWarning($"  ! {relativePath} held rules dydo did not write. dydo rewrites that file, so they are kept in .codex/rules/{KeepCopy(path)}. Move them to another .rules file there.");
+        {
+            StoredText.RequireUnchanged(path, source);
+            ConsoleOutput.WriteWarning($"  ! {CodexRulesPath} held rules dydo did not write. dydo rewrites that file, so they are kept in .codex/rules/{KeepCopy(path)}. Move them to another .rules file there.");
+        }
+        StoredText.RequireUnchanged(path, source);
         File.WriteAllText(path, existing.Contains("\r\n", StringComparison.Ordinal) ? CodexRules.ReplaceLineEndings("\r\n") : CodexRules);
     }
 
@@ -77,12 +82,11 @@ public static partial class InitCommand
         + "    match = [\"dydo clean --dry-run\", \"dydo clean --all\"],\n"
         + "    not_match = [\"dydo init codex\"],\n"
         + ")\n"
-        + "# dydo merge refuses in code everything but a reviewed, green PR into a feature/* branch, so it\n"
-        + "# runs without an approval prompt.\n"
+        + "# dydo merge checks the review and gates before merging. It runs without an approval prompt.\n"
         + "prefix_rule(\n"
         + "    pattern = [[\"dydo\", \"dydo.exe\"], \"merge\"],\n"
         + "    decision = \"allow\",\n"
-        + "    justification = \"dydo merge merges a reviewed PR into a feature/* branch only; master, main and the default branch are refused in code\",\n"
+        + "    justification = \"dydo merge is for a reviewed, unreserved two-way PR into feature/* or the default branch named master or main\",\n"
         + "    match = [\"dydo merge 12 --match-head-commit 0123456789abcdef0123456789abcdef01234567 --match-base-commit fedcba9876543210fedcba9876543210fedcba98\", \"dydo.exe merge 12 --match-head-commit 0123456789abcdef0123456789abcdef01234567 --match-base-commit fedcba9876543210fedcba9876543210fedcba98\"],\n"
         + "    not_match = [\"dydo init codex\"],\n"
         + ")\n";

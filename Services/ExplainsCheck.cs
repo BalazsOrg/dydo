@@ -30,7 +30,7 @@ internal static class ExplainsCheck
             var docsRoot = DocsFolder.Find(directory);
             if (docsRoot == null) return [];
             var scanner = new DocScanner(new MarkdownParser(), ConfigService.WithinRepositoryOf(directory));
-            return Warnings(scanner.ScanDirectory(docsRoot), docsRoot, baseRef);
+            return Warnings(scanner.ScanDirectory(docsRoot), docsRoot, directory, baseRef);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException
             && ReadsAnotherRepositorysBrokenConfig(directory))
@@ -55,18 +55,22 @@ internal static class ExplainsCheck
         }
     }
 
-    public static List<string> Warnings(List<DocFile> docs, string docsRoot, string? baseRef)
+    public static List<string> Warnings(List<DocFile> docs, string docsRoot, string directory, string? baseRef)
     {
         var declarations = docs.Select(doc => (Doc: doc, Declaration: ExplainsDeclaration.Parse(doc.Content)))
             .Where(item => item.Declaration.Patterns.Count > 0).ToList();
         if (declarations.Count == 0) return [];
         var root = RepositoryRoot(docsRoot);
+        // A linked worktree can inherit the parent's docs, but has its own HEAD and working files.
+        var requested = RepositoryRoot(directory);
+        var tree = PathContainment.Same(requested, root) || ConfigService.SameRepository(requested, root)
+            ? requested : root;
         baseRef ??= "origin/HEAD";
-        var mergeBase = GitRunner.Run(root, "merge-base", "HEAD", baseRef);
+        var mergeBase = GitRunner.Run(tree, "merge-base", "HEAD", baseRef);
         if (!mergeBase.Ok)
             return [$"explains comparison unavailable against '{baseRef}'; supply --base <merge-target>: {mergeBase.Error}"];
 
-        var diff = GitRunner.Run(root, "diff", "--name-only", "--no-renames", "-z", mergeBase.Text.Trim(), "--");
+        var diff = GitRunner.Run(tree, "diff", "--name-only", "--no-renames", "-z", mergeBase.Text.Trim(), "--");
         if (!diff.Ok) return [$"explains comparison unavailable: {diff.Error}"];
         var changed = diff.Entries.ToHashSet(StringComparer.Ordinal);
         List<string> warnings = [];

@@ -48,17 +48,19 @@ public static class CheckCommand
 
             var configService = ConfigService.WithinRepositoryOf(projectRoot);
             var config = configService.LoadConfigStrict(projectRoot);
-            var configHasErrors = ValidateConfig(config);
+            var configErrors = ValidateConfig(config);
             var evidenceProblems = PrReadyCheck.EvidenceProblems(projectRoot);
             foreach (var problem in evidenceProblems)
                 ConsoleOutput.WriteError(problem);
 
-            var docsOutcome = ValidateDocs(path, projectRoot, baseRef, configService);
+            var projectErrors = configErrors + evidenceProblems.Count;
+            var directory = File.Exists(root) ? Path.GetDirectoryName(Path.GetFullPath(root))! : root ?? projectRoot;
+            var docsOutcome = ValidateDocs(path, projectRoot, directory, baseRef, configService, projectErrors);
             if (docsOutcome.IsToolError)
                 return ExitCodes.ToolError;
 
             return WriteSummary(
-                configHasErrors || docsOutcome.HasErrors || evidenceProblems.Count > 0,
+                projectErrors > 0 || docsOutcome.HasErrors,
                 docsOutcome.HasWarnings);
         }
         catch (Exception ex)
@@ -68,21 +70,21 @@ public static class CheckCommand
         }
     }
 
-    private static bool ValidateConfig(Models.DydoConfig? config)
+    private static int ValidateConfig(Models.DydoConfig? config)
     {
-        if (config == null) return false;
+        if (config == null) return 0;
         var errors = CheckConfigValidator.Validate(config);
-        if (errors.Count == 0) return false;
+        if (errors.Count == 0) return 0;
         Console.WriteLine("Checking dydo.json...");
         foreach (var error in errors)
             ConsoleOutput.WriteError($"  {error}");
         Console.WriteLine();
-        return true;
+        return errors.Count;
     }
 
     private record DocsOutcome(bool IsToolError, bool HasErrors, bool HasWarnings);
 
-    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string? baseRef, IConfigService config)
+    private static DocsOutcome ValidateDocs(string? path, string projectRoot, string directory, string? baseRef, IConfigService config, int projectErrors)
     {
         if (DocsFolder.Problem(projectRoot, "no document was checked") is { } problem)
         {
@@ -110,14 +112,20 @@ public static class CheckCommand
         }
         if (basePath == null)
         {
-            Console.WriteLine("No docs folder found.");
-            return new DocsOutcome(false, false, false);
+            const string message = "No docs folder found. No documents were checked.";
+            if (config.FindConfigFile(projectRoot) == null)
+            {
+                ConsoleOutput.WriteError(message);
+                return new DocsOutcome(true, false, false);
+            }
+            ConsoleOutput.WriteWarning(message);
+            return new DocsOutcome(false, false, true);
         }
 
         Console.WriteLine($"Checking {reportScope ?? basePath}...");
         Console.WriteLine();
-        var result = CheckDocValidator.Validate(basePath, config, reportScope, baseRef);
-        ConsoleOutput.WriteViolations(result);
+        var result = CheckDocValidator.Validate(basePath, config, directory, reportScope, baseRef);
+        ConsoleOutput.WriteViolations(result, projectErrors);
         return new DocsOutcome(false, result.HasErrors, result.WarningCount > 0);
     }
 

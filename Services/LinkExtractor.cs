@@ -20,7 +20,7 @@ internal static partial class LinkExtractor
         var destinations = document.Descendants<LinkInline>().ToLookup(link => link.Line);
         var syntax = WikilinkSyntax(body, markdown == body ? document : Markdown.Parse(body, Pipeline));
         var codeLines = document.Descendants<CodeBlock>()
-            .SelectMany(block => block.Lines.Lines.Take(block.Lines.Count)
+            .SelectMany(block => (block.Lines.Lines ?? []).Take(block.Lines.Count)
                 .Select(line => line.Line).Prepend(block.Line))
             .ToHashSet();
         var lines = body.Split('\n');

@@ -109,6 +109,21 @@ public sealed class InitScaffoldTests : SetupCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4361: init claimed it linked an existing AGENTS.md to the documentation")]
+    public async Task AnExistingEntryPoint_GetsLinkInstructions()
+    {
+        const string Original = "# Our instructions\r\nUse tabs.\r\n";
+        WriteText("AGENTS.md", Original);
+
+        var result = await InitAsync("all");
+
+        Assert.Equal(Original, ReadFile("AGENTS.md"));
+        Assert.DoesNotContain("Documentation funnel created", result.Stdout);
+        Assert.Contains(result.Stdout.Split('\n'), line => line.Contains("AGENTS.md") &&
+            line.Contains("link", StringComparison.OrdinalIgnoreCase) && line.Contains("dydo/index.md"));
+    }
+
+    [Fact]
     [Feature("dydo.setup"), EndToEndTest, Contract("scaffold-and-customization.md: init never compares _system/types.json with its own; the project's types stay")]
     [Trait("Job", "contract: scaffold-and-customization.md: init never compares _system/types.json with its own; the project's types stay")]
     public async Task TypesFile_KeepsTheProjectsOwnTypes()

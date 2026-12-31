@@ -43,7 +43,7 @@ def clean_checkout(root, commit):
     root = Path(root).resolve()
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
     toplevel = subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=root, text=True).strip()
-    dirty = subprocess.check_output(['git', 'status', '--porcelain'], cwd=root)
+    dirty = subprocess.check_output(['git', 'status', '--porcelain', '--untracked-files=all'], cwd=root)
     if head != commit or dirty or Path(toplevel).resolve() != root:
         raise ForeignReports('Platform union requires the clean pinned checkout')
 

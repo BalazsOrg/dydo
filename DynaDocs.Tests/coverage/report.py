@@ -15,6 +15,8 @@ def _coverage_lines(collectors):
         if not isinstance(collector, dict) or not isinstance(collector.get('facts'), dict):
             continue
         for module in collector['facts'].get('modules', []):
+            if module.get('unmeasured'):
+                continue
             rates = []
             for kind in ('lines', 'branches'):
                 hits = module[kind]

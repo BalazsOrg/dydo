@@ -10,16 +10,17 @@ using DynaDocs.Services;
 /// </summary>
 public static partial class InitCommand
 {
-    private static HostSetting? PrepareJsonSettings(string projectRoot, string relativePath, Func<JsonObject, string?> edit)
+    private static HostSetting PrepareJsonSettings(string projectRoot, string relativePath, Func<JsonObject, string?> edit)
     {
         var path = Path.Combine(projectRoot, relativePath);
-        var original = StoredText.Read(path);
+        var source = StoredText.ReadBytes(path);
+        var original = StoredText.FromBytes(source);
         var root = ParseSettings(original, relativePath);
         try
         {
             var notice = edit(root);
             var content = JsonText.Render(original?.Text, root);
-            return content == original?.Text ? null : new HostSetting(path, JsonText.Encode(original, content), notice);
+            return new HostSetting(path, source, content == original?.Text ? null : JsonText.Encode(original, content), notice);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
@@ -71,21 +72,17 @@ public static partial class InitCommand
         var first = entries.ToList().FindIndex(entry => entry is JsonObject candidate &&
             candidate["hooks"] is JsonArray entryHooks &&
             entryHooks.Any(hook => IsCommand(hook, DydoGuardCommands)));
+        var guardEntry = first < 0 ? new JsonObject() : entries[first]!.AsObject();
+        var hookCommand = (guardEntry["hooks"] as JsonArray)?
+            .First(hook => IsCommand(hook, DydoGuardCommands))?.AsObject() ?? new JsonObject();
         RemoveDydoGuardEntries(entries, DydoGuardCommands);
 
-        var hookCommand = new JsonObject
-        {
-            ["type"] = "command",
-            ["command"] = guardCommand
-        };
-        var hooksArray = new JsonArray();
-        hooksArray.Add((JsonNode)hookCommand);
-
-        var guardEntry = new JsonObject
-        {
-            ["matcher"] = matcher,
-            ["hooks"] = hooksArray
-        };
+        if (guardEntry.Parent != null)
+            guardEntry = guardEntry.DeepClone().AsObject();
+        hookCommand["type"] = "command";
+        hookCommand["command"] = guardCommand;
+        guardEntry["matcher"] = matcher;
+        guardEntry["hooks"] = new JsonArray(hookCommand);
         entries.Insert(first < 0 ? entries.Count : first, guardEntry);
     }
 

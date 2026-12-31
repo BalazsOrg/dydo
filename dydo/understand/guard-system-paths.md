@@ -30,7 +30,7 @@ Both tiers match a path as the call writes it. A pattern without a folder, such 
 BLOCKED: Path is off-limits to all agents.
   Path: .env
   Pattern: .env*
-  Configure exceptions in dydo/files-off-limits.md
+  Built-in rules allow no exceptions. Only the user can add exceptions to project rules in files-off-limits.md under the configured docs root.
 ```
 
 **Protected** patterns (a `## Protected Patterns` section) invert the emphasis: **every agent may read them, none should write or delete them** ([Decision 045](../project/decisions/045-flow-map-hats-review-tiers-and-working-tree-contract.md) §10). The one exception is a user lift: `dydo guard lift <minutes> [path]` ([Decision 075](../project/decisions/075-what-dydo-ships-stack-records-lint-packages-and-hooks.md) §9) opens the named path, or the whole tier, for writing until it expires on its own, in every worktree of the repository. Only the user can run it, since the guard refuses it in any agent tool call, and it never opens an off-limits path. Membership is dydo's own system files - `dydo/index.md`, `dydo/files-off-limits.md` and the hardcoded `dydo.json` - because agents read them to orient themselves, `dydo/index.md` on every entry prompt's order. The tier's contract is that no agent writes them *directly*, and the user owns their content; dydo's own commands still rewrite what they manage - `dydo index` regenerates `dydo/index.md`, and `dydo fix` writes `dydo.json`. Those arrive as `dydo` command lines with no file path to extract, so they pass: the tier stops hand edits, not dydo's tooling. `CLAUDE.md`, `AGENTS.md` and harness config files stay outside the guard entirely: the harness defends its own files, and off-limits keeps its original meaning of files agents must not even read.

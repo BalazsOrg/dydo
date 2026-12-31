@@ -23,8 +23,9 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Sub-ticket** - optional decomposition when child tickets need independent tracking.
 - **Lane** - an ordered run of tickets one owner moves forward in a Project; it serves the Project's
   deliverables. The lane ledger is retired (S25). Distinct from a Lane Sub-ticket, a captain's parallel child ticket.
-- **Filler** - small, ready work, such as review `should` tickets, that an officer takes into a lane
-  when the next core ticket is blocked, toward a soft goal of four occupied lanes, not a cap (H10).
+- **Filler** - small, ready work for spare lanes. The coordinator aims for four active lanes across
+  the board. A ticket captain aims for two and draws filler only from open shoulds under its own
+  ticket. Both targets are soft (H10).
 - **Papercut** - one small thing that slowed an agent down.
 - **Cycle** - an optional team capacity timebox, orthogonal to Projects.
 - **Label** - restrained cross-cutting routing metadata, never a shadow work-type hierarchy.
@@ -32,17 +33,18 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 ## Fog and Question Tickets
 
 - **Fog** - the unknown unknowns: relevant uncertainty not yet sharp enough to state as a question.
-  The rule is *fog → discovery → Question Ticket*. Search the Decision Records, the feature specs, the
-  ticket's own links, the glossaries (the root, then the area glossaries the work touches), and the
-  code first; file only what that leaves open.
+  The rule is *fog → discovery → Question Ticket*. Search the Project spec, any applicable feature
+  spec, the Decision index, the ticket's own links, the root glossary, the relevant area glossaries
+  and the code. File only what that leaves open.
 - **Question Ticket** - a Linear ticket of Type `Question` carrying one open call, resolved into an
-  **answer** on the ticket. Whoever receives a passed-up need opens it: a Sub-ticket under a
-  captain, a ticket under the outcome it serves for the coordinator. A fresh captain holds it and researches first,
-  then answers it, sends it to a council, or puts it on the coordinator's HITL queue when it is
-  worth the user's time (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
+  **answer** on the ticket. A captain opens it under its ticket. A coordinator's own Question goes
+  under the outcome it serves. For a level-0 asker, the officer opens it under the asker's ticket.
+  If the officer knows the answer and no researcher is assigned, it records the answer and source
+  there without dispatch. Otherwise a researcher answers, convenes a council or routes a user decision
+  to the coordinator's HITL queue (H16, H18, L18; DYD-1195 317eb49f, 3a854e37, 87c1e2e6).
 - **Council** - a mode of operation, the `council` skill: fresh judges from different model families,
-  holding no tickets, each weigh one question alone, debate it and reach a verdict. It decides a call,
-  prepares one for the user, judges a disputed ruling or scores what no check can. The captain who
+  holding no tickets, each weigh one question alone, debate it and reach a verdict. It reviews a heavy PR or the landing,
+  scores what no check can, decides or prepares a call, or judges a disputed ruling. The captain who
   convenes it owns the result and writes it on its own ticket. A Question at stage `council`, Mode
   AFK, is one whose captain convenes it (L16, L23, H23; DYD-1195 ea16ea28; DYD-1649).
 - **Tribunal** - a council on a hard call, by the `council` skill's Decide and Prepare (L18, L23). Its members are two judges from different
@@ -60,7 +62,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Axiom** - a truth or value the law builds on; not questioned or second-guessed; it changes only if the world it assumes changes.
 - **Principle** - a value judgement that follows from an axiom or a broader principle, and can lose to another value in a given case.
 - **Case law** - the DRs and case studies that show how the law was applied.
-- **Case study** - a curated git record of a Question, grilling decision or idea that shaped the law. Often, but not always, a post-mortem. It is an origin story that links its source.
+- **Case study** - an optional git record of a Question, grilling decision or idea that shaped the law.
+  It links its source and becomes precedent only with the project owner's approval.
 - **Decision** - a choice recorded in a Decision Record because it is hard to reverse, surprising
   later, and the result of a real trade-off. Tickets carry questions, Decision Records carry
   decisions, and the two are linked rather than copied.
@@ -83,7 +86,7 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Coordinator** - the Project's officer. It decides mechanically only: it keeps the lanes full,
   watches liveness, paces merges and routes every judgement out to a fresh agent's ticket (H5;
   DYD-1082 1bc04dce change 9). It behaves the same day and night (DYD-1195 33520d6c).
-- **Envoy** - a ticket captain on a HITL Question, Grilling, Walkthrough, Wayfinding or Enablement
+- **Envoy** - a ticket captain on a HITL Question, Grilling, Walkthrough, Prototype, Wayfinding or Enablement
   ticket, loading that job's skill (H15, H23; DYD-1082 1bc04dce change 10).
 - **Map holder** - who holds a map and charts it: for a Project, the captain on its governing
   Wayfinding ticket, who does the deciding while the coordinator keeps things on track
@@ -96,8 +99,8 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   grilling, wayfinder, domain-modeling, codebase-design, diagnosing-bugs, tdd, prototype, show-me,
   writing-for-agents, writing-for-humans, papercut, wizard, overnight-mode, maintain-verification-skill,
   maintain-formal-verification-skill, statechart, author-principles, tech-principles, council. These load only when the user asks: to-project, to-ticket,
-  in-your-own-words, catch-up, teach, walkthrough (also at the map holder's Milestone and landing steps) and handoff (also
-  when an officer briefs an agent it dispatches).
+  in-your-own-words, catch-up, teach, handoff (to continue a conversation in a fresh thread)
+  and walkthrough (also at the map holder's Milestone and landing steps).
 - **User command** - a skill only the user invokes by name, never reached for by a model:
   grill-me, grill-with-docs, bro, improve-codebase-architecture, create-verification-skill,
   create-formal-verification-skill, update-dydo, retro, to-spec.
@@ -119,9 +122,10 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   findings. There is no unlabelled note: every finding carries a severity and is answered.
 - **Severity** - the label on every review finding (DR 058); a ticket born from a finding carries
   it as a Linear label in the `Severity` group. A `blocker`: a problem so bad that it needs fixing
-  now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged. A `should`: a problem that needs a fix, but
-  the fix waits for its natural time, as the code evolves or batched with other shoulds a refactor
-  naturally picks up, never jumped on at once; the captain files it as its own ticket, and a Project lands only once each is
+  now; only a blocker FAILs a review, and each becomes a `Bug` under the ticket the review judged.
+  A `should` needs a fix that can wait. The root reviewer files it as a Bug under the same ticket.
+  The writer may fix it now if it is quick, cheap and fits the change. That needs proof and fresh
+  review. The parent can merge with open shoulds. A Project lands only once each is
   `Done` or closed with a reason. A `nit`: an observation that gets a ruling, and may need no fix at
   all; a case no real user would hit, and that would do little harm if one did, is a nit, and a
   hostile user is a real user. A nit is fixed only when the fix costs next to nothing, never with a
@@ -134,12 +138,11 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
 - **Merge review** - kept only at the landing, as a Merge-confidence council on the landing
   candidate before the user's walkthrough (R20, L16, N6). A merge into the feature branch has none;
   the combined gates on the merge SHA and hosted CI prove it (R18).
-- **Inquisition** - review at the landing level, held by a ticket captain with its
-  inquisition-captain resource: the landed work cut by feature and staffed with reviewers (N5;
-  DYD-1082 1bc04dce change 5). Its captain conducts and never hunts: it draws the feature map, has
-  each lens run on every slice by its own reviewer, and triages each finding by severity. Its record
-  is written by a captain it dispatches (N12). Rounds repeat from zero until one finds no blocker and no
-  should (N5, DR 059).
+- **Inquisition** - a Review before landing, run by the ticket captain's `resources/inquisition.md`.
+  The root draws the map, conducts the round and rules on findings. Even for a small map,
+  a group captain sends a separate reviewer for each applicable lens on each slice.
+  A writer delivers the record. Rounds repeat from zero until one finds no blocker and no
+  should (N5, N12, DR 059).
 - **Round** - one Inquisition, started from zero with a fresh feature map, never a recheck of an
   earlier round's findings; each round has its own Bugs and nit ticket.
 - **Slice** - one small piece of the feature map: a feature, or a seam where features meet (N5).
@@ -150,34 +153,36 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   decides hypotheses with its own proof tests on a proof branch; **Drive** runs the slice's
   journeys through the project's verification skill. A prose slice gets Read only (N12). "Phase"
   names only a role spine's job phases (K9).
-- **Findings register** - `inquisition-register.md` at the root of the audit branch: one row per
+- **Findings register** - the round's record on the audit branch, one row per
   finding with its severity, proof, sightings and disposition, pushed after every return.
 - **Sighting** - a further place and proof of a finding already in the register; the same bug seen
   twice is one finding with two sightings.
 - **Verification gap** - something a user can do that the project's verification skill cannot;
-  Drive files it as a should, owned by `maintain-verification-skill`.
+  Drive reports it as a should. The root reviewer combines sightings and files one Bug for
+  `maintain-verification-skill`.
 - **Patch lane** - a proven, well-defined blocker or should whose fix the inquisition prepares
   mid-round on its Bug's own branch, reviewed once in the Bug's chain. The Bug stays assigned to
-  the inquisition's captain until the patch is attached, then becomes pickable.
-- **Nit ticket** - the one `Feature` per round that holds the round's nits, held by the map holder
-  and linked to its Inquisition; a nit needs no proof, a reviewer rules each one, and the Project's
+  the root captain until the patch is attached or its absence explained, then becomes pickable.
+- **Nit ticket** - one ticket per round, linked to its Inquisition. A nit needs no proof.
+  The root rules on each one, and the Project's
   final walkthrough brings the user the rulings already made.
-- **Group Sub-ticket** - up to about 10 slices of a feature map above about 10, held by a
-  sub-captain; the root captain stitches the groups' results and keeps the seams between groups as
-  slices of its own (N5).
+- **Group Sub-ticket** - a sub-review at Inquisition scope for about ten slices or fewer.
+  The root gives the seams between groups their own sub-review and combines the results (N5).
 - **Wiring** - combining parts that have passed their own checks into one change.
   Each part keeps its own **Ticket**. The parts share a pull request, review and merge.
-- **Merge** - not a ticket: a change is Done only when merged, and its officer merges it on a PASS,
-  by `dydo merge`: into a `feature/*` branch, or into master for a two-way change. A merge holds
+- **Merge** - a change is Done only when merged. After a PASS on any target, only the user merges one-way or reserved PRs.
+  The writer's officer merges the rest. A merge holds
   when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a
   green receipt on the merge tree.
-- **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
-  returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
-- **Review block** - the reviewer's whole return, and the only thing that fills a Ticket Captain's
-  review slot, in the one-line `PASS` or `FAIL` form of the
-  [Linear Workspace Standard](./linear-workspace-standard.md#communication-and-evidence). A PASS binds one candidate under one contract; a change to
-  either calls for a fresh review. It lives on its Review ticket, beside the work it judged; a PR body carries only a
-  one-line PASS naming that Review ticket (R17).
+- **Release** - a captain records a resume SHA, pushes its branch and cleans up worktrees it or its
+  sub-captains created. Leave the thread's worktree to T3. The captain returns the parent to `Todo`,
+  unassigns and wires any blocker. A dead session has no final push.
+- **Review block** - a top-level comment on the Review ticket. Alongside the PASS or FAIL line,
+  record the full candidate and base SHAs, Scope, checks, each due lens and every seat (model and
+  provider, even for a helper with no findings), and each finding with its severity.
+  See “Give the verdict” in `skills/roles/officers/ticket-captain/resources/verdict.md`.
+  A PASS binds one candidate and contract. A change to either calls for fresh review.
+  The PR body carries only the PASS line naming the Review ticket (R17).
 - **Evidence** - a commit, PR, test result, review verdict, or audit artifact linked to a ticket; it
   is not another work item.
 - **Working-tree standard** - the shared rules for opening a feature branch, claiming a ticket by
@@ -197,7 +202,7 @@ manager, orchestrator, and the run-sprint workflow (internally
 run-issues) gave way to the officers - a Ticket Captain owns one ticket, and a coordinator
 holds each open Project. The Project Planner gave way to the map holder, who charts with
 `wayfinder` (DR 051). Hat and worker are retired too (DR 050): a session keeps the role it was given and loads skills
-as the work needs them, and a spawned role is crew. Issue planner and test-writer gave way to `code-writer`, which since 2026-09-21 also absorbs the
+as the work needs them. Issue planner and test-writer gave way to `code-writer`, which on 2026-09-21 also absorbed the
 specifier, implementer and hardener chain that briefly replaced it (DR 047, amended by DYD-222). Its
 phases and the Issue-resolution plan it posted retired on 2026-09-23 (DR 046, amended by DYD-230):
 the captain's contract is the ticket's only contract text. The `Specifying` and `Hardening` statuses

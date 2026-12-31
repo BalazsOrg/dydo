@@ -58,9 +58,9 @@ For each candidate, follow [animatic's local check and approval steps](../animat
 
 A choice is saved only once it works. Collect the flags as you go: the voice flag (`--engine` and `--voice`, or `--tts-command`) and the style flag (`--css`). In a scratch folder outside the repo:
 
-- **Voice**: voice one line, and give the user the file to play:
+- **Voice**: use a different file for each candidate (`voice-1.wav`, `voice-2.wav`, `voice-3.wav`) and give the user all the files labelled by voice. Use the same line each time:
   ```
-  node "<animatic>/scripts/animatic.mjs" say "Here's the change, and why it matters." -o voice-test.wav <flags>
+  node "<animatic>/scripts/animatic.mjs" say "Here's the change, and why it matters." -o voice-1.wav <flags>
   ```
   It prints the voice by name and its words per second.
 - **Renderer, style and stitcher together**: build a one-moment storyboard with every flag, and read the PNG:

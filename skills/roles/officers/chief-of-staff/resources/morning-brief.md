@@ -7,7 +7,7 @@
 <one real visual of the work touched>
 - <result; at most three result lines>
 
-## PRs into master awaiting your click
+## One-way or reserved PRs awaiting your click on any target
 - <title> (<PR link>): <result>. Review <verdict>; CI <state on the current head>.
 
 ## Proposed DRs to ratify

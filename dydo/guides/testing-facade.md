@@ -50,7 +50,6 @@ $py = ".static-gates/python/Scripts/python.exe"
 & $py DynaDocs.Tests/coverage/code_check.py gate static
 & $py DynaDocs.Tests/coverage/code_check.py report coverage
 & $py DynaDocs.Tests/coverage/code_check.py --force-run
-& $py DynaDocs.Tests/coverage/code_check.py gate mutation --since BASE
 ```
 
 ## Stable grammar
@@ -80,6 +79,7 @@ only your own change, run it with `--since <base>`, and with `--stack <name>` fo
 Bare invocation prints help, creates no result, and exits 2. A recognized operation writes one
 `result.json` under the manifest's repository-contained `artifactRoot`. It records schema,
 candidate commit and dirty state, operation, selected stacks, ordered rows, and aggregate exit.
+If `git status` fails, `candidate.dirty` is `"unknown"`. The recorded commit still names HEAD when Git can read it.
 Each row records its stack, capability, state, argv, working directory, isolation requirement and
 evidence, raw child exit, result exit, artifacts, and any reason.
 The result destination is prepared before dispatch. An unusable destination starts no adapter;
@@ -104,9 +104,10 @@ passing gate.
 An `argv` executable path is resolved from the stack's declared working directory while the argv
 record stays unchanged. Bare executable names use the platform search rules.
 
-Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured non-test
-row must declare required artifacts and create or observably refresh each one during its successful
-child invocation. The facade compares file metadata and content, recursively for directory artifacts;
+Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured test
+row may declare no required artifacts. Other configured rows need at least one.
+Every adapter must create or refresh each artifact it declares required.
+The facade compares file metadata and content, recursively for directory artifacts;
 an unchanged old report cannot pass. It never deletes or modifies old evidence to manufacture freshness.
 This comparison establishes an observable change inside the child-operation interval; the isolation
 adapter remains responsible for preventing another process from writing the same evidence path.
@@ -122,18 +123,15 @@ cognitive complexity at most 20, at most seven parameters outside constructors, 
 ternary, no clone meeting both 15 lines and 100 tokens, and no namespace or module dependency cycles.
 [DR 068](../project/decisions/068-gate-set-mutation-over-coverage-changed-files-only.md) retired
 DR 048's line and branch coverage floors and HCRAP: coverage is a report, run on demand, never a gate.
-Only code not maintained here (generated, vendored, or minified) is excluded, plus the two named
-external-host drivers that DR 048's Amendment 2026-09-17 exempted from the retired coverage
-thresholds alone and from nothing else. There are no tiers,
+Only code not maintained here (generated, vendored, or minified) is excluded. There are no tiers,
 classic CRAP thresholds, registry, annotations, or nesting-depth gate, and there are no
 suppressions: a suppressed C# analyzer diagnostic on maintained source, an `istanbul`, `c8` or
 `v8 ignore` comment, and an inline ESLint disable are a finding or ignored input, never an escape.
 What DR 048 permits instead is correcting a gate that is wrong, with the triage recorded; this
-repository has two recorded triages, that coverage exemption and the Vulture correction in
+repository records the retired coverage exemption and the Vulture correction in
 [Testing Measurements](./testing-measurements.md#recorded-gate-correction-three-dynamic-vulture-uses).
-Mutation testing is separate. It is a tool, never a gate, and you run it by hand as
-[Mutation Testing](./testing-mutation.md) says. `gate mutation` reports a stack without a reviewed
-mechanism as unavailable.
+Here `gate mutation --since BASE` reports all five stacks unavailable and exits 2. For an optional Linux
+campaign, follow [Mutation Testing](./testing-mutation.md).
 
 The canonical runner is `DynaDocs.Tests/coverage/code_check.py` with the `code_check_*.py` modules
 beside it. **To adopt it, copy every file of `dydo/reference/code-check-example/` into one folder of
@@ -177,8 +175,7 @@ non-executable `exampleArgv` for adoption. A configured coverage row may additio
 `suiteVerdict` - an `exit` path and a `failure` match into its required report - so that under
 `--force-run` its test row derives the verdict from that one instrumented execution rather than
 running the suite again. Do not relabel an unwired available mechanism as a pass.
-The example's own static and coverage rows stay unavailable until DYD-91's adoption pass gives each
-applicable row a faithful command and evidence contract; mutation adoption is DYD-103.
+The example leaves static, coverage and mutation unavailable on every stack.
 
 An interrupt goes to the active adapter process group. The facade grants up to 30 seconds for adapter
 cleanup before escalation, preserves raw child exit when observed, stops all remaining rows, and

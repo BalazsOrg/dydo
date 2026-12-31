@@ -91,8 +91,20 @@ Replace `dydo.example` with the owner you chose. Keep the .NET static gate.
 ```bash
 dotnet build DynaDocs.sln -c Debug
 dydo test --feature dydo.example --feature dydo.cli --feature dydo.docs --feature dydo.guard.routes
-python3 DynaDocs.Tests/coverage/code_check.py gate static --stack dotnet
 ```
+
+For the .NET static verdict on Linux, use the [prepared interpreter](./testing-facade.md).
+Replace `REF` with the base of your change. Measure the committed tree, then judge that report
+at the same commit, even if the whole-tree check exits 1.
+
+```bash
+py=.static-gates/python/bin/python
+"$py" DynaDocs.Tests/coverage/code_check.py gate static --stack dotnet
+"$py" DynaDocs.Tests/coverage/release_static.py --since REF --stack dotnet
+```
+
+Findings in changed files, type errors anywhere and findings with no tracked file fail the change.
+Exit 2 means the measurement is missing or incomplete.
 
 Finish with `dydo check` and `git diff --check`.
 

@@ -11,8 +11,8 @@ public static partial class GuardCommand
     private const string TokenNotice =
         "NOTICE: A file you wrote is past the token limit (DR 069). Is it still one thing? Where are its seams? "
         + "Split it along them; if its paths are not your ticket's, report it instead. A cohesive file that must "
-        + "stay whole is a call for your officer, and a file nobody writes by hand goes in the limit's ignore file "
-        + "with a reason. The changed-file gate in dydo pr-ready fails it otherwise:";
+        + "stay whole is a call for your officer. List files nobody writes by hand, with a reason, in the file "
+        + $"named by tokenLimit.ignoreFile (default: {TokenLimitConfig.DefaultIgnoreFile}). The changed-file gate in dydo pr-ready fails them otherwise:";
 
     private static void ShowTokenNudges(GuardContext ctx, ConcurrentQueue<string> shown)
     {

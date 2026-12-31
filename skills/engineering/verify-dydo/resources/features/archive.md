@@ -9,5 +9,6 @@ The raw argv, exits and `archive-roundtrip.json` stay in RUN/evidence after clea
 
 This route proves local recovery on the platform it runs on. The `Archive*Tests` and `Clean*Tests`, with `FormerCleanTests` for the entries the
 former `dydo clean` left, own eligibility, reserves, corruption, races, retention, guards and remote
-create-only policy. Local bare-remote tests inject GitHub eligibility. A T3 worktree
-is left to T3: the archive commands change nothing there, say so and exit 0, which `ArchiveProtectionTests` proves.
+create-only policy. Local bare-remote tests inject GitHub eligibility. As `ArchiveProtectionTests` checks,
+`archive worktree` and `archive clean` leave a T3 worktree alone and exit 0. `archive branch` refuses
+the branch checked out in that worktree and exits 2. All three explain that T3 handles cleanup.

@@ -18,14 +18,14 @@ The argument names what to walk - a Milestone, a Project's landing, a feature br
 diff range. Ask which one when it is missing.
 
 Walk it yourself first: the whole state at that SHA, the diff since the last walkthrough and its
-commits, the tickets it closed with their review blocks, the DRs and applicable spec sections those
+commits, the tickets it closed with their review blocks, the spec sections and any DRs those
 tickets cite, the returns their captains posted. Then brief the user in four parts, the newest changes
 first, and mark the ones that need his careful look: where a drift from his intent would cost most,
 or a review left doubt.
 
 - **What changed and why** - the current state in one paragraph, then what changed since the last
-  walkthrough, each part traced to the ticket that carried it and the DR that decided it, with the
-  shape drawn by `show-me` where a tree or a diff says it faster than prose.
+  walkthrough. Trace each part to its ticket, the governing spec section and any relevant DR.
+  Use `show-me` where a tree or a diff says it faster than prose.
 - **Where to look first** - a route for his own file-by-file pass: the parts marked for a careful
   look, the files that drew findings, then the ones a captain left an open doubt on, then the
   seams the change moved.

@@ -170,8 +170,6 @@ def wait_for_child(child, capability, deadline):
 
 
 def artifact_error(root, capability, artifacts, before):
-    if capability == "test":
-        return None
     for path, previous in before.items():
         current = artifact_snapshot(root, path)
         if current is None or current == previous:
@@ -198,8 +196,7 @@ def run_row(stack, capability, root, since, forwarded, deadline):
     environment = {ROW_DEADLINE_ENV: format(deadline, ".9f")}
     try:
         working_directory = contained(root, stack["cwd"])
-        before = {item["path"]: artifact_snapshot(root, item["path"]) for item in artifacts
-                  if item["required"] and capability != "test"}
+        before = {item["path"]: artifact_snapshot(root, item["path"]) for item in artifacts if item["required"]}
         with defer_interrupt():
             if not interrupted:
                 child = subprocess.Popen(argv, executable=resolve_executable(argv[0], working_directory), cwd=working_directory, env={**os.environ, "PYTHON": sys.executable, **environment}, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
@@ -212,13 +209,16 @@ def run_row(stack, capability, root, since, forwarded, deadline):
             return result(stack, capability, "interrupted", argv=argv, environment=environment,
                           childExit=child.returncode, artifacts=artifacts,
                           reason=stopped("row deadline exceeded after adapter cleanup", child))
+        row = completed_row(stack, capability, argv, environment, child, artifacts)
+        if row["state"] == "interrupted":
+            return row
         error = artifact_error(root, capability, artifacts, before)
         if interrupted:
             raise KeyboardInterrupt
         if error:
             return result(stack, capability, "invalid", argv=argv, environment=environment,
                           childExit=child.returncode, artifacts=artifacts, reason=error)
-        return completed_row(stack, capability, argv, environment, child, artifacts)
+        return row
     except KeyboardInterrupt:
         if child is None:
             return result(stack, capability, "interrupted", argv=argv, environment=environment, artifacts=artifacts, reason="interrupted before adapter launch")

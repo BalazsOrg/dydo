@@ -19,12 +19,14 @@ dydo pr-ready --body dydo/agents/workspace/pr-body-<KEY>.md   # also check a PR 
 dydo pr-ready --opening --body <file>  # check a body whose review is still pending
 ```
 
+When a linked worktree inherits its docs from the parent, the comparison uses the linked worktree's branch.
 `--base <ref>` selects the merge target for warnings about changed `explains:` paths
 whose explanatory doc was not updated. It defaults to local `origin/HEAD`; nothing is
 fetched. Warnings name the doc and paths and do not affect readiness.
 
-It also checks the size of every file the branch adds or changes against that target. One over the limit
-(5,000 tokens by default, counted as bytes ÷ 4) is a problem: split it, or list a file nobody writes by hand
+It also checks the size of every file the branch adds or changes against that target. Set the limit
+with `tokenLimit.tokens` in `dydo.json` (default 5,000 tokens, counted as bytes ÷ 4).
+Split an oversized file, or list a file nobody writes by hand
 in the project's ignore file, its exact path under a `#` line with the reason. That is `token-limit.ignore` at
 the project root, unless `tokenLimit.ignoreFile` in `dydo.json` names another. A skill file
 the project holds as this dydo ships it needs no entry. `dydo token-limit --base <ref>` runs the check alone.
@@ -33,6 +35,9 @@ The tree must have no staged, unstaged or untracked files git does not ignore, a
 an upstream and equal it. The upstream is read from the local remote-tracking ref; nothing is
 fetched. Keep the body file in `dydo/agents/workspace/`, which git ignores, so it is not an untracked file
 and the guard can read it from inside the tree.
+
+Like `dydo check` and the PR guard, this checks [changelog records](../project/changelog/_changelog.md)
+in Git's index. Save older pages as UTF-8 and stage them with `git add`. Commit and push before opening the PR.
 
 With `--body`, the body must name a ticket key (such as `DYD-123`) outside the `review` field. Without
 `--opening` it must also hold a `## Independent review` section with the reviewer's line, fenced, set as

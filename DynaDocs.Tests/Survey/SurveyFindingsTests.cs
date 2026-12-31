@@ -22,6 +22,23 @@ public sealed class SurveyFindingsTests : IDisposable
         return run;
     }
 
+    [Fact]
+    [Trait("Job", "trap: DYD-5054, a move during the read duplicated a finding and a canceled target still appeared unblocked")]
+    public void Unblocked_ListsAMovedTicketOnce_AndLeavesOutOneSinceCanceled()
+    {
+        _board.Add(1, "completed").Add(2, "started").Blocks(1, 2).Add(3, project: InOther).Blocks(1, 3);
+        Linear.Serve(call =>
+        {
+            if (call.Operation == "FreeLinkedIssues")
+                _board.Add(2, "started", project: InOther);
+            if (call.Operation == "SurveyLinkedIssues")
+                _board.Add(3, "canceled", project: InOther);
+            return _board.Answer(call);
+        });
+
+        Assert.Equal(["DYD-2"], Survey().KeysOf("unblocked"));
+    }
+
     [Theory]
     [Feature("dydo.survey"), EndToEndTest, Contract("dydo-commands-linear.md dydo survey unblocked (open, unassigned, every blocker closed; listed once)")]
     [Trait("Job", "contract: dydo-commands-linear.md dydo survey unblocked (open, unassigned, every blocker closed; listed once)")]
@@ -188,10 +205,26 @@ public sealed class SurveyFindingsTests : IDisposable
         Assert.Equal(["pickable DYD-6", "unblocked DYD-3", "unblocked DYD-4"], Survey().Keys);
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-5464, the survey told officers to give continuous lists outcomes")]
+    [InlineData("Papercuts")]
+    [InlineData("CI findings")]
+    public void ContinuousLists_KeepTicketFindingsWithoutTheOutcomeWarning(string name)
+    {
+        for (var n = 1; n <= 12; n++)
+            _board.Add(n, "started", "Ada");
+        _board.Add(13);
+        Linear.Serve(call => _board.Answer(call).Replace("\"name\":\"Map\"", $"\"name\":\"{name}\"", StringComparison.Ordinal));
+
+        var run = Survey();
+        Assert.StartsWith($"dydo survey {name} ", run.Lines[0]);
+        Assert.Single(run.Findings);
+        Assert.Equal(["DYD-13"], run.KeysOf("pickable"));
+    }
+
     [Fact]
-    [Feature("dydo.survey"), EndToEndTest, Contract("only a dozen outcomes at the top of a Project")]
-    [Trait("Job", "contract: DYD-5215 only a dozen outcomes at the top of a Project")]
-    public void TheThirteenthTopLevelTicket_RaisesOneProjectFinding()
+    [Trait("Job", "trap: DYD-5585, the grouping hint imposed a quota on unrelated outcomes")]
+    public void TheThirteenthTopLevelTicket_SuggestsCheckingTheGrouping()
     {
         _board.PageSize = 5;
         for (var n = 1; n <= 12; n++)
@@ -203,7 +236,7 @@ public sealed class SurveyFindingsTests : IDisposable
         _board.Add(17, "started", "Ada").Under(16, 17);
         var run = Survey();
         Assert.EndsWith("1 findings", run.Lines[0]);
-        Assert.Equal(["13 tickets stand at the top of this Project. Only its outcomes belong there, a dozen at most: put the others below the outcome they serve."], run.Findings);
+        Assert.Equal(["This Project has 13 open tickets at the top level. Check whether some belong together under one outcome."], run.Findings);
     }
 
     [Theory]

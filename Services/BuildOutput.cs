@@ -8,11 +8,11 @@ internal sealed class BuildOutput(string worktree)
 
     public bool Is(string folder)
     {
-        if (!Names.Contains(folder.TrimEnd('/').Split('/')[^1], StringComparer.OrdinalIgnoreCase))
+        if (!folder.EndsWith('/') || !Names.Contains(folder.TrimEnd('/').Split('/')[^1], StringComparer.OrdinalIgnoreCase))
             return false;
         if (!_known.TryGetValue(folder, out var known))
             _known[folder] = known = GitRunner.Run(worktree, "check-ignore", "--quiet", "--no-index", "--", "./" + folder).Ok
-                && GitRunner.Run(worktree, "--literal-pathspecs", "ls-files", "-z", "--", folder) is { Ok: true, Output.Length: 0 };
+                && GitRunner.Run(worktree, "--literal-pathspecs", "ls-files", "-z", "--", folder.TrimEnd('/')) is { Ok: true, Output.Length: 0 };
         return known;
     }
 

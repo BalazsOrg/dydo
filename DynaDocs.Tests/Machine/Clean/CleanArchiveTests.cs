@@ -15,19 +15,21 @@ public sealed class CleanArchiveTests : IDisposable
     [Fact]
     [Feature("dydo.archive.clean"), EndToEndTest, Contract("dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
     [Trait("Job", "contract: dydo-commands-archive-clean.md dydo archive clean, staged, unstaged and untracked work and dydo's evidence are archived with a manifest and a stderr WARNING, then the worktree is removed; the documented restore brings the tree back")]
-    public void UncommittedWork_IsArchived_AndTheRestoreRecipeBringsItBack()
+    public void UncommittedWork_IsArchived_AndRestoreBringsBackBothVersions()
     {
         var tree = _case.AddWorktree("feature");
         var outside = _case.Machine.Folder("outside");
         Write(outside, "kept.txt", "outside the tree\n");
-        Write(tree, "readme.md", "hello\nstaged line\n");
+        Write(tree, "readme.md", "hello\nstaged draft\n");
         Git(tree, "add", "readme.md");
+        Write(tree, "readme.md", "hello\nedited line\n");
         WriteBytes(tree, "logo.bin", [9, 0, 8, 0, 7]);
         WriteBytes(tree, Path.Combine("notes", "todo.bin"), [1, 0, 2, 0, 3]);
         Write(tree, Path.Combine("dydo", "agents", "Ada", "state.md"), "evidence\n");
         Directory.CreateSymbolicLink(Path.Combine(tree, "linked"), outside);
         File.CreateSymbolicLink(Path.Combine(tree, "note-link"), Path.Combine(outside, "kept.txt"));
         var head = _case.Tip("feature");
+        var index = Git(tree, "ls-files", "--stage", "-z").Text;
         var before = Snapshot(tree);
         var started = DateTime.UtcNow.AddSeconds(-1);
 
@@ -43,6 +45,7 @@ public sealed class CleanArchiveTests : IDisposable
         Assert.InRange(stamp, started.AddSeconds(-1), DateTime.UtcNow);
         Assert.StartsWith($"archived and removed {tree} -> {entry}; ", LineFor(stdout, tree));
         Assert.StartsWith($"WARNING: {tree} holds uncommitted work", stderr);
+        Assert.Contains($"Restore: dydo archive restore {Path.GetFileName(entry)}", stderr);
         foreach (var path in new[] { "readme.md", "logo.bin", "notes/todo.bin", "dydo/agents/Ada/state.md", "linked", "note-link", entry })
             Assert.Contains(path, stderr);
         using (var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(entry, "manifest.json"))))
@@ -55,10 +58,11 @@ public sealed class CleanArchiveTests : IDisposable
                     .Select(file => $"{file.GetProperty("path")}:{file.GetProperty("kind")}:{file.GetProperty("bytes")}").Order(StringComparer.Ordinal));
         }
 
-        var fresh = Path.Combine(_case.Root, "fresh");
-        Git(_case.Main, "worktree", "add", "-q", "--detach", fresh, head);
-        Restore(entry, fresh);
-        Assert.Equal(before, Snapshot(fresh));
+        var (restored, output) = DydoCli.RunCombined("archive", "restore", Path.GetFileName(entry));
+
+        Assert.True(restored == 0, output);
+        Assert.Equal(before, Snapshot(tree));
+        Assert.Equal(index, Git(tree, "ls-files", "--stage", "-z").Text);
     }
 
     [Fact]
@@ -218,32 +222,6 @@ public sealed class CleanArchiveTests : IDisposable
         Assert.Equal("keep me\n", File.ReadAllText(Path.Combine(oldEntry, "tracked.patch")));
         Assert.Equal(2, list.Code);
         Assert.DoesNotContain("20200101T000000Z-old", list.Stdout + list.Stderr);
-    }
-
-    private static void Restore(string entry, string checkout)
-    {
-        Git(checkout, "apply", "--whitespace=nowarn", Path.Combine(entry, "tracked.patch"));
-        foreach (var folder in new[] { "untracked", "evidence" })
-        {
-            var from = Path.Combine(entry, folder);
-            foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-            {
-                var to = Path.Combine(checkout, Path.GetRelativePath(from, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.Copy(file, to);
-            }
-        }
-
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(entry, "manifest.json")));
-        foreach (var link in manifest.RootElement.GetProperty("links").EnumerateArray())
-        {
-            var path = Path.Combine(checkout, link.GetProperty("path").GetString()!);
-            var target = link.GetProperty("target").GetString()!;
-            if (link.GetProperty("linksTo").GetString() == "directory")
-                Directory.CreateSymbolicLink(path, target);
-            else
-                File.CreateSymbolicLink(path, target);
-        }
     }
 
     private static SortedDictionary<string, string> Snapshot(string tree)

@@ -21,40 +21,60 @@ dydo init <integration> --join       # wire this machine, or an added runtime, i
 Every mode writes `dydo.json`, scaffolds the `dydo/` folders with their framework documents,
 `files-off-limits.md` and `_system/types.json`, writes the `AGENTS.md` entry point (never `CLAUDE.md`), and adds
 `dydo/agents/`, `dydo/_system/.local/`, `/.claude/skills/` and `/.agents/skills/` to `.gitignore`. A
-documentation or entry-point file that already exists is left as it is. A fresh init records the
+documentation or entry-point file that already exists is left as it is. In an existing `AGENTS.md`,
+add a link to `dydo/index.md` if needed. A fresh init records the
 running dydo version in `dydo.json` as `dydoVersion`. `none` stops there: no runtime integration.
 The runtime modes add, per selected host:
 
 | Host | Files | What they carry |
 |---|---|---|
-| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
-| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
+| `claude` | `.claude/settings.json` (committed) | a `PreToolUse` hook running `dydo guard --host claude` on the matched tools, a `PostToolUse` hook running `dydo guard --host claude --post-write` on `Write\|Edit\|MultiEdit` for the skill-comment and token-limit nudges, `env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH = "3"` and `"autoMemoryEnabled": false` |
+| `claude` | `.claude/settings.local.json` (gitignored) | the allow entries `Bash(dydo:*)`, `PowerShell(dydo:*)`, `Bash(dydo archive clean:*)`, `PowerShell(dydo archive clean:*)`, `Bash(dydo clean:*)`, `PowerShell(dydo clean:*)`, `Bash(dydo merge:*)` and `PowerShell(dydo merge:*)` |
 | `claude` | `.gitignore` | `.claude/settings.local.json`, `/.claude/skills/` and `/.agents/skills/` |
-| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools |
-| `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join` |
-| `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16` |
+| `codex` | `.codex/hooks.json` | a `PreToolUse` hook running `dydo guard` on the matched tools, and a `PostToolUse` hook running `dydo guard --post-write` on `apply_patch\|Edit\|Write` for the skill-comment and token-limit nudges |
+| `codex` | `.codex/rules/dydo.rules` | exec-policy `prefix_rule`s allowing `dydo archive`, `dydo clean`, and `dydo merge` under `dydo` or `dydo.exe`, which Codex loads when the project's `.codex/` layer is trusted; dydo rewrites the file on every init and `--join`, and first copies text it did not write to `dydo.rules.bak` |
+| `codex` | `.codex/config.toml` | `[agents]` with `max_depth = 3` and `max_concurrent_threads_per_session = 16`, and `[features]` with `memories = false` |
 | `codex` | `.gitignore` | `/.claude/skills/` and `/.agents/skills/` |
 
-`all` selects both hosts. Only tool calls the hook's matcher names reach `dydo guard`. The guard
-hook is committed for both hosts, so a fresh clone is guarded; `settings.local.json` holds only
-this machine's allow list. Init keeps one dydo guard entry where dydo's earlier one stood, removes other dydo guard entries,
-a Stop entry running `dydo guard --stop` and any dydo hook in `settings.local.json`, and leaves
-hooks it did not write alone. A JSON file init or `adopt` edits keeps its text: unchanged values
-keep their bytes, key order and unknown keys, the file keeps its BOM, line endings and trailing
-newline, and a file with nothing to change is not written. When
-`.claude/settings.json` or `.codex/config.toml` already holds a conflicting value for a key init
-manages, init stops with an error before it writes anything. Init and `--join` also append a
-`dydo completions` line to the shell profile they detect, when they detect one.
+`all` selects both hosts. Only tool calls the hook's matcher names reach `dydo guard`. Commit the
+hook files for the hosts you use. Init, `--join` and `dydo validate` warn if Git ignores one,
+since new clones would miss it. Each Codex user must open or reopen the project and review and
+trust the new or changed hooks before the guard runs. The Claude allow list stays local.
+
+Init keeps one dydo guard entry where the first stood, including your extra settings such as
+`timeout`. It removes duplicate dydo guard entries, a Stop entry running `dydo guard --stop`
+and dydo hooks in `settings.local.json`. Other hooks stay. Claude's two settings files must
+be separate from each other and from Codex's hooks. If two paths point to one file,
+separate them and repeat the same command.
+
+Keep your own Codex rules in a separate file such as `.codex/rules/project.rules`.
+Codex's current thread limit takes precedence over the old `max_threads`. Init keeps
+either setting at 16 or higher and stops on a lower effective limit. If init cannot edit
+a dotted, inline or quoted memory setting, use a plain `[features]` table with an unquoted
+`memories` key.
+
+A JSON file init or `adopt` edits keeps its text. Unchanged values keep their bytes, key order and
+unknown keys. The file keeps its BOM, line endings and trailing newline. A file with nothing to
+change is left alone. A conflicting spawn limit or unreadable host JSON or TOML file stops init
+before it writes anything. This includes JSON with comments or trailing commas. Init and `--join`
+turn native memory off even if set to `true` for either host. They also add a `dydo completions`
+line to the detected shell profile.
+
+Before the first write, init and `--join` recheck `dydo.json`, `.gitignore` and the selected
+hosts' settings, hooks and rules. `dydo adopt` rechecks `dydo.json`. If a file changed,
+dydo names it and stops with exit code 2. Review the change and run the same command again.
+Avoid editing these files during setup. An edit between the last check and a write can still be lost.
 
 `--join` targets an already-initialized project: a fresh clone, or a second runtime added later. It
-writes the selected hosts' rows above, and the entry point when it is missing, without re-scaffolding
+writes the selected hosts' rows above and a missing entry point linking to the configured docs
+root's `index.md`, without re-scaffolding
 or overwriting the tree, and records the integration in `dydo.json`. It leaves `dydoVersion` alone and
 never adds it: a teammate's newer CLI has not adopted that release's skills and documents. `dydo adopt`
 records it.
 
 Claude Code 2.1.281 or later reads `AGENTS.md` when no `CLAUDE.md` is in the way. With `claude` or
 `all`, init and `--join` therefore remove a `CLAUDE.md` that is dydo's own generated copy (equal to
-`AGENTS.md` or the template). A `CLAUDE.md` you wrote is kept, with a warning that it hides
+`AGENTS.md` or the template), unless `AGENTS.md` is a link, which may lead back to it. A `CLAUDE.md` you wrote is kept, with a warning that it hides
 `AGENTS.md`; move its content into `AGENTS.md`, or put `@AGENTS.md` at its top. `CLAUDE.local.md` and `.claude/CLAUDE.md` are never removed, and each gets its own warning:
 `CLAUDE.local.md` needs `@AGENTS.md` at its top (or Project instructions set to
 `claude-md-and-agents-md`); `.claude/CLAUDE.md` needs `@../AGENTS.md` at its top.
@@ -70,17 +90,35 @@ For a fresh copy, run these commands from your project root. Replace `<clone>` w
 directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
 If you already copied the skills, skip this command block to preserve your local edits.
 
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
+
 ```bash
-git clone https://github.com/BalazsOrg/dydo "<clone>"
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
-tar -xf "<clone>/dydo-skills.tar"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
 Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
-`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
-upstream skill. Keep the tests of any skill unique to your project.
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
 
 If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
 receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
@@ -167,7 +205,15 @@ it was given, says which folder or file is missing and exits `1`. `fix`, `index`
 nothing, and none of them turns to another folder. A missing `index.md` alone is what `dydo index` writes. When no root is named, dydo looks for the project's
 `dydo/index.md`, then `docs/index.md`, then a single indexed child of `docs/`. Multiple candidates at that last step
 require an explicit `structure.root`. A component folder cannot shadow the project's docs.
-Relative links to evidence files such as `run.log` pass when the file exists. Missing targets still fail.
+With neither a `dydo.json` nor an indexed docs folder, `check` exits `2`. If a configuration names
+no root and no docs folder is found, `check` warns that it checked no documents. It still checks the configuration.
+`check` skips reference-style Markdown links and `graph` does not count them.
+Heading anchors include the words in inline code, emphasis and link labels.
+Relative links can point to evidence files such as `run.log` and to Markdown pages elsewhere in the
+project, such as a package README. Missing files and missing Markdown headings still fail.
+Empty code fences leave the links after them visible. A title needs a nonempty `#` heading outside
+examples and comments. A repeated `applies:` or `weighed:` key gets a warning on the duplicate line.
+Findings about `files-off-limits.md` name the configured docs folder.
 
 ```bash
 dydo check
@@ -193,6 +239,7 @@ says why dydo cannot be sure. In the index, dydo reads `## ` groups that hold no
 With `--base <ref>`, compare changes since the merge base with that ref and warn when
 declared `explains:` paths changed without their explanatory doc. Warnings name the doc
 and paths and do not change the exit code.
+If a linked worktree inherits its docs from the parent, the comparison uses the linked worktree's branch.
 
 Exit `0` means no errors, `1` validation errors and `2` a tool error, such as a `<path>` outside
 the docs tree or a `--root` in no dydo project.
@@ -212,7 +259,11 @@ At the project root, `dydo fix .` selects all docs. Other project folders contai
 A named file outside the docs, an unrelated folder or an excluded path is refused (exit 2). The scanner skips symbolic links.
 Fix warns when a project file or folder cannot be checked for incoming links. Review those paths before committing a rename.
 Required exclusions apply even when missing from `dydo.json`. Ask the owner to add entries reported by `check` or `fix`.
-Fix and index leave undecodable files alone. Review the Git diff afterward.
+Fix keeps the initial underscore of navigation pages. If it cannot suggest a valid filename, it leaves
+the file for you to rename. A wikilink to a heading becomes a link to its anchor only if that anchor exists.
+Fix and index leave undecodable files alone. Make a backup copy and save the page as UTF-8 in place.
+Moving an index away can change which folder dydo finds. Repeat the original command from the same
+directory with the same arguments. Review the Git diff afterward.
 
 ### dydo index
 

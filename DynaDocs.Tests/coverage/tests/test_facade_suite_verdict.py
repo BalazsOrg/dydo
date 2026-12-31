@@ -98,6 +98,25 @@ class SuiteVerdictTests(unittest.TestCase):
                 self.assertEqual(0, outcome.code, outcome)
                 self.assertEqual(["one-test"], [launch["label"] for launch in self.facade.launches()])
 
+    def test_a_direct_test_run_must_refresh_its_required_report(self):
+        """Job: trap: DYD-5493 a test adapter exited zero without producing its required JUnit report"""
+        test = FacadeRepository.row("one-test")
+        test["artifacts"] = [{"path": "junit.xml", "required": True}]
+        self.facade.manifest({"schema": 1, "artifactRoot": "results", "stacks": [self.facade.stack("one", test=test)]})
+        report_path = self.facade.repo / "junit.xml"
+
+        missing = self.facade.run("all")
+        report_path.write_text("<testsuite/>")
+        stale = self.facade.run("test", "--stack", "one")
+        self.facade.actions("one-test", {"path": report_path, "text": '<testsuite tests="1"/>'})
+        fresh = self.facade.run("all")
+
+        for outcome in (missing, stale):
+            row = outcome.result["results"][0]
+            self.assertEqual(("invalid", 2, 0), (row["state"], outcome.code, row["childExit"]), outcome)
+            self.assertIn("junit.xml", row["reason"])
+        self.assertEqual(("passed", 0), (fresh.result["results"][0]["state"], fresh.code), fresh)
+
     def test_a_suite_verdict_needs_one_required_artifact_and_a_coverage_row(self):
         """Job: contract: testing-facade.md Manifest and adaptation, suiteVerdict is valid only on a configured coverage row with its one required report"""
         two = FacadeRepository.row("one-coverage")

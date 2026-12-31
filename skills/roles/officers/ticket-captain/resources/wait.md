@@ -16,6 +16,7 @@ Follow “One dispatcher” in `/wayfinder` before using this table.
 | `done` — a route | Cut the next parts it reveals, by [Cut](cut.md). |
 | `handed back` — `needs level <m>` | Raise its level if you can. Otherwise ask your own officer, by "Your level" in `/ticket-captain`. |
 | `handed back` — an unanswered Question | Go by "The Question comes back without its answer" in [Ask](ask.md). |
+| `handed back` — unsuitable filler | Pass the key and reason up to the coordinator to [block it](../../coordinator/resources/rejected-filler.md). Leave it unassigned until Wayfinding records its release or the user assigns it. |
 | `handed back` — anything else | Split the work differently, dispatch a fresh agent, or hand your own ticket back. |
 
 **When an agent you dispatched tells you about a problem**
@@ -25,7 +26,7 @@ Follow “One dispatcher” in `/wayfinder` before using this table.
 
 **After each part**
 
-Dispatch every part that is ready. When fewer than two are running and nothing else is ready, consider an open should under your own ticket as filler. Take it only if it makes sense to fix it now.
+Dispatch every ready part. When fewer than two are running and nothing else is ready, consider the oldest open, unblocked AFK Bug labelled `should` under your own ticket. Take it only if it fits now. Flag it as filler in the [Brief](brief.md).
 
 Then check your contract.
 

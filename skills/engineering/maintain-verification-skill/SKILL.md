@@ -39,12 +39,11 @@ Edit only the verification skill's own directory (its `SKILL.md`, `resources/fea
 
 ## Verification gaps from an inquisition
 
-An inquisition's Drive phase files a *verification gap*, severity should, wherever a user can do
-something the verification skill cannot. Its ticket names the user action, the drive steps that
-stopped, and the capability the skill lacks. Take the ticket as this skill's input: run the pass
-with the gap's feature in it, triage the gap in step 5 as a harness gap, or as doc drift or a
-product gap if that is what it proves to be, and say which on the ticket. A fixed gap is re-driven
-live before it ships, like any harness fix.
+When a user can do something the verification skill cannot, Drive returns a *verification gap*
+as a should. It records the user action, where the drive stopped and the missing capability.
+Only the root reviewer files the Bug after combining sightings. Run the pass on the affected
+feature. In step 5, record the result on the ticket as a harness gap, doc drift or a product gap.
+Drive the fix live before it ships.
 
 ## Pass
 
@@ -56,7 +55,7 @@ live before it ships, like any harness fix.
 
 3. **Reconcile.** Every feature file has a returned summary. Merge overlapping recipes into as few app states as practical. Spot-check cited drift; don't re-prove clean claims. Sweep recent churn for user-facing surfaces missing from the map; require a concrete source path before calling one missing.
 
-4. **Live pass.** Required even when source looks clean. The coordinator owns all driving; follow the verification skill's own launch model: one long-lived instance driven serially for servers and UIs, or a fresh isolated session per drive for short-lived CLIs (the skill's Launch section decides, not this one). Exercise every feature at least once, and hold three invariants the whole pass, whatever the failure:
+4. **Live pass.** Required even when source looks clean. The agent running this pass owns all driving. Follow the verification skill's own launch model: one long-lived instance driven serially for servers and UIs, or a fresh isolated session per drive for short-lived CLIs (the skill's Launch section decides, not this one). Exercise every feature at least once, and hold three invariants the whole pass, whatever the failure:
    1. **Doctor before trust.** Never drive an instance you haven't health-checked since it last did something surprising: doctor before first drive, doctor on each fresh session where sessions are the unit, doctor again after any failed drive. Where doctor can't see the failure (a wedged UI state on a healthy process), reset to a known state or relaunch rather than hoping.
    2. **Evidence survives.** Evidence captured so far survives every cleanup, checked at its named location, not assumed.
    3. **Nothing outlives its drive.** Failed-iteration residue is cleaned whether the session is stuck, exited, or shared (for a shared instance, clean the residue, not the instance).

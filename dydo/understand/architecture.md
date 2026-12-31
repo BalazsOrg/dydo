@@ -86,14 +86,10 @@ the CLI runs. See [Guard System](./guard-system.md) for the wire contract.
 
 ## When dydo deletes
 
-Three orders look as if they could be changed, and must not be:
-
-- **Git removes an archived worktree, or nobody does.** When `git worktree remove` refuses in `dydo archive worktree`, the folder stays.
-  dydo has no second way to delete it, because a refusal means that Git knows something dydo does not.
-- **An archive entry goes before its ref.** A run stopped in between then leaves a ref too many, never an entry whose commits Git may
-  collect.
-- **An earlier statechart skill goes last.** `install-skill` moves it aside and deletes it only once a skill stands in its place again.
-  When both the swap and the way back fail, the copy moved aside is the only one there is.
+- `dydo archive worktree` calls `git worktree remove`. If Git refuses, dydo leaves the folder alone.
+- Pruning deletes the archive entry before its Git ref. An interruption between the two leaves the ref in place.
+- `install-skill` moves the old statechart skill aside and deletes that copy only if the target
+  directory exists again. If replacement and rollback both fail, the old copy stays put.
 
 ## Documentation graph
 

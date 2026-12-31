@@ -234,7 +234,7 @@ public static partial class GuardCommand
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"BLOCKED: dydo guard could not initialize ({ex.Message}).");
+            Console.Error.WriteLine($"BLOCKED: dydo guard could not initialize ({ex.Message}). If dydo.json is invalid, ask the user to repair it before retrying.");
             return ExitCodes.ToolError;
         }
 

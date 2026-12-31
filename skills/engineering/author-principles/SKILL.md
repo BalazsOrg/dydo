@@ -7,18 +7,21 @@ description: Write and keep a project's principles skills, tech or product. Use 
 
 A **principle** is a value judgement that follows from an axiom or a broader principle, and can lose to another value in a given case. A project keeps its principles in two skills of its own, one per flavour, and this skill writes both:
 
-| Flavour | Skill | Slug prefix | Holds |
+| Flavour | Skill | Prefix | Holds |
 | --- | --- | --- | --- |
-| tech | `tech-principles` | `tech-` | Technical values and choices. `/implement` and `/review` point at it. |
-| product | `<product>-principles`, named for the product: `acme-principles` | the product's name: `acme-` | What gets built and how. Grown in grilling sessions, read for product calls and spec checks. |
+| tech | `tech-principles` | `tech` | Technical choices in `/implement` and `/review`. |
+| product | `<product>-principles` | the product's name, e.g. `acme` | What gets built and how. Grown in grilling sessions, read for product calls and spec checks. |
 
-Every principle is the **owner's**: you prepare a change, the owner approves its exact text, and only then is it written. Case law, the axioms' own files and the retired list stay in docs. Under each axiom is the list of principles that apply to it; a principle names no axiom.
+The shipped `tech-principles` has titles and filenames but no assigned slugs, axioms or retired list.
+Name those principles by title in prose. Never invent a slug for `applies:` or `weighed:`.
+
+Every principle is the **owner's**. Write it only after the owner approves the exact text. Case law, axioms and the retired list stay in docs. A principle names no axiom.
 
 ## The shape
 
 A principles skill is an **index** with one **leaf** per principle, at `skills/engineering/<skill>/`:
 
-- `SKILL.md` is the index. Frontmatter: `name`, and a one-line `description` that says when to reach for it. The body opens with: "Read the leaf in full for each principle you apply, and name its slug where you applied it: a DR's `applies:`, a review finding, a commit." Then the principles, under one heading per group, one line each:
+- Give `SKILL.md` a `name` and a one-line `description` saying when to use it. Open with "Read each leaf you apply in full and cite its slug in the DR's `applies:`, review finding or commit." Under each `## <group>`, use only top-level entries of this form:
 
   ```
   - [<slug>](resources/<slug>.md) - <when it applies>. <The principle in one line.>
@@ -41,7 +44,7 @@ A principles skill is an **index** with one **leaf** per principle, at `skills/e
   origin: [<the ruling, grilling decision or DR it came from>](<link>)
   ```
 
-- The **axiom's list**, under each axiom in the file that holds the axioms, wherever the project keeps it, names each principle that applies to that axiom, one line each, in index order:
+- Under the configured docs root, `dydo check` finds the axioms and retired list by title. For example, keep both in `law/<prefix>/`. Title `axioms.md` with `# <prefix> Axioms`. Apart from `## Related`, use only plain `## <prefix>-<name>` headings, one per axiom. List its principles in index order:
 
   ```
   Principles that apply:
@@ -55,7 +58,7 @@ A principles skill is an **index** with one **leaf** per principle, at `skills/e
 
 ## 1. Name the change
 
-A change comes from the owner stating a value in a grilling or co-think, a retro's Law lens, a `new-ground` DR, a ruling that departed from precedent, or a principle no DR or ruling has weighed for a long time. Name its kind:
+A change comes from the owner stating a value in a grilling or co-think, a retro, a `new-ground` DR, a ruling that departed from precedent, or a principle no DR or ruling has weighed for a long time. Name its kind:
 
 | Kind | What changes |
 | --- | --- |
@@ -77,9 +80,9 @@ Draft every file and line the change touches, as text you can show:
 - **Add.** A new slug, unused in the index and in the retired list. A new leaf, its line in the index under its group, and its line in the list of each axiom it applies to.
 - **Sharpen.** Edit the leaf and its index line in place.
 - **Supersede.** The new principle as an Add, and the old one retired as `superseded by <new-slug>`.
-- **Retire.** Remove the leaf, its index line and its line in every axiom's list. Add a row to the flavour's `retired.md` in docs: in dydo, `dydo/law/<law>/retired.md`, where `<law>` is `tech` or the product's name.
+- **Retire.** Remove the leaf, its index line and its line in every axiom's list. Add a row to the law's `retired.md`.
 - **Children.** Before you retire or supersede a principle, search every leaf's `cites` for its slug. Redraft each leaf that cites it to cite what replaces it or another broader principle, or list it under an axiom instead, in this same diff.
-- **A new `retired.md`.** If the file is missing, draft it whole:
+- **A new `retired.md`.** If missing, draft it with the same prefix as the axioms, e.g. `Acme Axioms` and `Acme Retired Principles`.
 
   ```
   ---
@@ -87,7 +90,7 @@ Draft every file and line the change touches, as text you can show:
   type: reference
   ---
 
-  # <Flavour> Retired Principles
+  # <prefix> Retired Principles
 
   A retired or superseded principle moves here and leaves its index. Slugs are never renamed or reused.
 

@@ -17,7 +17,7 @@ internal sealed record ArchivePlan(
 
     public static ArchivePlan Collect(string worktree, IReadOnlyList<string> tracked, IReadOnlyList<string> dydoRoots)
     {
-        var untracked = GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "-z");
+        var untracked = UntrackedIn(worktree);
         var evidence = GitRunner.Run(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard", "-z",
             "--", .. dydoRoots.Select(AgentsFolder)]);
         var failed = new[] { untracked, evidence }.FirstOrDefault(result => !result.Ok);
@@ -25,6 +25,7 @@ internal sealed record ArchivePlan(
             throw new InvalidDataException($"git could not list its changes: {failed.Error}");
 
         var links = new List<ArchiveLink>();
+        var newPaths = untracked.Entries.Distinct(StringComparer.Ordinal).ToLookup(path => path.EndsWith('/'));
         var build = new BuildOutput(worktree);
         var made = evidence.Entries.ToLookup(path => dydoRoots.Select(AgentsFolder).Where(agents => path.StartsWith(agents, StringComparison.OrdinalIgnoreCase))
             .Select(agents => build.Around(path, agents.Length)).FirstOrDefault(folder => folder != null));
@@ -33,25 +34,31 @@ internal sealed record ArchivePlan(
         var others = ignored[false].ToLookup(path => !path.EndsWith('/') && LinkOnPath(worktree, path) == null);
         return new ArchivePlan(
             tracked,
-            WithoutLinks(worktree, untracked.Entries.Where(path => !path.EndsWith('/')).ToArray(), links),
+            WithoutLinks(worktree, [.. newPaths[false]], links),
             WithoutLinks(worktree, kept, links),
             [.. others[true]],
             links,
-            [.. untracked.Entries.Where(path => path.EndsWith('/')), .. others[false], .. NestedRepositories.IgnoredInSubmodules(worktree)],
+            [.. newPaths[true], .. others[false]],
             evidence.Entries.Length - kept.Length,
             [.. ignored[true], .. made.Select(folder => folder.Key).OfType<string>()]);
     }
 
+    // QUIRK(Git): only --killed shows a clone replacing a tracked file. It can list a file replacing a folder twice.
+    internal static GitResult UntrackedIn(string worktree) =>
+        GitRunner.Run(worktree, "ls-files", "--others", "--exclude-standard", "--killed", "-z");
+
+    // QUIRK(Git): --directory omits an ignored folder in place of a tracked file unless --killed is also given.
     internal static GitResult IgnoredTops(string worktree) =>
-        GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z");
+        GitRunner.Run(worktree, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--killed", "-z");
 
     internal static List<string> IgnoredIn(string worktree)
     {
         var tops = IgnoredTops(worktree);
         if (!tops.Ok)
             throw new InvalidDataException($"git could not list its changes: {tops.ErrorLine}");
-        var holders = tops.Entries.SelectMany(Above).ToHashSet(StringComparer.Ordinal);
-        return [.. tops.Entries.Where(path => !holders.Contains(path))];
+        var entries = tops.Entries.Distinct(StringComparer.Ordinal).ToList();
+        var holders = entries.SelectMany(Above).ToHashSet(StringComparer.Ordinal);
+        return [.. entries.Where(path => !holders.Contains(path))];
     }
 
     private static IEnumerable<string> Above(string path)

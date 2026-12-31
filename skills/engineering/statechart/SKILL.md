@@ -81,9 +81,11 @@ Aim for 20 arrows or fewer. First coarsen `state()` labels. Merge values that be
 
 In a walkthrough, or when a chart is asked for, show `chart.mmd` to the user as a `mermaid` code block.
 
-The chart budget is 500 states counted by TLC on the config as written. Above 500 states, the command draws only bug paths and writes no `chart.mmd` when no rule breaks. It still checks each rule, and `report.md` gives the state count and each bug path. Shrink the model to draw the whole graph.
+Above 500 states, the command draws only bug paths and writes no `chart.mmd` if it finds none. Shrink the model to draw the whole graph.
 
-Render charts with Pele per `references/render.md` when the user asks for an image or a chart is too large to read as text. Do not use another renderer unless the user asks for it.
+A rerun that hits the 100,000-state cap proves nothing about states it never reached. Check "Rules not checked" in `report.md`. The report may give only a lower bound on the state count.
+
+When the user asks for an image or the chart is too large to read as text, use the `chart.svg` that `dydo statechart` writes beside `chart.mmd`. For the standalone launchers, see [Render a chart](references/render.md). Do not use another renderer unless the user asks for it.
 
 ## Hand off
 

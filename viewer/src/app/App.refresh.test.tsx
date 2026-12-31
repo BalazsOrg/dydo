@@ -100,6 +100,19 @@ describe('App refresh in place', () => {
     await waitFor(() => expect(card('T-X')).toBeNull());
   });
 
+  it('trap: DYD-5615, losing a closed blocker went unnoticed | marks the card when its check mark disappears', async () => {
+    const closedBlockers = [{ identifier: 'T-B', title: 'Done elsewhere' }];
+    served.graph = () => json(makeGraph([makeIssue('X', { closedBlockers })]));
+    await openMap();
+    expect(card('T-X')?.textContent).toContain('✓ T-B');
+
+    served.graph = () => json(makeGraph([makeIssue('X')]));
+    fireEvent.click(refreshButton());
+    await waitFor(() => expect(card('T-X')?.textContent).not.toContain('✓ T-B'));
+    expect((await notice()).textContent).toBe('1 changed');
+    expect(wrapper('T-X')?.classList.contains('refresh-changed')).toBe(true);
+  });
+
   it('reads No changes and marks nothing when a second refresh finds nothing new', async () => {
     await openMap();
     served.graph = () => json(withoutX);
@@ -191,6 +204,35 @@ describe('App refresh in place', () => {
     watch.disconnect();
     expect(placeholders).toEqual([]);
   });
+
+  it('trap: DYD-5614, fresh totals appeared over unstamped saved cards | keeps the timestamp and totals until the fresh canvas is drawn', async () => {
+    const fetchedAt = '2026-10-04T12:00:00Z';
+    const graph = makeGraph([makeIssue('X'), makeIssue('gone')]);
+    const fresh = makeGraph([makeIssue('X', { type: 'started' })]);
+    vi.stubGlobal('fetch', vi.fn((path: string) => {
+      if (path.startsWith('/api/saved')) return Promise.resolve(json({ snapshot: { graph, fetchedAt } }));
+      if (path.startsWith('/api/graph')) return Promise.resolve(json(fresh));
+      return Promise.resolve(json({ teams: [], projects: [] }));
+    }));
+    const exits = holdExits();
+    await openMap();
+    framesSettled();
+    const expectSaved = () => {
+      expect(card('T-gone')).not.toBeNull();
+      expect(screen.queryByText(/Saved map/)?.querySelector('time')?.dateTime).toBe(fetchedAt);
+      expect(screen.getByText('2 not started')).toBeTruthy();
+    };
+    await waitFor(() => expect(wrapper('T-gone')?.classList.contains('refresh-removed')).toBe(true), { timeout: 8000 });
+    expectSaved();
+    const drawing = holdDrawing();
+    exits.release();
+    await waitFor(() => expect(drawing.heldIds()).toEqual(['X']));
+    expectSaved();
+    drawing.release();
+    await waitFor(() => expect(card('T-gone')).toBeNull());
+    expect(screen.queryByText(/Saved map/)).toBeNull();
+    expect(screen.getByText('1 in progress')).toBeTruthy();
+  }, 15_000);
 
   it('cannot refresh while the Project\'s map is first loading', async () => {
     open('?team=team-1&project=project-1');

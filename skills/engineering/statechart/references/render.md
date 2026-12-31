@@ -1,6 +1,8 @@
 # Render a chart
 
-Install the npm package `pele@1.9.0` once outside the repo. Use Pele to render each `.mmd` file you show, and write each SVG beside its `.mmd` file with the same base name. Give each SVG to the reader. See the [Pele API](https://pele.run/api). Pass `{ limit: 1_000_000, outputLimit: 8_000_000, maxEdges: 10_000 }` to `render`, because Pele's defaults are too small for a 500-state chart. When Pele throws a `PeleError`, show the reader the Mermaid text and the error.
+`dydo statechart` already renders `chart.svg` beside `chart.mmd`. Give the reader that SVG.
+
+Only for a standalone launcher, install `pele@1.9.0` once outside the repo. Use the [Pele API](https://pele.run/api) to render each `.mmd` file you show. Save the SVG beside it with the same base name and give it to the reader. Pass `{ limit: 1_000_000, outputLimit: 8_000_000, maxEdges: 10_000 }` to `render`, because Pele's defaults are too small for a 500-state chart. When Pele throws a `PeleError`, show the reader the Mermaid text and the error.
 
 ## Colors
 

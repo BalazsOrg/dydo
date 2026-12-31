@@ -8,7 +8,7 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
 {
     [Theory]
     [Feature("dydo.guard"), IntegrationTest(typeof(DynaDocs.Commands.GuardCommand)), Contract("guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
-    [Trait("Job", "contract: guard-system-paths.md off-limits blocks every operation: read, write, search, bash; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
+    [Trait("Job", "contract: guard-system-paths.md off-limits blocks a file tool or known shell command naming the path; guard-system-hook.md the path tiers apply to every caller, sub-agents included")]
     [InlineData("Read", ".env")]
     [InlineData("Write", "config/secrets.json")]
     [InlineData("Grep", ".env")]
@@ -49,6 +49,8 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
         var reason = (await GuardWithStdinAsync(payload)).AssertPreToolUseDenied();
 
         Assert.Contains("Pattern: dydo/_system/**", reason);
+        Assert.Contains("no exceptions", reason);
+        Assert.DoesNotContain("Configure exceptions", reason);
         (await GuardWithStdinAsync(FileTool("Read", ".env"))).AssertPreToolUseAllowed();
     }
 
@@ -147,7 +149,11 @@ public sealed partial class GuardHookPathTierTests : GuardHookCaseBase
         Assert.False(result.IsPreToolUseAllowed, $"{state}: the guard allowed the read. Stderr: {result.Stderr}");
         var reason = result.AssertPreToolUseDenied();
         if (state == "a valid config") Assert.StartsWith(OffLimitsRefusal, reason);
-        else Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
+        else
+        {
+            Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
+            Assert.Contains("ask the user to repair it before retrying", reason);
+        }
     }
 
     [Fact]

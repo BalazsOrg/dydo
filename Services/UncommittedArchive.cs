@@ -281,8 +281,7 @@ internal sealed partial class UncommittedArchive(string gitCommonDirectory, long
         if (Full(sizes.Sum(file => file.Bytes), planned, utcNow) is not { } full)
             return null;
         var large = string.Join(", ", sizes.OrderByDescending(file => file.Bytes).Take(3).Select(file => $"{file.Path} {Megabytes(file.Bytes)}"));
-        return $"{full}. Its largest files: {large}. Commit or move those, raise clean.archiveSizeCapMb in dydo.json"
-            + (NestedRepositories.Any(worktree) ? "" : $", or run dydo archive worktree {worktree}, which has no such limit");
+        return $"{full}. Its largest files: {large}. Commit or move those, or raise clean.archiveSizeCapMb in dydo.json. {CleanWarning.WorktreeCaution}";
     }
 
     private string? Full(long added, long planned, DateTime utcNow)

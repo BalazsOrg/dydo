@@ -24,12 +24,18 @@ When `dydo.json` records `integrations.claude: true`, validate also checks that 
 `dydo guard --host claude`, the one [`dydo init`](./dydo-commands-core.md#dydo-init) writes, whatever its matcher. A guard
 only in `.claude/settings.local.json`, or a bare `dydo guard`, does not count. When the file is
 missing, cannot be read, does not run the guard, or is not valid settings JSON, validate prints one
-warning against `.claude/settings.json`: Claude agents run without the dydo guard. The fix is
+warning against `.claude/settings.json`. That file can't confirm the guard for a fresh clone.
+The check says nothing about local settings. The fix is
 `dydo init claude --join`. Make an unreadable file readable first. Fix the JSON first when the file
 is not valid JSON, is not an object, or has a `hooks` that is not an object or a
 `hooks.PreToolUse` that is not an array, because `dydo init claude --join` refuses such a file.
 The warning alone leaves the exit code `0`. The guard's daily validation prints the same warning
 and still allows the tool call.
+
+For each enabled host, validate warns if Git ignores its hook file, `.claude/settings.json`
+or `.codex/hooks.json`. New clones will miss it. Review and commit the file to share it.
+A tracked file needs no warning even if it matches an ignore rule. Without Git or outside a
+repository, validate skips this check. Warnings alone leave the exit code `0`.
 
 This validates dydo's local configuration. It does not validate or provision Linear.
 
@@ -50,7 +56,8 @@ dydo code-check --force-run
 ```
 
 The nearest `dydo.json` must contain `testing.runner`: a nonempty string array whose first item is
-the executable and whose remaining items are fixed arguments. A bare name means a program on `PATH`.
+the executable and whose remaining items are fixed arguments. For a bare name such as `python`,
+dydo searches only absolute directories on `PATH`. It skips relative entries such as `.venv/bin`.
 Write a file of the project's own as a path, such as `./run.sh` for one beside `dydo.json`.
 
 `dydo code-check` starts the runner directly in the configuration directory and appends every caller

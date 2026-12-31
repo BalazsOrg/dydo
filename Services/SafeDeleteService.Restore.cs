@@ -50,12 +50,17 @@ internal sealed partial class SafeDeleteService
             catch (Exception ex) when (ArchiveFailure.Expected(ex)) { throw new InvalidDataException($"{ex.Message}; its files are in {work}", ex); }
             return;
         }
-        RestoreVerified(repository, store, id, requestedBranch, requestedPath, remote);
+        var manifest = store.Load(id);
+        try { RestoreVerified(repository, store, manifest, requestedBranch, requestedPath, remote); }
+        catch (InvalidDataException ex) when (manifest.Worktree != null)
+        {
+            throw new InvalidDataException($"{ex.Message}; the archived files are in {Path.Combine(repository.Root, id, "files")}", ex);
+        }
     }, "the archive is unchanged");
 
-    private void RestoreVerified(SafeDeleteRepository repository, SafeDeleteStore store, string id, string? requestedBranch, string? requestedPath, bool remote)
+    private void RestoreVerified(SafeDeleteRepository repository, SafeDeleteStore store, SafeDeleteManifest manifest, string? requestedBranch, string? requestedPath, bool remote)
     {
-        var manifest = store.Load(id);
+        var id = manifest.Id;
         var entry = SafeDeletePaths.Child(repository.Root, id);
         var (branch, path) = PrepareRestore(repository, manifest, requestedBranch, requestedPath, remote);
         var config = new ConfigService().LoadConfigStrict(directory)?.Archive ?? new ArchiveConfig(); config.Validate();
@@ -104,7 +109,8 @@ internal sealed partial class SafeDeleteService
         if (branch != null)
         {
             SafeDeleteGit.BranchName(directory, branch);
-            if (SafeDeleteGit.Ref(directory, "refs/heads/" + branch) != null) throw new InvalidDataException("Restore branch collision");
+            if (SafeDeleteGit.Ref(directory, "refs/heads/" + branch) != null)
+                throw new InvalidDataException($"Restore branch collision: {branch} exists; name a new one with --branch <new-name>");
         }
         if (path != null) CheckRestorePath(repository, path);
         if (manifest.ObjectFormat != SafeDeleteGit.Require(directory, "rev-parse", "--show-object-format")) throw new InvalidDataException("Repository object format differs");

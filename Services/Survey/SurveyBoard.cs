@@ -14,7 +14,7 @@ internal static partial class SurveyBoard
         var open = read.Work.Issues.Where(issue => issue.IsOpen())
             .OrderBy(issue => details[issue.Id].Created)
             .ThenBy(issue => issue.Identifier, StringComparer.Ordinal).ToList();
-        var work = new RunningWork(read.Work, now);
+        var work = new RunningWork(read.Work, read.OutsideChildren, now);
         var findings = new BoardFindings(read, work, shouldDays, now);
         var inside = new WorkInside(read);
         var time = now.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);

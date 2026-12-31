@@ -31,7 +31,7 @@ Where the user's words were recorded after a truth document or the statechart an
 
 A comment on one line names a fault that other lines have too.
 
-1. Say the fault in one sentence that does not name the line. Examples: "a rule that is true only in this project", "a definition copied from a record that a later one replaced", "a line the reader must decode".
+1. Say the fault in one sentence that does not name the line. Examples: "a shared rule that is true only in this project", "a definition copied from a record that a later one replaced", "a line the reader must decode".
 2. Have the checker look for that fault in every line of every file of the skill.
 3. Fix every line it finds in the same piece of work. Return the fault's sentence with the lines it was found in.
 

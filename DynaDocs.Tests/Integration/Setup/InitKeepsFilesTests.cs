@@ -111,6 +111,25 @@ public sealed class InitKeepsFilesTests : SetupCaseBase
     }
 
     [Fact]
+    [Trait("Job", "trap: DYD-4757: comments and longer paths suppressed real ignore entries and appending mixed LF into CRLF")]
+    public async Task Gitignore_MatchesWholeLinesAndKeepsCrlf()
+    {
+        const string own = "\uFEFF/.agents/skills/\r\n# dydo/agents/\r\n.claude/settings.local.json.bak";
+        WriteText(".gitignore", own);
+
+        await InitAsync("claude");
+        var installed = Bytes(".gitignore");
+        await InitAsync("claude", "--join");
+
+        Assert.Equal(installed, Bytes(".gitignore"));
+        var content = ReadFile(".gitignore");
+        Assert.Equal(content.ReplaceLineEndings("\r\n"), content);
+        var lines = content.Split("\r\n");
+        foreach (var row in new[] { "dydo/agents/", ".claude/settings.local.json", "/.agents/skills/" })
+            Assert.Single(lines, line => line == row);
+    }
+
+    [Fact]
     [Feature("dydo.setup"), EndToEndTest, Trap("adding dydo's lines to a .gitignore that is not UTF-8 replaced the user's bytes")]
     [Trait("Job", "trap: DYD-4341: adding dydo's lines to a .gitignore that is not UTF-8 replaced the user's bytes")]
     public async Task AGitignoreThatIsNotUtf8_KeepsItsBytes()

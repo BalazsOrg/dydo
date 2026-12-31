@@ -46,7 +46,9 @@ Kokoro takes about 470 MB including its runtime and model. A model repair downlo
 
 Check external tools, local model paths and commands separately. Use already installed tools without automatic installers. Get the same direct approval for ffmpeg or a recipe's install or download. The check never runs a custom speech command. Keep online speech and paid calls within the user's authorization.
 
-After readiness, test each tool the user named with one line or frame first (`say "<a line>" <flags>` for a voice). Show any error and let the user choose a fallback.
+After readiness, test each tool the user named with one line or frame first. For each voice, run `say "<a line>" -o voice-1.wav <flags>` in a scratch folder outside the repo, increasing the number for each candidate. `say` replaces only an unchanged sample it recorded in `build/made/` beside the output. If a file is in the way, choose a fresh name. Show any tool error and let the user choose a fallback.
+
+Run Animatic in the foreground and send Ctrl+C to its terminal to cancel the whole job, because stopping Node alone can leave a voice command running.
 
 Images or recorded speech the user already has: read [`OWN-MEDIA.md`](OWN-MEDIA.md).
 

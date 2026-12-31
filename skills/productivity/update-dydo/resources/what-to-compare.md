@@ -38,10 +38,10 @@ differently: report each such case as a dydo defect with its repro.
 - Entry file: where the reference writes it; step 7's `init` warnings name others for the user.
 - Codex hook trust: the user confirms Codex trusted the changed hooks.
 
-**Skills.** In the clone,
-`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"`
-lists added and removed files, test trees and `dydo-principles` left out; step 6's rename rule says which are moves. `skills/` at new
-against the project's shows the project-local ones.
+**Skills.** In the clone, run
+`git diff --no-renames --name-status <oldest base> <new> -- skills/ ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" ":(exclude)skills/engineering/statechart"`
+to list additions and removals outside step 4's exclusions. Use step 6's rename rule to identify
+moves. Compare with the project's skills to find local ones.
 
 **Linear workspace.** Through whatever Linear connection the session has, read the team's ticket
 statuses, label groups and labels, and compare them with the Linear Workspace Standard the reference

@@ -141,8 +141,10 @@ internal sealed class LinearBoard
 
     private IEnumerable<Item>? NotShown(LinearCall call) => call.Operation switch
     {
-        "ClosedInside" => _issues.Values.Where(issue => !issue.Archived && issue.Project == InMap && !IsOpen(issue)
-            && issue.Parent is { } parent && LinearQueries.AsksForClosedUnder(call, parent)),
+        "ClosedInside" => _issues.Values.Where(issue => !issue.Archived && issue.Parent is { } parent
+            && (issue.Project == InMap ? !IsOpen(issue) && LinearQueries.AsksForClosedUnder(call, parent)
+                : IsOpen(issue) && LinearQueries.AsksForOpenOutside(call, parent))),
+        "OutsideChildren" => Named(call.Query),
         "BoardBlockers" => Named(call.Query).Where(IsOpen),
         "MapClosedBlockers" => Named(call.Query),
         _ => null,

@@ -9,6 +9,10 @@ You choose how to build it.
 
 **Done when** you've proved empirically that it works the way it's used. Run the command, drive the app, open the page. Record what you did and what you saw.
 
+**Before a rewrite or wide refactor**, build a conformance suite for the behaviour to preserve.
+You can compare the old and new implementations, allowing for approved changes.
+At landing, keep assertions traced to the spec or a decision record. Remove those that only match the old implementation.
+
 **Tests**
 
 - Test where the user meets the change. One test there can replace a thousand unit tests. Save unit tests for edges that boundary can't reach cheaply.

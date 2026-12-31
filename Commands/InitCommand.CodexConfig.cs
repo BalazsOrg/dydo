@@ -5,14 +5,16 @@ using System.Text.RegularExpressions;
 using CsToml;
 using CsToml.Error;
 using CsToml.Values;
+using DynaDocs.Serialization;
 
 public static partial class InitCommand
 {
-    private static HostSetting? PrepareCodexSettings(string projectRoot)
+    private static HostSetting PrepareCodexSettings(string projectRoot)
     {
         const string relativePath = ".codex/config.toml";
         var path = Path.Combine(projectRoot, ".codex", "config.toml");
-        var originalBytes = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
+        var source = StoredText.ReadBytes(path);
+        var originalBytes = source ?? [];
         var document = ReadTomlDocument(originalBytes, relativePath);
         var agents = document.RootNode["agents"u8];
         var hasAgentsTable = ValidateAgentsTable(agents, relativePath);
@@ -28,7 +30,7 @@ public static partial class InitCommand
         var (content, notice) = TurnCodexMemoriesOff(document, updated, relativePath);
         if (MissingAgentSettings(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath).RootNode["agents"u8], true).Count > 0)
             throw HostSettingError(relativePath, "a place in [agents] for dydo's keys", "none that is safe");
-        return content == original ? null : new HostSetting(path, Encoding.UTF8.GetBytes(content), notice);
+        return new HostSetting(path, source, content == original ? null : Encoding.UTF8.GetBytes(content), notice);
     }
 
     private static (string Content, string? Notice) TurnCodexMemoriesOff(
@@ -56,7 +58,7 @@ public static partial class InitCommand
             notice = MemoryOffNotice(relativePath, line.Value.Trim());
         }
 
-        if (!IsCodexMemoriesOff(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath)))
+        if (!IsCodexMemoriesOff(ReadTomlDocument(Encoding.UTF8.GetBytes(content), relativePath, afterFeatureEdit: true)))
             throw HostSettingError(relativePath, "features.memories in a plain [features] table", "another form");
         return (content, notice);
     }
@@ -71,7 +73,7 @@ public static partial class InitCommand
             && memories.TryGetBool(out var on) && !on;
     }
 
-    private static TomlDocument ReadTomlDocument(byte[] bytes, string relativePath)
+    private static TomlDocument ReadTomlDocument(byte[] bytes, string relativePath, bool afterFeatureEdit = false)
     {
         try
         {
@@ -79,6 +81,8 @@ public static partial class InitCommand
         }
         catch (CsTomlSerializeException ex)
         {
+            if (afterFeatureEdit)
+                throw new InvalidDataException($"Cannot edit {relativePath} safely. Write features as a plain [features] table with an unquoted memories key. Nothing was written.", ex);
             var parse = ex.ParseExceptions?.FirstOrDefault();
             var detail = parse == null
                 ? ex.Message
@@ -95,7 +99,10 @@ public static partial class InitCommand
         if (hasAgentsTable)
         {
             ValidateTomlInteger(relativePath, agents["max_depth"u8], "max_depth", 3);
-            ValidateTomlInteger(relativePath, agents["max_concurrent_threads_per_session"u8], "max_concurrent_threads_per_session", 16);
+            if (agents["max_concurrent_threads_per_session"u8].HasValue)
+                ValidateTomlInteger(relativePath, agents["max_concurrent_threads_per_session"u8], "max_concurrent_threads_per_session", 16);
+            else
+                ValidateTomlInteger(relativePath, agents["max_threads"u8], "max_threads", 16);
             ValidateTomlEnabled(relativePath, agents["enabled"u8]);
         }
         return hasAgentsTable;
@@ -147,7 +154,7 @@ public static partial class InitCommand
         var additions = new List<string>();
         if (!hasAgentsTable || !agents["max_depth"u8].HasValue)
             additions.Add("max_depth = 3");
-        if (!hasAgentsTable || !agents["max_concurrent_threads_per_session"u8].HasValue)
+        if (!hasAgentsTable || (!agents["max_concurrent_threads_per_session"u8].HasValue && !agents["max_threads"u8].HasValue))
             additions.Add("max_concurrent_threads_per_session = 16");
         return additions;
     }

@@ -6,8 +6,8 @@ explains: ["Services/Merge/PullRequestMerge.Master.cs", "Services/Merge/DoorLine
 
 # CLI Commands: Merging into the Default Branch
 
-[dydo merge](./dydo-commands-delivery.md#dydo-merge) merges a two-way PR into the default branch without
-the user's click once its evidence is complete. A two-way PR that lacks some evidence goes back to its
+The writer's officer uses [dydo merge](./dydo-commands-delivery.md#dydo-merge) for an unreserved two-way PR
+once its evidence is complete. An eligible PR that lacks some evidence goes back to its
 officer: sync, wait for CI or get the review, then rerun. Every other PR into that branch waits for the user,
 and when the command cannot tell, it refuses. The command line is the one for a feature branch, and no
 option overrides a refusal.
@@ -65,7 +65,8 @@ in the [Working-Tree Standard](../guides/working-tree-standard.md#merging).
 
 A landing PR brings many merged PRs at once and lands on its own review, not on theirs. It needs one Review
 of the feature branch's head, against the default branch, green CI on a head that holds the default branch's
-tip, and the door line. A clean sync after the PASS keeps it.
+tip, and the door line. The command accepts a clean sync after the PASS. If the landing head or proposed
+tree changes, the officer requires fresh review, Walkthrough and acceptance.
 A landing that changes what guards the default branch is one-way, so the user clicks it.
 
 When the default branch reverted an earlier landing, the printed commands push the restore to a branch of

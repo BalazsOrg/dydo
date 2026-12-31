@@ -9,12 +9,12 @@ type: reference
 
 ### dydo merge
 
-Merge a reviewed PR into its `feature/*` branch with a merge commit. No option overrides a refusal. Into
-the default branch the command merges only a two-way PR that also meets the rules in
-[Merging into the Default Branch](./dydo-merge-into-master.md); a one-way one lands by the user's click.
+After a PASS on any target, only the user merges one-way or reserved PRs.
+The writer's officer merges the rest. Use `dydo merge` for a merge commit into `feature/*` or
+[the default branch](./dydo-merge-into-master.md). No option overrides a refusal.
 
 ```bash
-dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   # every read and check; merges nothing
+dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip> --dry-run   # check eligibility without writing
 dydo merge <pr> --match-head-commit <sha> --match-base-commit <tip>             # merge exactly <sha> into the PR's base at <tip>
 ```
 
@@ -133,7 +133,11 @@ the base pin only adds a refusal. In order, it checks:
   tree on the pinned tip; any other PR merges and a `note:` says it is not covered. See
   [What `dydo merge` asks DYTEST](./dydo-merge-dytest.md).
 
-Then it merges: `POST repos/<owner>/<repo>/merges` names the validated base and the SHA, so a later
+`--dry-run` stops before choosing how to write the merge. It skips the comparison of the pinned tip
+with the head that selects the feature branch route. It also skips the reads just before the write,
+either the repository node ID or a fresh branch tip. A real run can still stop there.
+
+On a real run, `POST repos/<owner>/<repo>/merges` names the validated base and the SHA, so a later
 retarget or push cannot change where or what lands. GitHub cannot make that call conditional on a
 tip, so the command reads the branch ref again just before it, refusing as above on a mismatch. When
 the pin is an ancestor of the SHA, where GitHub would fast-forward, it writes a two-parent commit (the
@@ -161,9 +165,11 @@ prints one `refused:` line on stderr and exits `1`; a missing PASS adds a `found
 line for each other candidate the review section passed. A tool error prints one `error:` line and exits
 `2`: gh missing or signed out, the network, an origin on an SSH alias host, or an unexpected GitHub
 answer such as a `403`, `422` or ruleset rejection, with GitHub's message, or a commit git cannot
-fetch or read. An answer that broke off counts as none, whatever its status. So does a
-whole one without what the merge decides on: a list, all its rows, or a field such as the PR's
-`state`. An empty list is an answer. A comparison GitHub answers with `404` is unknown and stops the merge. When the
+fetch or read. A cut-off HTTP `2xx` response that needs a JSON body counts as no answer. So does a
+response missing a required list, row or field such as the PR's `state`. An empty list is an answer.
+For other statuses the status code can decide the result on its own. When GitHub returns `404` or
+`422` for an abbreviated candidate SHA, that verdict line does not count, even if the body was cut off.
+A comparison GitHub answers with `404` is unknown and stops the merge. When the
 answer to the write is lost and the branch does not show what became of it, the line says the merge may have landed.
 The two SHAs don't name the target branch, so before you rerun, check that the PR is still open at the pinned
 head and still targets the branch you meant. If not, stop and read that branch. If the second answer is lost

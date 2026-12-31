@@ -11,111 +11,94 @@ What is different once you run 4.0.0. The steps to get there are in the
 
 ## Installing dydo
 
-- **A native program, with .NET built in,** on macOS and on Linux with glibc 2.27 or later, for x64 and arm64. `dotnet tool`
-  fetches the one for your machine. On a busy Linux machine one call of the guard took 15 ms for `git status` and 14 ms for reading a file. In 3.6.0 those took
-  662 ms and 276 ms.
-- **Security fixes in .NET** reach that program only with a new dydo. Update dydo when a release says so.
-- **On every other machine,** Windows and Alpine Linux included, `dotnet tool` gives you a dydo that runs on the installed .NET. On a .NET 10 older than 10.0.16 the guard works, dydo
-  warns, and `map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run.
-- **An update is tried before it goes out.** The release takes a project from the last version to the new one on five
-  kinds of machine, and its hooks must still refuse what they should.
-- `eslint-plugin-dydo` is a file on the GitHub release. `dydo/reference/stacks/typescript.md` has the line that installs
-  it. **For TypeScript use `dydo.configs.typescript`:** ESLint reads no `.ts` file until a config names it.
+- **On macOS and Linux** (glibc 2.27 or later on Linux), `dotnet tool` installs a native
+  program on x64 and arm64. It starts faster and bundles .NET. **Update dydo when a release
+  says to** because that's how this build gets .NET security fixes.
+- **Elsewhere, including Windows and Alpine Linux,** dydo uses the installed .NET.
+  On .NET 10 older than 10.0.16 the guard still works, but dydo warns and refuses
+  `map`, `survey`, `usage`, `merge` and `statechart resume`.
+- **TypeScript.** Install `eslint-plugin-dydo` from the GitHub release as shown in
+  `dydo/reference/stacks/typescript.md`. Use `dydo.configs.typescript` so ESLint reads `.ts` files.
 
 ## Working with agents
 
-- **One agent per ticket.** The agent that holds a ticket is its captain, whatever the ticket is. It
-  does the work itself or splits it up. `code-writer`, `reviewer` and the other crew skills are gone.
-  Their work is described in skills such as `implement` and `review`.
-- **Reviews.** A review is its own Linear ticket. A problem that must be fixed now becomes a Bug under
-  the ticket that was reviewed.
-- **AGENTS.md** gains the section "How work happens here".
-- **Specs.** A feature's spec is a Linear document on its Project, not a file in the repository.
-- **Decision records.** `dydo check` looks up the principles a record cites in `applies:` and
-  `weighed:`. A name it can't find is an error only when it could read your whole list of principles.
-  Otherwise it is a warning.
+- **One captain per ticket** does the work or splits it. Skills such as `implement` and `review`
+  replace `code-writer`, `reviewer` and the other crew skills. `AGENTS.md` gains “How work happens here”.
+- Reviews have their own Linear tickets. Each blocker becomes a Bug under the reviewed ticket.
+  Feature specs live in Linear documents on the Project.
+- `dydo check` flags unknown principles in a decision record's `applies:` and `weighed:`.
+  An unknown name is an error only if the whole list of principles was readable. Otherwise it's a warning.
 
 ## Commands
 
-- **`dydo archive`** is the one command for removing branches and worktrees. `dydo archive clean` does
-  what `dydo clean` did, and the old name still works. It saves uncommitted work first, now including
-  files that Git ignores one by one, such as a `.env`, and `dydo archive restore <id>` brings it back. Entries that `dydo clean` made
-  stay where they are until their 90 days are over, and `restore` reads them too. New entries are kept
-  for 90 days from `archive clean`, and for 30 days from `archive branch` and `archive worktree`.
-  An entry goes only when its time is over.
-  - **A full archive no longer drops old entries.** `archive clean` keeps up to 1 GiB of uncommitted work,
-    or what `clean.archiveSizeCapMb` in `dydo.json` says. It leaves a worktree alone when its work
-    wouldn't fit, and says what is large and how to go on. `dydo clean` deleted the oldest entries
-    instead.
-  - `dydo archive list` gets longer: each squash-merged branch that `archive clean` deletes leaves an
-    entry with its commits.
-  - **`archive branch` and `archive worktree` delete the branch on the remote too.**
-    `dydo archive restore <id> --remote` brings it back, for 30 days and from the same machine only.
-  - Those two refuse a remote that isn't on github.com. There, `archive clean` still removes worktrees and
-    the branches that are merged. Any other branch you delete yourself, because the guard stops agents
-    from doing it.
-  - **It never waits long and asks nothing.** A question to a remote ends after 30 seconds, a fetch after 10 minutes. What it
-    could not check stays, with the reason. Over SSH it can't ask for a passphrase, so load the key into an ssh agent.
-  - `archive clean` says before it starts when the disk has no room for its copy, also in a dry run.
-  - In a shallow clone it now recognises squash-merged branches. This needs Git 2.40.
-  - Those two also need free space: 10% of the disk, and at least 5 GiB, has to stay free. Change that
-    with `archive.reservePercent` and `archive.reserveBytes` in `dydo.json`.
-  - `dydo archive` refuses more than `dydo clean` did, for example a worktree in the middle of a
-    merge, one that was locked after the command started, or a submodule with work its remote lacks.
-    It never deletes the default branch.
+- **`dydo archive clean`** replaces `dydo clean`, which still works. It saves uncommitted work,
+  including individually ignored files such as `.env`. Use `dydo archive list` to find the ID
+  and `dydo archive restore <id>` to recover it. Cleanup entries last 90 days, including those
+  made with `dydo clean`.
+  - If uncommitted work won't fit, cleanup leaves the worktree and explains how to proceed.
+    It no longer drops older entries. Set `clean.archiveSizeCapMb` in `dydo.json` to change the 1 GiB cap.
+  - Cleanup checks disk space even in a dry run. It preserves the default branch and leaves a worktree
+    alone if it is locked, mid-merge or has a submodule with unpushed work.
+  - Deleted squash-merged branches leave an entry with their commits. Shallow clones need Git 2.40.
+  - **`archive branch` and `archive worktree` delete the remote branch too.** Their entries last
+    30 days. Run `dydo archive restore <id> --remote` on the same machine to restore it.
+    Both commands require 10% of the disk and at least 5 GiB to stay free. Change these with
+    `archive.reservePercent` and `archive.reserveBytes` in `dydo.json`.
+    Outside github.com these commands refuse the remote. Cleanup still removes worktrees and
+    merged branches. Delete any other branch yourself. The guard stops agents from doing it.
+  - Remote queries time out after 30 seconds, fetches after 10 minutes. Unverified work stays.
+    **Pushes to delete or restore a branch have no timeout.** Credential helpers may prompt.
+    For unattended runs, load passphrase-protected keys into an SSH agent first.
   - **`archive clean` doesn't save everything.** It leaves out folders that Git ignores as a whole, ignored links, what a
-    submodule ignores, its `.env` included, and clones whose remotes hold their commits. The warning names these as `NOT KEPT`.
-    Build folders such as `node_modules` are only summed up on the worktree's line. `dydo archive worktree <path>` keeps every
-    file, but refuses a worktree with a submodule or clone set up inside: copy what you need out of it first.
-    [Some rare losses](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) come without a clear warning.
-- **T3 worktrees.** If you use T3 Code, dydo leaves the worktrees in T3's folder alone and says that T3
-  cleans them up. T3 does that only when you turn it on, under **Settings, Worktrees, Cleanup**. T3's
-  cleanup keeps a worktree with uncommitted changes. It deletes ignored files, such as `.env`, without
-  a copy.
-- **`dydo code-check`** runs your project's own checks, the ones `testing.runner` in `dydo.json` names.
-  It is the new name of `dydo gap-check`, which keeps working in 4.0.0.
-- **`dydo test`** runs your tests through DYTEST, if you have it installed (see below).
+    clone or submodule ignores, its `.env` included, and clean clones whose remotes hold their commits and annotated tags.
+    The warning names these as `NOT KEPT`. Build folders such as `node_modules` are an exception.
+    `dydo archive worktree <path>` keeps every file, but refuses a worktree with a submodule or clone set up inside.
+    Copy what you need out of it first.
+    [Stop other writers first](./dydo-4-0-0-work-no-longer-lost.md#what-400-can-still-lose) to avoid losing work during cleanup or restore.
+- **T3 worktrees.** dydo leaves T3's folder alone. T3 cleans up only if you enable it under
+  **Settings, Worktrees, Cleanup**. It keeps worktrees with uncommitted changes
+  but deletes ignored files such as `.env` without a copy.
+- **`dydo code-check`** runs `testing.runner` from `dydo.json`. The old name `dydo gap-check` still works.
 - **`dydo check`** finds more: a docs folder that isn't there, a folder name such as `api.V2_Draft`, a date that is no real day.
   A page it can't parse no longer stops it. It names that page and checks the others.
+  Without a project or indexed docs it exits `2`. It checks links to package READMEs.
+  Heading anchors keep the words in inline code and emphasis.
+  Empty fences no longer hide links. Examples and comments cannot supply a title.
+  Warnings name duplicate decision keys and the actual path of `files-off-limits.md`.
+  Even with inherited docs, `check --base` and `pr-ready` compare the linked branch.
 - **`dydo fix`, `index` and `graph`** stay in the folder that `dydo.json` names, from any folder of the project. When it was
   missing they turned to a `docs/` folder nobody had named, and `fix` renamed files there.
   - `fix` leaves alone what your settings exclude, linked folders, and a Git repository inside your project. Before it
     refuses a rename it lists the links that lead to the file.
+    It preserves navigation underscores and skips unsafe names. `[[target#Some Heading]]` becomes a
+    link to `#some-heading` if that heading exists.
   - `index` keeps an index page you wrote or edited, and suggests the missing links. It rewrites only an untouched one.
-- **`dydo statechart`** no longer tries every combination of regions that always change together, which
-  could use up all memory on a small model. When it draws a counterexample that repeats, it no longer
-  shows a way out of the loop that the loop can't take. It also no longer refuses some correct charts.
-  **When the config names no rule, it says so:** "Only the deadlock check ran.", or "No rule was checked." with that check
-  off too. Both used to read like a pass, and still exit 0.
-- **`dydo token-limit`** lists the files over the size limit. With `--base <branch>` it looks only at what
-  changed since that branch. `dydo check --base <branch>` warns about documents that may need a look
-  after your change.
-- **`dydo usage`** shows which of your Claude and Codex accounts has quota left, and when the others
-  are back. It needs CLIProxyAPI running on your machine.
-- **`dydo merge`** is stricter:
-  - It needs `LINEAR_API_KEY`. The pull request's PASS line names a Review ticket, and that ticket must
-    be Done and hold the same PASS.
-  - It sees every FAIL: on the Review ticket and in the pull request, also behind markup and in words such as `Round 6: FAIL`.
-    That can refuse too much. A fresh Review, and a text without that line, are the way out.
-  - When it can't tell whether a merge landed, it says so. It said "refused" before. Before you run it again, look whether the
-    pull request is still open, at the same commit and into the branch you meant. If not, look at that branch instead.
-  - It refuses a conflict before it writes anything, and a branch whose earlier merge was reverted
-    until that work is back on it.
-  - A required check that a GitHub ruleset ties to an app counts only when that app ran it.
-  - It stops with an error when GitHub's answer is cut off or incomplete. Earlier versions could miss a
-    failed check that way. Run the same command again, unless it said that the merge may have landed.
-  - It can land a pull request on `master` or `main` without your click, if you turn that on. The pull
-    request must say it is two-way, meaning a revert undoes it, and its evidence must be complete. One
-    that changes a `dydo.json` always waits for you.
-- **DYTEST** is a separate test program. If your project has a
-  `dytest.profile.json` with its gate turned on, `dydo merge` asks DYTEST before it lands a change to
-  the source files that profile lists, and refuses without a green result. Without a profile nothing
-  changes, and a note says that DYTEST covered nothing.
-- **`dydo pr-ready`** refuses a branch that adds or changes a file over the size limit: 5,000 tokens unless `dydo.json` says
-  otherwise, counted as bytes divided by 4. It passes over the files in your ignore list, and over the skill files dydo ships
-  until you edit one. With `--opening` it checks a pull request
-  whose review is still to come. It also reports a PASS line that names no Review ticket, which `dydo merge` would
-  refuse later.
+    It advises repairing encoding in place after making a backup copy.
+- **`dydo statechart`** uses less memory and no longer draws a false exit from a repeating
+  counterexample. It also accepts some correct charts it used to refuse.
+  With no rule configured, it still exits 0. Check for “Only the deadlock check ran.” or,
+  if you turned that off too, “No rule was checked.”
+- **`dydo usage`** shows Claude and Codex quotas and reset times. Run CLIProxyAPI locally.
+- **`dydo merge`** needs `LINEAR_API_KEY`. The PR's PASS line must name a Review ticket
+  marked Done with the same PASS. A FAIL anywhere on either can block the merge, even in markup or
+  an old round. Get a fresh Review and remove obsolete FAIL lines from the PR.
+  - **If the merge may have landed,** check that the PR is open at the same commit and targets
+    the intended branch before retrying. Otherwise inspect that branch. If GitHub returned an incomplete
+    list of checks, rerun the same command unless dydo says the merge may have landed.
+  - It refuses conflicts before writing. If an earlier merge was reverted, restore that work first.
+  - When a GitHub ruleset ties a check to an app, only a result from that app counts.
+  - You can enable automatic merges to `master` or `main` for an unreserved PR with complete
+    evidence. The PR must say it's two-way (a revert undoes it). One-way or reserved PRs and
+    changes to `dydo.json` still need your click.
+- **`dydo test`** runs tests through DYTEST, installed separately. If you enable the gate in
+  `dytest.profile.json`, `dydo merge` requires a green result for changes to covered source.
+  Without a profile it reports no coverage and continues.
+- **`dydo token-limit`** lists oversized files. Use `--base <branch>` to check only changes
+  since that branch. `dydo pr-ready` refuses new or changed files over the limit.
+  The default is 5,000 tokens (bytes divided by four), configurable in `dydo.json`.
+  Files on your ignore list and unchanged skills shipped by dydo are exempt.
+  `dydo check --base <branch>` flags documents to revisit. Use `dydo pr-ready --opening`
+  before review. `dydo pr-ready` also flags a PASS line missing its Review ticket.
 - **`dydo survey board <project>`** shows a Linear Project's open work: what has gone quiet, what runs, who holds it, the
   latest verdict, what is inside a ticket and what it waits for, and what waits on you.
   A ticket in progress with no open Review or sub-ticket counts as quiet two hours after its last change in Linear. Closing
@@ -124,15 +107,14 @@ What is different once you run 4.0.0. The steps to get there are in the
 - **`dydo survey <project>`** reads open tickets only. It
   calls a ticket `pickable` only when the ticket has the Type Feature, Bug, Review, Enablement or
   Prototype and no `nit` label. A ticket in `FutureFeature` stays out until you move it.
-- **`dydo map`** is a roadmap now. It shows open tickets and those closed in the last 3 days, and left to right is time.
-  - **Every ticket with sub-tickets has a map of its own.** Click the ticket to open it. The path at the top and the browser's
-    Back lead out again. **Expand** shows the inside in place, one level deep.
-  - **A bar on the card counts the work inside:** closed, in review, in progress and not started. A card shows as in progress
-    when work inside it moves, whatever Linear says.
-  - A card shows the ticket's due date from Linear, in red once an open ticket is past it.
-  - A blocker stands left of what it blocks. A map too big to read whole opens at its newest end.
-  - Verdicts and quiet tickets are not on the map. The board has them.
-- **`survey` and `map` read once more** when Linear's answer has a gap, and then stop with an error. A gap could hide a ticket.
+- **`dydo map`** shows open tickets and those closed in the last three days. Time runs left to
+  right, blockers precede the work they block, and overdue dates appear in red on open tickets.
+  Large maps open at the newest end.
+  - Click a parent for its own map. Use the path or Back to return, or **Expand** for one level in place.
+  - A bar counts work inside each ticket by status (closed, in review, in progress or not started).
+    A card shows as in progress when work inside it moves, regardless of its Linear status.
+    Look on the board for verdicts and quiet tickets.
+- **`survey` and `map`** retry a gap in Linear's answer once, then stop to avoid hiding tickets.
 - **`dydo mode show`** says `unknown` and exits 2 when it can't read its file. It used to say `off`.
 - **`dydo guard lift <minutes> [path]`** opens a protected file, such as `dydo.json`, for a limited
   time. Only you can run it, from your own terminal.
@@ -179,8 +161,18 @@ remote too:** `dydo archive branch` and `dydo archive worktree` do that once the
 - `dydo init <host> --join`, which the updater runs, adds a hook that runs after an agent writes a
   file. It warns about a file past the token limit and about an HTML comment in a skill file. It
   never blocks.
+- `dydo init` keeps an existing `AGENTS.md` and shows how to link the docs. If Claude and Codex
+  share a settings file, separate the files and repeat your original command.
+- Init and `dydo validate` warn when Git ignores either host's hook file. Commit the file for new
+  clones. Each Codex user must review and trust the hooks.
+- The setup pages and updater install `statechart` with its receipt on Windows and Linux.
+  If you copied it without one, keep the whole folder outside `skills/` before reinstalling.
 - `node setup-skills.mjs` links the new skills and removes the links of retired ones.
-- `dydo adopt 4.0.0` records the version.
+- Join links a new entry to the configured docs root and ignores local state even for `docs/`
+  or `./docs`. Init checks whole `.gitignore` lines and keeps CRLF. Claude's local rules also
+  allow `dydo archive clean`.
+- After `dydo adopt 4.0.0`, the updater checks the staged version. Refresh the main checkout
+  after the update lands.
 
 ## What the guard still misses
 

@@ -175,7 +175,9 @@ public sealed class InstalledProgramTests : IDisposable
         Script(_current, "runner");
         Environment.SetEnvironmentVariable("PATH", Nowhere);
 
-        Assert.EndsWith(": no runner on PATH; to run the project's own file, write ./runner", Start("runner").TrimEnd(), StringComparison.Ordinal);
+        var error = Start("runner").TrimEnd();
+        Assert.Contains("could not start runner from", error);
+        Assert.EndsWith(": no runner on PATH; to run the project's own file, write ./runner", error, StringComparison.Ordinal);
     }
 
     [SkippableTheory]

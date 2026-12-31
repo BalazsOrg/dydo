@@ -270,11 +270,12 @@ public sealed class CodeCheckProcessTests : IDisposable
             using (var signal = Process.Start(new ProcessStartInfo("kill") { ArgumentList = { "-INT", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) }, UseShellExecute = false })!)
                 signal.WaitForExit();
             var exited = process.WaitForExit(60_000);
-            var survivors = (Runner: Alive(runner.Value), Child: Alive(child.Value));
+            if (ProcessLiveness.HasTerminated(runner.Value)) runner = null;
+            if (ProcessLiveness.HasTerminated(child.Value)) child = null;
 
             Assert.True(exited, $"dydo {spelling} did not exit after the interrupt");
-            Assert.False(survivors.Runner, "the runner outlived the cancelled run");
-            Assert.False(survivors.Child, "a process the runner started outlived the cancelled run");
+            Assert.True(runner is null, $"runner {runner} outlived the cancelled run");
+            Assert.True(child is null, $"child {child} outlived the cancelled run");
             var error = stderr.Wait(TimeSpan.FromSeconds(10)) ? stderr.Result : "(stderr still open after 10 s)";
             Assert.True(process.ExitCode == 2, $"exit {process.ExitCode}\n{error}");
             Assert.Contains($"\n{spelling}: dydo.json testing.runner was cancelled ", "\n" + error);
@@ -282,7 +283,7 @@ public sealed class CodeCheckProcessTests : IDisposable
         finally
         {
             foreach (var pid in new[] { runner, child })
-                if (pid is int live && Alive(live)) Process.GetProcessById(live).Kill();
+                if (pid is int live && !ProcessLiveness.HasTerminated(live)) Process.GetProcessById(live).Kill();
             if (!process.HasExited) process.Kill(entireProcessTree: true);
         }
     }
@@ -308,16 +309,4 @@ public sealed class CodeCheckProcessTests : IDisposable
 
     private static int ReadPid(string path) =>
         int.Parse(File.ReadAllText(path).Trim(), System.Globalization.CultureInfo.InvariantCulture);
-
-    private static bool Alive(int pid)
-    {
-        try
-        {
-            return !File.ReadAllText($"/proc/{pid}/stat").Contains(") Z", StringComparison.Ordinal);
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
 }

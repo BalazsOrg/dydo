@@ -29,22 +29,23 @@ on it.
 
 1. **Install the new dydo.** Until you have it, don't run `dydo clean`: it can lose commits, as the end of
    this step explains.
-   - Run `dotnet tool update -g dydo`, outside your project, because a `global.json` there can stop it. It
-     needs a .NET SDK, 10 or later. When it is cut off, run it again at once: until then there may be no
-     `dydo`, and without one there is no guard.
-   - Open a new shell. `which -a dydo` lists the new copy alone, and `dydo version` prints `dydo version 4.0.0`.
-   - The native program is for macOS and for Linux with glibc 2.27 or later, on x64 and arm64. Every other machine, Windows
-     and Alpine Linux included, runs dydo on the installed .NET.
-     [The install page](../../../../guides/getting-started.md#1-install-or-update-dydo) says what it needs there.
+   - Before updating, switch scripts and CI jobs that install dydo from npm (last version 3.5.1)
+     to the NuGet tool or a matching GitHub release archive. Check
+     [what the machine needs](../../../../guides/getting-started.md#1-install-or-update-dydo).
+   - On each machine, follow [Update the CLI](https://github.com/BalazsOrg/dydo/blob/v4.0.0/skills/productivity/update-dydo/resources/cli.md)
+     outside the project to avoid its `global.json`. Install 4.0.0 beside the old copy in an empty
+     folder. Replace the working copy only if that folder's `dydo version` prints `dydo version 4.0.0`.
+     Otherwise stop. Retry an interrupted update at once.
+   - In a new shell, check that only the new copy is on `PATH` and `dydo version` still prints 4.0.0.
 
    The new dydo is stricter at once, in every project on the machine. So before agents work again, run
    these two in each project:
    - `dydo validate`. The new guard refuses every call an agent makes, even reading a file, while
      `dydo.json` isn't valid JSON or UTF-8, or holds `null` where dydo expects a value. Agents can't
      repair the file, so correct the errors it names yourself.
-   - `git ls-files dydo/project/changelog`. While it lists a file that isn't a Markdown page, such as a
-     picture or a log, the guard refuses every `gh pr create`, saying "This PR would not match the
-     branch in your tree". Move such files elsewhere and commit that, now or in step 6.
+   - `git ls-files dydo/project/changelog`. The guard refuses `gh pr create` for files outside the
+     [changelog rules](../../_changelog.md). Save older pages as UTF-8 and stage them with `git add`.
+     Commit and push the fixes in step 6 before opening a PR.
 
    **Why no `dydo clean` before 4.0.0:** in 3.6 it can delete a branch whose commits exist nowhere
    else, such as a reverted experiment or the single commits of a squash-merged branch. Tell your agents
@@ -60,21 +61,21 @@ on it.
    them apart, stop and ask. Then start again at the updater's step 4. **If the project ever adopted a preview,** compare its
    files with every commit of the clone, not only the tags: one that equals dydo's file at the matching path is dydo's.
 
-   The new updater doesn't copy the tests dydo keeps for its own skills. It removes the unchanged copies
-   an older update brought in, and lists them. A copy your project changed stays until you decide, and
-   tests your project wrote stay.
+   The updater leaves out dydo's skill tests, removes and lists unchanged copies, and keeps
+   edited and project tests. It updates `statechart` through the CLI to keep its receipt valid.
 
-   One rule of the updater to narrow: if `dydo.json` records a `dydoVersion`, use only the upgrade steps
-   and merge normalisations of the releases after it, however old a page's base is. Older ones would
-   change the project's own wording.
+   If `dydo.json` records a `dydoVersion`, use only later releases' upgrade steps and merge
+   normalisations, even for an older base. Earlier ones could rewrite the project's wording.
 3. **During the merge, follow these moves, splits and rewrites.** Carry the project's edits to the new
    place. Before you remove an old path, search every tracked file for it, code, tests and CI included.
    While something outside the docs reads the page, keep it there and list both.
 
-   **A rule the project added to a page or skill that is gone or rewritten** goes to the end of its
-   successor, under `## This project's own rules`, in the project's words, with retired names replaced.
-   Leave out one that contradicts the new text or speaks only of retired things, such as Merge tickets,
-   and list it with its words. The user decides about those later. Don't carry over differences in punctuation alone.
+   **Find local rules before retiring or rewriting a page or skill.** Compare with its base,
+   resources included. Ignore punctuation alone. Show the user each rule verbatim, any conflicts
+   and a proposed destination under `## This project's own rules` in the successor (for `scout`,
+   use the prompt in step 4). The user decides where each goes. Keep the source and, at a
+   collision, both successor versions until you verify each rule in its chosen home with
+   retired names updated, or record the user's decision to drop it.
 
    **Links to a page that is gone,** in old records too, get a new target and keep their words:
 
@@ -92,7 +93,7 @@ on it.
      included, and make it in the page the text moved to.
    - `ticket-captain`, `wayfinder`, `chief-of-staff`, `retro`, `overnight-mode`,
      `linear-workspace-standard.md` and `dydo-glossary.md` are largely rewritten. Where the project
-     edited one, take the new text.
+     edited one, preserve its local rules as above before taking the new text.
    - A `dydo/guides/testing-strategy.md` the project wrote itself stays, even if an earlier update
      recorded it as kept. Change only its mentions of removed skills, as in step 4.
    - `THIRD-PARTY-NOTICES.md` is now the folder `third-party-notices/`. Take it whole,
@@ -102,44 +103,43 @@ on it.
    - If `AGENTS.md` is the project's own text, put dydo's entry point above it, under the project's name
      as the heading. List each of their lines that contradicts the new ones, such as one that names the
      admiral, beside the diff you show them.
-4. **During the merge, retire these skills.** Remove them. What the project had added to one goes into its
-   replacement, as step 3 says for rules. Change each live mention of a removed skill to the replacement.
+4. **During the merge, retire these skills.** Only after step 3, remove them and update live mentions.
 
    | Retired | Use instead |
    | --- | --- |
    | `admiral` | `coordinator` |
    | `code-writer`, `docs-writer` | `implement`, loaded by a `ticket-captain` |
    | `reviewer`, `inquisitor` | `review`, loaded by a `ticket-captain` |
-   | `scout` | the agent's own helpers |
+   | `scout` | the helper prompt under **Native helpers** in `skills/engineering/research/SKILL.md` |
    | `what-would-balazs-do` | `council` |
 
-   New skills: `animatic`, `author-principles`, `coordinator`, `council`, `gg`, `grill-with-docs`,
+   New skills: `animatic`, `author-principles`, `coordinator`, `council`, `grill-with-docs`,
    `implement`, `papercut`, `review`, `setup-animatic`, `tdd`, `tech-principles`, `to-spec` and the moved
-   `research`. A project skill already at one of these paths stays as it is.
+   `research`. Keep a project skill already there. Show missing dependencies with that choice.
+   The coordinator's `survivors.md` needs `review/resources/break.md` and its `envoy-brief.md`
+   needs `council/resources/prepare.md`.
 5. **During the merge, decide about `dydo/guides/coding-standards.md`.** dydo no longer ships it. Its
    general advice is now in the `tech-principles` skill, and rules a tool can check are listed in
    `dydo/reference/stacks/`. Remove a copy the project never edited. An edited one stays as the project's own page. The
    user can turn its rules into lint settings and a principles skill with `/author-principles` later.
 6. **After the merge, fix what `dydo check` newly reports,** and list the pages you changed.
    - A link whose upper or lower case differs from the file's name is now broken on Linux.
-   - Older versions skipped a link that follows inline code broken over two lines. "Link missing .md
-     extension" on a file that exists means the page links to something other than a document or an
-     image. Name such a file in inline code instead.
-   - Any tracked file under `dydo/project/changelog/` that isn't a Markdown page now fails the check:
-     logs and archives, and pictures too. So does a page with the executable bit. Each stops
-     `gh pr create`, as in step 1. Ask before removing or moving a file.
+   - Older versions skipped links after inline code spanning two lines. Keep links to existing
+     evidence such as `run.log` or a file without an extension. Fix broken targets.
+   - The check reads Git's index. Keep only non-executable UTF-8 Markdown in the changelog.
+     Stage conversions with `git add`. Ask before moving or removing logs, archives or pictures.
    - The folder that `structure.root` in `dydo.json` names has to exist and hold an `index.md`. `check` read
      another `docs/` folder before, or none, and said that all was well. `dydo index` writes a missing index.
    - A folder name is read whole, so `1. Getting Started` or `api.V2_Draft` is an error now.
    - The `date` of a decision or changelog page has to be a real day, written `YYYY-MM-DD`.
-7. **After the merge, ask about the project's own large files.** dydo passes over the skill files it
-   ships, as long as the project hasn't edited them. `dydo token-limit --base <branch>` names the
-   project's own files over the limit, if the update changed as little as one link in them, and dydo's
-   files that carry the project's rules. `dydo pr-ready` refuses the update's pull
-   request while one is left. Exempt none of them yourself. Take back a change the update doesn't need, and
-   keep the others small. Put each file still named, with its size and your proposed answer, before the
-   user together with the protected files: split it later, with a ticket, or exempt it. On their yes, add it
-   with that ticket or reason to the ignore file the command names.
+7. **After the merge, check large files.** `dydo token-limit --base <branch>` skips unchanged
+   skills shipped by dydo. Even a link edit can put a project file in scope. Undo needless
+   edits and minimise the rest. Show the user each remaining file, size and proposed fix with
+   the protected files. Propose splitting hand-written files, including tests and tailored skills.
+   An exception needs a separate ticket, council review and then the project owner's approval.
+   This PR cannot grant it. Only files nobody writes by hand can get a new ignore entry in
+   this PR, with the user's OK, a reason and review. Report declined or pending decisions.
+   `dydo pr-ready` still refuses the PR while any file fails the limit.
 8. **After the merge, take out exceptions for dydo's old tests.** If the project's own test or lint
    settings make an exception for `skills/engineering/statechart/scripts/test`, remove it and list it.
 9. **After the merge, leave your feature specs where they are.** dydo no longer ships
@@ -149,11 +149,10 @@ on it.
     `skills/roles/officers/ticket-captain/resources/roster.md`. The short list it ships with is a
     placeholder that works. Keep a list the project already wrote. Tell the user that they can write their
     own there any time.
-11. **After the merge, look at `testing.runner` in `dydo.json`.** dydo now looks for a bare name on `PATH`
-    only. If the first item is the plain name of a file in the project, such as `run.sh`, it has to become
-    a path, `./run.sh`. Names of installed programs, such as `python`, stay, if they are on the `PATH`
-    of every machine that runs the checks. The guard protects
-    `dydo.json`, so give the user the line to change. Without a `testing.runner`, skip this step.
+11. **After the merge, check `testing.runner`**, if set in `dydo.json`. For a bare name such as
+    `python`, dydo searches only absolute directories on `PATH`. Activate the venv on each machine
+    or name a path such as `./.venv/bin/python`. For a project file use `./run.sh` in place of
+    `run.sh`. Give the user the change to this protected file.
 12. **After the merge, list scripts that call `dydo clean`.** The old name still works, so they stay. The
     new one is `dydo archive clean`, with the same arguments, and `dydo clean --archive` is now
     `dydo archive list`. A script that writes `dydo` twice, as in `dydo dydo check`, needs the
@@ -163,8 +162,8 @@ on it.
     - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
       has unresolved conflicts. With `--all` it is only skipped, and doesn't make the run exit 2.
 
-    Over SSH, `dydo archive` now asks nothing: no passphrase, no password, no question about an unknown host.
-    Tell the user to load a key that has a passphrase into an ssh agent first.
+    `dydo archive` disables Git terminal prompts and uses OpenSSH batch mode. An askpass program
+    or credential helper can still prompt. Load passphrase-protected keys into an SSH agent first.
 
     Show T3 Code users [T3 worktrees](./dydo-4-0-0-what-changed.md#commands).
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the
@@ -228,21 +227,22 @@ on it.
 
 ### Manual renames
 
-1. **Papercuts project.** A team with no `Agent friction` Linear project skips this step. Otherwise, ask
-   the user's OK for the two Linear changes below, on the team of this repository, before making either.
-   Make only the changes the user approves, and list each other one for the user as pending, unmade.
-   - Rename the `Agent friction` project to `Papercuts`. The `papercut` skill finds the project by that
-     name. Until the rename, agents put their papercuts in their final report instead.
+1. **Papercuts project.** Use the recorded project ID, even after a rename. If none is
+   recorded, find this team's `Agent friction` project and skip if absent. Never select by
+   the name `Papercuts`. Ask once about both edits and record the ID and the user's
+   decisions before editing. On retry check both edits independently. Apply only approved
+   changes and list the rest as pending.
+   - Rename it to `Papercuts` so the `papercut` skill can find it.
    - In its description, replace the filing rule with: "Load the `papercut` skill
      (`skills/productivity/papercut/SKILL.md`) and follow it. The skill owns the filing rule; this
      description does not repeat it."
-2. **`gap_check.py` becomes `code_check.py`.** Only for a project that keeps its own copy of dydo's check
-   runner. Nothing has to change now: `dydo code-check` and `dydo gap-check` both run whatever file
-   `testing.runner` in `dydo.json` names, and the old runner's own commands still work. Tell the user, and
-   list the rename as pending unless they want it. If they do, follow "Upgrade steps" in
-   [the runner's own page](../2026-12-24/dyd-1373-code-check-runner.md), as one change with one OK. Never
-   copy dydo's `gap_check.py` over the project's: it only forwards to other files now, and the project's
-   runner would be lost. Two things to know:
+2. **`gap_check.py` becomes `code_check.py`.** Skip projects that never had this runner. The rename
+   is optional. List it as pending without approval. With one OK, use
+   [the runner's upgrade steps](../2026-12-24/dyd-1373-code-check-runner.md). On retry override
+   that page's skip rule. Check both script names, `gap_check.json`, `code_check.json`,
+   `testing.runner` and all live callers. Finish only missing moves and edits, then repeat
+   the original check against the recorded result. Never overwrite the project's runner or a
+   conflicting destination. Both dydo commands still use the configured runner.
    - A renamed runner over the token limit must be split too, unless the project's ignore file lists it.
    - `gate coverage` is now `report coverage`. Change it in scripts and CI only once the runner itself
      knows the new name. An older one answers `invalid operation syntax`. With the new runner, coverage

@@ -29,8 +29,9 @@ dydo is not published to npm after 3.5.1. Install it from NuGet.
 dotnet tool install -g dydo
 ```
 
-Read [what your machine needs](https://github.com/BalazsOrg/dydo#installation) first: on some, dydo runs on
-your .NET. It needs a .NET 10 runtime to start, and 10.0.16 or a later 10.x for the commands that use the network.
+Read [what your machine needs](https://github.com/BalazsOrg/dydo#installation) first. On macOS and Linux
+with glibc 2.27 or later, on x64 or arm64, the tool has .NET built in. Elsewhere, including Windows and
+Alpine, it needs a .NET 10 runtime to start and 10.0.16 or a later 10.x for network commands.
 
 ## Quick start
 
@@ -49,25 +50,7 @@ another runtime or machine into an existing project.
 ## Skills
 
 The skills do not come with this package, and `dydo init` does not write them. Before the first
-agent session, copy `skills/`, `setup-skills.mjs` and `third-party-notices/` (the MIT notices of
-the adapted skills travel with them) from the
-[dydo repository](https://github.com/BalazsOrg/dydo) into the project root, leaving out each
-skill's test tree: any `test` or `tests` folder inside a `skills/<category>/<name>/` folder, which
-dydo keeps and runs in its repository. With the repository cloned outside the project, run from the
-project root, `<tag>` being the release to install:
-
-```bash
-git clone https://github.com/BalazsOrg/dydo <clone>
-git -C <clone> archive -o dydo-skills.tar <tag> -- skills setup-skills.mjs third-party-notices ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" ":(exclude)skills/engineering/dydo-principles"
-tar -xf <clone>/dydo-skills.tar
-```
-
-A skill only the project has keeps its own tests. dydo's own `dydo-principles` skill stays behind too: it is dydo's law, not a project's skill. Commit the files, and run
-`node setup-skills.mjs`. The script always creates both `.claude/skills/` and `.agents/skills/`, and
-`dydo init` and every `--join` add both to `.gitignore` in every mode. Edit the
-canonical `skills/<category>/<name>/` folder directly; there is no compile step or automatic
-reconciliation. OpenCode may read the same two folders; that is untested, and dydo has no OpenCode
-init mode.
+agent session, follow [Install the skills](https://github.com/BalazsOrg/dydo#install-the-skills).
 
 ## Commands
 

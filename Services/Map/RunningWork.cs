@@ -9,16 +9,17 @@ internal sealed class RunningWork
     private readonly ILookup<string?, MapIssue> _startedUnder;
     private readonly Dictionary<string, TimeSpan> _quiet = [];
 
-    public RunningWork(LinearWork work, DateTimeOffset now)
+    public RunningWork(LinearWork work, IReadOnlyList<MapIssue> outsideChildren, DateTimeOffset now)
     {
         Rounds = ReviewRounds.Of(work);
-        var started = work.Issues.Where(issue => issue.State.Type == "started")
-            .OrderBy(issue => work.Details[issue.Id].Created).ThenBy(issue => issue.Identifier, StringComparer.Ordinal).ToList();
-        _startedUnder = started.ToLookup(issue => issue.ParentId);
+        var all = work.Issues.Concat(outsideChildren);
+        _startedUnder = all.Where(issue => issue.State.Type == "started")
+            .OrderBy(issue => DateTimeOffset.Parse(issue.CreatedAt, System.Globalization.CultureInfo.InvariantCulture))
+            .ThenBy(issue => issue.Identifier, StringComparer.Ordinal).ToLookup(issue => issue.ParentId);
 
-        var children = work.Issues.Where(issue => issue.ParentId is not null && !issue.HasLabel("should") && !issue.HasLabel("nit"))
+        var children = all.Where(issue => issue.ParentId is not null && !issue.HasLabel("should") && !issue.HasLabel("nit"))
             .ToLookup(issue => issue.ParentId);
-        foreach (var issue in started)
+        foreach (var issue in work.Issues.Where(issue => issue.State.Type == "started"))
         {
             var parts = Rounds.Closed[issue.Id].Concat(children[issue.Id]);
             if (Rounds.Open.Contains(issue.Id) || parts.Any(part => part.IsOpen()))

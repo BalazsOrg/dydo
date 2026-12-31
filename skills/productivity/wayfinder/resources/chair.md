@@ -15,9 +15,8 @@ council ticket and dispatch no chair.
    Never start a second council. Match attempts in ticket and host history by owning
    ticket, need, case version, round and seat. Keep uncertain attempts pending.
 
-   Seat only missing judges. Follow “The judges” in `/council` for composition
-   and flags, including `single-family`. Check authority before each launch,
-   even at level 0. Ticketless seats use no subcaptain level.
+   Seat only missing judges by “The judges” in `/council`.
+   Check authority before each launch, even at level 0. Ticketless seats use no subcaptain level.
    Record attempts and results on your ticket. Never use a fallback to bypass a host refusal.
    Handle a seated judge's response by `/council`.
 3. If you cannot seat the required judges, keep the council open. Record the missing

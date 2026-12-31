@@ -84,9 +84,9 @@ newest end. Nothing stores a position.
 A card also says what Linear records of its ticket. Verdicts and quiet work are not on it: they are for the
 officers, on the [board](#board).
 
-- **The bar** counts what is inside a ticket at any depth: closed, in review, in progress and not started.
-  Closed tickets the map leaves out count too. A green `all <n> closed` marks an open ticket with
-  nothing open inside.
+- **The bar** counts closed, in review, in progress and not started at all depths, including hidden
+  closed tickets. A started Review counts as in review.
+  A green `all <n> closed` marks an open ticket with nothing open inside.
 - **The status** is Linear's, unless work inside moves it: `In Progress` when anything inside is in progress,
   whatever Linear says, and `In Review` when something inside is in review and the ticket is in neither state.
   Its tooltip says what Linear has. A closed ticket with open work inside is not faded.
@@ -102,10 +102,10 @@ officers, on the [board](#board).
 A closed ticket with nothing inside is smaller. A tooltip, by pointer or keyboard focus, names the tickets and
 Reviews behind these signs. Labels are drawn with a capital first letter; Linear's keep their names.
 
-The URL holds the view: `team`, `project`, `at` for the ticket whose map is open, `focus`, and one `expanded`
-for each expanded card, the last three by issue id. Opening a map adds a step to the browser's history, so
-Back returns; expanding rewrites the URL in place. A reload or a shared link opens the same view. An id the
-map does not have is ignored, and a `focus` that is not on the named map opens the map that holds its card.
+The URL holds `team`, `project`, `related=1` for Show related, and ticket IDs in `at` (open map),
+`focus` and one `expanded` per expanded card. Opening a map adds a history step for Back.
+Expanding or toggling Show related rewrites the URL in place. A reload or a shared link opens the same view.
+Unknown IDs are ignored. A `focus` off the named map opens the map that holds its card.
 
 
 The server keeps only the latest successful map of each opened Project, in `dydo/map` under the OS user's
@@ -129,7 +129,7 @@ dydo survey https://linear.app/<workspace>/project/<name>-25acbbb9a90b    # by P
 dydo survey board 25acbbb9a90b                                            # same Project forms
 ```
 
-`dydo survey` reads one Project with the user's `LINEAR_API_KEY` and prints plain text. It
+`dydo survey` reports on one Project in plain text using the user's `LINEAR_API_KEY`. It
 writes nothing, keeps nothing, and never polls: the caller decides when to run it
 ([DR 063](../project/decisions/063-dydo-survey-read-only-lane-digest.md)). Without a key it prints
 the same key help as [dydo map](#dydo-map) and exits `2` before any request.
@@ -163,9 +163,9 @@ is later ([DR 070](../project/decisions/070-statuses-as-sub-tickets-shoulds-and-
 Closing a Review restarts the clock for the ticket it judged, even a sub-ticket. Closing a direct child also
 restarts its parent's clock, except for a should or nit. No other comment does, nor a reply, unless
 Linear records a change with it, such as the link it adds to a ticket the comment names.
-Linear does not record whether an agent is at work, so a quiet ticket is one to check, not one that
-stopped. In progress means any state of Linear's `started` type. A part is an open sub-ticket or an open Review of the
-ticket. A should or a nit is no part, because it waits by design.
+Quiet calls for a check. Linear cannot tell if an agent stopped. In progress means any `started` state.
+Parts include open Reviews and open children even in another Project. Shoulds and nits wait by design
+and do not count as parts.
 
 **Groups.** A parent and its parts, a blocker and what it blocks, and a ticket and its open Reviews
 form one group, the oldest first. A row reads:
@@ -178,10 +178,11 @@ form one group, the oldest first. A row reads:
   `T3 · <role> · <model>` or a top-level comment holding nothing else. `—` means there is no single started holder to show.
   The ticket may have left In Progress or distinct links may tie for newest. Handover prose is history.
   The `shared-thread` check still considers the newest unambiguous record on each open ticket.
-- `now` names each started sub-ticket, and each started Review of the ticket, as a card on the map does.
-- `review` is the verdict of the newest completed Review, by creation time. A running round leaves the
-  last verdict up.
-- `inside` counts the sub-tickets at any depth, as the bar on the [map](#dydo-map) does.
+- `now` names each started child and Review, as the map does.
+- `review` shows the newest completed verdict round by creation time. Running Reviews leave it up.
+  So does `Review DYD-1: rulings only` unless it declares a verdict or mentions `FAIL`.
+  The survey skips verdicts in other Projects. Check those Reviews before relying on a PASS.
+- `inside` counts all depths like the [map](#dydo-map), including open children in other Projects.
 - `waits for` names the open tickets that block it, in the Project or outside.
 
 **Which ticket a Review judged.** Its title decides when it opens with a ticket: `Review DYD-1 …`,
@@ -191,22 +192,22 @@ colon, a semicolon, a `·` or a spaced dash, at a word such as `after`, `against
 such as `on` or `for` that points at a ticket (`on DYD-3's branch`). Text in brackets does not count.
 Best put a colon after the tickets.
 
-When the title does not open with a ticket, it is the Review's parent, or, with no parent, its only linked
-ticket. So a Review that sits beside its ticket names it in its title. A Review under another Review is a
-seat of it and gives no verdict.
+Start a sibling Review title with the judged ticket's key, as in `Review DYD-1: Login`. Without a key
+at the start, the parent or, failing that, the only linked ticket counts. A Review under another
+Review is a seat and gives no verdict.
 
-**What the verdict is.** The board reads verdicts from top-level comments on the Review.
+**Verdicts.** Only top-level comments on the Review count.
 Start a line with `PASS` or `FAIL`, as in `PASS - rubric/type: …` or `FAIL - 1 blocker`. You can wrap
 that whole line in backticks. Headings such as `## FAIL — 1 blocker`, `## Verdict, round 2: FAIL`
-and `## Round 1 · PASS with one should` also count. Replies do not count.
+and `## Round 1 · PASS with one should` also count.
 The verdict reads `unknown` when no line declares one, when declarations disagree, or when the newest
 round fits several tickets. An older verdict never stands in for it.
 
 **Open shoulds and nits.** Each open `should` with its age, even under a closed parent, then each open `nit`.
 
 **Waiting on the user, as recorded in Linear (not verified).** Each open `HITL` ticket with its state and
-recorded holder, then each click request an open ticket records for a one-way PR. The request and its end are
-top-level comments on the change's ticket that open with one of these lines:
+recorded holder, then each open ticket's click requests for one-way or reserved PRs. A request or its end
+is a top-level comment on the change ticket starting with one of these lines:
 
 ```text
 Click requested: <PR URL>
@@ -219,10 +220,11 @@ disagree, prints as `click unknown`.
 
 #### Digest
 
-`dydo survey <project>` reads the Project's open, non-archived issues with their priority and what blocks them,
-and the open, unassigned issues outside it that its issues block. Closed means a `completed`, `canceled` or
-`duplicate` state; every other state, backlog and triage included, is open. Linear does the filtering, so old
-closed work costs nothing; a closed blocker is looked up by its id.
+`dydo survey <project>` reads the Project's open, unarchived tickets, their priorities and blockers.
+To find work they block elsewhere, it pages through ticket IDs, Project IDs and incoming links for
+open, unassigned linked tickets across the accessible workspace, even when the Project is empty.
+Linear excludes `completed`, `canceled` and `duplicate` tickets. All other states are open.
+The digest looks up closed blockers by ID.
 
 `FutureFeature` stays out of `unblocked`, `pickable` and `uncontracted` until the user promotes it.
 The survey applies a Type filter only to `pickable` and `uncontracted`. It checks the label names
@@ -232,9 +234,8 @@ a ticket labelled both `Review` and `Inquisition` unless its parent is itself a 
 Project's Inquisition off the list even under a landing, while its seats stay eligible. `unblocked` still reports either.
 These checks ignore case. Neither finding authorizes dispatch.
 
-Above 12 open tickets at the top of the Project, the survey adds one finding after the ticket lines.
-It gives the count and asks that only outcomes stay there. A ticket counts if it has no parent in this
-Project. A closed parent in this Project still counts as a parent.
+When more than 12 open tickets lack a parent in the Project, the survey gives the count and suggests
+checking whether some belong together. Closed parents count. `Papercuts` and `CI findings` are exempt.
 
 The first line is `dydo survey <Project name> <UTC ISO time>: <n> findings`. Each ticket finding follows on
 its own line, `<kind> <KEY> <title> — <reason>`, sorted by kind and then key:

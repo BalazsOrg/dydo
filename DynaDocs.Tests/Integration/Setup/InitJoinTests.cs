@@ -1,11 +1,68 @@
 namespace DynaDocs.Tests.Integration.Setup;
 
+using System.Text;
 using System.Text.Json.Nodes;
+using DynaDocs.Commands;
 using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class InitJoinTests : SetupCaseBase
 {
+    [Theory]
+    [InlineData("join", """{"dydoVersion":"4.0.0","integrations":{"claude":true}}""")]
+    [InlineData("adopt", """{"dydoVersion":"3.6.0","integrations":{"claude":true,"codex":true}}""")]
+    [Trait("Job", "trap: DYD-5483: a join or adoption silently rolled back a completed config edit")]
+    public void ConcurrentConfigEdit_StopsTheStaleWriter(string operation, string later)
+    {
+        WriteText("dydo.json", """{"dydoVersion":"3.6.0","integrations":{"claude":true}}""");
+        var expected = Snapshot();
+        expected["dydo.json"] = Encoding.UTF8.GetBytes(later);
+        void OtherWriter() => WriteText("dydo.json", later);
+
+        var result = ConsoleCapture.All(() => operation == "join"
+            ? InitCommand.ExecuteJoin("codex", OtherWriter)
+            : AdoptCommand.Execute("4.0.0", OtherWriter));
+
+        AssertUnchanged(expected, new CommandResult(result.exitCode, result.stdout, result.stderr));
+        Assert.Equal(2, result.exitCode);
+        Assert.Contains("dydo.json", result.stderr);
+        Assert.Contains("changed", result.stderr);
+        Assert.Contains("again", result.stderr);
+        Assert.DoesNotContain("Recorded", result.stdout);
+    }
+
+    [Theory]
+    [InlineData("dydo.json", """{"dydoVersion":"3.6.0"}""", false)]
+    [InlineData(".codex/config.toml", "model = 'my-model'\r\n", false)]
+    [InlineData(".gitignore", "# My new rule\r\nprivate/\r\n")]
+    [InlineData(".gitignore", "")]
+    [InlineData(".claude/settings.local.json", "{ \"mine\": true }")]
+    [InlineData(".claude/settings.json", "{ \"mine\": true }")]
+    [InlineData(".codex/config.toml", "model = 'my-model'\r\n")]
+    [InlineData(".codex/hooks.json", "{ \"mine\": true }")]
+    [InlineData(".codex/rules/dydo.rules", "# My latest rules\r\n")]
+    [Trait("Job", "trap: DYD-5483: a completed edit to a host file or .gitignore was overwritten by a pending join")]
+    public void ConcurrentSettingsEdit_StopsSetupBeforeAnyWrite(string file, string edit, bool join = true)
+    {
+        if (join)
+            WriteText("dydo.json", """{"integrations":{"claude":true}}""");
+        if (join && file.EndsWith(".json", StringComparison.Ordinal))
+            WriteText(file, "{}");
+        var expected = Snapshot();
+        expected[file] = Encoding.UTF8.GetBytes(edit);
+        void OtherWriter() => WriteText(file, edit);
+
+        var result = ConsoleCapture.All(() => join
+            ? InitCommand.ExecuteJoin("all", OtherWriter)
+            : InitCommand.ExecuteInit("all", OtherWriter));
+
+        AssertUnchanged(expected, new CommandResult(result.exitCode, result.stdout, result.stderr));
+        Assert.Equal(2, result.exitCode);
+        Assert.Contains(file, result.stderr.Replace('\\', '/'));
+        Assert.Contains("changed", result.stderr);
+        Assert.Contains("again", result.stderr);
+    }
+
     [Theory]
     [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join: writes the selected hosts' files and records the integration, without re-scaffolding or overwriting the tree")]
     [InlineData("claude", ".claude/settings.json", "claude")]
@@ -152,6 +209,28 @@ public sealed class InitJoinTests : SetupCaseBase
     }
 
     [Theory]
+    [InlineData("claude", "knowledge", "knowledge/index.md")]
+    [InlineData("codex", "team notes/docs", "team%20notes/docs/index.md")]
+    [Trait("Job", "trap: DYD-5442: join pointed a new entry at dydo/index.md even with a custom docs root")]
+    public async Task Join_LinksTheConfiguredIndexAndKeepsAnAuthoredEntry(string host, string root, string target)
+    {
+        await InitAsync("none");
+        var config = Json("dydo.json");
+        config["structure"]!["root"] = root;
+        WriteText("dydo.json", config.ToJsonString());
+        WriteText(root + "/index.md", "# Our docs\n");
+        File.Delete(PathOf("AGENTS.md"));
+
+        await InitAsync(host, "--join");
+
+        Assert.Contains($"[{root}/index.md]({target})", ReadFile("AGENTS.md"));
+        WriteText("AGENTS.md", "# Our instructions\r\n");
+        var own = Bytes("AGENTS.md");
+        await InitAsync(host, "--join");
+        Assert.Equal(own, Bytes("AGENTS.md"));
+    }
+
+    [Theory]
     [Feature("dydo.setup"), EndToEndTest, Contract("dydo-commands-core.md --join and configuration.md dydoVersion: --join leaves dydoVersion alone and never adds it")]
     [InlineData("0.9.0")]
     [InlineData(null)]
@@ -245,6 +324,28 @@ public sealed class InitJoinTests : SetupCaseBase
         await InitAsync("codex", "--join");
 
         Assert.Contains("dydo completions zsh", File.ReadAllText(Path.Combine(Home, ".zshrc")));
+    }
+
+    [Theory]
+    [InlineData("docs/")]
+    [InlineData("./docs")]
+    [Trait("Job", "trap: DYD-5471: Git offered local workspace and runtime files after joining with a non-canonical docs root")]
+    public async Task Join_IgnoresLocalStateUnderTheConfiguredRoot(string root)
+    {
+        PushedRepository.Git(TestDir, "init");
+        await InitAsync("none");
+        var config = Json("dydo.json");
+        config["structure"]!["root"] = root;
+        WriteText("dydo.json", config.ToJsonString());
+        WriteText("docs/index.md", "# Docs\n");
+        WriteText("docs/agents/team/session.txt", "local");
+        WriteText("docs/_system/.local/state.txt", "local");
+
+        await InitAsync("all", "--join");
+
+        var untracked = PushedRepository.Git(TestDir, "ls-files", "--others", "--exclude-standard", "--", "docs");
+        Assert.Equal("docs/index.md", untracked.Text.Trim());
+        Assert.Equal(root, (string?)Json("dydo.json")["structure"]?["root"]);
     }
 
     [Fact]

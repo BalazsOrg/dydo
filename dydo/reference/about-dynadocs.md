@@ -155,17 +155,35 @@ For a fresh copy, run these commands from your project root. Replace `<clone>` w
 directory outside the project and `<tag>` with the release tag that matches your dydo CLI.
 If you already copied the skills, skip this command block to preserve your local edits.
 
+This checks every destination before extracting. If it lists conflicts, stop before linking.
+Keep your files, including uncommitted work. Open `<clone>/dydo-skills.tar` outside the project.
+Follow `skills/productivity/update-dydo/SKILL.md` inside that archive to compare the two copies
+and choose what to keep, take or merge.
+
 ```bash
-git clone https://github.com/BalazsOrg/dydo "<clone>"
+git clone --no-checkout https://github.com/BalazsOrg/dydo "<clone>" &&
 git -C "<clone>" archive -o dydo-skills.tar "<tag>" -- skills setup-skills.mjs third-party-notices \
   ":(exclude,glob)skills/**/test/**" ":(exclude,glob)skills/**/tests/**" \
-  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/statechart"
-tar -xf "<clone>/dydo-skills.tar"
+  ":(exclude)skills/engineering/dydo-principles" ":(exclude)skills/engineering/verify-dydo" \
+  ":(exclude)skills/engineering/statechart" &&
+(
+  archive="<clone>/dydo-skills.tar"
+  paths=$(tar -tf "$archive") || exit 1
+  blocked=0
+  while IFS= read -r item; do
+    path=${item%/}
+    [[ -e $path || -L $path ]] || continue
+    [[ $item == */ && -d $path && ! -L $path ]] && continue
+    printf 'Already exists: %s\n' "$path" >&2
+    blocked=1
+  done <<< "$paths"
+  (( blocked == 0 )) && tar -xkf "$archive"
+)
 ```
 
 Keep `third-party-notices/` with the adapted skills for their MIT notices. The archive excludes
-`statechart`, dydo's own `dydo-principles` skill and any `test` or `tests` folder inside an
-upstream skill. Keep the tests of any skill unique to your project.
+`statechart`, dydo's own `dydo-principles` and `verify-dydo` skills, and any `test` or `tests` folder
+inside an upstream skill. Keep the tests of any skill unique to your project.
 
 If you previously copied `skills/engineering/statechart/` without a `.statechart-skill.json`
 receipt, move the whole folder outside `skills/` and keep it for comparison. Full setup links
@@ -243,19 +261,19 @@ management, including FutureFeatures.
 ## How Work Runs
 
 1. **Shape intent** - record durable decisions and create the appropriately sized Linear ticket or Project.
-2. **Review the contract** - an atomic ticket may be its own contract; shared multi-ticket behavior
+2. **Write the contract** - an atomic ticket may be its own contract; shared multi-ticket behavior
    has one current feature-spec anchor linked from its tickets.
 3. **Execute tickets** - native agents work in isolated branches/worktrees and attach governing commits,
    tests, reviews, and delivery evidence to the ticket.
-4. **Inquisition, when confirmed** - this optional, user-confirmed audit maps the landed work into
-   small areas, reads each, breaks and drives each where its behaviour changed, files Bugs and
-   delivers its own record to the feature. Rounds repeat from zero until one finds no blocker and no
-   should, then the Project lands.
-5. **Inspect and land** - the landing candidate, the feature branch with main merged in, gets its
+4. **Run the inquisition** - only the first round's root Review needs user confirmation.
+   The user moves it from `Backlog` to `Todo`. Each round starts from zero with a fresh feature
+   map. Reviewers read each slice, then test and drive changed behaviour. The root reviewer
+   files Bugs. Landing requires a round that finds no blocker and no should.
+5. **Inspect and land** - the landing candidate, the feature branch with the default branch merged in, gets its
    merge review, then the user walks it in the last Milestone's Walkthrough; each earlier Milestone
-   had its own. Only once the user accepts it does it merge into main: AFK by its officer when
-   two-way, by the user's click when one-way. An empty landing Walkthrough closes the Project once it
-   lands; findings instead reopen the lap in the same Project.
+   had its own. The landing waits for the user's acceptance. After a PASS on any target,
+   only the user merges one-way or reserved PRs. The writer's officer merges the rest.
+   An empty landing Walkthrough closes the Project once it lands. Findings reopen the lap in the same Project.
 
 No dydo command writes, polls, provisions, or mirrors Linear. Two commands read it, on demand and
 with the user's `LINEAR_API_KEY`: `dydo map`, a view of one Project that keeps one disposable saved
@@ -265,23 +283,28 @@ Linear's official MCP, UI, API, and integrations for live work.
 
 ## Installation
 
-```bash
-dotnet tool install -g dydo
-```
+**Updating?** Start the new version in an empty folder before replacing your working copy.
+Follow [Update the CLI](https://github.com/BalazsOrg/dydo/blob/master/skills/productivity/update-dydo/resources/cli.md).
 
-This needs a .NET SDK, 10 or later. What you get depends on the machine:
+For a fresh install from NuGet, you need .NET SDK 10 or later.
 
 | Machine | Program | Also needs |
 |---|---|---|
 | macOS, or Linux with glibc 2.27 or later, on x64 or arm64 | native, with .NET built in | nothing |
-| Windows, Alpine Linux, and every other | runs on your .NET | a .NET 10 runtime; for the network commands, 10.0.16 or a later 10.x |
+| Windows, Alpine Linux, and every other | runs on your .NET | .NET 10 to start, 10.0.16 or a later 10.x for network commands |
 
-**Look before you install or update.** Where dydo runs on your .NET, `dotnet --list-runtimes` should show
-Microsoft.NETCore.App 10.0.16 or a later 10.x; SDK 10.0.405 and 10.0.116 are the first to bring it. An older .NET 10 has a
-hole in its certificate checks. dydo starts on it and the guard works, but dydo warns, and the commands that use the network
-refuse to run: `dydo map`, `survey`, `usage`, `merge` and `statechart resume`. With no .NET 10 runtime at all,
-`dotnet tool` reports success, but dydo does not start and the guard is off. Afterwards, `dydo version` must print the new
-version. When an update was cut off, there may be no `dydo` at all: run `dotnet tool update -g dydo` again.
+Where dydo runs on your .NET, check `dotnet --list-runtimes` first. Look for Microsoft.NETCore.App
+10.0.16 or a later 10.x. SDK 10.0.405 and 10.0.116 are the first to bring it. Without a .NET 10
+runtime on those machines, installation can succeed but dydo will not start and the guard is off.
+An older .NET 10 has a hole in its certificate checks. The guard works, but dydo warns and
+`dydo map`, `survey`, `usage`, `merge` and `statechart resume` refuse to run.
+
+```bash
+dotnet tool install -g dydo
+dydo version
+```
+
+Check that the new version prints. Retry an interrupted update at once, as it can leave you without `dydo`.
 
 The guard hook starts `dydo` by name, so it must be on your `PATH`; a tool that only a project's
 `dotnet-tools.json` names is not. A NuGet mirror needs `dydo` and, in the same version, the package for each
@@ -290,9 +313,11 @@ platform that it names, such as `dydo.linux-x64` or `dydo.any`.
 A security fix in .NET reaches the native program and the archives below only with a new dydo release, so update
 dydo when one says so. Where dydo runs on your .NET, update .NET.
 
-Without the SDK, take the archive for your platform from the
-[latest release](https://github.com/BalazsOrg/dydo/releases/latest), which needs no .NET, and put `dydo`
-on your `PATH`.
+Without the SDK, use a self-contained archive from the
+[latest release](https://github.com/BalazsOrg/dydo/releases/latest) on Windows x64, or on macOS
+or Linux with glibc 2.27 or later on x64 or arm64. Put `dydo` on your `PATH`.
+There is no Alpine archive. On Alpine, use the .NET SDK and runtime above to install the tool.
+
 npm has no dydo after 3.5.1. If yours came from there, run `npm uninstall -g dydo` once the new one
 is in place, and open a new shell.
 

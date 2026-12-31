@@ -12,6 +12,7 @@ public sealed class InitHostTests : SetupCaseBase
     private static readonly string[] ClaudeAllowEntries =
     [
         "Bash(dydo:*)", "PowerShell(dydo:*)", "Bash(dydo clean:*)", "PowerShell(dydo clean:*)",
+        "Bash(dydo archive clean:*)", "PowerShell(dydo archive clean:*)",
         "Bash(dydo merge:*)", "PowerShell(dydo merge:*)",
     ];
 
@@ -50,7 +51,8 @@ public sealed class InitHostTests : SetupCaseBase
     [Trait("Job", "contract: dydo-commands-core.md init host table, codex rows; configuration.md Hook configuration; DR 055 §1; trap: issue 0295 (a Codex shell name missing from the matcher went unguarded)")]
     public async Task Codex_CommitsTheGuardTheRulesAndTheAgentSettings(string integration)
     {
-        await InitAsync(integration);
+        var result = await InitAsync(integration);
+        Assert.Contains("✓ Codex hooks configured", result.Stdout);
 
         var hooks = Json(".codex/hooks.json");
         Assert.Contains("dydo guard", HookCommands(hooks, "PreToolUse"));

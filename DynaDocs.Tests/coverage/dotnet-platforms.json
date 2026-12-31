@@ -10,7 +10,8 @@
       "DynaDocs.Tests.Docs.CheckCommandTests.AScopeSpelledInAnotherCase_ChecksTheStoredFolder",
       "DynaDocs.Tests.Docs.FixCommandTests.AFileScopeSpelledInAnotherCase_SelectsTheStoredFile",
       "DynaDocs.Tests.Docs.CheckDocumentTests.UnresolvableLinkTargets_AreBrokenLinks_AndTheCheckGoesOn",
-      "DynaDocs.Tests.Integration.Setup.InitHostFileEditTests.ClaudeSettingsThatAreOneFile_KeepTheGuardOnEveryRun",
+      "DynaDocs.Tests.Integration.Setup.InitHostFileEditTests.ClaudeSettingsThatAreOneFile_StopBeforeSharingLocalPermissions",
+      "DynaDocs.Tests.Integration.Setup.InitHostFileEditTests.AfterSeparatingHostFiles_RepeatTheOriginalCommand",
       "DynaDocs.Tests.Integration.Setup.InitHostFileEditTests.OneFileForBothHosts_StopsInit_NamingBoth_AndStaysAsItWas",
       "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatAgentsMdLinksTo_IsKept",
       "DynaDocs.Tests.Integration.Setup.InitKeepsFilesTests.AClaudeMdThatLinksToAgentsMd_IsRemoved",
@@ -22,7 +23,7 @@
   },
   "native": {
     "Commands/StatechartCommand.cs": {
-      "sha256": "69941580c6fb09afb64cb4b9488aa527b7d8e552250ed03a53f4d05bd1d5af71",
+      "sha256": "dc943b6e41596615f2ff9159cafd47501ba1a550d837ce87ce14def1568ef4b8",
       "windows": [
         "DiagnoseAsync",
         "VersionAsync"

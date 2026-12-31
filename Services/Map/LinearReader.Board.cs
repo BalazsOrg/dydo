@@ -64,9 +64,10 @@ internal sealed partial class LinearReader
             .Select(document => new LinearBoardRead.Document(Text(document, "title"), Text(document, "url"))).ToList();
         var work = await ReadWorkAsync(nodes, ct);
         var open = work.Issues.Where(issue => issue.IsOpen()).Select(issue => issue.Id).ToHashSet();
+        var (closed, outside) = await InsideAsync(Text(project, "id"), open, ct);
         return new LinearBoardRead(
             new(Text(project, "name"), Text(project.GetProperty("status"), "type"), specs),
-            work, await ClosedInsideAsync(Text(project, "id"), open, ct), await OpenBlockersAsync(work, open, ct));
+            work, closed, outside, await OpenBlockersAsync(work, open, ct));
     }
 
     private async Task<ILookup<string, string>> OpenBlockersAsync(LinearWork work, HashSet<string> open, CancellationToken ct)

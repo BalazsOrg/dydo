@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { fixture, approval, succeeds, stopped } from "./animatic-fixture.mjs";
-import { earlier } from "./animatic-record.mjs";
+import { earlier, earlierSample } from "./animatic-record.mjs";
 
 function isolated(t, extra = "") {
   const f = fixture(t);
@@ -133,14 +133,15 @@ function custom(t) {
 for (const mode of ["failure", "empty", "success"]) {
   test("trap: DYD-2612, failed commands can leave a decodable but incomplete recording. | command status and retry " + mode, t => {
     const f = custom(t);
-    f.put("sample.wav", "prior");
+    const prior = earlierSample(f);
     const result = f.run("say", ["--tts-command", "synthesize {out}"], { RETRY: mode });
     if (mode === "success") {
       succeeds(result, /sample.wav/);
       assert.match(f.read("sample.wav"), /^RIFF/);
+      assert.notDeepEqual(fs.readFileSync(f.file("sample.wav")), prior);
       assert.equal(f.read("tries"), "xx");
     } else {
-      assert.equal(f.read("sample.wav"), "prior");
+      assert.deepEqual(fs.readFileSync(f.file("sample.wav")), prior);
       stopped(result, /say/i);
       assert.doesNotMatch(result.output, /is not defined|ReferenceError/i);
       assert.equal(f.read("tries"), "xxxx");
@@ -227,12 +228,13 @@ for (const verb of ["say", "speak", "build"]) {
       };
     `);
     f.put("story.json", JSON.stringify([{ image: "art.png", say: "A line" }]));
-    f.put("samples/test.wav", "old");
+    succeeds(f.run("say", ["--engine", "espeak", "-o", "samples/test.wav"]), /test\.wav/);
+    const prior = fs.readFileSync(f.file("samples/test.wav"));
     const result = f.run(verb, ["--engine", "sapi", "--target", "0", ...(verb === "say" ? ["-o", "samples/test.wav"] : [])],
       { WSL_DISTRO_NAME: "fixture" });
     stopped(result, /wslpath/i);
     assert.ok(f.read("job-check").startsWith(f.file(verb === "say" ? "samples" : "build/voice")));
-    assert.equal(f.read("samples/test.wav"), "old");
+    assert.deepEqual(fs.readFileSync(f.file("samples/test.wav")), prior);
     clean(f);
   });
 }

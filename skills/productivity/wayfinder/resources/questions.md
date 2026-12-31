@@ -1,7 +1,7 @@
 # Question stages
 
 Apply “Holds”, “Who decides” and “One dispatcher” in `/wayfinder` before each action.
-At level 0, open no tickets and dispatch no subcaptains. Use Ask in `/ticket-captain`.
+At level 0, dispatch no subcaptains. Pass Questions to your officer by Ask in `/ticket-captain`.
 Recover an existing council by “As council chair”. Never dispatch a separate chair.
 
 ## Before Wait or Ask
@@ -14,7 +14,8 @@ As officer, follow [A level-0 Question](officer-answer.md) for a level-0 Ask. Ot
 ## Research
 
 1. Reuse answers and assignments. For missing research the authorised officer opens
-   or reuses the AFK `research` Question and sends a fresh `/ticket-captain` with `/research`.
+   or reuses the AFK `research` Question and sends a fresh `/ticket-captain` with `/research`
+   by Brief in `skills/roles/officers/ticket-captain/resources/brief.md` from the repository root.
 2. As researcher, [trace any Review](review-evidence.md) before consultation and on return. Stop if pending.
    Record a settled answer, reasons, sources and any verified FAIL evidence. Set it Done.
    On confirmed withdrawal record why and set it Canceled. Return either result

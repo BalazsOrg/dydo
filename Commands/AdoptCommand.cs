@@ -21,7 +21,7 @@ public static partial class AdoptCommand
         return command;
     }
 
-    private static int Execute(string value)
+    internal static int Execute(string value, Action? beforeConfigCommit = null)
     {
         var version = value.StartsWith('v') ? value[1..] : value;
         if (!ReleaseRegex().IsMatch(version))
@@ -41,10 +41,11 @@ public static partial class AdoptCommand
         List<NudgeConfig> added;
         try
         {
-            var config = configService.LoadConfigStrict(Path.GetDirectoryName(configPath))!;
+            var config = ConfigService.ReadFile(configPath, out var original, validateTesting: true);
             added = ApplyMigrations(config, version);
             config.DydoVersion = version;
-            configService.SaveConfig(config, configPath);
+            beforeConfigCommit?.Invoke();
+            ConfigService.SaveIfUnchanged(config, configPath, original);
         }
         catch (Exception ex)
         {
