@@ -1,11 +1,13 @@
 namespace DynaDocs.Tests.Commands;
 
 using DynaDocs.Commands;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class CompletionsCommandTests
 {
     [Fact]
+    [Feature("dydo.completions"), EndToEndTest, Trap("top-level completion offered an unregistered command")]
     [Trait("Job", "trap: DYD-1523 top-level completion offered the unregistered command complete")]
     public void Complete_FirstWord_OffersOnlyRegisteredPublicCommands()
     {
@@ -20,6 +22,7 @@ public sealed class CompletionsCommandTests
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Trap("top-level completion omitted mode and statechart")]
     [Trait("Job", "trap: DYD-1227 top-level completion omitted mode and statechart")]
     [InlineData("mode")]
     [InlineData("statechart")]
@@ -29,6 +32,7 @@ public sealed class CompletionsCommandTests
     }
 
     [Fact]
+    [Feature("dydo.completions"), EndToEndTest, Trap("completion did not offer survey board")]
     [Trait("Job", "trap: DYD-3890 completion did not offer survey board")]
     public void Complete_AfterSurvey_OffersBoard()
     {

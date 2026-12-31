@@ -2,6 +2,7 @@ namespace DynaDocs.Tests.Machine;
 
 using System.Diagnostics;
 using DynaDocs.Tests.EndToEnd;
+using Dytest.TestTags;
 
 [Collection("Integration")]
 public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposable
@@ -14,6 +15,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     public void Dispose() => _machine.Dispose();
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Contract("each supported shell registers dydo and calls its completion command")]
     [InlineData("bash", "complete -F _dydo_completions dydo")]
     [InlineData("zsh", "compdef _dydo_completions dydo")]
     [InlineData("powershell", "Register-ArgumentCompleter -CommandName dydo -Native -ScriptBlock {")]
@@ -29,6 +31,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     }
 
     [Fact]
+    [Feature("dydo.completions"), EndToEndTest, Contract("unsupported shells return exit two and no script")]
     [Trait("Job", "contract: dydo-commands-utilities.md Exit Codes, a shell dydo completions does not support is a tool error, exit 2, with no script")]
     public void Completions_AnUnsupportedShell_IsExitTwoWithNoScript()
     {
@@ -40,6 +43,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     }
 
     [SkippableTheory]
+    [Feature("dydo.completions"), EndToEndTest, Contract("bash completes the word under the cursor")]
     [InlineData("check", "dydo", "che")]
     [InlineData("claude codex", "dydo", "init", "c")]
     [InlineData("all", "dydo", "init", "a")]
@@ -58,6 +62,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
         "init adopt check fix index graph guard map survey archive clean pr-ready token-limit merge validate code-check test usage completions version help";
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Contract("commands and their values match the documented completion list")]
     [InlineData(TopLevel, false, "1", "dydo", "")]
     [InlineData("claude codex all none", true, "2", "dydo", "init", "")]
     [InlineData("bash zsh powershell", true, "2", "dydo", "completions", "")]
@@ -78,6 +83,7 @@ public sealed class CompletionsTests : IClassFixture<EndToEndFixture>, IDisposab
     }
 
     [Theory]
+    [Feature("dydo.completions"), EndToEndTest, Contract("zsh and PowerShell pass the cursor position and every word")]
     [InlineData("zsh", "completions=(\"${(@f)$(dydo _complete \"$((CURRENT-1))\" \"${words[@]}\" 2>/dev/null)}\")")]
     [InlineData("powershell", "$position = $words.Count - 1")]
     [InlineData("powershell", "if ($cmdText[-1] -eq ' ') { $position++ }")]

@@ -4,7 +4,8 @@
   "registry": [
     {"id": "dydo", "parent": null, "symbol": "Dydo"},
     {"id": "dydo.test", "parent": "dydo", "symbol": "DydoTest"},
-    {"id": "dydo.merge", "parent": "dydo", "symbol": "DydoMerge"}
+    {"id": "dydo.merge", "parent": "dydo", "symbol": "DydoMerge"},
+    {"id": "dydo.completions", "parent": "dydo", "symbol": "DydoCompletions"}
   ],
   "routes": [{
     "id": "dotnet", "adapter": "dotnet-xunit", "stack_group": "dotnet",
@@ -75,7 +76,10 @@
     "sources": [
       {"pattern": "Commands/TestCommand.cs", "owners": ["dydo.test"]},
       {"pattern": "Commands/MergeCommand.cs", "owners": ["dydo.merge"]},
-      {"pattern": "Services/Merge/*.cs", "owners": ["dydo.merge"]}
+      {"pattern": "Services/Merge/*.cs", "owners": ["dydo.merge"]},
+      {"pattern": "Commands/CompleteCommand.cs", "owners": ["dydo.completions"]},
+      {"pattern": "Commands/CompletionsCommand.cs", "owners": ["dydo.completions"]},
+      {"pattern": "Services/CompletionProvider.cs", "owners": ["dydo.completions"]}
     ],
     "producers": {
       "csharp": {"argv": ["dotnet", "{producers}/csharp/out/Dytest.GateProducer.dll", "{request}", "{response}"],
