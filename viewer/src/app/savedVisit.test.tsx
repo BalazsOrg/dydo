@@ -21,6 +21,22 @@ it('a saved revisit renders the saved map and timestamp while fresh Linear is bl
   expect(await screen.findByText('Issue saved')).toBeTruthy();
 });
 
+function holdFreshLayout(snapshot: Snapshot | null) {
+  const fresh = linkedPair('fresh');
+  const laid = deferred<import('elkjs/lib/elk-api').ElkNode>();
+  const requested = deferred<import('elkjs/lib/elk-api').ElkNode>();
+  vi.stubGlobal('fetch', vi.fn((path: string) => {
+    let body: unknown = { teams: [], projects: [] };
+    if (path.startsWith('/api/saved')) body = { snapshot };
+    if (path.startsWith('/api/graph')) body = fresh;
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  }));
+  const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => { requested.resolve(graph); return laid.promise; } } as unknown as import('elkjs/lib/elk-api').ELK;
+  window.history.replaceState(null, '', '/?team=t&project=project-1');
+  render(<App elk={elk} />);
+  return { requested, laid };
+}
+
 const linkedPair = (id: string) => makeGraph([makeIssue(id), makeIssue('later')], [blocks(id, 'later')]);
 
 function deferred<T>() {
@@ -141,21 +157,6 @@ it('trap: DYD-5614, an empty saved map outlived its viewing window | drops the o
   await act(async () => { laid.resolve(input); await laid.promise; });
   expect(await screen.findByText('Issue fresh')).toBeTruthy();
 }, 15_000);
-
-function holdFreshLayout(snapshot: Snapshot | null) {
-  const laid = deferred<import('elkjs/lib/elk-api').ElkNode>();
-  const requested = deferred<import('elkjs/lib/elk-api').ElkNode>();
-  vi.stubGlobal('fetch', vi.fn((path: string) => {
-    let body: unknown = { teams: [], projects: [] };
-    if (path.startsWith('/api/saved')) body = { snapshot };
-    if (path.startsWith('/api/graph')) body = linkedPair('fresh');
-    return Promise.resolve(new Response(JSON.stringify(body)));
-  }));
-  const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => { requested.resolve(graph); return laid.promise; } } as unknown as import('elkjs/lib/elk-api').ELK;
-  window.history.replaceState(null, '', '/?team=t&project=project-1');
-  render(<App elk={elk} />);
-  return { requested, laid };
-}
 
 it('Refresh stays disabled until the first fresh layout has landed', async () => {
   const { requested, laid } = holdFreshLayout(null);
