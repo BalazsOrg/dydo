@@ -51,8 +51,8 @@ internal static class ProcessLiveness
     {
         return state switch
         {
-            "Z" => true,
-            "R" or "S" or "D" or "T" or "t" or "X" or "x" or "K" or "W" or "P" or "I" => false,
+            "Z" or "X" or "x" => true,
+            "R" or "S" or "D" or "T" or "t" or "K" or "W" or "P" or "I" => false,
             _ => throw new InvalidDataException($"Unknown process state for {pid}: {state}.")
         };
     }

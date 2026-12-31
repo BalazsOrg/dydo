@@ -27,9 +27,10 @@ public sealed class DotnetMemberOrderFixTimeoutTests
             var timeout = await Assert.ThrowsAsync<TimeoutException>(() => run.WaitAsync(TimeSpan.FromSeconds(15)));
             Assert.Contains($"restoring with {id}", timeout.Message, StringComparison.Ordinal);
             Assert.Contains("waiting for packages", timeout.Message, StringComparison.Ordinal);
-            for (var i = 0; i < 50 && IsRunning(worker); i++)
-                await Task.Delay(20);
-            Assert.False(IsRunning(worker), $"Worker {id} survived formatter timeout.");
+            // QUIRK(Linux): a second read after observing a zombie can see X while it is being reaped.
+            await ProcessLiveness.WaitForTerminationAsync(id);
+            worker.Dispose();
+            worker = null;
             Directory.Delete(root, recursive: true);
             Assert.False(Directory.Exists(root), $"Fixture {root} was not removed.");
         }
@@ -53,26 +54,8 @@ public sealed class DotnetMemberOrderFixTimeoutTests
         }
     }
 
-    private static bool IsRunning(Process worker)
-    {
-        if (worker.HasExited)
-            return false;
-        if (!OperatingSystem.IsLinux())
-            return true;
-        try
-        {
-            var stat = File.ReadAllText($"/proc/{worker.Id}/stat");
-            return stat[stat.LastIndexOf(')') + 2] != 'Z';
-        }
-        catch (FileNotFoundException)
-        {
-            return false;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return false;
-        }
-    }
+    private static bool IsRunning(Process worker) =>
+        OperatingSystem.IsLinux() ? !ProcessLiveness.HasTerminated(worker.Id) : !worker.HasExited;
 
     private static (string Host, string[] Arguments) StandIn()
     {
