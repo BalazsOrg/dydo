@@ -12,8 +12,9 @@ Only these exceptions get to crawl away.
 
 - `TODO(remove-when: <upstream issue or condition>)`.
 - `QUIRK(<upstream>): <one line>`. Non-obvious behavior forced by an external dependency, platform, vendor, or protocol we cannot reshape. Surprises in our own code are meat. Kill them and mark the exact symbol `MUST KILL` for rename, extract, type, or rearchitecture that makes the behavior obvious without prose.
-- `// prettier-ignore`, with a reason. Lint suppressions survive only when their rule is faulty, pedantic, or style-only.
-- `@ts-expect-error` in a type test, where the error is what the test asserts.
+- Tool directives that still work with a reason on the same line, including opt-ins and re-enables. Keep `// @ts-check -- the fixture is typed` before the first token. Reject `// prettier-ignore` with or without a reason. Prettier drops it when you add one.
+  - Lint suppressions survive only when their rule is faulty, pedantic, or style-only.
+  - Keep `@ts-expect-error` in a type test where the error is what the test asserts.
 - Doc comments that define a published package's public API contract. Never required.
 
 That list is your only leash. When you are not sure a keep clause applies, the comment dies. Everything else is meat.
