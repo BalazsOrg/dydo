@@ -103,9 +103,10 @@ passing gate.
 An `argv` executable path is resolved from the stack's declared working directory while the argv
 record stays unchanged. Bare executable names use the platform search rules.
 
-Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured non-test
-row must declare required artifacts and create or observably refresh each one during its successful
-child invocation. The facade compares file metadata and content, recursively for directory artifacts;
+Manifest cwd, adapter and artifact paths are repository-relative and contained. A configured test
+row may declare no required artifacts. Other configured rows need at least one.
+Every adapter must create or refresh each artifact it declares required.
+The facade compares file metadata and content, recursively for directory artifacts;
 an unchanged old report cannot pass. It never deletes or modifies old evidence to manufacture freshness.
 This comparison establishes an observable change inside the child-operation interval; the isolation
 adapter remains responsible for preventing another process from writing the same evidence path.
