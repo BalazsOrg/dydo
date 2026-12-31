@@ -71,9 +71,12 @@ class JoinAbsenceTests(unittest.TestCase):
 
     def test_a_typescript_module_or_callable_absent_from_lcov_is_a_note_and_exits_0(self):
         """Job: contract: DR 068 G1, DYD-2355, an executable viewer module with no LCOV record and a
-        callable with no LCOV point land in the report as notes, and the row exits 0"""
+        callable with no LCOV point land in the report as notes, and the row exits 0.
+        Trap: DYD-4944 the renderer showed 100% for a missing measurement."""
         import gate_adapter
+        from report import render
         walked = {'viewer/src/a.ts': {'runtime': True, 'methods': [], 'module': {'cc': 1, 'cognitive': 0}},
+                  'viewer/src/types.ts': {'runtime': False, 'methods': [], 'module': {'cc': 1, 'cognitive': 0}},
                   'viewer/src/b.ts': {'runtime': True, 'module': {'cc': 1, 'cognitive': 0}, 'methods': [
                       {'id': 'b::f', 'line': 10, 'end_line': 12, 'start': 0, 'end': 5, 'cc': 1,
                        'cognitive': 1, 'parameters': 0, 'constructor': False}]}}
@@ -91,6 +94,12 @@ class JoinAbsenceTests(unittest.TestCase):
         self.assertEqual(0, exit_code)
         self.assertEqual([('viewer/src/a.ts', 'absent-from-campaign', None), ('viewer/src/b.ts', 'no-points', 'b::f')],
                          [(note['path'], note['kind'], note['member']) for note in payload['notes']])
+        self.assertFalse(payload['measurementComplete'])
+        text = render(payload)
+        self.assertIn('viewer/src/a.ts: Istanbul LCOV has no record for this executable module', text)
+        self.assertNotRegex(text, r'viewer/src/a\.ts:.*%')
+        self.assertIn('viewer/src/b.ts: lines 1/1 (100.0%), branches 0/0 (100.0%)', text)
+        self.assertIn('viewer/src/types.ts: lines 0/0 (100.0%), branches 0/0 (100.0%)', text)
 
     def test_a_python_module_absent_from_coverage_py_is_a_note_while_a_foreign_file_still_raises(self):
         """Job: contract: DR 068 G1, DYD-2355, a target coverage.py left out of its report is a note;
