@@ -203,8 +203,8 @@ round fits several tickets. An older verdict never stands in for it.
 **Open shoulds and nits.** Each open `should` with its age, even under a closed parent, then each open `nit`.
 
 **Waiting on the user, as recorded in Linear (not verified).** Each open `HITL` ticket with its state and
-recorded holder, then each click request an open ticket records for a one-way PR. The request and its end are
-top-level comments on the change's ticket that open with one of these lines:
+recorded holder, then each open ticket's click requests for one-way or reserved PRs. A request or its end
+is a top-level comment on the change ticket starting with one of these lines:
 
 ```text
 Click requested: <PR URL>

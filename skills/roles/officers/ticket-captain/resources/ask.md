@@ -8,7 +8,7 @@ Before using an answer or acting on a return, follow “One dispatcher” in `/w
 2. Otherwise the call is a Question. Write it in one sentence, with the options you see and what waits on the answer.
 3. **At level 1 or above**, open the Question under your ticket and dispatch a fresh captain onto it by [Brief](brief.md).
 
-   **At level 0**, send the Question to your officer with `t3_thread_send`. Your officer opens it under your ticket, answers it if it knows the answer, otherwise dispatches a fresh captain onto it, and sends you its key.
+   **At level 0**, send the Question to your officer with `t3_thread_send`. Your officer opens it under your ticket and sends you its key. It answers directly if it knows the answer. Otherwise it dispatches a fresh captain by [Brief](brief.md).
 
 4. Continue independent work. Resume only what the answer unblocks.
 

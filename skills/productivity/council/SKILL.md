@@ -25,7 +25,7 @@ Read your job's resource before you write the case file.
 - Fresh, holding no ticket: no hand in the work they weigh and no earlier seat on this question.
 - Read-only: a judge reports and changes nothing.
 - Every judge weighs the whole question. A question too big for one reading is cut smaller first; each part that still needs a council gets its own.
-- When every judge you can seat is of one family, seat two different models of it, and flag the result `single-family`. The flag stays on the result, and the verdict counts like any other.
+- If only one family is available, seat two different models from it. Record the models on the ticket only. The verdict counts like any other.
 
 **The case file**
 

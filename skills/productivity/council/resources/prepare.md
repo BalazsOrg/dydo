@@ -8,7 +8,7 @@ The user can make the call from one short read:
 
 - Every option still worth choosing, each with its trade-offs in plain words.
 - What each judge recommends, and what it predicts the user would choose, each with its reasons and the facts behind them.
-- Every dissent, flag and refusal.
+- Every dissent and refusal. Keep model availability out of the user's brief.
 - The questions only the user can answer: a preference, a priority, a fact only the user holds.
 
 **Each judge**

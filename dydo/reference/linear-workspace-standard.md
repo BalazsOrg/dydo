@@ -42,7 +42,7 @@ type: reference
 - A change's review is a Review ticket beside it, under the same parent and never under the change, opened by the change's officer when it dispatches the reviewer; each round is a new Review ticket, and a Review is never reopened.
 - A leaf's evidence check is a Review beside it, at the Leaf evidence check scope.
 - At verdict time, each blocker becomes a Bug with Severity `blocker`, a sub-ticket of the ticket the Review judged, never of the Review; that ticket goes back to In Progress, and the next round is a new Review, opened only once every blocker Bug of the round is Done.
-- A change is Done only when merged, and no ticket stands for a merge. Its officer merges it AFK: by `dydo merge`, the one entry point, into a `feature/*` branch, or into master for a two-way change; a one-way change into master lands only by his click.
+- A change is Done only when merged. No ticket stands for a merge. Only the user merges one-way or reserved PRs. The writer's officer runs `dydo merge` for the rest, with the coordinator's approval into `feature/*` or on the coordinator's turn into master.
 - The change's own captain resolves a merge conflict, and the resolution gets a new Review: a Leaf evidence check, or a Ticket review when the merge is big. A conflict too big for that captain is cut as a sub-ticket carrying the change's Type.
 - A need for Balazs becomes a Question, Grilling, Walkthrough, Wayfinding or Enablement ticket; a Question blocks only what waits on it.
 

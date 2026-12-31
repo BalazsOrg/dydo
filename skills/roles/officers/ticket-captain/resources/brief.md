@@ -21,13 +21,13 @@ Include the following in every brief.
 | a change | `/implement`, assigned worktree, branch, base commit, target branch, owned paths, required gates and how to prove the change. For wiring, name the containing change. For a separate PR and Review, include `/pr`. |
 | a verdict | `/review`, the ticket judged, candidate, head and base commits, author's model, round, role, governing spec or its absence, Scope and lenses by [Verdict](verdict.md), and what the author already proved |
 | findings | the same as a verdict, plus the slice and lenses assigned |
-| an answer | `/research`, the question, its stage, who asked and which ticket waits on it |
+| an answer | `/research`, the question, its stage, who asked and which ticket waits on it. For a level-0 asker, add your own relevant context. |
 | a route | `/wayfinder`, the ticket that needs a route and its spec |
 
 Give the review at least the level its Scope requires. No reviewer may have written or fixed any part of the candidate. Choose the reviewer's model family by “Reviews” in [Roster](roster.md).
 
 **Dispatch**
 
-- Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow “Recover a ticket” in `skills/roles/officers/coordinator/SKILL.md` from the repository root.
+- Check for unfinished recovery even in Todo. For recovery or a liveness finding, follow `skills/roles/officers/coordinator/resources/recover-a-ticket.md` from the repository root.
 - Before asking permission, dispatching or resuming, follow “One dispatcher” in `/wayfinder`. Include its recipient instructions in every brief and wake, including a level raise. Only the authorised dispatcher sends work that is still needed.
 - Pick the model by [Roster](roster.md). Send a new captain's brief with `delegate_task`. Give each writer its own worktree (`isolation: "worktree"`).

@@ -30,9 +30,11 @@ Start a fresh Review once any escalation is resolved, all blockers are fixed and
 **Merge into `feature/*`**
 
 1. Pin the target tip. Merge the PR head into a local scratch branch at that tip and run the gates there. Never move the PR head.
-2. Recheck “Before merging”. Wait for the user on one-way PRs and any they’ve reserved. Run this command only for authorised two-way merges.
+2. Recheck “Before merging”.
+   - Only the user merges a one-way PR or one they've reserved. Follow [His click](../../coordinator/resources/click-request.md) to verify, ask, then record the request on the change ticket. Continue at step 3 once it lands.
+   - For an unreserved two-way PR, the coordinator approves the merge. As the writer's officer, run this command only after approval.
 
-   `dydo merge <pr-number> --match-head-commit <full PR head SHA> --match-base-commit <full target tip SHA>`
+     `dydo merge <pr-number> --match-head-commit <full PR head SHA> --match-base-commit <full target tip SHA>`
 
 3. Verify both parents in order (pinned tip, PR head). Stop on mismatch or uncertainty.
 4. Watch hosted CI on the merge commit. Once all required checks pass, mark the change and all wired parts Done.
@@ -44,4 +46,4 @@ Start a fresh Review once any escalation is resolved, all blockers are fixed and
 - **The merge may have landed.** The command says so when GitHub's answer is lost. Before a second run, check that the PR is still open at the head you named and still targets the branch you meant, because the two SHAs don't name that branch: if not, stop and read the branch you meant; if so, run the same command again, and if that answer is lost too, read the branch instead of a third run.
 - **Unexpected parents or tree.** Keep the ticket open. Never retry. Verify the landed SHA and parents. Compare the intended tree, the automatic merge of the actual parents and the landed tree. Check the PASS, required gates and receipt, hosted CI and feature tip. Resume only if all agree. Seek independent judgment on confirmed deviations, even with green CI.
 - **Failed CI.** Rerun once on the same commit under the same conditions. If green, note the flake in one line on the change ticket. File a CI finding if the same check has flaked before. If the failure changes, establish the cause first.
-- **Reproducible failure caused by the merge.** File a CI finding. Revert immediately if reversible, otherwise follow the recovery plan. Return to the writer for repair and fresh review.
+- **Reproducible failure caused by the merge.** File a CI finding. For a two-way change, revert immediately and write `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan. Return to the writer for repair and fresh review.

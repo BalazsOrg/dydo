@@ -81,8 +81,8 @@ In short:
   fixed, and a fresh round, a new Review ticket, follows that judges the fix at full lenses and, for each blocker, every other place
   in the head where the same problem can occur (R8, S9, as amended by DYD-1633).
 - After round 3 comes a checkpoint, not a stop: by default one more round (R10).
-- A merge into the feature branch has no review and no ticket: the change's officer merges it on a
-  PASS. It holds when hosted CI is green on the merge SHA and, for source the project has DYTEST cover,
+- A feature merge needs a PASS on the change and has no separate review or ticket.
+  It holds when hosted CI is green on the merge SHA and, for source the project has DYTEST cover,
   DYTEST has a green receipt on the merge tree (R18).
 - Only the landing keeps a merge review (R20, N6).
 - The captain files each should as its own ticket and records each nit as one line
@@ -119,9 +119,9 @@ and the landing's Walkthrough, which he accepts before the landing merges (N6).
 A Milestone's findings become tickets in the Project as they arrive; a landing he does not accept
 turns its findings into tickets in the same Project, and another landing follows (N6).
 
-For both atomic tickets and the landing, the writer's officer merges a two-way PR into main
-AFK once its evidence is complete and the coordinator gives it a turn (R26, R29).
-A one-way PR into main waits for the user to click Merge (R27).
+Only the user merges one-way or reserved PRs on any branch (R27).
+For other two-way PRs the writer's officer merges once the evidence is complete, with the
+coordinator's approval into the feature branch or on the coordinator's turn into main (R26, R29).
 
 The [workspace standard](../reference/linear-workspace-standard.md) owns the Type/Mode and priority rules.
 

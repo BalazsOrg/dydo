@@ -81,8 +81,7 @@ Use Linear's native dependencies. The **frontier** is open, unassigned work read
 Linear ticket and, for reviews, the ticket judged. Skip work under any applicable hold by “One dispatcher”.
 Check readiness by [Waiting work](resources/waiting-work.md), even for `pickable` tickets.
 Before pickup check for held returns and unfinished recovery, even in Todo. Leave both to the immediate officer by
-“One dispatcher” and “Recover a ticket” in
-`skills/roles/officers/coordinator/SKILL.md` from the repository root.
+“One dispatcher” and `skills/roles/officers/coordinator/resources/recover-a-ticket.md` from the repository root.
 
 For eligible work, follow “Take the ticket” in `/ticket-captain`.
 
@@ -93,8 +92,8 @@ The holder charts and re-charts the Project, contracts `uncontracted` tickets an
 The holder makes the Project's outcomes, its only top-level tickets, and puts each contract below one.
 Delivery captains put local contracts below their own ticket.
 In each ticket description, freeze a quote from every governing spec section and link that section.
-The same Types, statuses and chain hold. The captain specifies its parent before naming
-disjoint parallel lanes; no ticket stands for a merge, and its officer merges each lane on a PASS.
+The same Types, statuses and chain hold. Specify the parent before naming disjoint parallel lanes.
+The officer oversees each merge after a PASS. No ticket stands for a merge.
 The standard owns the full Type set and status/priority rules: from the repository root, read
 `dydo/reference/linear-workspace-standard.md`.
 
@@ -114,7 +113,8 @@ Only a live exchange resolves HITL work. Never answer for the user.
   the prototype as an asset. Use when "how should it look" or "how should it behave" is the key
   question.
 - **Grilling**: Conversation. The default case. Its envoy loads `/grilling` and `/domain-modeling`.
-- **Question**: one call. Label it `research` (AFK) or `his-call` (HITL). Follow [Question stages](resources/questions.md)
+- **Question**: one call. Use the stage label `research` (AFK) or `his-call` (HITL).
+  If the label is missing, name the stage in the description. Follow [Question stages](resources/questions.md)
   at opening, research and handoff, including level 0. Old `council` tickets are for recovery only.
 - **Enablement** (HITL or AFK): supply the access, environment, credentials or material
   other work needs. The work waits until the need is met.
@@ -134,14 +134,13 @@ in `/coordinator`, including `/co-thinker` for `his-call`.
 
 ## Fog of war
 
-The map is _deliberately_ incomplete: don't chart what you can't yet see. Beyond the live tickets lies
-the **fog of war**: the dim view of decisions and investigations you can tell are coming but can't yet
-pin down, because they hang on questions still open. Resolving a ticket clears the fog ahead of it,
-graduating whatever's now specifiable into fresh tickets, one at a time, until the way to the
+The map is _deliberately_ incomplete. The **fog of war** covers decisions and investigations
+you can't yet pin down because they depend on open questions. As each ticket clears the fog
+ahead of it, chart what you can now specify, one ticket at a time, until the way to the
 destination is clear and no tickets remain.
 
-The map's **Not yet specified** section is where that dim view is written down: the suspected
-question, the area to revisit later. It's the undiscovered frontier _toward_ the destination:
+Write the suspected question or area to revisit in **Not yet specified**.
+It's the undiscovered frontier _toward_ the destination:
 everything here is in scope, just not sharp enough to become a ticket. Write as loosely or as fully
 as the view allows; it doubles as a signpost for collaborators reading where the effort is headed.
 

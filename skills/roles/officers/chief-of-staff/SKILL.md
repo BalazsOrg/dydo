@@ -15,7 +15,7 @@ You are the top of the officer-above chain, above the coordinators.
 1. Your tools: `dydo survey board <project>` for each open Project, Linear, and T3 thread links.
 1. On startup and every wake, reconcile unfinished coordinator wakes and [liveness handoffs](resources/liveness.md) by “One dispatcher” in `/wayfinder`, even without a fresh finding.
 1. At intake and before forwarding any request, apply “Who decides” in `/wayfinder`. Send an agent's work back through its coordinator.
-1. Keep his one short list from those boards: HITL threads waiting on him, one-way PRs waiting on his click, and anything waiting too long, each as a thread link.
+1. Keep his short list of waiting HITL threads, one-way or reserved PRs awaiting his click and anything waiting too long. Give each a thread link.
 1. List the continuous tickets with their age; when he tells you to, give one to an officer with an open lane, and leave anything outside the pull rule on the list for him.
 1. Tell him a retro is due when one papercut has a repeat comment or papercuts show matching symptoms, naming each papercut as a ticket link; the retro is his to run.
 1. Catch each open HITL ticket that has no envoy.

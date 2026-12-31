@@ -15,7 +15,7 @@ Your ticket needs more than one agent. Cut it into sub-tickets, one for each par
 
 **Write each sub-ticket**
 
-- Give each part your ticket's Type unless the work calls for another. A Feature's parts are Features. A review of one is a Review.
+- Give each part your ticket's Type. A Feature's parts are Features. Separate work, such as a Review or Question, gets its own Type.
 - Write the contract in the description. State a checkable outcome, explain how it fits your ticket and quote the parts of the spec it serves.
 
 **Dispatch**

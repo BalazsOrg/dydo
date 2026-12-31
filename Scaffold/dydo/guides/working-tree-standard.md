@@ -16,8 +16,8 @@ type: guide
 
 ## Branches
 
-- A Project's feature branch, `feature/<project-slug>`, is cut from main before its first ticket branch.
-- The feature branch is the coordinator's: it merges into it as it wishes.
+- The coordinator opens `feature/<project-slug>` from main before the first ticket branch.
+- Only the user merges a one-way or reserved PR on any branch. For other two-way feature merges, the coordinator approves and the writer's officer merges.
 - The landing candidate is the feature branch with master merged in: the exact tree master gets.
 
 ## Delivery scale and evidence
@@ -38,7 +38,7 @@ type: guide
 - More depth is a separate request. A level-0 captain dispatches no captains. A captain that needs more depth hands its ticket back to its officer with `needs level <m>`. No agent raises its own level.
 - A parent at level n can assign or raise a child's level up to n−1. If the child needs more, the parent asks its own officer for more depth. Repeat up the chain as needed.
 - A sub-captain works inside its ticket's contract, owned paths and gates, and commits its own work.
-- A sub-captain whose brief wires its work into a larger change opens no PR and returns the proved head. Any other opens a PR for its change. Either way its officer merges it, never the writer.
+- A sub-captain whose brief wires its work into a larger change returns the proved head without a PR. Otherwise it opens a PR. The writer never merges its own change.
 - There is no global cap on depth. The practical ceiling is coordinator → captain → sub-captain → second-order sub-captain, each with its native helpers. Treat harmful nesting or a deeper sub-captain's failure as a finding.
 
 ## Merging
@@ -47,9 +47,10 @@ type: guide
 - `dydo merge` merges only when the Review is Done with a PASS on the head, or on an ancestor whose later commits are all clean syncs with their second parent already in the target, the merge with the tip is clean, and DYTEST holds a green receipt keyed by the combined tree when the PR changes source [the project has DYTEST cover](../reference/dydo-merge-dytest.md); any other PR lands with a note that it is not covered. It refuses a hand-shaped merge, and there is no `--verify`.
 - A conflict is resolved only on the ticket branch, under a fresh review of its hunks.
 - A merged change is Done when hosted CI is green on the merge SHA and, for source DYTEST covers, DYTEST holds a green receipt on the merge tree; no ticket stands for the merge.
-- A gate red after a merge reruns once; green is a flake and the change is Done; red again is real. For a two-way change, the officer who merged it reverts the merge at once and files a CI-findings ticket. The writer repairs the change on the ticket branch. After a review scoped to the repair, the officer re-lands the change on the same target. The ticket branch reverts the revert first, so the original change and its repair land together: until it does, `dydo merge` refuses and prints the commands, which [the delivery commands](../reference/dydo-commands-delivery.md) explain under Reverted work.
+- Rerun a red gate once on the merge SHA. Green means a flake. If the merge caused a repeatable failure, the writer's officer files a CI finding. For a two-way change, the officer reverts at once and records `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan.
+- After a revert, the writer repairs the change on the ticket branch. Restore the original change with its repair, get fresh review and land both on the same target. Follow the commands `dydo merge` prints, explained under Reverted work in [the delivery commands](../reference/dydo-commands-delivery.md#dydo-merge).
 - A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards main (CI, branch protection, release workflows, the guard).
-- A two-way PR into master merges AFK, by its officer, once it has a PASS on the head or an ancestor, gates green on the combined tree with current master, CI green, and a body declaring it two-way.
+- The writer's officer merges an unreserved two-way PR into master AFK once it has a PASS on the head or an ancestor, gates green on the combined tree with current master, CI green, and a body declaring it two-way.
 - Main-bound merges land one at a time, paced by the coordinator; each re-checks against current master just before landing, and a PR forced to re-sync a third time is held while the coordinator sequences the colliding work.
 
 ## Cleanup

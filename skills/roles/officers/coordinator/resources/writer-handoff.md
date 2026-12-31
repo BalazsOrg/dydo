@@ -109,6 +109,7 @@ Rerun the failed check once on the same merge SHA under the same conditions.
 
 - If it passes, note the flake in one line on the change ticket. File a CI finding if the same check has flaked before. Return to step 6.
 - If something else failed or changed, establish what failed and which change caused it before acting.
-- If the merge caused a reproducible failure, file a CI finding. Immediately revert a two-way change
-  or follow the one-way recovery plan. Only then return the change for writer repair, proof and fresh review.
+- If the merge caused a reproducible failure, file a CI finding. For a two-way change, revert immediately
+  and write `reverted: <gate> red on <merge SHA>` on the change ticket. For a one-way change, follow the recovery plan.
+  Only then return the change for writer repair, proof and fresh review.
   After a revert, follow “Review a repair”, then restart “Land and close” at step 1.
