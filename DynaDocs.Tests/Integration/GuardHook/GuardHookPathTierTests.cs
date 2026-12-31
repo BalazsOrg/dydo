@@ -143,7 +143,11 @@ public sealed class GuardHookPathTierTests : GuardHookCaseBase
         Assert.False(result.IsPreToolUseAllowed, $"{state}: the guard allowed the read. Stderr: {result.Stderr}");
         var reason = result.AssertPreToolUseDenied();
         if (state == "a valid config") Assert.StartsWith(OffLimitsRefusal, reason);
-        else Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
+        else
+        {
+            Assert.StartsWith("BLOCKED: dydo guard could not initialize (dydo.json", reason);
+            Assert.Contains("ask the user to repair it before retrying", reason);
+        }
     }
 
     [Fact]
