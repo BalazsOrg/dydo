@@ -5,6 +5,8 @@ namespace Dydo.Analyzers.Tests;
 
 public sealed class CommentCaseTableTests
 {
+    private const string Encoded = "json:";
+
     private static readonly string[] Keys = ["from", "comment", "expect", "only", "regraded"];
 
     private static readonly string[] Expectations =
@@ -20,7 +22,11 @@ public sealed class CommentCaseTableTests
             Assert.Contains(expect, Expectations);
             if (!row.TryGetProperty("only", out var only) || only.GetString() == "cs")
             {
-                cases.Add(row.GetProperty("from").GetString()!, JsonSerializer.Serialize(row.GetProperty("comment").GetString()!), expect);
+                var comment = row.GetProperty("comment").GetString()!;
+                if (comment.StartsWith(Encoded, StringComparison.Ordinal)
+                    || comment.Any(character => char.IsSurrogate(character) || "\v\f\u001c\u001d\u001e\u0085\u2028\u2029".Contains(character)))
+                    comment = Encoded + JsonSerializer.Serialize(comment);
+                cases.Add(row.GetProperty("from").GetString()!, comment, expect);
             }
         }
 
@@ -36,7 +42,8 @@ public sealed class CommentCaseTableTests
     public async Task Each_case_meets_its_expectation(string from, string comment, string expect)
     {
         Assert.NotEmpty(from);
-        comment = JsonSerializer.Deserialize<string>(comment)!;
+        if (comment.StartsWith(Encoded, StringComparison.Ordinal))
+            comment = JsonSerializer.Deserialize<string>(comment[Encoded.Length..])!;
         var source = $"namespace Cases;\n{comment}\npublic class Example\n{{\n}}\n";
         if (expect == "pass")
         {
