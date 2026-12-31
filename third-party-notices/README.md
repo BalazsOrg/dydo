@@ -14,7 +14,7 @@ when the two differ.
 
 | Notice | Covers |
 |---|---|
-| [Matt Pocock's Skills](mattpocock-skills.md) | skills adapted from mattpocock/skills |
+| [Matt Pocock's Skills](mattpocock-skills.md) | skills adapted from mattpocock/skills and his “fig leaf” passage in Comment Sicko |
 | [HumanLayer's Skills](humanlayer-skills.md) | `show-me`, and its material in `pr` |
 | [Cursor's pstack](cursor-pstack.md) | skills adapted from cursor/plugins pstack |
 | [tstack](tstack.md) | the Proof section adapted from t3dotgg/tstack |

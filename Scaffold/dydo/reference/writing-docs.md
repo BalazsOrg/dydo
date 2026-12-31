@@ -5,7 +5,9 @@ type: reference
 
 # Writing Documentation
 
-Reference for documentation conventions, structure, and validation rules.
+Create a descriptive doc about how code works only when the user asks and the behaviour rarely
+changes, is costly to get wrong and would be expensive to reconstruct from code.
+This rule excludes updates to existing docs and prescriptive guides, standards and processes.
 
 ---
 

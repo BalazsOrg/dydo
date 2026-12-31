@@ -14,7 +14,7 @@
 - **overnight-mode** (model-invoked): Overnight mode, the user away while the chief of staff keeps the night watch. Load only on the chief of staff's muster or morning-brief announcement, or when the user calls overnight mode.
 - **papercut** (model-invoked): Report a papercut: something slowed you down, such as a missing lever, misleading output, a guard or harness obstacle, or a wrong or stale instruction. Small ones count.
 - **retro** (user-invoked): Conduct a retrospective on a session, reading its papercuts.
-- **setup-animatic** (user-invoked): Choose the tools the animatic skill uses in this repo (voice, renderer, style, stitcher), test each one, and record them in dydo/reference/animatic.md. Run once before the first animatic, or to change a tool.
+- **setup-animatic** (user-invoked): Choose the tools the animatic skill uses in this repo (voice, renderer, style, stitcher), test each one, and record them in dydo/reference/animatic.md. Skip this skill when the configured tools are ready, even for the first animatic. Run it to choose or change tools.
 - **show-me** (model-invoked): Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts.
 - **catch-up** (model-invoked): Catch the user up on the work you hold: each deliverable's purpose, progress, current work and next steps, and what needs him. Load only when the user asks.
 - **teach** (model-invoked): Teach the user a new skill or concept, within this workspace. Load only when the user asks.
