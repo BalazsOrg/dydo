@@ -194,6 +194,23 @@ public sealed class SurveyFindingsTests : IDisposable
         Assert.Equal(["pickable DYD-6", "unblocked DYD-3", "unblocked DYD-4"], Survey().Keys);
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-5464, the survey told officers to give continuous lists outcomes")]
+    [InlineData("Papercuts")]
+    [InlineData("CI findings")]
+    public void ContinuousLists_KeepTicketFindingsWithoutTheOutcomeWarning(string name)
+    {
+        for (var n = 1; n <= 12; n++)
+            _board.Add(n, "started", "Ada");
+        _board.Add(13);
+        Linear.Serve(call => _board.Answer(call).Replace("\"name\":\"Map\"", $"\"name\":\"{name}\"", StringComparison.Ordinal));
+
+        var run = Survey();
+        Assert.StartsWith($"dydo survey {name} ", run.Lines[0]);
+        Assert.Single(run.Findings);
+        Assert.Equal(["DYD-13"], run.KeysOf("pickable"));
+    }
+
     [Fact]
     [Trait("Job", "contract: DYD-5215 only a dozen outcomes at the top of a Project")]
     public void TheThirteenthTopLevelTicket_RaisesOneProjectFinding()

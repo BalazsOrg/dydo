@@ -201,6 +201,20 @@ public sealed class SurveyBoardTests : IDisposable
         Assert.Equal(verdict, Verdict());
     }
 
+    [Theory]
+    [Trait("Job", "trap: DYD-5466, a Review opened only for rulings hid the standing verdict")]
+    [InlineData("rulings only", "The nit stands.", "PASS DYD-2")]
+    [InlineData("rulings only", "FAIL - 1 blocker", "FAIL DYD-3")]
+    [InlineData("rulings only", "PASS\nFAIL", "unknown DYD-3")]
+    [InlineData("check the rulings only", "No verdict yet.", "unknown DYD-3")]
+    public void RulingsOnly_LeaveTheVerdictUpUnlessTheyDeclareOne(string purpose, string comment, string expected)
+    {
+        _board.Add(1).Review(2, "Review DYD-1").Comment(2, PassLine)
+            .Review(3, $"Review DYD-1: {purpose}").Comment(3, comment).Comment(3, "FAIL", reply: true);
+
+        Assert.Equal(expected, Verdict());
+    }
+
     [Fact]
     [Trait("Job", "edge: a verdict or a click record past the comments the first read asks for")]
     public void CommentsPastTheFirstRead_AreRead()
