@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import ELK from 'elkjs/lib/elk.bundled.js';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { Snapshot } from '../api/types';
 import { blocks, makeGraph, makeIssue } from '../graph/testIssues';
 import { App } from './App';
 
@@ -19,6 +20,22 @@ it('a saved revisit renders the saved map and timestamp while fresh Linear is bl
   expect(await screen.findByText(/Saved map/)).toBeTruthy();
   expect(await screen.findByText('Issue saved')).toBeTruthy();
 });
+
+function holdFreshLayout(snapshot: Snapshot | null) {
+  const fresh = linkedPair('fresh');
+  const laid = deferred<import('elkjs/lib/elk-api').ElkNode>();
+  const requested = deferred<import('elkjs/lib/elk-api').ElkNode>();
+  vi.stubGlobal('fetch', vi.fn((path: string) => {
+    let body: unknown = { teams: [], projects: [] };
+    if (path.startsWith('/api/saved')) body = { snapshot };
+    if (path.startsWith('/api/graph')) body = fresh;
+    return Promise.resolve(new Response(JSON.stringify(body)));
+  }));
+  const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => { requested.resolve(graph); return laid.promise; } } as unknown as import('elkjs/lib/elk-api').ELK;
+  window.history.replaceState(null, '', '/?team=t&project=project-1');
+  render(<App elk={elk} />);
+  return { requested, laid };
+}
 
 const linkedPair = (id: string) => makeGraph([makeIssue(id), makeIssue('later')], [blocks(id, 'later')]);
 
@@ -128,18 +145,21 @@ it('a failed saved layout falls back to ordinary fresh loading and enables retry
   expect(screen.getByRole('button', { name: 'Refresh' }).hasAttribute('disabled')).toBe(false);
 });
 
+it('trap: DYD-5614, an empty saved map outlived its viewing window | drops the old empty message and timestamp together while laying out new cards', async () => {
+  const { requested, laid } = holdFreshLayout({ graph: makeGraph([]), fetchedAt: '2026-10-04T12:00:00Z' });
+  expect(await screen.findByText(/This Project has no open tickets/)).toBeTruthy();
+  expect(screen.getByText(/Saved map/)).toBeTruthy();
+
+  const input = await requested.promise;
+  expect(screen.queryByText(/This Project has no open tickets/)).toBeNull();
+  expect(screen.queryByText(/Saved map/)).toBeNull();
+  expect(screen.getByText('2 not started')).toBeTruthy();
+  await act(async () => { laid.resolve(input); await laid.promise; });
+  expect(await screen.findByText('Issue fresh')).toBeTruthy();
+}, 15_000);
+
 it('Refresh stays disabled until the first fresh layout has landed', async () => {
-  const laid = deferred<import('elkjs/lib/elk-api').ElkNode>();
-  const requested = deferred<import('elkjs/lib/elk-api').ElkNode>();
-  vi.stubGlobal('fetch', vi.fn((path: string) => {
-    let body: unknown = { teams: [], projects: [] };
-    if (path.startsWith('/api/saved')) body = { snapshot: null };
-    if (path.startsWith('/api/graph')) body = linkedPair('fresh');
-    return Promise.resolve(new Response(JSON.stringify(body)));
-  }));
-  const elk = { layout: (graph: import('elkjs/lib/elk-api').ElkNode) => { requested.resolve(graph); return laid.promise; } } as unknown as import('elkjs/lib/elk-api').ELK;
-  window.history.replaceState(null, '', '/?team=t&project=project-1');
-  render(<App elk={elk} />);
+  const { requested, laid } = holdFreshLayout(null);
   await screen.findByText('2 not started');
   const input = await requested.promise;
   expect(screen.getByRole('button', { name: 'Refresh' }).hasAttribute('disabled')).toBe(true);
