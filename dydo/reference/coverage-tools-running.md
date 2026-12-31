@@ -203,6 +203,11 @@ Both xUnit routes run with `--no-build`, so build the solution again after edits
 If you are working on the CLI itself, use `dotnet bin/Debug/net10.0/dydo.dll` in place of
 `dydo` to exercise this checkout.
 
+Keep TypeScript and JavaScript changes outside the test roots in a separate PR from
+covered C# changes. When a covered file changes, DYTEST judges every changed source.
+This profile has no TypeScript producer, so a mixed PR stops with
+`missing declared typescript producer tooling`, even when all C# tests pass.
+
 ```bash
 dytest --version
 dytest gate setup-producers --language csharp   # once per install
@@ -223,6 +228,8 @@ projects today. Both use the attributes in `DynaDocs.Tests/DytestTags/`.
 Put them directly on each test method, including theories and skippable tests.
 
 ```csharp
+using Dytest.TestTags;
+
 [Fact]
 [Feature("dydo.completions"), EndToEndTest, Contract("the shell can ask for commands")]
 ```
