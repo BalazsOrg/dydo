@@ -47,7 +47,11 @@ internal sealed partial record ReviewRounds(ILookup<string, MapIssue> Open, ILoo
     private static bool IsVerdictRound(Round round) =>
         round.Review.State.Type == "completed"
         && (!round.Review.Title.TrimEnd().EndsWith(": rulings only", StringComparison.OrdinalIgnoreCase)
-            || round.Details.Comments.Any(comment => !comment.IsReply && Declaration().IsMatch(comment.Body)));
+            || round.Details.Comments.Any(comment => !comment.IsReply
+                && (Declaration().IsMatch(comment.Body) || MentionsFail().IsMatch(comment.Body))));
+
+    [GeneratedRegex(@"\b_*FAIL_*\b")]
+    private static partial Regex MentionsFail();
 
     private static string Latest(IEnumerable<Round> rounds)
     {

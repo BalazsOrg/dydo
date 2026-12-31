@@ -177,10 +177,10 @@ form one group, the oldest first. A row reads:
   The ticket may have left In Progress or distinct links may tie for newest. Handover prose is history.
   The `shared-thread` check still considers the newest unambiguous record on each open ticket.
 - `now` names each started child and Review, as the map does.
-- `review` shows the newest completed verdict round by creation time. A running Review or one titled
-  `Review DYD-1: rulings only` without a declaration leaves the last verdict up.
-- `inside` counts all depths like the [map](#dydo-map). Both count open children in other Projects
-  under their parent only.
+- `review` shows the newest completed verdict round by creation time. Running Reviews leave it up.
+  So does `Review DYD-1: rulings only` unless it declares a verdict or mentions `FAIL`.
+  The survey skips verdicts in other Projects. Check those Reviews before relying on a PASS.
+- `inside` counts all depths like the [map](#dydo-map), including open children in other Projects.
 - `waits for` names the open tickets that block it, in the Project or outside.
 
 **Which ticket a Review judged.** Its title decides when it opens with a ticket: `Review DYD-1 …`,
@@ -194,10 +194,10 @@ Start a sibling Review title with the judged ticket's key, as in `Review DYD-1: 
 at the start, the parent or, failing that, the only linked ticket counts. A Review under another
 Review is a seat and gives no verdict.
 
-**What the verdict is.** The board reads verdicts from top-level comments on the Review.
+**Verdicts.** Only top-level comments on the Review count.
 Start a line with `PASS` or `FAIL`, as in `PASS - rubric/type: …` or `FAIL - 1 blocker`. You can wrap
 that whole line in backticks. Headings such as `## FAIL — 1 blocker`, `## Verdict, round 2: FAIL`
-and `## Round 1 · PASS with one should` also count. Replies do not count.
+and `## Round 1 · PASS with one should` also count.
 The verdict reads `unknown` when no line declares one, when declarations disagree, or when the newest
 round fits several tickets. An older verdict never stands in for it.
 
