@@ -64,7 +64,7 @@ DYD-1909). For each file the call wrote, it follows
 every link on the path, so a write through `.claude/skills/<name>` counts where it landed. It reads
 the file from disk if the file lies under `skills/` in the project of the nearest `dydo.json`. It
 then finds the file's HTML comments with `Services/SkillComments.cs`, the matcher the
-repository test `SkillTreeCommentTests` uses, so there is one definition of a comment and of a
+repository test `RepositoryGateTests` uses, so there is one definition of a comment and of a
 credit. In a Markdown file, a comment shown inside a code block or an inline code span, as Markdig
 parses the file, is an example and is not counted; one in an HTML block or a block quote is.
 Nothing about
