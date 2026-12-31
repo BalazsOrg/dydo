@@ -63,6 +63,8 @@ export function App({ elk }: { elk: ELK }) {
     setView((current) => moveTo(current, next));
   }, []);
 
+  useEffect(() => settle(fetchTeams(), setTeams), []);
+
   useEffect(() => {
     const onPop = () => {
       const next = readUrlState(window.location.search);
@@ -75,8 +77,6 @@ export function App({ elk }: { elk: ELK }) {
       window.removeEventListener('popstate', onPop);
     };
   }, [graph, view.savedAt, url.project, navigate]);
-
-  useEffect(() => settle(fetchTeams(), setTeams), []);
 
   useEffect(() => {
     const team = url.team;
