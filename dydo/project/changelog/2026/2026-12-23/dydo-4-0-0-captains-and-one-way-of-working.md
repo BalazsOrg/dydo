@@ -93,7 +93,7 @@ on it.
      included, and make it in the page the text moved to.
    - `ticket-captain`, `wayfinder`, `chief-of-staff`, `retro`, `overnight-mode`,
      `linear-workspace-standard.md` and `dydo-glossary.md` are largely rewritten. Where the project
-     edited one, take the new text.
+     edited one, preserve its local rules as above before taking the new text.
    - A `dydo/guides/testing-strategy.md` the project wrote itself stays, even if an earlier update
      recorded it as kept. Change only its mentions of removed skills, as in step 4.
    - `THIRD-PARTY-NOTICES.md` is now the folder `third-party-notices/`. Take it whole,
@@ -162,8 +162,8 @@ on it.
     - Both now exit 2 and keep a worktree that is in the middle of a merge, rebase or bisect, or
       has unresolved conflicts. With `--all` it is only skipped, and doesn't make the run exit 2.
 
-    Over SSH, `dydo archive` now asks nothing: no passphrase, no password, no question about an unknown host.
-    Tell the user to load a key that has a passphrase into an ssh agent first.
+    `dydo archive` disables Git terminal prompts and uses OpenSSH batch mode. An askpass program
+    or credential helper can still prompt. Load passphrase-protected keys into an SSH agent first.
 
     Show T3 Code users [T3 worktrees](./dydo-4-0-0-what-changed.md#commands).
 13. **After the merge, update a check of your pull request texts.** If the project checks them against the

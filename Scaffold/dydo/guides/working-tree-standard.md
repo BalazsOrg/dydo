@@ -54,12 +54,12 @@ type: guide
   - **One-way.** Follow the recovery plan.
 - After a revert, the writer repairs the change on the ticket branch. Restore the original change with its repair, get fresh review and land both on the same target. Follow the commands `dydo merge` prints, explained under Reverted work in [the delivery commands](../reference/dydo-commands-delivery.md#dydo-merge).
 - A one-way PR, one whose revert doesn't undo its effect, needs his click and carries a recovery plan. One-way kinds: data migrations; publishing a package or a public API; anything sent outside the repo; secrets; history rewrites; changes to what guards the default branch (CI, branch protection, release workflows, the guard).
-- The writer's officer merges an unreserved two-way PR into the default branch (`master` or `main`) AFK once it has a PASS on the head or an ancestor, gates green on the combined tree with its current tip, CI green, and a body declaring it two-way.
+- The writer's officer merges an unreserved two-way PR into the default branch (`master` or `main`) AFK once it meets the PASS rule above, the gates are green on the combined tree with the current tip, CI is green and the PR body declares it two-way.
 - The coordinator paces merges into the default branch one at a time. Recheck its tip just before landing. Hold a PR forced to re-sync a third time while the coordinator sequences the colliding work.
 
 ## Cleanup
 
 - After a merge, the captain archives only [eligible branches and worktrees](../reference/dydo-commands-worktrees.md#dydo-archive) it created. Use `dydo archive worktree <path>` for a linked worktree and its attached branch, or `dydo archive branch <name>` for a branch that is not checked out. Both commands can delete the same-name branch on the selected remote.
-- Never ask the user to delete a worktree. T3 cleans up the ones in its own folder: the archive commands leave them alone and say so, and there is nothing for you to do. Leave any other refused target in place.
+- Never ask the user to delete a worktree. Archive commands leave T3's worktrees alone and say so. T3 cleans them up when automatic cleanup is enabled. Leave any other refused target in place.
 - T3 deletes ignored files with the worktree, `dydo/agents/` included. Summarise results on the ticket before cleanup. Keep generated output in scratch or CI artifacts.
 - Find the archive ID with `dydo archive list`. Use `dydo archive restore <id>` to restore locally. `archive branch` and `archive worktree` entries expire after 30 calendar days, uncommitted-work entries after 90. Only a later `archive branch`, `archive worktree` or `archive clean` run without `--dry-run` purges complete entries past expiry.

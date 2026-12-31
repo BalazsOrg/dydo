@@ -174,8 +174,9 @@ Project-domain terms belong in the root [glossary.md](../glossary.md) and the ar
   The writer's officer merges the rest. A merge holds
   when hosted CI is green on the merge SHA and, for source the project has DYTEST cover, DYTEST has a
   green receipt on the merge tree.
-- **Release** - a captain leaves a resume SHA on the record, pushes its branch, removes the worktree,
-  returns the parent to `Todo`, unassigns and wires any blocker. A dead session has no final push.
+- **Release** - a captain records a resume SHA, pushes its branch and cleans up worktrees it or its
+  sub-captains created. Leave the thread's worktree to T3. The captain returns the parent to `Todo`,
+  unassigns and wires any blocker. A dead session has no final push.
 - **Review block** - a top-level comment on the Review ticket. Alongside the PASS or FAIL line,
   record the full candidate and base SHAs, Scope, checks, each due lens and every seat (model and
   provider, even for a helper with no findings), and each finding with its severity.
@@ -201,7 +202,7 @@ manager, orchestrator, and the run-sprint workflow (internally
 run-issues) gave way to the officers - a Ticket Captain owns one ticket, and a coordinator
 holds each open Project. The Project Planner gave way to the map holder, who charts with
 `wayfinder` (DR 051). Hat and worker are retired too (DR 050): a session keeps the role it was given and loads skills
-as the work needs them, and a spawned role is crew. Issue planner and test-writer gave way to `code-writer`, which since 2026-09-21 also absorbs the
+as the work needs them. Issue planner and test-writer gave way to `code-writer`, which on 2026-09-21 also absorbed the
 specifier, implementer and hardener chain that briefly replaced it (DR 047, amended by DYD-222). Its
 phases and the Issue-resolution plan it posted retired on 2026-09-23 (DR 046, amended by DYD-230):
 the captain's contract is the ticket's only contract text. The `Specifying` and `Hardening` statuses
