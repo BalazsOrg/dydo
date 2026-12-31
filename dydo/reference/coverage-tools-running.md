@@ -21,7 +21,6 @@ $py = ".static-gates/python/Scripts/python.exe"
 & $py DynaDocs.Tests/coverage/code_check.py test --stack dotnet -- --filter FullyQualifiedName~ParserTests
 & $py DynaDocs.Tests/coverage/code_check.py gate static
 & $py DynaDocs.Tests/coverage/code_check.py report coverage --stack python,node
-& $py DynaDocs.Tests/coverage/code_check.py gate mutation --since BASE --stack dotnet
 & $py DynaDocs.Tests/coverage/code_check.py capabilities
 & $py DynaDocs.Tests/coverage/code_check.py --force-run
 ```
@@ -156,7 +155,7 @@ caller's identity propagates into every adapter.
 | `statechart` | test | `pnpm -C skills/engineering/statechart/scripts run test` | none | - |
 | `statechart` | static | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack statechart --gate static` | `results/adapters/statechart-static.json` | - |
 | `statechart` | coverage | `<python> DynaDocs.Tests/coverage/gate_adapter.py --stack statechart --gate coverage` | `results/adapters/statechart-coverage.json` | `collectors.typescript-coverage.facts.suite_exit`; `collectors.typescript-coverage.findings[gate=functional]` |
-| `dotnet`, `python`, `node` | mutation | unavailable, reason `Pending DYD-103` | none | - |
+| `dotnet`, `python`, `node` | mutation | unavailable | none | - |
 | `viewer`, `statechart` | mutation | unavailable: no TypeScript mutation mechanism is adopted | none | - |
 
 The coverage rows' `--gate coverage` is `gate_adapter.py`'s own argument naming the row it collects;
@@ -187,13 +186,10 @@ every exit path, including a failing suite, an exception and an interrupt; at st
 prunes any marked `dydo-test-*` snapshot older than a configurable age.
 
 Every G row therefore has a real mechanism: five test adapters, five static adapters and five
-coverage adapters. Mutation is the only unavailable capability. On `dotnet`, `python` and `node` it
-belongs to DYD-103. Those three stacks' mutation rows are `unavailable` with the reason `Pending
-DYD-103`, so `gate mutation` cannot run. Nothing waits for it: mutation testing is a tool, never a
-gate, and [Mutation Testing](../guides/testing-mutation.md) has the way to run it. The `viewer` and `statechart`
-mutation rows are `unavailable` for a different reason: no TypeScript mutation mechanism is
-adopted, and no ticket currently tracks that gap. Whether a given candidate passes is what its result artifact says; no
-document stands in for a run.
+coverage adapters. `gate mutation --since BASE` reports all five stacks unavailable and exits 2.
+The manifest's `Pending DYD-103` message is stale. That ticket was canceled. Mutation is optional.
+For a Linux campaign, follow [Mutation Testing](../guides/testing-mutation.md) to run
+`DynaDocs.Tests/mutation/run.sh BASE` from a clean checkout.
 
 ## DYTEST profile
 

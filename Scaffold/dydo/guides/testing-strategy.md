@@ -66,28 +66,11 @@ T3 host, `app-t3code-agents.slice` is an example; a nearer session slice takes p
 out `--slice` where no agent slice exists. Each run has its own cap; concurrent runs share the
 caller's slice budget. Give a focused probe `MemoryMax=4G` and a short timeout. Keep any host gate
 lock before the command, outside the cap. Pass input that holds `$` through a script file, and
-never scale an input upward uncapped. The testing facade caps its own operations the same way,
-and `DYDO_MEMORY_MAX` may only lower its cap.
+never scale an input upward uncapped. This command applies only where systemd exists.
 
-A cap hit is a finding to diagnose; nobody raises the cap to get past it. When the facade
-survives, the hit is a `failed` row marked `memoryCapHit`. Otherwise the caller sees 137, or 143
-when systemd stops a scope under its default `OOMPolicy=stop`, and the `journalctl --user` OOM line
-confirms it. Behind `timeout`, a default-policy scope can even return 0; that race is why the
-command sets `OOMPolicy=continue`. This ad-hoc command applies only where systemd exists.
-On Windows the facade caps itself with `JOB_OBJECT_LIMIT_JOB_MEMORY` in its own nested Job object,
-without restarting or killing itself or adding kill-on-close. The effective limit is the lower of
-its target and the outer job's job-memory limit, when present; Windows enforces nested limits.
-Its cap is `enforced`, with mechanism `windows job object`. Setup or query failure records
-`unavailable` with the Windows error and one warning, and the operation proceeds.
-
-The operation's `memoryCap` and every covered row record `memoryCapHitReporting`: `exact` on
-Linux, `best-effort` on Windows. A delivered `JOB_OBJECT_MSG_JOB_MEMORY_LIMIT` on the facade's own
-completion port makes that Windows row `failed`, exit 1, with `memoryCapHit: true` and
-`memory cap hit (MemoryMax=<cap>): a finding; do not raise the cap`. Windows message delivery is
-not guaranteed: a missing message proves nothing and never changes a failed row into a pass.
-`peakJobMemory` records the job's cumulative `PeakJobMemoryUsed` at each row's end as diagnosis
-only; neither a peak nor a child exit code establishes a hit. macOS and Linux without usable
-systemd still record `unavailable` with a reason and warning; only deadlines bound those runs.
+Diagnose a cap hit. Never raise the cap to get past it. For exit 137 or 143, check
+`journalctl --user` for an out-of-memory event. With systemd's default `OOMPolicy=stop`,
+`timeout` can even return 0 after a hit. That is why the command sets `OOMPolicy=continue`.
 
 ## Evidence and inherited failures
 
